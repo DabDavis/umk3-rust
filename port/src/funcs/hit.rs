@@ -24,10 +24,26 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_10B0, opp_blocks),
     f!(0xFF82_3120, bl_held),
     f!(0xFFAF_F400, attack_check),
+    f!(0xFFAF_F950, attack_hit),
+    f!(0xFFB0_00B0, damage_player),
+    f!(0xFFB0_0290, damage_player_hooked),
+    f!(0xFFB0_03E0, damage_char_hook),
+    f!(0xFFB0_07A0, damage_3_4),
+    f!(0xFF9A_F330, opp_hit_damage_add),
+    f!(0xFF82_67E0, opp_handler_p),
+    f!(0xFFAF_FD30, opp_proc_restart),
+    f!(0xFF9B_8D60, opp_process_set_entry),
+    f!(0xFF9B_4FE0, side_health),
 ];
 
-/// attack_check after a hit (ROM: the reaction, damage, blocking).
-const ATTACK_HIT: u32 = 0xFFAF_F950;
+const P1_HEALTH: u32 = 0x0106_0A60;
+const P2_HEALTH: u32 = 0x0106_1610;
+const P1_OBJ: u32 = 0x0106_09D0;
+const P2_OBJ: u32 = 0x0106_1580;
+const HIT_REACTIONS: u32 = 0xFFAD_5C40;
+const BLOCK_REACTIONS: u32 = 0xFFAE_F440;
+/// Bits 0/1: P1/P2 got the "danger" low-health warning.
+const DANGER_SHOWN: u32 = 0x0106_2180;
 
 const PART: u32 = 0x70;
 const ATTACK_LISTS: u32 = 0xFFAF_2480;
@@ -334,11 +350,243 @@ pub fn attack_check(c: &mut Ctx) {
     if c.cc(Cc::Lt) || c.cc(Cc::Ls) {
         return miss(c);
     }
-    c.jump = Some(ATTACK_HIT);
+    attack_hit(c);
 }
 
 /// FFAFFCF0: CLRC; MMFM SP,A0,A10,A11.
 fn miss(c: &mut Ctx) {
     c.setc(false);
     c.mmfm_sp(&[0, 10, 11]);
+}
+
+/// The attack connected (B1: a crouch block by the CPU, already handled):
+/// the opponent's stand handler, its action noted at +360h; blocked: the
+/// block reaction and the chip damage (A7 low byte) unless that kills;
+/// else the damage (A7 bits 8-15) and the hit reaction (A11 bits 8-15).
+/// C set.
+pub fn attack_hit(c: &mut Ctx) {
+    c.b[1] = c.mov(c.b[1]);
+    if !c.z() {
+        return hit_done(c);
+    }
+    opp_handler_p(c);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    c.mvm(a13 + 0x1F0, c.a[0] + 0x360, 0);
+    c.a[5] = c.mov(c.a[6]);
+    c.a[6] = c.clr();
+    c.a[0] = c.ld(a13 + 0x140, 1);
+    c.a[1] = c.ld(P1_OBJ, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if !c.z() {
+        c.a[6] = c.movk(1);
+    }
+    opp_blocks(c);
+    if c.c() {
+        c.a[10] = c.mov(c.a[7]);
+        c.a[10] = c.sll(c.a[10], 24);
+        c.a[10] = c.srl(c.a[10], 24);
+        let s8 = c.a[8];
+        c.a[8] = c.ld(a13 + 0x140, 1);
+        c.a[3] = c.ld(c.a[8] + 0x1F0, 0);
+        side_health(c);
+        c.a[8] = s8;
+        c.a[0] = c.sub(c.a[0], c.a[10]);
+        if !c.cc(Cc::Mi) && !c.z() {
+            c.b[2] = c.movk(1);
+            c.a[11] = c.sll(c.a[11], 24);
+            c.a[11] = c.srl(c.a[11], 19);
+            c.a[11] = c.add(c.a[11], BLOCK_REACTIONS);
+            c.a[7] = c.ld(c.a[11], 1);
+            c.a[0] = c.ld(a13 + 0x170, 1);
+            if c.call(super::process::process_set_entry, 0xFFB0_0080) {
+                return;
+            }
+            if c.call(damage_player, 0xFFB0_00A0) {
+                return;
+            }
+            return hit_done(c);
+        }
+    }
+    c.a[10] = c.mov(c.a[7]);
+    c.a[10] = c.sll(c.a[10], 16);
+    c.a[10] = c.srl(c.a[10], 24);
+    if c.call(damage_player, 0xFFAF_FB30) {
+        return;
+    }
+    c.a[14] = c.mov(c.a[10]);
+    opp_hit_damage_add(c);
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    c.a[0] = c.ld(c.a[0] + 0x370, 0);
+    c.a[2] = c.movi(0xA6);
+    c.a[1] = c.ld(P2_HEALTH, 0);
+    c.a[2] = c.sub(c.a[2], c.a[1]);
+    c.cmp(c.a[2], c.a[0]);
+    if !c.z() {
+        c.a[2] = c.mov(c.a[2]);
+    }
+    c.a[11] = c.sll(c.a[11], 16);
+    c.a[11] = c.srl(c.a[11], 24);
+    c.a[11] = c.sll(c.a[11], 5);
+    c.a[11] = c.add(c.a[11], HIT_REACTIONS);
+    c.a[7] = c.ld(c.a[11], 1);
+    if c.call(opp_proc_restart, 0xFFAF_FCD0) {
+        return;
+    }
+    hit_done(c);
+}
+
+/// FFAFFCD0: SETC; MMFM SP,A0,A10,A11.
+fn hit_done(c: &mut Ctx) {
+    c.setc(true);
+    c.mmfm_sp(&[0, 10, 11]);
+}
+
+/// A10 = damage to side A6 (0 P1, 1 P2): the character hook, halved
+/// (flags bit 11) or quartered (bit 12, at least 1), off the health
+/// (not below 0). C set: no health left (or none before). Else, at 6 or
+/// less for the first time, misc process 27h (the danger warning).
+pub fn damage_player(c: &mut Ctx) {
+    c.a[0] = c.ld(P1_HEALTH, 0);
+    if c.z() {
+        return c.setc(true);
+    }
+    c.a[0] = c.ld(P2_HEALTH, 0);
+    if c.z() {
+        return c.setc(true);
+    }
+    c.a[7] = c.movi(P1_HEALTH);
+    c.a[1] = c.ld(P1_OBJ, 1);
+    c.a[2] = c.ld(0x0106_0A30, 0);
+    c.a[6] = c.mov(c.a[6]);
+    if !c.z() {
+        c.a[7] = c.movi(P2_HEALTH);
+        c.a[1] = c.ld(P2_OBJ, 1);
+        c.a[2] = c.ld(0x0106_15E0, 0);
+    }
+    if c.call(damage_char_hook, 0xFFB0_0290) {
+        return;
+    }
+    damage_player_hooked(c);
+}
+
+pub fn damage_player_hooked(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[1] + 0x160, 0);
+    let shift = if c.btst(c.a[1], 12) {
+        Some(2)
+    } else if c.btst(c.a[1], 11) {
+        Some(1)
+    } else {
+        None
+    };
+    if let Some(k) = shift {
+        c.a[10] = c.sra(c.a[10], k);
+        if c.z() {
+            c.a[10] = c.movk(1);
+        }
+    }
+    let a7 = c.a[7];
+    c.a[1] = c.ld(a7, 0);
+    c.a[1] = c.sub(c.a[1], c.a[10]);
+    if c.cc(Cc::Mi) {
+        c.a[1] = c.clr();
+    }
+    c.st_(a7, 0, c.a[1]);
+    if !c.cc(Cc::P) {
+        return c.setc(true);
+    }
+    c.cmp(c.a[1], 6);
+    if c.cc(Cc::Hi) {
+        return c.setc(false);
+    }
+    c.a[5] = c.mov(c.a[6]);
+    c.a[5] = c.inc(c.a[5], 1);
+    c.a[1] = c.ld(DANGER_SHOWN, 0);
+    c.a[1] = c.and(c.a[1], c.a[5]);
+    if !c.z() {
+        return c.setc(false);
+    }
+    c.a[1] = c.or(c.a[1], c.a[5]);
+    c.st_(DANGER_SHOWN, 0, c.a[1]);
+    c.a[0] = c.movi(0x27);
+    if c.call(super::combo::spawn_misc_proc, 0xFFB0_0920) {
+        return;
+    }
+    c.st_(c.a[0] + 0x60, 1, c.a[5]);
+    c.setc(false);
+}
+
+/// A2 = character: its damage hook (FFB00460; the bosses take 3/4).
+pub fn damage_char_hook(c: &mut Ctx) {
+    c.a[2] = c.sll(c.a[2], 5);
+    c.a[2] = c.add(c.a[2], 0xFFB0_0460);
+    c.a[2] = c.ld(c.a[2], 1);
+    if c.z() {
+        return;
+    }
+    if c.a[2] == 0xFFB0_07A0 {
+        return damage_3_4(c);
+    }
+    c.jump = Some(c.a[2]);
+}
+
+/// A10 = 3/4 of it (halves rounded down separately).
+pub fn damage_3_4(c: &mut Ctx) {
+    c.a[2] = c.mov(c.a[10]);
+    c.a[10] = c.srl(c.a[10], 1);
+    c.a[2] = c.srl(c.a[2], 2);
+    c.a[10] = c.add(c.a[10], c.a[2]);
+}
+
+/// The opponent's combo damage += A14.
+pub fn opp_hit_damage_add(c: &mut Ctx) {
+    let (s0, s1) = (c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[1] = c.ld(c.a[0] + 0x370, 0);
+    c.a[1] = c.add(c.a[1], c.a[14]);
+    c.st_(c.a[0] + 0x370, 0, c.a[1]);
+    c.a[0] = s0;
+    c.a[1] = s1;
+}
+
+/// The opponent's stand handler.
+pub fn opp_handler_p(c: &mut Ctx) {
+    let (s8, sb0) = (c.a[8], c.b[0]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    super::obj::set_handler_p(c);
+    c.b[0] = sb0;
+    c.a[8] = s8;
+}
+
+/// Restart the opponent's process at A7 (its hit reaction): its helper
+/// processes (id 300h P1, 301h P2) killed, flag bit 2 set.
+pub fn opp_proc_restart(c: &mut Ctx) {
+    c.a[0] = c.movi(0x300);
+    c.a[1] = c.ld(c.a[13] + 0x170, 1);
+    c.a[1] = c.ld(c.a[1] + 0x20, 0);
+    c.cmp(c.a[1], 1);
+    if !c.z() {
+        c.a[0] = c.movi(0x301);
+    }
+    super::process::process_kill_id(c);
+    opp_process_set_entry(c);
+    c.a[4] = c.ld(c.a[0] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 4);
+    c.st_(c.a[0] + 0x210, 0, c.a[4]);
+}
+
+pub fn opp_process_set_entry(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    super::process::process_set_entry(c);
+}
+
+/// A0 = A8's side's health.
+pub fn side_health(c: &mut Ctx) {
+    c.a[0] = c.movi(P1_HEALTH);
+    c.a[2] = c.ld(P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[2]);
+    if !c.z() {
+        c.a[0] = c.movi(P2_HEALTH);
+    }
+    c.a[0] = c.ld(c.a[0], 0);
 }
