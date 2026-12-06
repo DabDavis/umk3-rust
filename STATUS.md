@@ -15,6 +15,25 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | anim_set_rate | FF9BBB00 | 1517 | 0 | 0 | 17 |
 | anim_tick | FF9BBCB0 | 22345 | 0 | 0 | 37 |
 
+## camera
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| camera_proc | FF948800 | 5 | 0 | 0 | 87 |
+| camera_start | FF948860 | 5 | 0 | 0 | 125 |
+| camera_frame | FF9488E0 | 11424 | 0 | 0 | 245 |
+| camera_after_layers | FF949050 | 1553 | 0 | 0 | 169 |
+| camera_y_track | FF9490E0 | 11424 | 0 | 0 | 73 |
+| camera_speeds_clear | FF94B110 | 9904 | 0 | 0 | 35 |
+| world_scroll | FF9A2E20 | 11552 | 0 | 0 | 43 |
+| run_meter_tick | FF8191E0 | 29022 | 0 | 0 | 38 |
+| bar_follow | FF8192B0 | 58044 | 0 | 0 | 23 |
+| sound_slot_play | FFB59570 | not called | | | |
+| sound_slot_timers | FFB59A20 | 14511 | 0 | 0 | 49 |
+| sound_slot_timers_1 | FFB59B40 | not called | | | |
+| sound_slot_timers_2 | FFB59CA0 | not called | | | |
+| sound_slot_timers_3 | FFB59E00 | not called | | | |
+
 ## cmos
 
 | function | address | calls | bad | irq | cycles |
@@ -243,4 +262,22 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | char_sound_random | FFB5A7B0 | not called | | | |
 | sound_slots_clear | FFB594D0 | 22 | 0 | 0 | 130 |
 
-173 rewrites; 146 called and matching in this run.
+## stats
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| cmos_stat_addr | FFB8FDF0 | 3824 | 0 | 0 | 60 |
+| cmos_stat_checksum_ok | FFB8FEF0 | 1530 | 0 | 0 | 347 |
+| cmos_stat_sum_put | FFB900C0 | 764 | 0 | 0 | 177 |
+| cmos_stat_sum_fix | FFB90190 | 764 | 0 | 0 | 567 |
+| cmos_stat_get | FFB90260 | 766 | 0 | 0 | 674 |
+| cmos_stat_set | FFB903A0 | 764 | 0 | 0 | 874 |
+| cmos_stats_clear | FFB904A0 | not called | | | |
+| cmos_stat_set_plain | FFB90590 | not called | | | |
+| cmos_stat_add | FFB90640 | 764 | 0 | 0 | 1637 |
+| cmos_stat_inc | FFB90750 | 762 | 0 | 0 | 1662 |
+| audit_time_tick | FFB99180 | 14511 | 0 | 0 | 141 |
+| process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
+| process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
+
+200 rewrites; 167 called and matching in this run.
