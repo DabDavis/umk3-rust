@@ -30,7 +30,17 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB0_3610, walk_back_params),
     f!(0xFFB0_3690, walk_fwd_params),
     f!(0xFFB0_3750, walk_params_get),
+    f!(0xFF82_0000, human_crouch),
+    f!(0xFF82_0090, crouch_hold),
+    f!(0xFF82_00E0, crouch_wait),
+    f!(0xFF82_0170, crouch_frame),
+    f!(0xFF82_0220, crouch_turned),
+    f!(0xFF82_02E0, crouch_release),
+    f!(0xFF82_04B0, crouch_begin),
+    f!(0xFFAC_A450, char_anim5_play),
 ];
+
+const CROUCH_BLOCK: u32 = 0xFF82_0820;
 
 const RUN_START: u32 = 0xFF82_1770;
 const BACK_TO_NEUTRAL: u32 = 0xFF82_5A10;
@@ -47,7 +57,6 @@ const TURN_AROUND: u32 = 0xFFAC_A240;
 const WAIT_FIGHT_START_LOOP: u32 = 0xFF81_F8B0;
 const BLOCK: u32 = 0xFF82_38C0;
 const JUMP_UP: u32 = 0xFF81_FD70;
-const CROUCH: u32 = 0xFF82_0000;
 const CROUCH_HELD: u32 = 0xFF81_FF60;
 const MORPH_BACK: u32 = 0xFF9B_57D0;
 
@@ -120,7 +129,7 @@ pub fn human_stand(c: &mut Ctx) {
     if c.btst(c.a[0], 1) {
         obj_height(c);
         c.cmp(c.a[1], 0x60);
-        c.jump = Some(if c.cc(Cc::Hi) { CROUCH } else { CROUCH_HELD });
+        c.jump = Some(if c.cc(Cc::Hi) { 0xFF82_0000 } else { CROUCH_HELD });
         return;
     }
     c.a[0] = c.clr();
@@ -164,7 +173,7 @@ pub fn human_stand_frame(c: &mut Ctx) {
         return;
     }
     stick_held(c);
-    for (bit, to) in [(3, 0xFF82_1160), (2, 0xFF82_10B0), (0, JUMP_UP), (1, CROUCH)] {
+    for (bit, to) in [(3, 0xFF82_1160), (2, 0xFF82_10B0), (0, JUMP_UP), (1, 0xFF82_0000)] {
         if c.btst(c.a[0], bit) {
             c.jump = Some(to);
             return;
@@ -329,4 +338,99 @@ fn mirror(c: &mut Ctx) {
     if c.btst(c.a[4], 4) {
         c.a[1] = c.neg(c.a[1]);
     }
+}
+
+/// GETPC A7 at `at`; ADDI 60h,A7; MOVE A7,-*A12: a process-stack call
+/// returning to `at` + 70h.
+fn pstk_ret(c: &mut Ctx, at: u32) {
+    c.a[7] = c.add(at + 0x10, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+}
+
+/// Crouch down (process-stack call to crouch_begin), then hold.
+pub fn human_crouch(c: &mut Ctx) {
+    super::obj::set_handler_p(c);
+    pstk_ret(c, 0xFF82_0020);
+    crouch_begin(c);
+}
+
+pub fn crouch_hold(c: &mut Ctx) {
+    c.b[0] = c.movi(0xFF82_3500);
+    super::obj::set_side_handler(c);
+    crouch_wait(c);
+}
+
+pub fn crouch_wait(c: &mut Ctx) {
+    c.a[0] = c.movi(0x302);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF82_0170);
+}
+
+/// Each frame crouched: turn round (animation 5), BL: crouch block, the
+/// round over; down still held: stay, else stand up.
+pub fn crouch_frame(c: &mut Ctx) {
+    super::obj::facing_opponent(c);
+    if !c.c() {
+        pstk_ret(c, 0xFF82_01B0);
+        return char_anim5_play(c);
+    }
+    super::input::crouch_time_inc(c);
+    super::hit::bl_held(c);
+    if c.c() {
+        c.jump = Some(CROUCH_BLOCK);
+        return;
+    }
+    if c.call(round_end_jump, 0xFF82_02A0) {
+        return;
+    }
+    stick_held(c);
+    if c.btst(c.a[0], 1) {
+        return crouch_wait(c);
+    }
+    crouch_release(c);
+}
+
+/// Back from turning round.
+pub fn crouch_turned(c: &mut Ctx) {
+    crouch_hold(c);
+}
+
+/// Stand up (process-stack call), then back to neutral (ROM).
+pub fn crouch_release(c: &mut Ctx) {
+    super::obj::set_handler_p(c);
+    if c.call(super::obj::face_opponent, 0xFF82_0330) {
+        return;
+    }
+    pstk_ret(c, 0xFF82_0330);
+    super::input::stand_up(c);
+}
+
+/// Stop, face the opponent, play animation 4 (crouching), action 302h.
+pub fn crouch_begin(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_04D0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFF82_0500) {
+        return;
+    }
+    c.a[9] = c.movk(4);
+    if c.call(super::obj::char_anim, 0xFF82_0540) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    c.a[1] = c.movi(0x302);
+    super::play::anim_play_action(c);
+}
+
+/// Play animation 5 (turning round while crouched).
+pub fn char_anim5_play(c: &mut Ctx) {
+    c.a[9] = c.movk(5);
+    if c.call(super::obj::char_anim, 0xFFAC_A490) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    super::play::anim_play(c);
 }
