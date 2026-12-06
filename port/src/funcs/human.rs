@@ -40,6 +40,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAC_A450, char_anim5_play),
     f!(0xFF82_5A10, back_to_neutral),
     f!(0xFF9C_D3D0, fighter_neutral),
+    f!(0xFF82_46F0, attack_check_mark),
+    f!(0xFF82_5FC0, wait_new_press),
+    f!(0xFF82_6010, wait_new_press_frame),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -475,4 +478,47 @@ pub fn fighter_neutral(c: &mut Ctx) {
         return human_stand(c);
     }
     c.jump = Some(0xFFB2_10E0);
+}
+
+/// attack_check; a hit: A11 = -1 (check no more).
+pub fn attack_check_mark(c: &mut Ctx) {
+    if c.call(super::hit::attack_check, 0xFF82_4720) {
+        return;
+    }
+    if c.c() {
+        c.a[11] = c.clr();
+        c.a[11] = c.not(c.a[11]);
+    }
+}
+
+/// A process-stack call: for up to A10 frames, check attack A11 (until
+/// it hits; negative: no check) and wait for a new button press. C set
+/// with one (and facing the opponent), A0 = it.
+pub fn wait_new_press(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF82_6010);
+}
+
+pub fn wait_new_press_frame(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    if !c.cc(Cc::Mi) && c.call(attack_check_mark, 0xFF82_6050) {
+        return;
+    }
+    super::input::press_last(c);
+    c.a[1] = c.ld(c.a[13] + 0x270, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if !c.z() {
+        super::obj::facing_opponent(c);
+    } else {
+        c.a[10] = c.a[10].wrapping_sub(1);
+        if c.a[10] != 0 {
+            return wait_new_press(c);
+        }
+        c.setc(false);
+    }
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFF82_6140;
+    c.jump = Some(r);
 }

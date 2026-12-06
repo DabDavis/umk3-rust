@@ -22,6 +22,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_A6C0, opp_char_sound),
     f!(0xFFB5_A7B0, char_sound_random),
     f!(0xFFB5_94D0, sound_slots_clear),
+    f!(0xFFB5_8550, pick_random_inline),
+    f!(0xFFB5_83F0, attack_sound),
+    f!(0xFFB5_67C0, sound_group_table),
+    f!(0xFFB5_6560, sound_group_pick),
+    f!(0xFFB5_6710, sound_group_done),
 ];
 
 const SOUND_TABLE: u32 = 0xFFB5_4F60;
@@ -244,4 +249,76 @@ pub fn sound_slots_clear(c: &mut Ctx) {
             break;
         }
     }
+}
+
+/// Returns to an inline table of A0 sound entries (20h bits each): drop
+/// the return address, pick one at random and play it (ROM, FFB58750,
+/// with A0-A5 saved).
+pub fn pick_random_inline(c: &mut Ctx) {
+    c.a[1] = c.pop();
+    c.b[3] = c.ld(0x0106_2100, 0);
+    if !c.z() {
+        c.jump = Some(0xFFB5_A2A0);
+        return;
+    }
+    super::random::random(c);
+    c.a[0] = c.dec(c.a[0], 1);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5]);
+    c.jump = Some(0xFFB5_8750);
+}
+
+/// One of 4 swing sounds (inline table at FFB58420).
+pub fn attack_sound(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    c.push(0xFFB5_8420);
+    pick_random_inline(c);
+}
+
+/// A0 = group: A0 = its table.
+pub fn sound_group_table(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFB5_6820);
+    c.a[0] = c.ld(c.a[0], 1);
+}
+
+/// A0 = sound group: its entry count, then per character variant (by
+/// FFB57A00[char]; negative: none) a list of that many; play one at
+/// random.
+pub fn sound_group_pick(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3, 4]);
+    sound_group_table(c);
+    let a0 = c.a[0];
+    c.a[2] = c.ld(a0, 0);
+    c.a[0] = a0.wrapping_add(c.fsize(0));
+    c.a[3] = c.mov(c.a[2]);
+    c.a[2] = c.sll(c.a[2], 5);
+    c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.add(c.a[1], 0xFFB5_7A00);
+    c.a[1] = c.ld(c.a[1], 0);
+    if c.cc(crate::ctx::Cc::Mi) {
+        return sound_group_done(c);
+    }
+    if !c.z() {
+        loop {
+            c.a[0] = c.add(c.a[0], c.a[2]);
+            c.a[1] = c.a[1].wrapping_sub(1);
+            if c.a[1] == 0 {
+                break;
+            }
+        }
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.mov(c.a[3]);
+    c.a[3] = c.movi(0xFFB5_6710);
+    c.push(c.a[3]);
+    c.push(c.a[1]);
+    pick_random_inline(c);
+}
+
+/// FFB56710: MMFM SP,A1-A4.
+pub fn sound_group_done(c: &mut Ctx) {
+    c.mmfm_sp(&[1, 2, 3, 4]);
 }
