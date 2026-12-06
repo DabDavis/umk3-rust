@@ -1,4 +1,195 @@
 # Status
 
-Rewritten and checked with `umk3 natcheck` (bot tower run, 600M instructions):
-see the table in the latest commit message or run natcheck.
+Checked with `umk3 natcheck ... 600000000 --bot (a bot-played Novice tower, ~14700 frames)`.
+
+calls: times the original ran; bad: mismatches; irq: mismatches in calls an interrupt came into
+(the interrupt changed what the original read; not counted as failures); cycles: the original's average.
+
+## anim
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| anim_set_frame | FF9BA1A0 | 5460 | 0 | 0 | 136 |
+| anim_step | FF9BA590 | 6463 | 0 | 0 | 129 |
+| char_anim_step | FF9BA4A0 | 13 | 0 | 0 | 87 |
+| anim_set_rate | FF9BBB00 | 1517 | 0 | 0 | 17 |
+| anim_tick | FF9BBCB0 | 22345 | 0 | 0 | 37 |
+
+## cmos
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| cmos_page | FFB91A40 | 6269 | 0 | 0 | 7 |
+| cmos_page_adj | FFB910C0 | 157 | 0 | 0 | 33 |
+| cmos_page_0 | FFB91160 | 1555 | 0 | 0 | 43 |
+| nop_a0 | FFB91530 | 3 | 0 | 0 | 16 |
+| nop_a0 | FFB91570 | 3 | 0 | 0 | 16 |
+| cmos_peek_byte | FFB91A50 | 27116 | 0 | 0 | 13 |
+| cmos_poke_byte | FFB91AA0 | 4602 | 0 | 0 | 9 |
+| cmos_read_byte | FFB91AF0 | 23093 | 0 | 0 | 26 |
+| cmos_read_word | FFB91B50 | 3303 | 0 | 0 | 83 |
+| cmos_read_word_next | FFB91C70 | 842 | 0 | 0 | 96 |
+| cmos_read_long | FFB91CD0 | 842 | 0 | 0 | 223 |
+| cmos_poke_byte_next | FFB91E50 | 2298 | 0 | 0 | 21 |
+| cmos_write_word | FFB91EA0 | 2298 | 0 | 0 | 76 |
+| cmos_write_word_next | FFB91F60 | 765 | 0 | 0 | 88 |
+| cmos_write_long | FFB91FB0 | 765 | 0 | 0 | 212 |
+| adj_checksum_ok | FFB908E0 | 77 | 0 | 0 | 6040 |
+| adj_fix_checksum | FFB90AB0 | not called | | | |
+| adj_addr | FFB90E50 | 77 | 0 | 0 | 69 |
+| adj_get | FFB90B90 | 76 | 0 | 0 | 6426 |
+| adj_set | FFB90D20 | 1 | 0 | 0 | 398 |
+
+## hit
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| obj_top_y | FF9BD210 | 932 | 0 | 0 | 90 |
+| obj_bottom_y | FF9BD380 | 577 | 0 | 0 | 95 |
+| obj_left_x | FF9BD500 | 636 | 0 | 0 | 93 |
+| obj_right_x | FF9BD670 | 610 | 0 | 0 | 103 |
+| attack_desc | FFAF23D0 | 561 | 0 | 0 | 24 |
+| hit_motaro_check | FFB009A0 | 577 | 0 | 0 | 31 |
+| opp_blocks | FF9B10B0 | 175 | 0 | 0 | 121 |
+| bl_held | FF823120 | 946 | 0 | 0 | 27 |
+| attack_check | FFAFF400 | 542 | 0 | 0 | 650 |
+
+## jump
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| fighter_jump0 | FF9B41E0 | 35 | 0 | 0 | 238 |
+| fighter_jump | FF9B41F0 | 71 | 0 | 0 | 255 |
+| fighter_air_wait | FF9B44F0 | 1860 | 0 | 0 | 93 |
+| fighter_air_frame | FF9B4540 | 1855 | 0 | 0 | 95 |
+| fighter_air_after_routine | FF9B4590 | 758 | 0 | 0 | 178 |
+| fighter_air_after_tick | FF9B45E0 | 1833 | 0 | 0 | 107 |
+
+## obj
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| obj_stop | FF96B150 | 1724 | 0 | 0 | 35 |
+| fighter_stop | FF822B40 | 1516 | 0 | 0 | 66 |
+| set_xvel_want | FF822BA0 | 2016 | 0 | 0 | 24 |
+| set_xvel_back | FF9B4700 | 232 | 0 | 0 | 60 |
+| set_xvel_toward | FF9B47A0 | 19 | 0 | 0 | 65 |
+| obj_set_xy | FF9B2560 | 119 | 0 | 0 | 17 |
+| x_distance | FF825EC0 | 3043 | 0 | 0 | 29 |
+| x_distance | FFB3A180 | 3043 | 0 | 0 | 29 |
+| x_distance | FFB20B90 | 3043 | 0 | 0 | 29 |
+| y_distance | FF825F30 | not called | | | |
+| opp_action | FF9AFA50 | 4172 | 0 | 0 | 17 |
+| set_on_ground | FF9BD1D0 | 321 | 0 | 0 | 12 |
+| char_long | FF9B3E60 | 555 | 0 | 0 | 18 |
+| z_set_51 | FF9B9860 | not called | | | |
+| z_set_4e | FF9B9890 | not called | | | |
+| obj_nudge | FF9BCBA0 | 732 | 0 | 0 | 42 |
+| opp_nudge | FF9B8EA0 | not called | | | |
+| opp_nudge_x | FF9B8E50 | not called | | | |
+| opp_stop | FF9B8DB0 | 71 | 0 | 0 | 92 |
+| opp_is_right | FF9B4120 | 8553 | 0 | 0 | 25 |
+| fighter_grounded | FF9B1510 | 597 | 0 | 0 | 29 |
+| opp_grounded | FF9B1400 | 443 | 0 | 0 | 35 |
+| opp_is_human | FF9B1550 | 185 | 0 | 0 | 20 |
+| proc_flag0 | FF9B15F0 | 1029 | 0 | 0 | 15 |
+| facing_opponent | FF9B1650 | 6718 | 0 | 0 | 52 |
+| opp_is_boss | FFB291E0 | 21 | 0 | 0 | 29 |
+| eq_either | FF9B2330 | 62 | 0 | 0 | 10 |
+| height_above_floor | FF9B4840 | not called | | | |
+| height_above_ground | FF9B48B0 | 8 | 0 | 0 | 20 |
+| frames_since_press | FF9B83A0 | not called | | | |
+| stamp_frame | FF9B84A0 | not called | | | |
+| anim_skip_segment | FF9B9FC0 | 2740 | 0 | 0 | 23 |
+| char_anim | FFB02AD0 | 1661 | 0 | 0 | 25 |
+| char_anim_alt | FFB02A90 | 17 | 0 | 0 | 27 |
+| char_anim_skip | FF9B9F90 | 76 | 0 | 0 | 62 |
+| char_anim_alt_skip | FF9B9F50 | not called | | | |
+| set_handler_p | FF826890 | 727 | 0 | 0 | 33 |
+| set_handler_q | FF8268D0 | 323 | 0 | 0 | 31 |
+| set_side_handler | FF826900 | 1141 | 0 | 0 | 28 |
+| push_off_500 | FFA27460 | not called | | | |
+| frame_task_on | FF9B26A0 | 12 | 0 | 0 | 11 |
+| flags_set_half_damage | FF9AFF10 | 11 | 0 | 0 | 21 |
+| flags_set_quarter_damage | FF9AFF80 | not called | | | |
+| flags_set_free_x | FF9AFFF0 | 3 | 0 | 0 | 21 |
+| flags_clr_free_x | FF9B0060 | not called | | | |
+| flags_clr_200 | FF9B00D0 | 155 | 0 | 0 | 20 |
+| flags_set_200 | FF9B0130 | 697 | 0 | 0 | 20 |
+| flags_set_4 | FF9B0190 | 290 | 0 | 0 | 20 |
+| flags_set_shadow | FF9B01F0 | 4 | 0 | 0 | 20 |
+| flags_clr_shadow | FF9B0250 | 4 | 0 | 0 | 20 |
+| flags_set_1 | FF9B04F0 | 245 | 0 | 0 | 20 |
+| flags_clr_20 | FF9B05D0 | 22 | 0 | 0 | 20 |
+| flags_clr_unhittable | FF9B0710 | not called | | | |
+| flags_set_unhittable | FF9B0770 | not called | | | |
+| flags_set_cam_ground | FF9B07D0 | not called | | | |
+| obj_flip_x | FF9BC6F0 | 88 | 0 | 0 | 136 |
+| face_opponent | FF9B3FB0 | 777 | 0 | 0 | 57 |
+| obj_palette_release | FF968570 | 817 | 0 | 0 | 100 |
+| obj_delete | FF9B6FF0 | 663 | 0 | 0 | 261 |
+| obj_delete_list1 | FF9B7050 | 2 | 0 | 0 | 261 |
+| delete_attached_obj | FF9B5FB0 | 1071 | 0 | 0 | 14 |
+
+## objlist
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| obj_alloc | FF806E80 | 1805 | 0 | 0 | 101 |
+| obj_insert_list1 | FF8070B0 | 759 | 0 | 0 | 598 |
+| obj_insert_list | FF807170 | 229 | 0 | 0 | 105 |
+| obj_insert | FF8071B0 | 704 | 0 | 0 | 263 |
+| obj_insert_a8 | FF9B6660 | 615 | 0 | 0 | 288 |
+| obj_remove_list2 | FF807350 | not called | | | |
+| obj_remove_list1 | FF8073B0 | 2 | 0 | 0 | 153 |
+| obj_remove_list_a4 | FF807410 | not called | | | |
+| obj_remove | FF807440 | 663 | 0 | 0 | 154 |
+| obj_list0_free_flags | FF807650 | not called | | | |
+| obj_lists_sort | FF805A70 | 4275447 | 0 | 76 | 286 |
+| obj_list_sort | FF805BB0 | 12826342 | 0 | 1679 | 66 |
+
+## palette
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| pal_queue_add | FF968150 | 1582 | 0 | 0 | 233 |
+| palette_get | FF968A30 | 1778 | 0 | 0 | 239 |
+| palette_get_bg | FF968C50 | 223 | 0 | 0 | 603 |
+| palette_release | FF969050 | 978 | 0 | 0 | 75 |
+
+## process
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| process_kill | FF969C10 | 4 | 0 | 0 | 84 |
+| process_create | FF969DD0 | 2167 | 0 | 0 | 84 |
+| process_kill_class | FF969FA0 | 350 | 0 | 0 | 263 |
+| process_kill_id | FF9B6BC0 | 325 | 0 | 0 | 276 |
+| process_find | FF96A170 | 51 | 0 | 0 | 77 |
+| process_set_entry | FF9B6980 | 312 | 0 | 0 | 39 |
+| process_sleep | FF9697F0 | 70359 | 0 | 0 | 88 |
+| process_sleep_a7 | FF969800 | 71068 | 0 | 0 | 84 |
+| process_die | FF969950 | 2090 | 0 | 0 | 117 |
+| process_main_dispatch | FF9697A0 | 14511 | 0 | 0 | 63 |
+
+## random
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| random_bits | FF96A4D0 | 16679 | 0 | 0 | 39 |
+| random | FF96A630 | 1987 | 0 | 0 | 81 |
+| random_signed | FF96A6C0 | 151 | 0 | 0 | 109 |
+| random_permille | FF96A770 | 181 | 0 | 0 | 96 |
+| random_range | FF9AF680 | 154 | 0 | 0 | 95 |
+
+## sound
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| sound_call | FFB58650 | 95 | 0 | 0 | 97 |
+| char_sound | FFB5A5F0 | 14 | 0 | 0 | 131 |
+| opp_char_sound | FFB5A6C0 | 1 | 0 | 0 | 117 |
+| char_sound_random | FFB5A7B0 | not called | | | |
+| sound_slots_clear | FFB594D0 | 22 | 0 | 0 | 130 |
+
+137 rewrites; 117 called and matching in this run.
