@@ -1,0 +1,38 @@
+//! Rewritten functions, grouped like the decomp's subsystems.
+
+use crate::Func;
+
+pub mod obj;
+pub mod objlist;
+pub mod process;
+pub mod random;
+
+/// Every module's table.
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS];
+
+/// Program ROM addresses this code reads or calls (names from symbols.txt).
+pub mod sym {
+    pub const RANDOM_SEED: u32 = 0x0105_B950;
+    /// HCOUNT (low word) and VCOUNT: the beam position, used as entropy.
+    pub const IO_HCOUNT: u32 = 0xC000_01C0;
+    pub const OBJ_FREE: u32 = 0x0106_08C0;
+    pub const OBJ_LIST0: u32 = 0x0105_DC10;
+    pub const OBJ_LIST1: u32 = 0x0105_DC30;
+    pub const OBJ_LIST2: u32 = 0x0105_DC50;
+    pub const PROC_ACTIVE: u32 = 0x0106_A0A0;
+    pub const PROC_FREE: u32 = 0x0106_A0C0;
+    pub const FRAME_COUNT: u32 = 0x0105_D800;
+    pub const FRAME_TASK_ENABLE: u32 = 0x0105_D820;
+    pub const FLOOR_Y: u32 = 0x0105_F460;
+    pub const PUSH_OFF_TIMER: u32 = 0x0106_2140;
+    /// Player blocks (struct player): p1 10609A0, p2 1061550.
+    pub const P1_OBJ: u32 = 0x0106_09D0;
+    pub const P2_OBJ: u32 = 0x0106_1580;
+    pub const P1_HANDLER: u32 = 0x0106_09F0;
+    pub const P2_HANDLER: u32 = 0x0106_15A0;
+    pub const P1_XVEL_WANT: u32 = 0x0106_0A40;
+    pub const P2_XVEL_WANT: u32 = 0x0106_15F0;
+    /// Per-character animation tables (long per character id).
+    pub const CHAR_ANIMS: u32 = 0xFFB0_2B90;
+    pub const CHAR_ANIMS_ALT: u32 = 0xFFB0_2ED0;
+}

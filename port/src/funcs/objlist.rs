@@ -1,0 +1,191 @@
+//! Object allocation and the display lists (FF806E80-FF8077F0).
+//!
+//! Objects are 210h-bit blocks on obj_free; the display lists
+//! (obj_list0..2) are kept sorted by z (+C0h), then ypos (+A0h).
+
+use super::sym::*;
+use crate::ctx::Ctx;
+use crate::Func;
+
+macro_rules! f {
+    ($addr:expr, $name:ident) => {
+        Func { addr: $addr, name: stringify!($name), run: $name, cycles: 0 }
+    };
+}
+
+pub static FUNCS: &[Func] = &[
+    f!(0xFF80_6E80, obj_alloc),
+    f!(0xFF80_70B0, obj_insert_list1),
+    f!(0xFF80_7170, obj_insert_list),
+    f!(0xFF80_71B0, obj_insert),
+    f!(0xFF9B_6660, obj_insert_a8),
+    f!(0xFF80_7350, obj_remove_list2),
+    f!(0xFF80_73B0, obj_remove_list1),
+    f!(0xFF80_7410, obj_remove_list_a4),
+    f!(0xFF80_7440, obj_remove),
+    f!(0xFF80_7650, obj_list0_free_flags),
+];
+
+const OBJ_SIZE: u32 = 0x210;
+const SCALE: u32 = 0x180;
+
+/// A0 = a cleared object from obj_free (scale 1000100h), or 0 (Z set).
+pub fn obj_alloc(c: &mut Ctx) {
+    let (s1, s2) = (c.a[1], c.a[2]);
+    c.a[0] = c.ld(OBJ_FREE, 1);
+    if c.a[0] != 0 {
+        let o = c.a[0];
+        c.a[2] = c.ld(o, 1);
+        c.st_(OBJ_FREE, 1, c.a[2]);
+        c.a[2] = c.clr();
+        c.a[1] = c.movi(0x1F);
+        c.a[0] = c.add(c.a[0], 0x20);
+        c.a[1] = c.srl(c.a[1], 1);
+        if c.c() {
+            let a = c.a[0];
+            c.st_(a, 0, 0);
+            c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        }
+        loop {
+            let a = c.a[0];
+            c.st_(a, 1, 0);
+            c.a[0] = c.a[0].wrapping_add(c.fsize(1));
+            c.a[1] = c.a[1].wrapping_sub(1);
+            if c.a[1] == 0 {
+                break;
+            }
+        }
+        c.a[0] = c.sub(c.a[0], OBJ_SIZE);
+        c.a[2] = c.movi(0x0100_0100);
+        let a = c.a[0];
+        c.st_(a + SCALE, 1, 0x0100_0100);
+    }
+    c.a[1] = s1;
+    c.a[2] = s2;
+}
+
+/// A0 = object, A4 = list head: insert it sorted.
+fn insert(c: &mut Ctx) {
+    let o = c.a[0];
+    c.a[1] = c.ld(o + 0xC0, 1);
+    c.a[5] = c.ld(o + 0xA0, 1);
+    loop {
+        c.a[2] = c.mov(c.a[4]);
+        c.a[4] = c.ld(c.a[2], 1);
+        if c.a[4] == 0 {
+            break;
+        }
+        c.a[3] = c.ld(c.a[4] + 0xC0, 1);
+        c.cmp(c.a[1], c.a[3]);
+        if c.cc(crate::ctx::Cc::Gt) {
+            continue;
+        }
+        if c.cc(crate::ctx::Cc::Lt) {
+            break;
+        }
+        c.a[3] = c.ld(c.a[4] + 0xA0, 1);
+        c.cmp(c.a[5], c.a[3]);
+        if !c.cc(crate::ctx::Cc::Gt) {
+            break;
+        }
+    }
+    let (a4, a2) = (c.a[4], c.a[2]);
+    c.st_(o, 1, a4);
+    c.st_(a2, 1, o);
+}
+
+fn insert_into(c: &mut Ctx, list: Option<u32>) {
+    let save = c.a;
+    match list {
+        Some(l) => c.a[4] = c.movi(l),
+        None => c.a[4] = c.mov(c.b[4]),
+    }
+    insert(c);
+    c.a[1..6].copy_from_slice(&save[1..6]);
+}
+
+pub fn obj_insert(c: &mut Ctx) {
+    insert_into(c, Some(OBJ_LIST0))
+}
+pub fn obj_insert_list1(c: &mut Ctx) {
+    insert_into(c, Some(OBJ_LIST1))
+}
+/// B4 = list.
+pub fn obj_insert_list(c: &mut Ctx) {
+    insert_into(c, None)
+}
+pub fn obj_insert_a8(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    obj_insert(c);
+}
+
+/// A0 = object, A4 = list: unlink it and free it.
+fn remove(c: &mut Ctx) {
+    let save = c.a;
+    loop {
+        c.a[2] = c.mov(c.a[4]);
+        c.a[4] = c.ld(c.a[2], 1);
+        if c.a[4] == 0 {
+            panic!("obj_remove: {:08X} not on the list (SYSTEM LOCK UP - 10)", c.a[0]);
+        }
+        c.cmp(c.a[0], c.a[4]);
+        if c.a[0] == c.a[4] {
+            break;
+        }
+    }
+    let (o, prev) = (c.a[0], c.a[2]);
+    c.mvm(o, prev, 1);
+    c.a[2] = c.ld(OBJ_FREE, 1);
+    c.st_(o, 1, c.a[2]);
+    c.st_(OBJ_FREE, 1, o);
+    for r in [0, 2, 3, 4, 8] {
+        c.a[r] = save[r];
+    }
+}
+
+pub fn obj_remove(c: &mut Ctx) {
+    c.a[4] = c.movi(OBJ_LIST0);
+    remove(c)
+}
+pub fn obj_remove_list1(c: &mut Ctx) {
+    c.a[4] = c.movi(OBJ_LIST1);
+    remove(c)
+}
+pub fn obj_remove_list2(c: &mut Ctx) {
+    c.a[4] = c.movi(OBJ_LIST2);
+    remove(c)
+}
+pub fn obj_remove_list_a4(c: &mut Ctx) {
+    let s4 = c.a[4];
+    remove(c);
+    c.a[4] = s4;
+}
+
+/// Free every object on obj_list0 whose +1C0h & A1 == A0 & A1.
+pub fn obj_list0_free_flags(c: &mut Ctx) {
+    let save = c.a;
+    c.a[2] = c.movi(OBJ_LIST0);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    loop {
+        c.a[3] = c.mov(c.a[2]);
+        c.a[2] = c.ld(c.a[2], 1);
+        if c.a[2] == 0 {
+            break;
+        }
+        c.a[4] = c.ld(c.a[2] + 0x1C0, 0);
+        c.a[4] = c.and(c.a[4], c.a[1]);
+        c.cmp(c.a[4], c.a[0]);
+        if c.a[4] != c.a[0] {
+            continue;
+        }
+        let (o, prev) = (c.a[2], c.a[3]);
+        c.mvm(o, prev, 1);
+        c.a[5] = c.ld(OBJ_FREE, 1);
+        c.st_(o, 1, c.a[5]);
+        c.st_(OBJ_FREE, 1, o);
+        c.a[2] = c.mov(c.a[3]);
+    }
+    for r in [0, 2, 3, 4, 5] {
+        c.a[r] = save[r];
+    }
+}

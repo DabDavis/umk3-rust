@@ -1,0 +1,8 @@
+[package]
+name = "umk3-port"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "UMK3 (arcade, rev 1.2) game code rewritten in Rust, function by function"
+
+[dependencies]
