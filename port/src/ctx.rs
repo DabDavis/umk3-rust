@@ -423,6 +423,7 @@ impl<'m> Ctx<'m> {
             Cc::Hi => !cy && !z,
             Cc::Mi => n,
             Cc::Pl => !n,
+            Cc::P => !n && !z,
             Cc::Vs => v,
             Cc::Vc => !v,
         }
@@ -441,8 +442,12 @@ pub enum Cc {
     Gt,
     Ls,
     Hi,
+    /// JRN
     Mi,
+    /// JRNN
     Pl,
+    /// JRP: positive, not zero
+    P,
     Vs,
     Vc,
 }

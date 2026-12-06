@@ -24,6 +24,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF80_7410, obj_remove_list_a4),
     f!(0xFF80_7440, obj_remove),
     f!(0xFF80_7650, obj_list0_free_flags),
+    f!(0xFF80_5A70, obj_lists_sort),
+    f!(0xFF80_5BB0, obj_list_sort),
 ];
 
 const OBJ_SIZE: u32 = 0x210;
@@ -186,5 +188,58 @@ pub fn obj_list0_free_flags(c: &mut Ctx) {
     }
     for r in [0, 2, 3, 4, 5] {
         c.a[r] = save[r];
+    }
+}
+
+/// The main loop's idle work while it waits for a frame: one sorting pass
+/// over each display list.
+pub fn obj_lists_sort(c: &mut Ctx) {
+    let save = c.a;
+    for (l, ret) in [(OBJ_LIST0, 0xFF80_5AE0), (OBJ_LIST1, 0xFF80_5B30), (OBJ_LIST2, 0xFF80_5B80)] {
+        c.a[0] = c.movi(l);
+        c.call(obj_list_sort, ret);
+    }
+    for r in [0, 1, 2, 4, 5, 7, 8] {
+        c.a[r] = save[r];
+    }
+}
+
+/// A0 = list head: one bubble pass, by z (+C0h) then ypos (+A0h); each
+/// out-of-order object is moved one place up (with interrupts off).
+pub fn obj_list_sort(c: &mut Ctx) {
+    c.a[1] = c.movi(0x8000_0000);
+    c.a[5] = c.movi(0x8000_0000);
+    c.a[2] = c.ld(c.a[0], 1);
+    while c.a[2] != 0 {
+        let o = c.a[2];
+        c.a[8] = c.ld(o + 0xC0, 1);
+        c.a[7] = c.ld(o + 0xA0, 1);
+        c.cmp(c.a[8], c.a[1]);
+        let swap = if c.cc(crate::ctx::Cc::Gt) {
+            false
+        } else if c.cc(crate::ctx::Cc::Lt) {
+            true
+        } else {
+            c.cmp(c.a[7], c.a[5]);
+            !c.cc(crate::ctx::Cc::Ge)
+        };
+        if swap {
+            // PUSHST; DINT ... POPST: ST as before
+            let st = c.st;
+            let sp = c.sp.wrapping_sub(0x20);
+            c.wl(sp, st);
+            let (prev, before) = (c.a[0], c.a[4]);
+            c.st_(before, 1, o);
+            c.mvm(o, prev, 1);
+            c.st_(o, 1, prev);
+            c.st = st;
+            c.a[4] = c.mov(o);
+        } else {
+            c.a[4] = c.mov(c.a[0]);
+            c.a[0] = c.mov(o);
+            c.a[1] = c.mov(c.a[8]);
+            c.a[5] = c.mov(c.a[7]);
+        }
+        c.a[2] = c.ld(c.a[0], 1);
     }
 }

@@ -5,11 +5,12 @@ use crate::Func;
 pub mod anim;
 pub mod obj;
 pub mod objlist;
+pub mod palette;
 pub mod process;
 pub mod random;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
@@ -20,6 +21,11 @@ pub mod sym {
     pub const OBJ_LIST0: u32 = 0x0105_DC10;
     pub const OBJ_LIST1: u32 = 0x0105_DC30;
     pub const OBJ_LIST2: u32 = 0x0105_DC50;
+    pub const PALETTE_SLOTS: u32 = 0x0105_BB30;
+    /// Palette upload queue: a ring 1069860-106A060, its read/write pointers.
+    pub const PAL_QUEUE: u32 = 0x0106_9860;
+    pub const PAL_QUEUE_END: u32 = 0x0106_A060;
+    pub const PAL_QUEUE_WRITE: u32 = 0x0106_A080;
     pub const PROC_ACTIVE: u32 = 0x0106_A0A0;
     pub const PROC_FREE: u32 = 0x0106_A0C0;
     pub const FRAMES_PENDING: u32 = 0x0106_A0E0;
