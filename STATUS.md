@@ -15,6 +15,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | anim_set_rate | FF9BBB00 | 1517 | 0 | 0 | 17 |
 | anim_tick | FF9BBCB0 | 22345 | 0 | 0 | 37 |
 
+## attack
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| throw_try | FF825520 | 13 | 0 | 0 | 208 |
+| throw_try_tail | FF825780 | 7 | 0 | 0 | 202 |
+| human_lp | FF824760 | 13 | 0 | 0 | 386 |
+| human_lp_swing | FF824860 | 3 | 0 | 0 | 255 |
+| human_lp_swung | FF8249E0 | 3 | 0 | 0 | 839 |
+| human_lp_pressed | FF824B30 | 3 | 0 | 0 | 7 |
+
 ## camera
 
 | function | address | calls | bad | irq | cycles |
@@ -89,7 +100,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | hit_motaro_check | FFB009A0 | 577 | 0 | 0 | 31 |
 | opp_blocks | FF9B10B0 | 175 | 0 | 0 | 121 |
 | bl_held | FF823120 | 946 | 0 | 0 | 27 |
-| attack_check | FFAFF400 | 542 | 0 | 0 | 650 |
+| attack_check | FFAFF400 | 542 | 0 | 0 | 827 |
+| attack_hit | FFAFF950 | 175 | 0 | 0 | 691 |
+| damage_player | FFB000B0 | 193 | 0 | 0 | 82 |
+| damage_player_hooked | FFB00290 | 190 | 0 | 0 | 33 |
+| damage_char_hook | FFB003E0 | 190 | 0 | 0 | 15 |
+| damage_3_4 | FFB007A0 | not called | | | |
+| opp_hit_damage_add | FF9AF330 | 127 | 0 | 0 | 44 |
+| opp_handler_p | FF8267E0 | 211 | 0 | 0 | 67 |
+| opp_proc_restart | FFAFFD30 | 130 | 0 | 0 | 361 |
+| opp_process_set_entry | FF9B8D60 | 174 | 0 | 0 | 47 |
+| side_health | FF9B4FE0 | 48 | 0 | 0 | 21 |
 
 ## human
 
@@ -120,6 +141,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | char_anim5_play | FFACA450 | not called | | | |
 | back_to_neutral | FF825A10 | 229 | 0 | 0 | 681 |
 | fighter_neutral | FF9CD3D0 | 463 | 0 | 0 | 550 |
+| attack_check_mark | FF8246F0 | 47 | 0 | 0 | 784 |
+| wait_new_press | FF825FC0 | 49 | 0 | 0 | 90 |
+| wait_new_press_frame | FF826010 | 49 | 0 | 0 | 510 |
 
 ## image
 
@@ -334,6 +358,11 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | opp_char_sound | FFB5A6C0 | 1 | 0 | 0 | 117 |
 | char_sound_random | FFB5A7B0 | not called | | | |
 | sound_slots_clear | FFB594D0 | 22 | 0 | 0 | 130 |
+| pick_random_inline | FFB58550 | 645 | 0 | 0 | 131 |
+| attack_sound | FFB583F0 | 45 | 0 | 0 | 135 |
+| sound_group_table | FFB567C0 | 310 | 0 | 0 | 14 |
+| sound_group_pick | FFB56560 | 310 | 0 | 0 | 201 |
+| sound_group_done | FFB56710 | 310 | 0 | 0 | 26 |
 
 ## stats
 
@@ -353,4 +382,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-248 rewrites; 212 called and matching in this run.
+272 rewrites; 235 called and matching in this run.
