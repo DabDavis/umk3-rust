@@ -43,6 +43,13 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_46F0, attack_check_mark),
     f!(0xFF82_5FC0, wait_new_press),
     f!(0xFF82_6010, wait_new_press_frame),
+    f!(0xFF82_0E10, human_crouch_lk),
+    f!(0xFF82_0E80, crouch_lk_done),
+    f!(0xFF82_0F60, crouch_lk_slept),
+    f!(0xFF82_0FE0, crouch_lk_recovered),
+    f!(0xFFAC_9D90, anim_play_action0),
+    f!(0xFFAC_9DA0, anim_play_action_combo),
+    f!(0xFFAC_9E10, anim_play_action_combo_end),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -520,5 +527,67 @@ pub fn wait_new_press_frame(c: &mut Ctx) {
     let r = c.rl(a12);
     c.a[12] = a12.wrapping_add(0x20);
     c.a[7] = 0xFF82_6140;
+    c.jump = Some(r);
+}
+
+/// Crouching LK: the sweep move (ROM, do_move_crouch_lk; a process-stack
+/// call back to crouch_lk_done).
+pub fn human_crouch_lk(c: &mut Ctx) {
+    pstk_ret(c, 0xFF82_0E10);
+    c.jump = Some(0xFF9D_7250);
+}
+
+/// Action 60Bh; recover 6 frames (10 against the CPU).
+pub fn crouch_lk_done(c: &mut Ctx) {
+    c.a[0] = c.movi(0x60B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[14] = c.movk(6);
+    super::obj::opp_is_human(c);
+    if !c.c() {
+        c.a[14] = c.movk(0xA);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    c.call(process_sleep, 0xFF82_0F60);
+}
+
+/// The rest of the animation, 2 frames a step.
+pub fn crouch_lk_slept(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    pstk_ret(c, 0xFF82_0F70);
+    anim_play_action0(c);
+}
+
+/// Crouch time += 8; down held: crouch on, else stand up.
+pub fn crouch_lk_recovered(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x220, 0);
+    c.a[0] = c.add(c.a[0], 8);
+    c.st_(a13 + 0x220, 0, c.a[0]);
+    stick_held(c);
+    if c.btst(c.a[0], 1) {
+        return crouch_hold(c);
+    }
+    crouch_release(c);
+}
+
+/// anim_play_action with action 0, then combo_end (process-stack call).
+pub fn anim_play_action0(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    anim_play_action_combo(c);
+}
+
+pub fn anim_play_action_combo(c: &mut Ctx) {
+    pstk_ret(c, 0xFFAC_9DA0);
+    super::play::anim_play_action(c);
+}
+
+pub fn anim_play_action_combo_end(c: &mut Ctx) {
+    if c.call(super::combo::combo_end, 0xFFAC_9E40) {
+        return;
+    }
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFFAC_9E70;
     c.jump = Some(r);
 }
