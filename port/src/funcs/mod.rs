@@ -2,13 +2,14 @@
 
 use crate::Func;
 
+pub mod anim;
 pub mod obj;
 pub mod objlist;
 pub mod process;
 pub mod random;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
@@ -21,6 +22,7 @@ pub mod sym {
     pub const OBJ_LIST2: u32 = 0x0105_DC50;
     pub const PROC_ACTIVE: u32 = 0x0106_A0A0;
     pub const PROC_FREE: u32 = 0x0106_A0C0;
+    pub const FRAMES_PENDING: u32 = 0x0106_A0E0;
     pub const FRAME_COUNT: u32 = 0x0105_D800;
     pub const FRAME_TASK_ENABLE: u32 = 0x0105_D820;
     pub const FLOOR_Y: u32 = 0x0105_F460;

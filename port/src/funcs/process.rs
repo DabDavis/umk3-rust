@@ -19,9 +19,16 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_6BC0, process_kill_id),
     f!(0xFF96_A170, process_find),
     f!(0xFF9B_6980, process_set_entry),
+    f!(0xFF96_97F0, process_sleep),
+    f!(0xFF96_9800, process_sleep_a7),
+    f!(0xFF96_9950, process_die),
+    f!(0xFF96_97A0, process_main_dispatch),
 ];
 
 const ID: u32 = 0x20;
+const SLEEP: u32 = 0x30;
+/// Saved A12..A7 start here.
+const SAVE: u32 = 0x40;
 /// Saved A12..A7 end here (MMTM from +100h down).
 const SAVE_END: u32 = 0x100;
 const STACK_TOP: u32 = 0x6F0;
@@ -174,4 +181,84 @@ pub fn process_set_entry(c: &mut Ctx) {
     c.st_(a, 1, v);
     c.a[0] = s0;
     c.a[2] = s2;
+}
+
+/// MOVI ticks,A0 ; CALLA process_sleep: the running process (A13) sleeps
+/// A0 ticks and resumes after the call; the next one runs.
+pub fn process_sleep(c: &mut Ctx) {
+    let sp = c.sp;
+    c.a[7] = c.ld(sp, 1);
+    c.sp = sp.wrapping_add(c.fsize(1));
+    process_sleep_a7(c);
+}
+
+/// The same with the resume PC already in A7.
+pub fn process_sleep_a7(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[13]);
+    c.a[1] = c.add(c.a[1], SAVE_END);
+    for r in 7..=12 {
+        c.a[1] = c.a[1].wrapping_sub(0x20);
+        let (a, v) = (c.a[1], c.a[r]);
+        c.wl(a, v);
+    }
+    c.a[1] = c.a[1].wrapping_sub(c.fsize(0));
+    let (a, v) = (c.a[1], c.a[0]);
+    c.st_(a, 0, v);
+    dispatch(c);
+}
+
+/// The dispatcher (FF969860): from the process after A13, count each
+/// one's sleep down and resume the first that reaches 0 (its A7-A12 back,
+/// JUMP A7). At the end of the list, return to the main loop.
+fn dispatch(c: &mut Ctx) {
+    loop {
+        c.a[13] = c.ld(c.a[13], 1);
+        if c.a[13] == 0 {
+            return;
+        }
+        let p = c.a[13];
+        c.a[0] = c.ld(p + SLEEP, 0);
+        c.a[0] = c.dec(c.a[0], 1);
+        c.st_(p + SLEEP, 0, c.a[0]);
+        if c.cc(crate::ctx::Cc::Gt) {
+            continue;
+        }
+        c.a[1] = c.mov(p);
+        c.a[1] = c.add(c.a[1], SAVE);
+        for r in (7..=12).rev() {
+            let a = c.a[1];
+            c.a[r] = c.rl(a);
+            c.a[1] = c.a[1].wrapping_add(0x20);
+        }
+        c.jump = Some(c.a[7]);
+        return;
+    }
+}
+
+/// The running process ends: unlink A13, free it, run the next one.
+pub fn process_die(c: &mut Ctx) {
+    c.a[1] = c.movi(PROC_ACTIVE);
+    loop {
+        c.a[2] = c.mov(c.a[1]);
+        c.a[1] = c.ld(c.a[1], 1);
+        c.cmp(c.a[13], c.a[1]);
+        if c.a[13] == c.a[1] {
+            break;
+        }
+    }
+    let (p, prev) = (c.a[1], c.a[2]);
+    c.mvm(p, prev, 1);
+    c.a[0] = c.ld(PROC_FREE, 1);
+    c.st_(p, 1, c.a[0]);
+    c.st_(PROC_FREE, 1, p);
+    c.a[13] = c.mov(c.a[2]);
+    dispatch(c);
+}
+
+/// process_main_loop after a frame came (FF9697A0): frames_pending = 0,
+/// then run the processes from the head of the list (A13 = proc_active).
+pub fn process_main_dispatch(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(FRAMES_PENDING, 0, 0);
+    dispatch(c);
 }

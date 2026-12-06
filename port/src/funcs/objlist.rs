@@ -119,9 +119,13 @@ pub fn obj_insert_a8(c: &mut Ctx) {
     obj_insert(c);
 }
 
-/// A0 = object, A4 = list: unlink it and free it.
-fn remove(c: &mut Ctx) {
+/// A0 = object, A4 = list (or `list`): unlink it and free it; A0 A2-A4
+/// A8 kept.
+fn remove(c: &mut Ctx, list: Option<u32>) {
     let save = c.a;
+    if let Some(l) = list {
+        c.a[4] = c.movi(l);
+    }
     loop {
         c.a[2] = c.mov(c.a[4]);
         c.a[4] = c.ld(c.a[2], 1);
@@ -144,21 +148,16 @@ fn remove(c: &mut Ctx) {
 }
 
 pub fn obj_remove(c: &mut Ctx) {
-    c.a[4] = c.movi(OBJ_LIST0);
-    remove(c)
+    remove(c, Some(OBJ_LIST0))
 }
 pub fn obj_remove_list1(c: &mut Ctx) {
-    c.a[4] = c.movi(OBJ_LIST1);
-    remove(c)
+    remove(c, Some(OBJ_LIST1))
 }
 pub fn obj_remove_list2(c: &mut Ctx) {
-    c.a[4] = c.movi(OBJ_LIST2);
-    remove(c)
+    remove(c, Some(OBJ_LIST2))
 }
 pub fn obj_remove_list_a4(c: &mut Ctx) {
-    let s4 = c.a[4];
-    remove(c);
-    c.a[4] = s4;
+    remove(c, None)
 }
 
 /// Free every object on obj_list0 whose +1C0h & A1 == A0 & A1.

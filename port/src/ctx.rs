@@ -23,6 +23,10 @@ pub struct Ctx<'m> {
     pub sp: u32,
     pub st: u32,
     pub mem: &'m mut dyn Mem,
+    /// Set by a body that ends by jumping into ROM code (a part not
+    /// rewritten yet) instead of returning: execution continues there with
+    /// these registers, SP as it is (no return address popped).
+    pub jump: Option<u32>,
 }
 
 fn sext(v: u32, w: u32) -> u32 {
@@ -34,22 +38,52 @@ fn sext(v: u32, w: u32) -> u32 {
 }
 
 impl<'m> Ctx<'m> {
+    pub fn new(a: [u32; 15], b: [u32; 15], sp: u32, st: u32, mem: &'m mut dyn Mem) -> Self {
+        Ctx { a, b, sp, st, mem, jump: None }
+    }
+
     // ------------------------------------------------------------- memory
 
-    /// A field of `w` bits (1-32) at bit address `a`, zero-extended.
+    fn rdw(&mut self, a: u32) -> u32 {
+        self.mem.rd(a) as u32
+    }
+    fn rdd(&mut self, a: u32) -> u32 {
+        self.rdw(a) | self.rdw(a.wrapping_add(16)) << 16
+    }
+    fn wrw(&mut self, a: u32, v: u32) {
+        self.mem.wr(a, v as u16)
+    }
+    fn wrd(&mut self, a: u32, v: u32) {
+        self.wrw(a, v);
+        self.wrw(a.wrapping_add(16), v >> 16);
+    }
+
+    /// A field of `w` bits (1-32) at bit address `a`, zero-extended. The
+    /// words are read as the TMS34010 (MAME's core) reads them, so an
+    /// access to hardware sees the same reads.
     pub fn rf(&mut self, a: u32, w: u32) -> u32 {
         let shift = a & 15;
-        let base = a & !15;
-        let n = (shift + w + 15) / 16;
-        let mut v: u64 = 0;
-        for i in 0..n {
-            v |= (self.mem.rd(base.wrapping_add(16 * i)) as u64) << (16 * i);
-        }
-        let v = (v >> shift) as u32;
+        let off = a & !15;
         if w >= 32 {
-            v
+            return if shift != 0 {
+                (self.rdd(off) >> shift) | (self.rdd(off.wrapping_add(0x20)) << (32 - shift))
+            } else {
+                self.rdd(a)
+            };
+        }
+        let mask = (1u32 << w) - 1;
+        if w <= 17 {
+            if shift >= 17 - w {
+                (self.rdd(off) >> shift) & mask
+            } else {
+                (self.rdw(off) >> shift) & mask
+            }
         } else {
-            v & ((1 << w) - 1)
+            let mut v = self.rdd(off) >> shift;
+            if shift >= 33 - w {
+                v |= self.rdw(off.wrapping_add(0x20)) << (32 - shift);
+            }
+            v & mask
         }
     }
 
@@ -58,23 +92,44 @@ impl<'m> Ctx<'m> {
         sext(self.rf(a, w), w)
     }
 
-    /// Write a field of `w` bits (1-32) at bit address `a`.
+    /// Write a field of `w` bits (1-32) at bit address `a`, word by word as
+    /// the TMS34010 (MAME's core, quirk included) does.
     pub fn wf(&mut self, a: u32, w: u32, v: u32) {
         let shift = a & 15;
-        let base = a & !15;
-        if shift == 0 && w == 16 {
-            self.mem.wr(base, v as u16);
+        let off = a & !15;
+        if w >= 32 {
+            if shift != 0 {
+                let old = self.rdd(off) & (0xffff_ffff >> (32 - shift));
+                let hi = self.rdd(off.wrapping_add(0x20)) & (0xffff_ffff << shift);
+                self.wrd(off, (v << shift) | old);
+                self.wrd(off.wrapping_add(0x20), (v >> (32 - shift)) | hi);
+            } else {
+                self.wrd(a, v);
+            }
             return;
         }
-        let n = (shift + w + 15) / 16;
-        let mask: u64 = if w >= 32 { 0xffff_ffff } else { (1 << w) - 1 };
-        let mut old: u64 = 0;
-        for i in 0..n {
-            old |= (self.mem.rd(base.wrapping_add(16 * i)) as u64) << (16 * i);
+        if w == 16 && shift == 0 {
+            return self.wrw(a, v & 0xffff);
         }
-        let new = (old & !(mask << shift)) | ((v as u64 & mask) << shift);
-        for i in 0..n {
-            self.mem.wr(base.wrapping_add(16 * i), (new >> (16 * i)) as u16);
+        let mask = (1u32 << w) - 1;
+        let md = v & mask;
+        if w <= 17 {
+            if shift >= 17 - w {
+                let old = self.rdd(off) & !(mask << shift);
+                self.wrd(off, (md << shift) | old);
+            } else {
+                let old = self.rdw(off) & !(mask << shift);
+                self.wrw(off, (md << shift) | old);
+            }
+        } else {
+            let old = self.rdd(off) & !(mask << shift);
+            self.wrd(off, (md << shift) | old);
+            if shift >= 33 - w {
+                let s2 = 32 - shift;
+                let old = self.rdw(off.wrapping_add(0x20)) & !(mask >> s2);
+                // MAME's core writes this word back to `off`, not off + 20h
+                self.wrw(off, (md >> s2) | old);
+            }
         }
     }
 
@@ -427,5 +482,34 @@ impl<'m> Ctx<'m> {
     }
     pub fn c(&self) -> bool {
         self.flag(ST_C)
+    }
+}
+
+impl<'m> Ctx<'m> {
+    /// CALLA/CALLR of a rewritten function `f` whose RETS is at... wherever
+    /// it is: `ret` is the address after the call in the original. True if
+    /// `f` ended by jumping into ROM code: then the caller must return at
+    /// once (its own `jump` is that one, and the return address is on the
+    /// stack as the original has it).
+    pub fn call(&mut self, f: fn(&mut Ctx), ret: u32) -> bool {
+        self.push(ret);
+        f(self);
+        if self.jump.is_some() {
+            return true;
+        }
+        self.sp = self.sp.wrapping_add(0x20);
+        false
+    }
+
+    /// ADDXY Rs,Rd: x (low word) and y (high word) added apart; N: x = 0,
+    /// C: y sign, Z: y = 0, V: x sign.
+    pub fn addxy(&mut self, d: u32, s: u32) -> u32 {
+        let x = (d as i16).wrapping_add(s as i16);
+        let y = ((d >> 16) as i16).wrapping_add((s >> 16) as i16);
+        self.put(ST_N, x == 0);
+        self.put(ST_C, (y as u16) & 0x8000 != 0);
+        self.put(ST_Z, y == 0);
+        self.put(ST_V, (x as u16) & 0x8000 != 0);
+        (y as u16 as u32) << 16 | x as u16 as u32
     }
 }
