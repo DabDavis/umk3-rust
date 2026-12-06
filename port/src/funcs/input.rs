@@ -31,10 +31,16 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_6A80, draw_in_front),
     f!(0xFF82_6B30, draw_behind),
     f!(0xFF82_6BE0, a2_flags_set_8),
+    f!(0xFF82_19C0, run_button_ok),
+    f!(0xFF9B_0D20, edge_distances),
+    f!(0xFF9B_0D50, opp_wall_dists),
+    f!(0xFF9B_3F50, char_word),
+    f!(0xFFB0_3210, fighter_stance),
 ];
 
 const KODE_UNLIMITED_RUN: u32 = 0x0106_2BF0;
 const P1_OBJ: u32 = 0x0106_09D0;
+const IN0: u32 = 0x0187_FF80;
 
 /// A0 = the stick bits (up 1, down 2, left 4, right 8) of process A13's
 /// side (+100h: its input word pointer, active low).
@@ -202,4 +208,117 @@ pub fn a2_flags_set_8(c: &mut Ctx) {
     c.a[4] = c.ld(a2 + 0x160, 0);
     c.a[4] = c.or(c.a[4], 8);
     c.st_(a2 + 0x160, 0, c.a[4]);
+}
+
+/// C set when A13's side holds RUN and A8 has run meter left; holding it
+/// with none rests the meter 28h frames.
+pub fn run_button_ok(c: &mut Ctx) {
+    c.a[3] = c.ld(IN0, 1);
+    c.a[3] = c.not(c.a[3]);
+    c.a[10] = c.movi(0x40000);
+    c.a[7] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[7], 1);
+    if !c.z() {
+        c.a[10] = c.movi(0x400000);
+    }
+    c.a[3] = c.and(c.a[3], c.a[10]);
+    if c.z() {
+        return c.setc(false);
+    }
+    c.a[1] = c.movi(0x0106_0A70);
+    c.a[0] = c.ld(P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if !c.z() {
+        c.a[1] = c.movi(0x0106_1620);
+    }
+    c.a[0] = c.ld(c.a[1], 0);
+    if !c.z() {
+        return c.setc(true);
+    }
+    c.a[6] = c.movi(0x0106_0AC0);
+    c.a[0] = c.ld(P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if !c.z() {
+        c.a[6] = c.movi(0x0106_1670);
+    }
+    c.a[0] = c.movi(0x28);
+    c.st_(c.a[6], 0, c.a[0]);
+    c.setc(false);
+}
+
+/// A3 = A8's x: A5 = its distance to the world's left edge, A6 to the
+/// right one (+18Fh).
+pub fn edge_distances(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[8] + 0x90, 0);
+    wall_dists(c);
+}
+
+/// The same for the opponent.
+pub fn opp_wall_dists(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[3] = c.ld(c.a[0] + 0x90, 0);
+    wall_dists(c);
+}
+
+fn wall_dists(c: &mut Ctx) {
+    c.a[5] = c.ld(0x0105_F480, 0);
+    c.a[5] = c.sub(c.a[5], c.a[3]);
+    c.a[5] = c.abs(c.a[5]);
+    c.a[6] = c.ld(0x0105_F490, 0);
+    c.a[6] = c.add(c.a[6], 0x18F);
+    c.a[6] = c.sub(c.a[6], c.a[3]);
+    c.a[6] = c.abs(c.a[6]);
+}
+
+/// A0 = table of words per character: A0 = A8's.
+pub fn char_word(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.a[0] = c.ld(c.a[1], 0);
+}
+
+/// Action 303h, the stance animation at A8's character's rate; when the
+/// old script position A9 lies inside the new stance loop, keep it there
+/// (no restart).
+pub fn fighter_stance(c: &mut Ctx) {
+    c.a[0] = c.movi(0x303);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[5] = c.mov(c.a[9]);
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim, 0xFFB0_32A0) {
+        return;
+    }
+    c.a[7] = c.mov(c.a[9]);
+    c.a[0] = c.movi(0xFFB0_3470);
+    char_word(c);
+    if c.call(super::anim::anim_set_rate, 0xFFB0_3340) {
+        return;
+    }
+    loop {
+        c.a[0] = c.ld(c.a[7], 1);
+        c.cmp(c.a[0], 8);
+        if !c.z() {
+            break;
+        }
+        c.a[7] = c.ld(c.a[7] + 0x40, 1);
+    }
+    c.a[7] = c.add(c.a[7], 0xC0);
+    loop {
+        c.a[0] = c.ld(c.a[7], 1);
+        c.a[7] = c.a[7].wrapping_add(0x20);
+        c.cmp(c.a[0], 1);
+        if c.z() {
+            break;
+        }
+    }
+    c.cmp(c.a[5], c.a[7]);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return;
+    }
+    c.cmp(c.a[5], c.a[9]);
+    if c.c() {
+        return;
+    }
+    c.a[9] = c.mov(c.a[5]);
 }

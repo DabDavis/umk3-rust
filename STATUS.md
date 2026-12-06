@@ -59,6 +59,14 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | adj_get | FFB90B90 | 76 | 0 | 0 | 6426 |
 | adj_set | FFB90D20 | 1 | 0 | 0 | 398 |
 
+## fx
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| blood_drop_fall | FFB12490 | 208 | 0 | 0 | 62 |
+| blood_drop_slept | FFB12590 | 11979 | 0 | 0 | 137 |
+| human_angled_jump_chk | FF822ED0 | 2493 | 0 | 0 | 42 |
+
 ## hit
 
 | function | address | calls | bad | irq | cycles |
@@ -72,6 +80,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | opp_blocks | FF9B10B0 | 175 | 0 | 0 | 121 |
 | bl_held | FF823120 | 946 | 0 | 0 | 27 |
 | attack_check | FFAFF400 | 542 | 0 | 0 | 650 |
+
+## image
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| image_blit_regs_b | FF8079C0 | 223 | 0 | 0 | 26 |
+| image_blit_regs | FF807A30 | 14147 | 0 | 0 | 24 |
+| obj_set_image_keep | FF807AD0 | 6279 | 0 | 0 | 305 |
+| obj_set_image | FF807AF0 | 13956 | 0 | 0 | 292 |
+| obj_redraw_parts | FF807F00 | 20 | 0 | 0 | 287 |
+| image_clip_setup | FF807F70 | 27553 | 0 | 0 | 48 |
 
 ## input
 
@@ -97,6 +116,11 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | draw_in_front | FF826A80 | 281 | 0 | 0 | 22 |
 | draw_behind | FF826B30 | 24 | 0 | 0 | 22 |
 | a2_flags_set_8 | FF826BE0 | 175 | 0 | 0 | 18 |
+| run_button_ok | FF8219C0 | 2606 | 0 | 0 | 28 |
+| edge_distances | FF9B0D20 | 1939 | 0 | 0 | 30 |
+| opp_wall_dists | FF9B0D50 | not called | | | |
+| char_word | FF9B3F50 | 569 | 0 | 0 | 17 |
+| fighter_stance | FFB03210 | 465 | 0 | 0 | 130 |
 
 ## jump
 
@@ -108,6 +132,15 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | fighter_air_frame | FF9B4540 | 1855 | 0 | 0 | 95 |
 | fighter_air_after_routine | FF9B4590 | 758 | 0 | 0 | 178 |
 | fighter_air_after_tick | FF9B45E0 | 1833 | 0 | 0 | 107 |
+
+## moves
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| input_hist_push | FF81C5B0 | 759 | 0 | 0 | 26 |
+| held_buttons_of_a8 | FF9D7060 | 610 | 0 | 0 | 25 |
+| move_buttons_ok | FF9D6FA0 | 610 | 0 | 0 | 46 |
+| match_input_seq | FF9CD0B0 | 610 | 0 | 0 | 194 |
 
 ## obj
 
@@ -280,4 +313,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-200 rewrites; 167 called and matching in this run.
+218 rewrites; 184 called and matching in this run.
