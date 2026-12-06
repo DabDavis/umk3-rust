@@ -518,3 +518,40 @@ impl<'m> Ctx<'m> {
         (y as u16 as u32) << 16 | x as u16 as u32
     }
 }
+
+impl<'m> Ctx<'m> {
+    /// CMPXY Rs,Rd: d - s per half; N: x = 0, V: x sign, Z: y = 0, C: y sign.
+    pub fn cmpxy(&mut self, d: u32, s: u32) {
+        let x = (d as i16).wrapping_sub(s as i16);
+        let y = ((d >> 16) as i16).wrapping_sub((s >> 16) as i16);
+        self.put(ST_N, x == 0);
+        self.put(ST_V, (x as u16) & 0x8000 != 0);
+        self.put(ST_Z, y == 0);
+        self.put(ST_C, (y as u16) & 0x8000 != 0);
+    }
+    /// MOVY Rs,Rd: Rd's y half from Rs (no flags).
+    pub fn movy(&mut self, s: u32, d: u32) -> u32 {
+        (s & 0xffff_0000) | (d & 0xffff)
+    }
+    /// MOVX Rs,Rd: Rd's x half from Rs (no flags).
+    pub fn movx(&mut self, s: u32, d: u32) -> u32 {
+        (d & 0xffff_0000) | (s & 0xffff)
+    }
+    /// MMTM SP,list: push the A registers `regs` (ascending) as the CPU
+    /// does (the lowest register at the highest address).
+    pub fn mmtm_sp(&mut self, regs: &[usize]) {
+        for &r in regs {
+            self.sp = self.sp.wrapping_sub(0x20);
+            let (a, v) = (self.sp, self.a[r]);
+            self.wl(a, v);
+        }
+    }
+    /// MMFM SP,list: pop them back.
+    pub fn mmfm_sp(&mut self, regs: &[usize]) {
+        for &r in regs.iter().rev() {
+            let a = self.sp;
+            self.a[r] = self.rl(a);
+            self.sp = self.sp.wrapping_add(0x20);
+        }
+    }
+}

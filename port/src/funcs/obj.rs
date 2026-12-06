@@ -70,6 +70,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_0710, flags_clr_unhittable),
     f!(0xFF9B_0770, flags_set_unhittable),
     f!(0xFF9B_07D0, flags_set_cam_ground),
+    f!(0xFF9B_C6F0, obj_flip_x),
+    f!(0xFF9B_3FB0, face_opponent),
+    f!(0xFF96_8570, obj_palette_release),
+    f!(0xFF9B_6FF0, obj_delete),
+    f!(0xFF9B_7050, obj_delete_list1),
+    f!(0xFF9B_5FB0, delete_attached_obj),
 ];
 
 // object fields
@@ -506,4 +512,68 @@ pub fn flags_set_unhittable(c: &mut Ctx) {
 }
 pub fn flags_set_cam_ground(c: &mut Ctx) {
     flags_or(c, 0x80)
+}
+
+/// Mirror A8 (oflags bit 4) and redraw its frame.
+pub fn obj_flip_x(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[4] = c.ld(a8 + OFLAGS, 0);
+    c.a[4] = c.xor(c.a[4], 0x10);
+    c.st_(a8 + OFLAGS, 0, c.a[4]);
+    c.a[0] = c.ld(a8 + 0x1D0, 1);
+    super::anim::anim_set_frame(c);
+}
+
+/// Turn A8 toward its opponent.
+pub fn face_opponent(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + OFLAGS, 0);
+    c.a[0] = c.and(c.a[0], 0x10);
+    c.a[1] = c.movi(0x10);
+    opp_is_right(c);
+    if c.flag(ST_C) {
+        c.a[1] = c.clr();
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.a[0] != c.a[1] {
+        obj_flip_x(c);
+    }
+}
+
+/// A0 = object: let go of its palette.
+pub fn obj_palette_release(c: &mut Ctx) {
+    let s0 = c.a[0];
+    c.a[0] = c.ld(s0 + 0x140, 0);
+    super::palette::palette_release(c);
+    c.a[0] = s0;
+}
+
+/// A0 = object on obj_list0: free it and its palette.
+pub fn obj_delete(c: &mut Ctx) {
+    obj_palette_release(c);
+    super::objlist::obj_remove(c);
+}
+
+pub fn obj_delete_list1(c: &mut Ctx) {
+    obj_palette_release(c);
+    super::objlist::obj_remove_list1(c);
+}
+
+/// Delete the process's attached object (and the process driving it,
+/// when its flags bit 1 says it has one, at +20h).
+pub fn delete_attached_obj(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x190, 1);
+    if c.a[0] == 0 {
+        return;
+    }
+    c.a[1] = c.ld(c.a[0] + FLAGS, 0);
+    if c.btst(c.a[1], 1) {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[1] + 0x20, 1);
+        super::process::process_kill(c);
+        c.a[0] = c.mov(c.a[1]);
+    }
+    obj_delete(c);
+    c.a[0] = c.clr();
+    c.st_(a13 + 0x190, 1, 0);
 }

@@ -4,6 +4,8 @@ use crate::Func;
 
 pub mod anim;
 pub mod cmos;
+pub mod hit;
+pub mod jump;
 pub mod obj;
 pub mod objlist;
 pub mod palette;
@@ -12,7 +14,7 @@ pub mod random;
 pub mod sound;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
