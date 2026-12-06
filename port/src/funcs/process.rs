@@ -209,11 +209,15 @@ pub fn process_sleep_a7(c: &mut Ctx) {
 
 /// The dispatcher (FF969860): from the process after A13, count each
 /// one's sleep down and resume the first that reaches 0 (its A7-A12 back,
-/// JUMP A7). At the end of the list, return to the main loop.
+/// JUMP A7). At the end of the list, return to the main loop: RETS, done
+/// here as a jump so that a rewrite that called process_sleep through
+/// `Ctx::call` does not go on with its own code.
 fn dispatch(c: &mut Ctx) {
     loop {
         c.a[13] = c.ld(c.a[13], 1);
         if c.a[13] == 0 {
+            let r = c.pop();
+            c.jump = Some(r);
             return;
         }
         let p = c.a[13];

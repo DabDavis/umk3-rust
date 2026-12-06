@@ -54,6 +54,31 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | bl_held | FF823120 | 946 | 0 | 0 | 27 |
 | attack_check | FFAFF400 | 542 | 0 | 0 | 650 |
 
+## input
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| stick_held_masked | FF823040 | 2493 | 0 | 0 | 35 |
+| stick_held | FF8230A0 | 7625 | 0 | 0 | 19 |
+| stick_up_held | FF826C60 | not called | | | |
+| stick_left_held | FF826C90 | not called | | | |
+| stick_toward_held | FF826CC0 | not called | | | |
+| stick_back_held | FF826D50 | 49 | 0 | 0 | 67 |
+| stick_right_held | FF826DB0 | 19 | 0 | 0 | 35 |
+| down_held | FF826E50 | 757 | 0 | 0 | 32 |
+| crouch_time_inc | FF8203C0 | 124 | 0 | 0 | 16 |
+| stand_up | FF820420 | 49 | 0 | 0 | 239 |
+| run_meter_empty | FF821E00 | 37 | 0 | 0 | 45 |
+| run_meter_use | FF821EC0 | 180 | 0 | 0 | 50 |
+| run_meter_ptrs | FF821FA0 | 217 | 0 | 0 | 25 |
+| press_last | FF826140 | 72 | 0 | 0 | 44 |
+| press_hist_of_a8 | FF9D88A0 | 72 | 0 | 0 | 22 |
+| stick_hist_of_a8 | FF9D8960 | 594 | 0 | 0 | 22 |
+| hist_prev | FF9D8820 | 829 | 0 | 0 | 15 |
+| draw_in_front | FF826A80 | 281 | 0 | 0 | 22 |
+| draw_behind | FF826B30 | 24 | 0 | 0 | 22 |
+| a2_flags_set_8 | FF826BE0 | 175 | 0 | 0 | 18 |
+
 ## jump
 
 | function | address | calls | bad | irq | cycles |
@@ -157,6 +182,21 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | palette_get_bg | FF968C50 | 223 | 0 | 0 | 603 |
 | palette_release | FF969050 | 978 | 0 | 0 | 75 |
 
+## play
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| anim_play_action | FF9BB520 | 263 | 0 | 0 | 235 |
+| anim_play | FF9BB540 | 649 | 0 | 0 | 228 |
+| anim_play_stepped | FF9BB570 | 2723 | 0 | 0 | 81 |
+| anim_play_slept | FF9BB5D0 | 2069 | 0 | 0 | 178 |
+| char_anim_alt_pstk | FF9BB630 | 1 | 0 | 0 | 286 |
+| char_anim_pstk | FF9BB6A0 | 49 | 0 | 0 | 229 |
+| anim_back_slept | FF9BB7D0 | 131 | 0 | 0 | 169 |
+| anim_play_n | FF9BB840 | not called | | | |
+| anim_play_n_stepped | FF9BB8D0 | not called | | | |
+| anim_play_n_slept | FF9BB920 | not called | | | |
+
 ## process
 
 | function | address | calls | bad | irq | cycles |
@@ -171,6 +211,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_sleep_a7 | FF969800 | 71068 | 0 | 0 | 84 |
 | process_die | FF969950 | 2090 | 0 | 0 | 117 |
 | process_main_dispatch | FF9697A0 | 14511 | 0 | 0 | 63 |
+
+## push
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| fighter_push_proc | FF96EBE0 | 11449 | 0 | 0 | 102 |
+| fighter_push_frame | FF96EC30 | 11444 | 0 | 0 | 447 |
+| push_overlap | FF96F8B0 | 22888 | 0 | 0 | 115 |
+| fighters_overlap | FF96F760 | 11444 | 0 | 0 | 43 |
+| obj_x_add_a5 | FF96F700 | not called | | | |
+| fighter_clamp_x | FF805810 | 23104 | 0 | 0 | 26 |
 
 ## random
 
@@ -192,4 +243,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | char_sound_random | FFB5A7B0 | not called | | | |
 | sound_slots_clear | FFB594D0 | 22 | 0 | 0 | 130 |
 
-137 rewrites; 117 called and matching in this run.
+173 rewrites; 146 called and matching in this run.
