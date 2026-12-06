@@ -23,7 +23,19 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_6620, round_end_jump),
     f!(0xFF9B_5760, is_shang),
     f!(0xFF9B_55F0, morph_timeout),
+    f!(0xFF82_10B0, human_walk_left),
+    f!(0xFF82_1160, human_walk_right),
+    f!(0xFF82_1470, human_walk_frame),
+    f!(0xFF82_1670, human_turn_if_needed),
+    f!(0xFFB0_3610, walk_back_params),
+    f!(0xFFB0_3690, walk_fwd_params),
+    f!(0xFFB0_3750, walk_params_get),
 ];
+
+const RUN_START: u32 = 0xFF82_1770;
+const BACK_TO_NEUTRAL: u32 = 0xFF82_5A10;
+const WALK_FWD: u32 = 0xFFB0_3690;
+const WALK_BACK: u32 = 0xFFB0_3610;
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
 const ROUND_END: u32 = 0x0106_22A0;
@@ -34,8 +46,6 @@ const MORPH_FRAME_P1: u32 = 0x0106_2B40;
 const TURN_AROUND: u32 = 0xFFAC_A240;
 const WAIT_FIGHT_START_LOOP: u32 = 0xFF81_F8B0;
 const BLOCK: u32 = 0xFF82_38C0;
-const WALK_RIGHT: u32 = 0xFF82_1160;
-const WALK_LEFT: u32 = 0xFF82_10B0;
 const JUMP_UP: u32 = 0xFF81_FD70;
 const CROUCH: u32 = 0xFF82_0000;
 const CROUCH_HELD: u32 = 0xFF81_FF60;
@@ -154,7 +164,7 @@ pub fn human_stand_frame(c: &mut Ctx) {
         return;
     }
     stick_held(c);
-    for (bit, to) in [(3, WALK_RIGHT), (2, WALK_LEFT), (0, JUMP_UP), (1, CROUCH)] {
+    for (bit, to) in [(3, 0xFF82_1160), (2, 0xFF82_10B0), (0, JUMP_UP), (1, CROUCH)] {
         if c.btst(c.a[0], bit) {
             c.jump = Some(to);
             return;
@@ -167,4 +177,156 @@ pub fn human_stand_frame(c: &mut Ctx) {
         return;
     }
     human_stand_loop(c);
+}
+
+/// Walking: stick bit A0 (4 left, 8 right) in +290h (the mask the walk
+/// frame tests), forward or back by A8's facing.
+pub fn human_walk_left(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.a[4] = c.and(c.a[4], 0x10);
+    c.a[4] = c.xor(c.a[4], 0x10);
+    c.a[0] = c.movi(4);
+    walk(c);
+}
+
+pub fn human_walk_right(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.a[4] = c.and(c.a[4], 0x10);
+    c.a[0] = c.movi(8);
+    walk(c);
+}
+
+/// A4 = 0: forward (RUN held with meter: run instead). Animation 1 or 2
+/// at the character's walk rate and speed (+230h: which one, +1B0h: the
+/// script start).
+fn walk(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.st_(a13 + 0x290, 0, c.a[0]);
+    c.a[2] = c.clr();
+    c.st_(a13 + 0x1F0, 0, 0);
+    c.a[5] = c.movi(WALK_FWD);
+    c.a[9] = c.movk(1);
+    c.a[4] = c.mov(c.a[4]);
+    if !c.z() {
+        c.a[5] = c.movi(WALK_BACK);
+    }
+    c.cmp(c.a[5], WALK_FWD);
+    if c.z() {
+        super::input::run_button_ok(c);
+        if c.c() {
+            c.jump = Some(RUN_START);
+            return;
+        }
+    }
+    let params: fn(&mut Ctx) = if c.a[5] == WALK_FWD { walk_fwd_params } else { walk_back_params };
+    if c.call(params, 0xFF82_1330) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[2]);
+    if c.call(super::anim::anim_set_rate, 0xFF82_1370) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFF82_13B0) {
+        return;
+    }
+    c.st_(a13 + 0x230, 0, c.a[9]);
+    if c.call(super::obj::char_anim, 0xFF82_1400) {
+        return;
+    }
+    c.st_(a13 + 0x1B0, 1, c.a[9]);
+    walk_sleep(c);
+}
+
+fn walk_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF82_1470);
+}
+
+/// Each frame: the round over; RUN (forward); an angled jump; turning
+/// round; the animation; the stick released: stop, back to neutral.
+pub fn human_walk_frame(c: &mut Ctx) {
+    if c.call(round_end_jump, 0xFF82_1490) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        super::input::run_button_ok(c);
+        if c.c() {
+            c.jump = Some(RUN_START);
+            return;
+        }
+    }
+    if c.call(super::fx::human_angled_jump_chk, 0xFF82_1530) {
+        return;
+    }
+    if c.call(human_turn_if_needed, 0xFF82_1550) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFF82_1580) {
+        return;
+    }
+    super::input::stick_held_masked(c);
+    if !c.z() {
+        return walk_sleep(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1B0, 1);
+    c.a[0] = c.sub(c.a[0], c.a[9]);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[0] = c.srl(c.a[0], 5);
+    c.cmp(c.a[0], 3);
+    if c.call(super::obj::fighter_stop, 0xFF82_1650) {
+        return;
+    }
+    c.jump = Some(BACK_TO_NEUTRAL);
+}
+
+/// Facing away: drop the return address, turn around (process-stack
+/// call), then back to neutral.
+pub fn human_turn_if_needed(c: &mut Ctx) {
+    super::obj::facing_opponent(c);
+    if c.c() {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.a[7] = c.add(0xFF82_16E0, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    c.jump = Some(TURN_AROUND);
+}
+
+/// A0 = a per-character table of rate:speed longs: A0 = the rate, A1 =
+/// the speed << 4.
+pub fn walk_params_get(c: &mut Ctx) {
+    super::obj::char_long(c);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.zext(c.a[0], 0);
+    c.a[1] = c.srl(c.a[1], 16);
+    c.a[1] = c.sll(c.a[1], 4);
+}
+
+/// A2 = animation 2 (walk back), A0 = rate, A1 = x speed (away).
+pub fn walk_back_params(c: &mut Ctx) {
+    c.a[2] = c.movk(2);
+    c.a[0] = c.movi(0xFFB0_3B10);
+    walk_params_get(c);
+    c.a[1] = c.neg(c.a[1]);
+    mirror(c);
+}
+
+/// A2 = animation 1 (walk forward), A0 = rate, A1 = x speed (toward).
+pub fn walk_fwd_params(c: &mut Ctx) {
+    c.a[2] = c.movk(1);
+    c.a[0] = c.movi(0xFFB0_37D0);
+    walk_params_get(c);
+    mirror(c);
+}
+
+fn mirror(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    if c.btst(c.a[4], 4) {
+        c.a[1] = c.neg(c.a[1]);
+    }
 }
