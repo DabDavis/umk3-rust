@@ -1,0 +1,247 @@
+//! Sound calls (FFB58650-FFB5A830): the sound table, the five sound slots
+//! (priorities) and the per-character sound tables. The command itself
+//! goes out through sound_send (ROM: it polls the sound board).
+//!
+//! Sound table entries (FFB54F60, two words): sound id << 8 | priority,
+//! then the DCS command. A slot (5 of 40h bits from 10B90B0) holds the
+//! playing sound's id word and priority (+10h).
+
+use super::sym::*;
+use crate::ctx::Ctx;
+use crate::Func;
+
+macro_rules! f {
+    ($addr:expr, $name:ident) => {
+        Func { addr: $addr, name: stringify!($name), run: $name, cycles: 0 }
+    };
+}
+
+pub static FUNCS: &[Func] = &[
+    f!(0xFFB5_8650, sound_call),
+    f!(0xFFB5_A5F0, char_sound),
+    f!(0xFFB5_A6C0, opp_char_sound),
+    f!(0xFFB5_A7B0, char_sound_random),
+    f!(0xFFB5_94D0, sound_slots_clear),
+];
+
+const SOUND_TABLE: u32 = 0xFFB5_4F60;
+const SOUND_TABLE_END: u32 = 0xFFB5_6560;
+/// Code pointers of the slot-found entries (each falls into the next,
+/// adding 1 to A3 per step; the last stores the slot).
+const SLOT_ENTRY: u32 = 0xFFB5_92D0;
+const SLOT_STORE: u32 = 0xFFB5_9250;
+const CHAR_SOUNDS: u32 = 0xFFB5_A8C0;
+const SLOTS: u32 = 0x010B_90B0;
+const SLOTS_END: u32 = 0x010B_91F0;
+const SLOT_SIZE: u32 = 0x40;
+const SOUND_SEND: u32 = 0xFFB5_A110;
+/// sound_call's tail after sound_send: MMFM SP,A0-A5; SETC; RETS.
+const AFTER_SEND: u32 = 0xFFB5_9290;
+
+/// A0 = sound number: play it if no slot plays it (sounds 3xh), a slot
+/// is free or one has a lower priority. C set: sent (or no such sound).
+pub fn sound_call(c: &mut Ctx) {
+    c.b[3] = c.ld(SOUND_MUTED, 0);
+    if c.b[3] != 0 {
+        return;
+    }
+    let save = c.a;
+    c.sp = c.sp.wrapping_sub(6 * 0x20);
+    for r in 0..6 {
+        let (a, v) = (c.sp + 0x20 * (5 - r as u32), c.a[r]);
+        c.wl(a, v);
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], SOUND_TABLE);
+    c.cmp(c.a[0], SOUND_TABLE_END);
+    if !c.c() {
+        return done(c, save, true);
+    }
+    play_entry(c, save);
+}
+
+/// Restore A0-A5 (MMFM) and set C.
+fn done(c: &mut Ctx, save: [u32; 15], sent: bool) {
+    c.a[..6].copy_from_slice(&save[..6]);
+    c.sp = c.sp.wrapping_add(6 * 0x20);
+    c.setc(sent);
+}
+
+/// FFB58750: A0 = sound table entry; A0-A5 saved on the stack.
+fn play_entry(c: &mut Ctx, save: [u32; 15]) {
+    let f0 = c.fsize(0);
+    c.a[1] = c.ld(c.a[0], 0);
+    c.a[0] = c.a[0].wrapping_add(f0);
+    if c.a[1] == 0 {
+        return done(c, save, true);
+    }
+    c.a[4] = c.mov(c.a[1]);
+    c.a[1] = c.srl(c.a[1], 8);
+    c.a[4] = c.sll(c.a[4], 24);
+    c.a[4] = c.srl(c.a[4], 24);
+    c.a[3] = c.ld(c.a[0], 0);
+    c.a[0] = c.a[0].wrapping_add(f0);
+    c.a[5] = c.mov(c.a[1]);
+    c.a[5] = c.srl(c.a[5], 4);
+    c.a[5] = c.sll(c.a[5], 12);
+    c.cmp(c.a[5], 0x3000);
+    let mut search_same = false;
+    if c.a[5] == 0x3000 {
+        // sounds 30h-3Fh: not again while a slot plays it
+        c.a[5] = c.movi(SLOTS);
+        loop {
+            c.a[0] = c.ld(c.a[5], 0);
+            c.cmp(c.a[1], c.a[0]);
+            if c.a[1] == c.a[0] {
+                return done(c, save, false);
+            }
+            c.a[5] = c.add(c.a[5], SLOT_SIZE);
+            c.cmp(c.a[5], SLOTS_END);
+            if c.a[5] == SLOTS_END {
+                break;
+            }
+        }
+    } else {
+        c.cmp(c.a[5], 0x4000);
+        if c.a[5] == 0x4000 {
+            // sounds 40h-4Fh replace a slot playing the same sound; 41h
+            // from P2's side is 42h
+            c.a[5] = c.mov(c.a[1]);
+            c.a[5] = c.sll(c.a[5], 8);
+            c.cmp(c.a[5], 0x4100);
+            if c.a[5] == 0x4100 {
+                c.a[2] = c.ld(c.a[8] + 0x1C0, 0);
+                c.cmp(c.a[2], 1);
+                if c.a[2] != 1 {
+                    c.a[1] = c.movi(0x42);
+                }
+            }
+            search_same = true;
+        }
+    }
+    if search_same {
+        c.b[0] = c.clr();
+        c.b[0] = c.not(c.b[0]);
+        c.a[2] = c.movi(SLOTS - SLOT_SIZE + 0x10);
+        c.a[5] = c.movi(SLOTS - SLOT_SIZE);
+        loop {
+            c.b[0] = c.inc(c.b[0], 1);
+            c.cmp(c.b[0], 5);
+            if c.b[0] == 5 {
+                break;
+            }
+            c.a[2] = c.add(c.a[2], SLOT_SIZE);
+            c.a[5] = c.add(c.a[5], SLOT_SIZE);
+            c.a[0] = c.ld(c.a[5], 0);
+            c.cmp(c.a[1], c.a[0]);
+            if c.a[1] == c.a[0] {
+                c.b[0] = c.sll(c.b[0], 5);
+                c.b[0] = c.add(c.b[0], SLOT_ENTRY);
+                c.b[0] = c.ld(c.b[0], 1);
+                let incs = SLOT_STORE.wrapping_sub(c.b[0]) / 0x10;
+                return slot_found(c, incs);
+            }
+        }
+    }
+    // a free slot (A3 + its number)
+    for k in 0..5 {
+        c.a[5] = c.movi(SLOTS + k * SLOT_SIZE);
+        c.a[2] = c.movi(SLOTS + k * SLOT_SIZE + 0x10);
+        c.a[0] = c.ld(SLOTS + k * SLOT_SIZE, 0);
+        if c.a[0] == 0 {
+            return slot_found(c, k);
+        }
+    }
+    // none free: the one with the lowest id word, if below ours
+    c.a[14] = c.clr();
+    c.a[5] = c.movi(SLOTS);
+    for k in 1..5 {
+        let a5 = c.a[5];
+        c.a[0] = c.ld(a5, 0);
+        c.a[2] = c.ld(SLOTS + k * SLOT_SIZE, 0);
+        c.cmp(c.a[2], c.a[0]);
+        if c.c() {
+            c.a[5] = c.movi(SLOTS + k * SLOT_SIZE);
+            c.a[14] = c.movk(k);
+        }
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[2] = c.mov(c.a[5]);
+    c.a[2] = c.add(c.a[2], 0x10);
+    let a5 = c.a[5];
+    c.a[0] = c.ld(a5, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.c() {
+        return done(c, save, false);
+    }
+    slot_found(c, 0);
+}
+
+/// A5/A2 = the slot's id/priority words, A3 + `incs` = the DCS command:
+/// take the slot and send it (sound_send, then the ROM tail).
+fn slot_found(c: &mut Ctx, incs: u32) {
+    for _ in 0..incs {
+        c.a[3] = c.inc(c.a[3], 1);
+    }
+    let (a5, a2) = (c.a[5], c.a[2]);
+    c.st_(a5, 0, c.a[1]);
+    c.st_(a2, 0, c.a[4]);
+    c.push(AFTER_SEND);
+    c.jump = Some(SOUND_SEND);
+}
+
+/// A0 = sound index in A8's character's sound table.
+pub fn char_sound(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[1] = c.sll(c.a[1], 5);
+    c.a[1] = c.add(c.a[1], CHAR_SOUNDS);
+    c.a[1] = c.ld(c.a[1], 1);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    let save = c.a;
+    c.sp = c.sp.wrapping_sub(6 * 0x20);
+    for r in 0..6 {
+        let (a, v) = (c.sp + 0x20 * (5 - r as u32), c.a[r]);
+        c.wl(a, v);
+    }
+    play_entry(c, save);
+}
+
+/// char_sound with the opponent's character's table.
+pub fn opp_char_sound(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[1] = c.ld(a8 + 0x1F0, 0);
+    c.push(c.a[1]);
+    c.a[1] = c.ld(c.a[13] + 0x140, 1);
+    c.mvm(c.a[1] + 0x1F0, a8 + 0x1F0, 0);
+    if c.call(char_sound, 0xFFB5_A760) {
+        return;
+    }
+    c.a[1] = c.pop();
+    c.st_(a8 + 0x1F0, 0, c.a[1]);
+}
+
+/// A0 = first << 16 | count: char_sound of a random one of them.
+pub fn char_sound_random(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.zext(c.a[0], 0);
+    c.a[1] = c.srl(c.a[1], 16);
+    super::random::random(c);
+    c.a[0] = c.dec(c.a[0], 1);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    char_sound(c);
+}
+
+pub fn sound_slots_clear(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(SLOTS);
+    loop {
+        let a1 = c.a[1];
+        c.st_(a1, 0, 0);
+        c.a[1] = c.a[1].wrapping_add(c.fsize(0));
+        c.cmp(c.a[1], SLOTS_END);
+        if c.a[1] == SLOTS_END {
+            break;
+        }
+    }
+}

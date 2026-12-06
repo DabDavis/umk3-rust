@@ -3,14 +3,16 @@
 use crate::Func;
 
 pub mod anim;
+pub mod cmos;
 pub mod obj;
 pub mod objlist;
 pub mod palette;
 pub mod process;
 pub mod random;
+pub mod sound;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
@@ -26,6 +28,7 @@ pub mod sym {
     pub const PAL_QUEUE: u32 = 0x0106_9860;
     pub const PAL_QUEUE_END: u32 = 0x0106_A060;
     pub const PAL_QUEUE_WRITE: u32 = 0x0106_A080;
+    pub const SOUND_MUTED: u32 = 0x0106_2100;
     pub const PROC_ACTIVE: u32 = 0x0106_A0A0;
     pub const PROC_FREE: u32 = 0x0106_A0C0;
     pub const FRAMES_PENDING: u32 = 0x0106_A0E0;
