@@ -59,6 +59,16 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | adj_get | FFB90B90 | 76 | 0 | 0 | 6426 |
 | adj_set | FFB90D20 | 1 | 0 | 0 | 398 |
 
+## combo
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| combo_end | FF9AECE0 | 842 | 0 | 0 | 164 |
+| combo_end_tail | FF9AEF90 | 842 | 0 | 0 | 74 |
+| spawn_misc_proc | FFB3B6C0 | 36 | 0 | 0 | 97 |
+| flags_200_by_char | FFB041B0 | 852 | 0 | 0 | 35 |
+| fighter_palette | FFB04340 | 1352 | 0 | 0 | 15 |
+
 ## fx
 
 | function | address | calls | bad | irq | cycles |
@@ -80,6 +90,36 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | opp_blocks | FF9B10B0 | 175 | 0 | 0 | 121 |
 | bl_held | FF823120 | 946 | 0 | 0 | 27 |
 | attack_check | FFAFF400 | 542 | 0 | 0 | 650 |
+
+## human
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| human_stand | FF81F920 | 290 | 0 | 0 | 347 |
+| human_stand_loop | FF81FA80 | 427 | 0 | 0 | 160 |
+| human_stand_frame | FF81FC00 | 308 | 0 | 0 | 171 |
+| proc_stack_reset | FF9B2200 | 971 | 0 | 0 | 10 |
+| obj_height | FF9AFAA0 | 355 | 0 | 0 | 114 |
+| round_end_jump | FF826620 | 4714 | 0 | 0 | 14 |
+| is_shang | FF9B5760 | 642 | 0 | 0 | 19 |
+| morph_timeout | FF9B55F0 | 638 | 0 | 0 | 31 |
+| human_walk_left | FF8210B0 | 49 | 0 | 0 | 297 |
+| human_walk_right | FF821160 | 64 | 0 | 0 | 288 |
+| human_walk_frame | FF821470 | 2493 | 0 | 0 | 360 |
+| human_turn_if_needed | FF821670 | 2493 | 0 | 0 | 65 |
+| walk_back_params | FFB03610 | 36 | 0 | 0 | 58 |
+| walk_fwd_params | FFB03690 | 212 | 0 | 0 | 55 |
+| walk_params_get | FFB03750 | 248 | 0 | 0 | 33 |
+| human_crouch | FF820000 | 47 | 0 | 0 | 465 |
+| crouch_hold | FF820090 | 50 | 0 | 0 | 128 |
+| crouch_wait | FF8200E0 | 124 | 0 | 0 | 93 |
+| crouch_frame | FF820170 | 124 | 0 | 0 | 330 |
+| crouch_turned | FF820220 | not called | | | |
+| crouch_release | FF8202E0 | 49 | 0 | 0 | 340 |
+| crouch_begin | FF8204B0 | 47 | 0 | 0 | 421 |
+| char_anim5_play | FFACA450 | not called | | | |
+| back_to_neutral | FF825A10 | 229 | 0 | 0 | 681 |
+| fighter_neutral | FF9CD3D0 | 463 | 0 | 0 | 550 |
 
 ## image
 
@@ -313,4 +353,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-218 rewrites; 184 called and matching in this run.
+248 rewrites; 212 called and matching in this run.

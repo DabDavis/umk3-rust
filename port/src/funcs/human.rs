@@ -38,6 +38,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_02E0, crouch_release),
     f!(0xFF82_04B0, crouch_begin),
     f!(0xFFAC_A450, char_anim5_play),
+    f!(0xFF82_5A10, back_to_neutral),
+    f!(0xFF9C_D3D0, fighter_neutral),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -433,4 +435,44 @@ pub fn char_anim5_play(c: &mut Ctx) {
     }
     c.a[0] = c.movk(2);
     super::play::anim_play(c);
+}
+
+/// JA fighter_neutral.
+pub fn back_to_neutral(c: &mut Ctx) {
+    fighter_neutral(c);
+}
+
+/// Every move ends here. In the air: fall to the ground (ROM, FFAF1130,
+/// with A0-A3 its arguments). Else stop, end the combo, reset the process
+/// stack, the morph timer; then collapse (+210h bit 6), stand (bit 0:
+/// human) or think (the CPU).
+pub fn fighter_neutral(c: &mut Ctx) {
+    super::obj::fighter_grounded(c);
+    if c.c() {
+        c.a[0] = c.clr();
+        c.a[1] = c.clr();
+        c.a[2] = c.movi(0x6000);
+        c.a[3] = c.movk(5);
+        c.jump = Some(0xFFAF_1130);
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFF9C_D4C0) {
+        return;
+    }
+    if c.call(super::combo::combo_end, 0xFF9C_D4F0) {
+        return;
+    }
+    proc_stack_reset(c);
+    if c.call(morph_timeout, 0xFF9C_D550) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[13] + 0x210, 0);
+    if c.btst(c.a[4], 6) {
+        c.jump = Some(0xFFB5_FB00);
+        return;
+    }
+    if c.btst(c.a[4], 0) {
+        return human_stand(c);
+    }
+    c.jump = Some(0xFFB2_10E0);
 }

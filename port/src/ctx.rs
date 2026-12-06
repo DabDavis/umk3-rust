@@ -555,3 +555,31 @@ impl<'m> Ctx<'m> {
         }
     }
 }
+
+impl<'m> Ctx<'m> {
+    /// DIVS Rs,Rd with Rd odd: Rd / Rs (32-bit, signed); V on a 0 divisor
+    /// (Rd kept).
+    pub fn divs_odd(&mut self, s: u32, d: u32) -> u32 {
+        self.put(ST_N, false);
+        self.put(ST_Z, false);
+        self.put(ST_V, false);
+        if s == 0 {
+            self.put(ST_V, true);
+            return d;
+        }
+        let v = (d as i32).wrapping_div(s as i32) as u32;
+        self.put(ST_N, (v as i32) < 0);
+        self.put(ST_Z, v == 0);
+        v
+    }
+    /// MOVB *addr,Rd: the byte sign-extended (N, Z; V cleared).
+    pub fn ldb(&mut self, a: u32) -> u32 {
+        let v = self.rfs(a, 8);
+        self.flags_move(v);
+        v
+    }
+    /// MOVB Rs,*addr.
+    pub fn stb(&mut self, a: u32, v: u32) {
+        self.wf(a, 8, v);
+    }
+}
