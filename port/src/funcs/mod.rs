@@ -5,12 +5,16 @@ use crate::Func;
 pub mod air;
 pub mod anim;
 pub mod attack;
+pub mod bg;
 pub mod camera;
 pub mod cmos;
 pub mod cpu;
+pub mod fade;
+pub mod floor;
 pub mod fx;
 pub mod combo;
 pub mod hit;
+pub mod hud;
 pub mod human;
 pub mod image;
 pub mod input;
@@ -26,9 +30,10 @@ pub mod random;
 pub mod react;
 pub mod sound;
 pub mod stats;
+pub mod tower;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {

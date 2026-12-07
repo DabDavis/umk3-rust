@@ -583,3 +583,16 @@ impl<'m> Ctx<'m> {
         self.wf(a, 8, v);
     }
 }
+
+impl<'m> Ctx<'m> {
+    /// SUBXY Rs,Rd: d - s per half; N: x equal, V: s.x > d.x, Z: y equal,
+    /// C: s.y > d.y (signed).
+    pub fn subxy(&mut self, d: u32, s: u32) -> u32 {
+        let (dx, dy, sx, sy) = (d as i16, (d >> 16) as i16, s as i16, (s >> 16) as i16);
+        self.put(ST_N, sx == dx);
+        self.put(ST_C, sy > dy);
+        self.put(ST_Z, sy == dy);
+        self.put(ST_V, sx > dx);
+        (dy.wrapping_sub(sy) as u16 as u32) << 16 | dx.wrapping_sub(sx) as u16 as u32
+    }
+}
