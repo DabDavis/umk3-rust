@@ -449,6 +449,11 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | react_low_kick_begun | FFADD140 | 7 | 0 | 0 | 67 |
 | react_low_kick_anim | FFADD200 | 7 | 0 | 0 | 10 |
 | react_low_kick_done | FFADD2B0 | 7 | 0 | 0 | 721 |
+| react_f_lk | FFAE85A0 | 11 | 0 | 0 | 4 |
+| react_f_lk_sounded | FFAE85D0 | 27 | 0 | 0 | 338 |
+| react_f_lk_shaken | FFAE86A0 | 27 | 0 | 0 | 8 |
+| react_f_lk_begun | FFAE8710 | 26 | 0 | 0 | 106 |
+| react_f_lk_done | FFAE8840 | 12 | 0 | 0 | 349 |
 
 ## sound
 
@@ -483,4 +488,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-358 rewrites; 294 called and matching in this run.
+363 rewrites; 299 called and matching in this run.
