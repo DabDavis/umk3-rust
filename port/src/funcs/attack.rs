@@ -21,6 +21,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_5D90, human_close_kick),
     f!(0xFF82_61A0, human_hk),
     f!(0xFF82_6330, human_lk),
+    f!(0xFF82_53F0, human_close_hp),
+    f!(0xFF82_3BB0, human_hp),
+    f!(0xFF82_3C70, human_hp_swing),
+    f!(0xFF82_3DF0, human_hp_swung),
+    f!(0xFF82_3F00, human_hp_pressed),
 ];
 
 const KODE_NO_THROWS: u32 = 0x0106_2AE0;
@@ -238,4 +243,92 @@ pub fn human_lk(c: &mut Ctx) {
     }
     pstk(c, 0xFF82_63A0);
     c.jump = Some(0xFF9D_72D0);
+}
+
+/// Within 4Ah of a grounded opponent: drop the return address, the close
+/// high punch (ROM, a process-stack call), then back to neutral.
+pub fn human_close_hp(c: &mut Ctx) {
+    super::obj::opp_grounded(c);
+    if c.c() {
+        return;
+    }
+    super::obj::x_distance(c);
+    c.cmp(c.a[3], 0x4A);
+    if c.cc(Cc::Hi) {
+        return;
+    }
+    c.a[0] = c.pop();
+    pstk(c, 0xFF82_54A0);
+    c.jump = Some(0xFF9F_2650);
+}
+
+/// High punch: the close one if near, else animation Eh.
+pub fn human_hp(c: &mut Ctx) {
+    super::obj::set_handler_p(c);
+    super::input::draw_in_front(c);
+    if c.call(human_close_hp, 0xFF82_3C10) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFF82_3C30) {
+        return;
+    }
+    c.a[9] = c.movk(0xE);
+    if c.call(super::obj::char_anim, 0xFF82_3C70) {
+        return;
+    }
+    human_hp_swing(c);
+}
+
+/// Attack 2, its sounds, the animation (action 101h, 3 frames a step).
+pub fn human_hp_swing(c: &mut Ctx) {
+    super::input::press_last(c);
+    c.st_(c.a[13] + 0x270, 1, c.a[0]);
+    c.a[0] = c.movk(2);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFF82_3D20) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFF82_3D50) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    c.a[1] = c.movi(0x101);
+    pstk(c, 0xFF82_3D80);
+    super::play::anim_play_action(c);
+}
+
+/// Check the hit, then up to 5 frames for another press.
+pub fn human_hp_swung(c: &mut Ctx) {
+    c.a[0] = c.ld(KODE_BATTLE_ON, 0);
+    if !c.z() {
+        c.jump = Some(0xFF82_4330);
+        return;
+    }
+    c.a[10] = c.clr();
+    c.a[11] = c.movk(2);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::human::attack_check_mark, 0xFF82_3E80) {
+        return;
+    }
+    c.a[10] = c.movk(5);
+    pstk(c, 0xFF82_3E90);
+    super::human::wait_new_press(c);
+}
+
+/// Another press: 1 goes on at FF824480, 0 at FF823F80; none or another:
+/// the recovery (FF824330). All ROM.
+pub fn human_hp_pressed(c: &mut Ctx) {
+    if !c.c() {
+        c.jump = Some(0xFF82_4330);
+        return;
+    }
+    c.a[0] = c.srl(c.a[0], 16);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.jump = Some(0xFF82_4480);
+        return;
+    }
+    c.cmp(c.a[0], 0);
+    c.jump = Some(if c.z() { 0xFF82_3F80 } else { 0xFF82_4330 });
 }
