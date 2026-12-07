@@ -30,6 +30,20 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_9B90, react_low_punch_counted2),
     f!(0xFFAE_9C30, react_low_punch_anim),
     f!(0xFFAE_9CE0, react_low_punch_done),
+    f!(0xFFAE_8BB0, react_sweep),
+    f!(0xFFAE_8C20, react_sweep_begun),
+    f!(0xFFAE_8C50, react_sweep_sounded),
+    f!(0xFFAE_8C90, react_sweep_fall),
+    f!(0xFFAE_8D30, react_sweep_down),
+    f!(0xFFAE_8D50, react_sweep_shaken),
+    f!(0xFFAE_8E10, react_sweep_cpu),
+    f!(0xFFAE_8E70, react_sweep_cpu_1),
+    f!(0xFFAE_8EC0, react_sweep_cpu_2),
+    f!(0xFFAE_8EF0, react_sweep_cpu_3),
+    f!(0xFFAE_8F40, react_sweep_cpu_4),
+    f!(0xFFAE_8F70, react_sweep_cpu_5),
+    f!(0xFFAE_8FC0, react_sweep_cpu_done),
+    f!(0xFFAE_9050, react_sweep_get_up),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -232,4 +246,100 @@ pub fn react_low_punch_anim(c: &mut Ctx) {
 
 pub fn react_low_punch_done(c: &mut Ctx) {
     react_to_neutral(c);
+}
+
+/// GETPC A7 at `at`; ADDI 60h,A7; MOVE A7,-*A12.
+fn pstk(c: &mut Ctx, at: u32) {
+    c.a[7] = c.add(at + 0x10, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+}
+
+/// Call ROM code at `to`, coming back at `ret`.
+fn rom(c: &mut Ctx, to: u32, ret: u32) {
+    c.push(ret);
+    c.jump = Some(to);
+}
+
+/// Swept: react_knock_hard, sounds, the fall (animation 1Fh, step 5), a
+/// shake, then on the floor: a human waits out the animation; the CPU
+/// waits (cpu_react_wait) and gets 4 frames of cpu_react. Then the
+/// recovery (animation 22h). Most calls are ROM.
+pub fn react_sweep(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAE_8C20);
+}
+
+pub fn react_sweep_begun(c: &mut Ctx) {
+    rom(c, 0xFFB5_82D0, 0xFFAE_8C50);
+}
+
+pub fn react_sweep_sounded(c: &mut Ctx) {
+    c.a[0] = c.movk(5);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_8C90) {
+        return;
+    }
+    react_sweep_fall(c);
+}
+
+pub fn react_sweep_fall(c: &mut Ctx) {
+    c.a[9] = c.movi(0x5_001F);
+    pstk(c, 0xFFAE_8CC0);
+    c.jump = Some(0xFF9B_B100);
+}
+
+pub fn react_sweep_down(c: &mut Ctx) {
+    rom(c, 0xFFAF_1F50, 0xFFAE_8D50);
+}
+
+pub fn react_sweep_shaken(c: &mut Ctx) {
+    super::obj::proc_flag0(c);
+    c.a[0] = c.movk(4);
+    if c.c() {
+        pstk(c, 0xFFAE_8FE0);
+        return super::play::anim_play(c);
+    }
+    pstk(c, 0xFFAE_8DA0);
+    c.jump = Some(0xFFB3_9200);
+}
+
+pub fn react_sweep_cpu(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x160, 0, c.a[0]);
+    rom(c, 0xFFB2_BBF0, 0xFFAE_8E70);
+}
+
+fn sleep1(c: &mut Ctx, ret: u32) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, ret);
+}
+
+pub fn react_sweep_cpu_1(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_8EC0);
+}
+pub fn react_sweep_cpu_2(c: &mut Ctx) {
+    rom(c, 0xFFB2_BBF0, 0xFFAE_8EF0);
+}
+pub fn react_sweep_cpu_3(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_8F40);
+}
+pub fn react_sweep_cpu_4(c: &mut Ctx) {
+    rom(c, 0xFFB2_BBF0, 0xFFAE_8F70);
+}
+pub fn react_sweep_cpu_5(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_8FC0);
+}
+
+pub fn react_sweep_get_up(c: &mut Ctx) {
+    if c.call(react_stop_if_over, 0xFFAE_9070) {
+        return;
+    }
+    react_recover_22(c);
+}
+
+pub fn react_sweep_cpu_done(c: &mut Ctx) {
+    react_sweep_get_up(c);
 }
