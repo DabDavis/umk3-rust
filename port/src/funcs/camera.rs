@@ -1,6 +1,6 @@
 //! The camera (camera_proc, FF948800): a process that, every frame, scrolls
-//! the background layers toward the fighters (the layer routines stay in
-//! ROM) and tracks them vertically. Also the HUD bars' follow step and
+//! the background layers toward the fighters (the layer routines: layers.rs)
+//! and tracks them vertically. Also the HUD bars' follow step and
 //! the sound slot timers, run once a frame.
 
 use crate::ctx::{Cc, Ctx};
@@ -192,9 +192,10 @@ pub fn camera_frame(c: &mut Ctx) {
                     c.a[3] = c.ld(c.a[5], 1);
                 }
                 c.b[0] = c.ld(STAGE_LAYER_RATIOS, 1);
-                c.push(0xFF94_9050);
-                c.jump = Some(c.a[3]);
-                return;
+                if super::call_ptr(c, c.a[3], 0xFF94_9050) {
+                    return;
+                }
+                return camera_after_layers(c);
             }
             L::Clear => {
                 camera_speeds_clear(c);

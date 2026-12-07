@@ -53,15 +53,22 @@ jump (`c.jump = Some(pc)`) instead of a return. That makes three patterns:
 
 So far this covers: the main loop and process dispatcher, object lists, animation,
 palettes and palette fades, sound calls, CMOS and audits, background streaming
-(blocks spawned and culled as the window scrolls), the floor's display-list rows,
-the camera, fighter pushing, a human
-fighter's stand, walk, crouch, jumps and basic attacks, hit detection with blocking
-and damage, combo ends, hit reactions, object creation, the animation script's
-commands, blood and other effect processes, the special-move input scan (and
-every character's button handlers that start it), the fighters' shadows (drawn
-straight to the blitter), and the first pieces of the CPU opponent. The rest (most move
-scripts, the CPU's decisions, the rest of the renderer: its blit queue is fed to
-the blitter by the DMA interrupt) is still ROM. With the `port` feature, `umk3 run ...
+(blocks spawned and culled as the window scrolls) and the stages' layer scrolls,
+the floor's display-list rows, the camera, fighter pushing, button and stick
+events (each press's process, its gates and history), a human fighter's stand,
+walk, crouch, jumps and basic attacks, close attacks, hit detection with blocking
+and damage, projectiles' hit checks, combo ends, hit and block reactions, object
+creation, the animation script's commands, blood and other effect processes, the
+special-move input scan (and every character's button handlers that start it),
+the fighters' shadows (drawn straight to the blitter), the round clock, HUD pieces
+(health bar blink, combo counter, timer digits), the tower screen's projection,
+the compressed MIDWAY PRESENTS picture, the CPU opponent's decisions
+(cpu_think by distance, its reactions to the opponent's moves, walking, running,
+jumping, attacking, blocking) and its normal attacks, throws, Scorpion's spear,
+the coin switches' debounce, text widths and number formatting, the HUD's fixed
+blits, and pieces of the mode select and tower screens. The rest (most move scripts, the CPU's per-character
+answers, the rest of the renderer: its blit queue is fed to the blitter by the DMA
+interrupt) is still ROM. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
 ## Checking against the original
@@ -97,7 +104,12 @@ Before the original runs, a dry run of the rewrite (the probe) finds where it wi
 leave (its return or jump, and SP), so the check knows when the original is done. The
 probe reads RAM, ROM and the input ports as they are; other hardware reads as FFFF.
 A check whose original never reaches that exit is counted as `lost` (usually an
-interrupt changed the path).
+interrupt changed the path), and so is one where the rewrite, run again on the
+original's reads, leaves somewhere else than the probe did: the probe read the beam
+position (random numbers) at another time and took the other branch, and the
+original only reached the probe's exit later, by another path. A call still running
+after 2M instructions is dropped as lost (`UMK3_NATIVE_MAXSTEPS=N` raises that, e.g.
+for the picture decoder's one 8M-instruction call).
 
 `UMK3_NATIVE=name,..` limits both commands to some rewrites, `UMK3_NATIVE_SKIP=..`
 leaves some out, `UMK3_NATIVE_SHOW=N` sets how many mismatches to print per

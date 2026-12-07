@@ -19,6 +19,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_D8D0, fade_step_done),
     f!(0xFF96_D900, fade_palette_step),
     f!(0xFF96_E990, colour_scale),
+    f!(0xFF96_E630, fade_out_proc),
+    f!(0xFF96_E760, fade_out_next),
+    f!(0xFF96_E7A0, fade_proc),
+    f!(0xFF96_E880, fade_next),
 ];
 
 /// The process: A8 = palette (count word, colours), A9 = palette number
@@ -143,4 +147,57 @@ pub fn colour_scale(c: &mut Ctx) {
     }
     c.a[0] = c.mov(c.a[4]);
     c.mmfm_sp(&[3, 4]);
+}
+
+const FADE_COLOUR: u32 = 0x0105_D7E0;
+
+fn fade_tick(c: &mut Ctx, ret: u32) {
+    c.a[0] = c.mov(c.a[10]);
+    c.a[1] = c.mov(c.a[8]);
+    if c.call(colour_scale, ret - 0x80) {
+        return;
+    }
+    c.st_(FADE_COLOUR, 0, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, ret);
+}
+
+fn fade_end(c: &mut Ctx) {
+    c.a[0] = c.ld(FADE_COLOUR, 0);
+    if c.call(colour_scale, 0xFF96_E960) {
+        return;
+    }
+    super::process::process_die(c);
+}
+
+/// Fade the colour at 105D7E0 from A10 down to black, A9 a tick.
+pub fn fade_out_proc(c: &mut Ctx) {
+    c.a[8] = c.movi(0x1_0000);
+    c.a[10] = c.ld(FADE_COLOUR, 0);
+    fade_tick(c, 0xFF96_E760);
+}
+
+pub fn fade_out_next(c: &mut Ctx) {
+    c.a[8] = c.sub(c.a[8], c.a[9]);
+    if c.cc(Cc::Gt) {
+        return fade_tick(c, 0xFF96_E760);
+    }
+    c.a[1] = c.clr();
+    fade_end(c);
+}
+
+/// Fade the colour at 105D7E0 up from black to A10, A9 a tick.
+pub fn fade_proc(c: &mut Ctx) {
+    c.a[8] = c.clr();
+    fade_tick(c, 0xFF96_E880);
+}
+
+pub fn fade_next(c: &mut Ctx) {
+    c.a[8] = c.add(c.a[8], c.a[9]);
+    c.cmp(c.a[8], 0x1_0000);
+    if c.cc(Cc::Le) {
+        return fade_tick(c, 0xFF96_E880);
+    }
+    c.a[1] = c.movi(0x1_0000);
+    fade_end(c);
 }

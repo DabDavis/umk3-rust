@@ -7,10 +7,13 @@ pub mod anim;
 pub mod animcmd;
 pub mod attack;
 pub mod bg;
+pub mod buttons;
 pub mod camera;
 pub mod cmos;
+pub mod coin;
 pub mod cpu;
 pub mod fade;
+pub mod fighter;
 pub mod floor;
 pub mod fx;
 pub mod combo;
@@ -21,25 +24,33 @@ pub mod human;
 pub mod image;
 pub mod input;
 pub mod jump;
+pub mod layers;
+pub mod menu;
 pub mod misc;
 pub mod moves;
+pub mod normals;
 pub mod obj;
 pub mod objfx;
 pub mod objlist;
 pub mod palette;
+pub mod picture;
 pub mod play;
 pub mod process;
 pub mod push;
 pub mod random;
 pub mod react;
 pub mod render;
+pub mod round;
 pub mod sound;
+pub mod spear;
 pub mod specials;
 pub mod stats;
+pub mod text;
+pub mod throw;
 pub mod tower;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS, layers::FUNCS, round::FUNCS, buttons::FUNCS, picture::FUNCS, text::FUNCS, coin::FUNCS, fighter::FUNCS, normals::FUNCS, throw::FUNCS, menu::FUNCS, spear::FUNCS];
 
 /// The rewrite whose entry is `addr`, if any.
 pub fn find(addr: u32) -> Option<fn(&mut crate::Ctx)> {
@@ -103,4 +114,23 @@ pub mod sym {
     /// Per-character animation tables (long per character id).
     pub const CHAR_ANIMS: u32 = 0xFFB0_2B90;
     pub const CHAR_ANIMS_ALT: u32 = 0xFFB0_2ED0;
+}
+
+/// GETPC A7 at `at`; ADDI 60h,A7; MOVE A7,-*A12,1; JA `to`: a
+/// process-stack call that comes back at `at` + 70h.
+pub fn pstk_call(c: &mut crate::Ctx, at: u32, to: u32) {
+    c.a[7] = c.add(at + 0x10, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    jump_ptr(c, to);
+}
+
+/// MMFM A12,A7; EXGPC A7 at `at`: back to the process-stack caller.
+pub fn pstk_ret(c: &mut crate::Ctx, at: u32) {
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = at + 0x10;
+    c.jump = Some(r);
 }

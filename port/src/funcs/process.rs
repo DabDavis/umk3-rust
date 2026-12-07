@@ -23,6 +23,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_9800, process_sleep_a7),
     f!(0xFF96_9950, process_die),
     f!(0xFF96_97A0, process_main_dispatch),
+    f!(0xFF9B_6C70, process_create_once),
+    f!(0xFF96_9A70, process_init),
 ];
 
 const ID: u32 = 0x20;
@@ -265,4 +267,48 @@ pub fn process_main_dispatch(c: &mut Ctx) {
     c.a[0] = c.clr();
     c.st_(FRAMES_PENDING, 0, 0);
     dispatch(c);
+}
+
+/// Create process A0 (id A0, entry A7) unless one with that id runs:
+/// C set if created.
+pub fn process_create_once(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.push(c.a[0]);
+    if c.call(process_find, 0xFF9B_6CD0) {
+        return;
+    }
+    c.a[0] = c.pop();
+    if !c.z() {
+        c.setc(false);
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(process_create, 0xFF9B_6D60) {
+        return;
+    }
+    c.setc(true);
+}
+
+/// No active processes; the pool (A8h+1 blocks of 6F0h at 106A110)
+/// chained free. A13 = proc_active.
+pub fn process_init(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 3]);
+    c.a[3] = c.movi(0xA8);
+    c.a[0] = c.clr();
+    c.st_(PROC_ACTIVE, 1, c.a[0]);
+    c.a[1] = c.movi(0x0106_A110);
+    c.st_(PROC_FREE, 1, c.a[1]);
+    loop {
+        c.a[2] = c.mov(c.a[1]);
+        c.a[1] = c.add(c.a[1], 0x6F0);
+        c.st_(c.a[2], 1, c.a[1]);
+        c.a[3] = c.a[3].wrapping_sub(1);
+        if c.a[3] == 0 {
+            break;
+        }
+    }
+    c.st_(c.a[2], 1, c.a[0]);
+    c.a[13] = c.movi(PROC_ACTIVE);
+    c.mmfm_sp(&[0, 1, 2, 3]);
 }

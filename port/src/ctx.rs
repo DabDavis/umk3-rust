@@ -474,6 +474,12 @@ impl<'m> Ctx<'m> {
         let v = if se { self.rfs(src, w) } else { self.rf(src, w) };
         self.wf(dst, w, v);
     }
+    /// SETF size,fe,f: field `f`'s size (32 as 0) and sign extension in ST.
+    pub fn setf(&mut self, size: u32, fe: bool, f: u32) {
+        let enc = (size & 0x1F) | if fe { 0x20 } else { 0 };
+        let sh = if f == 0 { 0 } else { 6 };
+        self.st = (self.st & !(0x3F << sh)) | (enc << sh);
+    }
     /// Size in bits of field `f` (1-32).
     pub fn fsize(&self, f: u32) -> u32 {
         self.field(f).0
@@ -594,5 +600,53 @@ impl<'m> Ctx<'m> {
         self.put(ST_Z, sy == dy);
         self.put(ST_V, sx > dx);
         (dy.wrapping_sub(sy) as u16 as u32) << 16 | dx.wrapping_sub(sx) as u16 as u32
+    }
+}
+
+impl<'m> Ctx<'m> {
+    /// DIVU Rs,Rd with Rd even: Rd:Rd+1 (64-bit) / Rs; Rd = quotient,
+    /// Rd+1 = remainder, Z from the quotient. V (and nothing written) on a
+    /// 0 divisor or a quotient over 32 bits. Returns (quotient, remainder).
+    pub fn divu_even(&mut self, s: u32, hi: u32, lo: u32) -> (u32, u32) {
+        self.put(ST_Z, false);
+        self.put(ST_V, false);
+        let n = (hi as u64) << 32 | lo as u64;
+        if s == 0 || n / s as u64 > 0xffff_ffff {
+            self.put(ST_V, true);
+            return (hi, lo);
+        }
+        let q = (n / s as u64) as u32;
+        self.put(ST_Z, q == 0);
+        (q, (n % s as u64) as u32)
+    }
+    /// MOVE Rs,-*SP,F: push field F's size.
+    pub fn pushf(&mut self, f: u32, v: u32) {
+        self.sp = self.sp.wrapping_sub(self.fsize(f));
+        let (w, _) = self.field(f);
+        let a = self.sp;
+        self.wf(a, w, v);
+    }
+    /// MOVE *SP+,Rd,F (N Z, V cleared).
+    pub fn popf(&mut self, f: u32) -> u32 {
+        let a = self.sp;
+        let v = self.ld(a, f);
+        self.sp = a.wrapping_add(self.fsize(f));
+        v
+    }
+}
+
+impl<'m> Ctx<'m> {
+    /// DIVU Rs,Rd with Rd odd: Rd / Rs (32-bit); Z from the quotient, V
+    /// (Rd kept) on a 0 divisor.
+    pub fn divu_odd(&mut self, s: u32, d: u32) -> u32 {
+        self.put(ST_Z, false);
+        self.put(ST_V, false);
+        if s == 0 {
+            self.put(ST_V, true);
+            return d;
+        }
+        let v = d / s;
+        self.put(ST_Z, v == 0);
+        v
     }
 }

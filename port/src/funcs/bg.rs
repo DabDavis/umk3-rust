@@ -15,10 +15,14 @@ macro_rules! f {
 pub static FUNCS: &[Func] = &[
     f!(0xFF96_69A0, bg_block_search),
     f!(0xFF96_6C60, bg_layer_stream),
+    f!(0xFF94_7A90, bg_stream),
+    f!(0xFF94_7C30, bg_layer_window),
     f!(0xFF96_6E80, bg_modules_spawn),
     f!(0xFF96_7250, bg_module_spawn),
     f!(0xFF96_7840, bg_block_obj),
     f!(0xFF96_7DA0, bg_cull),
+    f!(0xFF96_6600, bg_clear),
+    f!(0xFF9B_62A0, scroll_all_set),
 ];
 
 /// Added to the window: 10608E0 to its top left, 1060900 to its bottom right.
@@ -446,4 +450,87 @@ pub fn bg_layer_stream(c: &mut Ctx) {
     c.b[0] = c.rl(a);
     c.sp = a.wrapping_add(0x20);
     c.mmfm_sp(&all);
+}
+
+/// Stream every background layer (bg_layer_table: a layer's list head,
+/// x and y words, A7; a list head of 1 is skipped, FF966980 ends), one
+/// object list each from obj_list0 down.
+pub fn bg_stream(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFF94_7CD0);
+    c.a[8] = c.movi(0x0105_DC10);
+    loop {
+        for r in [7, 4, 3, 0] {
+            let a = c.a[1];
+            c.a[r] = c.rl(a);
+            c.a[1] = a.wrapping_add(0x20);
+        }
+        c.a[8] = c.sub(c.a[8], 0x20);
+        c.cmp(c.a[8], 0x0105_DAF0);
+        if c.z() {
+            return;
+        }
+        c.a[0] = c.ld(c.a[0], 1);
+        c.cmp(c.a[0], 1);
+        if c.z() {
+            continue;
+        }
+        c.cmp(c.a[0], 0xFF96_6980);
+        if c.z() {
+            return;
+        }
+        if c.call(bg_layer_window, 0xFF94_7C10) {
+            return;
+        }
+    }
+}
+
+/// A3 / A4 point at the layer's x and y (16.16): bg_layer_stream with
+/// A3 = A4 = their integer parts as y:x.
+pub fn bg_layer_window(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[3], 1);
+    c.a[4] = c.ld(c.a[4], 1);
+    c.a[3] = c.srl(c.a[3], 16);
+    c.a[4] = c.srl(c.a[4], 16);
+    c.a[4] = c.sll(c.a[4], 16);
+    c.a[3] = c.or(c.a[3], c.a[4]);
+    c.a[4] = c.mov(c.a[3]);
+    bg_layer_stream(c);
+}
+
+/// All scroll x positions (layers and camera) = A0.
+pub fn scroll_all_set(c: &mut Ctx) {
+    for a in [0x0105_DAB0, 0x0105_DAD0, 0x0105_DA90, 0x0105_DA70, 0x0105_DA50, 0x0105_DA30, 0x0105_DA10, 0x0105_D9F0, 0x0105_D9D0] {
+        c.st_(a, 1, c.a[0]);
+    }
+}
+
+/// Empty the background: object lists, block flags, module lists (to the
+/// empty module FF966980), scrolls at 0, camera speeds cleared.
+pub fn bg_clear(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.movi(0x0106_3340);
+    c.a[1] = c.clr();
+    for a in [0x0105_DBF0, 0x0105_DBD0, 0x0105_DBB0, 0x0105_DB90, 0x0105_DB70, 0x0105_DB50, 0x0105_DB30, 0x0105_DB10] {
+        c.st_(a, 1, c.a[1]);
+    }
+    fill_to(c, 0x0106_9860);
+    c.a[1] = c.movi(0xFF96_6980);
+    c.a[0] = c.movi(0x0106_9760);
+    fill_to(c, 0x0106_9860);
+    c.a[0] = c.clr();
+    c.call(scroll_all_set, 0xFF96_6920);
+    c.call(super::camera::camera_speeds_clear, 0xFF96_6950);
+    c.mmfm_sp(&[0, 1]);
+}
+
+fn fill_to(c: &mut Ctx, end: u32) {
+    loop {
+        let a = c.a[0];
+        c.st_(a, 1, c.a[1]);
+        c.a[0] = a.wrapping_add(c.fsize(1));
+        c.cmp(c.a[0], end);
+        if c.z() {
+            break;
+        }
+    }
 }

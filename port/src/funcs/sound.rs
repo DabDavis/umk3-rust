@@ -27,6 +27,18 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_67C0, sound_group_table),
     f!(0xFFB5_6560, sound_group_pick),
     f!(0xFFB5_6710, sound_group_done),
+    f!(0xFFB5_7BA0, sound_pick_3b),
+    f!(0xFFB5_7C30, sound_pick_5),
+    f!(0xFFB5_7D00, sound_pick_3c),
+    f!(0xFFB5_7D90, pick_random_inline4),
+    f!(0xFFB5_7E40, sound_pick_4),
+    f!(0xFFB5_7EF0, pick_random_inline2b),
+    Func { addr: 0xFFB5_7F60, name: "sound_pick_1F0F", run: sound_pick_1f0f, cycles: 0 },
+    f!(0xFFB5_7FD0, hit_sound_mid),
+    f!(0xFFB5_8040, hit_sound_hard),
+    f!(0xFFB5_80D0, sound_pick_2b),
+    f!(0xFFB5_81B0, pick_random_inline5),
+    f!(0xFFB5_82D0, hit_sound_low),
 ];
 
 const SOUND_TABLE: u32 = 0xFFB5_4F60;
@@ -321,4 +333,88 @@ pub fn sound_group_pick(c: &mut Ctx) {
 /// FFB56710: MMFM SP,A1-A4.
 pub fn sound_group_done(c: &mut Ctx) {
     c.mmfm_sp(&[1, 2, 3, 4]);
+}
+
+/// One of 3 sounds from the inline table at FFB57BD0.
+pub fn sound_pick_3b(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    c.push(0xFFB5_7BD0);
+    pick_random_inline(c);
+}
+
+/// One of 5 sounds from the inline table at FFB57C60.
+pub fn sound_pick_5(c: &mut Ctx) {
+    c.a[0] = c.movk(5);
+    c.push(0xFFB5_7C60);
+    pick_random_inline(c);
+}
+
+/// One of 3 sounds from the inline table at FFB57D30.
+pub fn sound_pick_3c(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    c.push(0xFFB5_7D30);
+    pick_random_inline(c);
+}
+
+/// One of 4 sounds from the inline table at FFB57DC0.
+pub fn pick_random_inline4(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    c.push(0xFFB5_7DC0);
+    pick_random_inline(c);
+}
+
+/// One of 4 sounds from the inline table at FFB57E70.
+pub fn sound_pick_4(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    c.push(0xFFB5_7E70);
+    pick_random_inline(c);
+}
+
+/// One of 2 sounds from the inline table at FFB57F20.
+pub fn pick_random_inline2b(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_7F20);
+    pick_random_inline(c);
+}
+
+/// One of 2 sounds from the inline table at FFB57F90.
+pub fn sound_pick_1f0f(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_7F90);
+    pick_random_inline(c);
+}
+
+/// One of 2 sounds from the inline table at FFB58000.
+pub fn hit_sound_mid(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_8000);
+    pick_random_inline(c);
+}
+
+/// One of 3 sounds from the inline table at FFB58070.
+pub fn hit_sound_hard(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    c.push(0xFFB5_8070);
+    pick_random_inline(c);
+}
+
+/// One of 2 sounds from the inline table at FFB58100.
+pub fn sound_pick_2b(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_8100);
+    pick_random_inline(c);
+}
+
+/// One of 5 sounds from the inline table at FFB581E0.
+pub fn pick_random_inline5(c: &mut Ctx) {
+    c.a[0] = c.movk(5);
+    c.push(0xFFB5_81E0);
+    pick_random_inline(c);
+}
+
+/// One of 2 sounds from the inline table at FFB58300.
+pub fn hit_sound_low(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_8300);
+    pick_random_inline(c);
 }

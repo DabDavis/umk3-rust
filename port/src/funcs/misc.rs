@@ -630,7 +630,7 @@ pub fn char_jump_nz(c: &mut Ctx) {
         return;
     }
     if !c.z() {
-        c.jump = Some(c.a[0]);
+        super::jump_ptr(c, c.a[0]);
     }
 }
 

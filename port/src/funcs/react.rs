@@ -2,6 +2,7 @@
 //! animation (21h, or 22h), ending early into a crouch or a jump when the
 //! stick says so (human), else back to the fight (ROM, FFAF2300).
 
+use super::process::process_sleep;
 use crate::ctx::Ctx;
 use crate::Func;
 
@@ -14,6 +15,15 @@ macro_rules! f {
 const REACT_LOW_PUNCH_BLOCK: u32 = 0xFFAE_AF80;
 
 pub static FUNCS: &[Func] = &[
+    f!(0xFFAF_1020, wait_opp_action_change),
+    f!(0xFFAF_10B0, wait_opp_action_slept),
+    f!(0xFFAF_1F50, shake_6_6),
+    f!(0xFFAF_21A0, anim_play_repeat),
+    f!(0xFFAF_22A0, anim_play_repeat_played),
+    f!(0xFFAE_BD20, block_count_inc),
+    f!(0xFFAE_B880, hit_react_begin),
+    f!(0xFFAE_B960, block_react_begin),
+    f!(0xFFAE_BB80, react_begin_after),
     f!(0xFFAF_1DD0, react_stop_if_over),
     f!(0xFFAF_1480, react_recover_22),
     f!(0xFFAF_14B0, react_recover),
@@ -60,6 +70,13 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_86A0, react_f_lk_shaken),
     f!(0xFFAE_8710, react_f_lk_begun),
     f!(0xFFAE_8840, react_f_lk_done),
+    f!(0xFFAE_B310, corner_pushback_hop),
+    f!(0xFFAE_B4E0, corner_pushback_hop_landed),
+    f!(0xFFAE_B590, corner_pushback_slide),
+    f!(0xFFAE_B610, corner_pushback_slow),
+    f!(0xFFAE_B790, corner_pushback_done),
+    f!(0xFF9B_0BF0, wait_opp_height),
+    f!(0xFF9B_0C40, wait_opp_height_tick),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -216,16 +233,17 @@ pub fn sound_group_6(c: &mut Ctx) {
 /// hit_count_dec, fighter_low and char_anim_play are ROM; the rest is
 /// glue: action 509h, animation 1Dh (7 when low), then neutral.
 pub fn react_low_punch(c: &mut Ctx) {
-    c.push(0xFFAE_9A70);
-    c.jump = Some(0xFFAE_BD20);
+    if c.call(block_count_inc, 0xFFAE_9A70) {
+        return;
+    }
+    react_low_punch_counted(c);
 }
 
 pub fn react_low_punch_counted(c: &mut Ctx) {
     c.a[6] = c.movk(1);
     c.a[5] = c.movi(0xFFAE_9D00);
     c.a[7] = c.movi(REACT_LOW_PUNCH_BLOCK);
-    c.push(0xFFAE_9B00);
-    c.jump = Some(0xFFAE_B880);
+    rom(c, 0xFFAE_B880, 0xFFAE_9B00);
 }
 
 pub fn react_low_punch_begun(c: &mut Ctx) {
@@ -272,10 +290,12 @@ fn pstk(c: &mut Ctx, at: u32) {
     c.wl(a, v);
 }
 
-/// Call ROM code at `to`, coming back at `ret`.
+/// CALL `to` (a rewrite if there is one, else ROM), coming back at
+/// `ret` (its rewrite if there is one).
 fn rom(c: &mut Ctx, to: u32, ret: u32) {
-    c.push(ret);
-    c.jump = Some(to);
+    if !super::call_ptr(c, to, ret) {
+        super::jump_ptr(c, ret);
+    }
 }
 
 /// Swept: react_knock_hard, sounds, the fall (animation 1Fh, step 5), a
@@ -362,7 +382,10 @@ pub fn react_sweep_cpu_done(c: &mut Ctx) {
 
 /// Hit by a high punch: as the low punch, with blood 3 and animation 1Ch.
 pub fn react_high_punch(c: &mut Ctx) {
-    rom(c, 0xFFAE_BD20, 0xFFAE_97F0);
+    if c.call(block_count_inc, 0xFFAE_97F0) {
+        return;
+    }
+    react_high_punch_counted(c);
 }
 
 pub fn react_high_punch_counted(c: &mut Ctx) {
@@ -476,4 +499,265 @@ pub fn react_f_lk_begun(c: &mut Ctx) {
 
 pub fn react_f_lk_done(c: &mut Ctx) {
     react_to_neutral(c);
+}
+
+/// The block count byte (+388h) up 1.
+pub fn block_count_inc(c: &mut Ctx) {
+    let a = c.a[13].wrapping_add(0x388);
+    c.a[0] = c.ldb(a);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.stb(a, c.a[0]);
+}
+
+/// Start a hit reaction (action 503h): react_common, the char's hook
+/// (FFAEF010 table), then as block_react_begin's tail.
+pub fn hit_react_begin(c: &mut Ctx) {
+    c.a[0] = c.movi(0x503);
+    c.st_(c.a[13].wrapping_add(0x1F0), 0, c.a[0]);
+    c.mmtm_sp(&[5, 6, 7]);
+    if c.call(super::misc::react_common, 0xFFAE_B900) {
+        return;
+    }
+    c.mmfm_sp(&[5, 6, 7]);
+    c.a[0] = c.movi(0xFFAE_F010);
+    react_begin_tail(c);
+}
+
+/// Start a block reaction: react_common, hit count cleared, block count
+/// up, the char's hook (FFAEECD0 table).
+pub fn block_react_begin(c: &mut Ctx) {
+    c.mmtm_sp(&[5, 6, 7]);
+    if c.call(super::misc::react_common, 0xFFAE_B9A0) {
+        return;
+    }
+    c.mmfm_sp(&[5, 6, 7]);
+    if c.call(super::misc::hit_count_clear, 0xFFAE_B9F0) {
+        return;
+    }
+    if c.call(block_count_inc, 0xFFAE_BA10) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[0] = c.movi(0xFFAE_ECD0);
+    react_begin_tail(c);
+}
+
+/// The char's hook (A0 table) if any, dark_flash; A5 (in the air): drop
+/// the caller and jump to it; A7: call it (with A6 kept); then A6 for a
+/// boss: drop the caller and jump to its reaction (boss table by A6).
+fn react_begin_tail(c: &mut Ctx) {
+    if c.call(super::misc::char_jump_nz, 0xFFAE_BA80) {
+        return;
+    }
+    if c.call(super::misc::dark_flash, 0xFFAE_BAB0) {
+        return;
+    }
+    c.a[5] = c.mov(c.a[5]);
+    if !c.z() {
+        if c.call(super::obj::fighter_grounded, 0xFFAE_BB00) {
+            return;
+        }
+        if c.c() {
+            c.a[0] = c.pop();
+            return super::jump_ptr(c, c.a[5]);
+        }
+    }
+    c.a[7] = c.mov(c.a[7]);
+    if !c.z() {
+        c.push(c.a[6]);
+        if super::call_ptr(c, c.a[7], 0xFFAE_BB80) {
+            return;
+        }
+        return react_begin_after(c);
+    }
+    react_begin_boss(c);
+}
+
+pub fn react_begin_after(c: &mut Ctx) {
+    c.a[6] = c.pop();
+    react_begin_boss(c);
+}
+
+fn react_begin_boss(c: &mut Ctx) {
+    c.a[6] = c.mov(c.a[6]);
+    if c.z() {
+        return;
+    }
+    c.a[1] = c.movi(0xFFB1_3E30);
+    c.a[7] = c.ld(c.a[8].wrapping_add(0x1F0), 0);
+    c.cmp(c.a[7], 0x18);
+    if !c.z() {
+        c.a[1] = c.movi(0xFFB1_3BD0);
+        c.cmp(c.a[7], 0x19);
+        if !c.z() {
+            return;
+        }
+    }
+    c.a[0] = c.pop();
+    c.a[6] = c.sll(c.a[6], 5);
+    c.a[6] = c.add(c.a[6], c.a[1]);
+    c.a[6] = c.ld(c.a[6], 1);
+    super::jump_ptr(c, c.a[6]);
+}
+
+/// A process-stack call: wait (2 frames at a time) until the opponent's
+/// action changes.
+pub fn wait_opp_action_change(c: &mut Ctx) {
+    if c.call(super::obj::opp_action, 0xFFAF_1050) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[1]);
+    wait_opp_action_sleep(c);
+}
+
+fn wait_opp_action_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFFAF_10B0);
+}
+
+pub fn wait_opp_action_slept(c: &mut Ctx) {
+    if c.call(super::obj::opp_action, 0xFFAF_10E0) {
+        return;
+    }
+    c.cmp(c.a[11], c.a[1]);
+    if c.z() {
+        return wait_opp_action_sleep(c);
+    }
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFFAF_1130;
+    c.jump = Some(r);
+}
+
+/// Shake the screen 6x6 and thud.
+pub fn shake_6_6(c: &mut Ctx) {
+    c.a[11] = c.movi(0x60006);
+    if c.call(super::attack::shake_screen, 0xFFAF_1FB0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_8340);
+}
+
+/// A process-stack call: animation 1Eh from its next segment, played A10
+/// times at rate A0.
+pub fn anim_play_repeat(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[0]);
+    c.wl(a, v);
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAF_2200) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    anim_play_repeat_go(c);
+}
+
+fn anim_play_repeat_go(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.ld(c.a[12], 1);
+    c.a[7] = c.add(0xFFAF_2240, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    super::play::anim_play(c);
+}
+
+pub fn anim_play_repeat_played(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return anim_play_repeat_go(c);
+    }
+    let a12 = c.a[12];
+    c.a[0] = c.rl(a12);
+    let a12 = a12.wrapping_add(0x20);
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFFAF_2300;
+    c.jump = Some(r);
+}
+
+/// Pushed out of a corner: in the air a hop back (fighter_jump0, then
+/// FFAF1370); on the ground slide back 0Ah ticks, keep sliding until the
+/// speed drops under 2000h, then wait for the opponent to be at most 50h
+/// up and back to neutral. The attached object follows.
+pub fn corner_pushback_hop(c: &mut Ctx) {
+    c.a[0] = c.movi(0x7_0000);
+    c.push(c.a[0]);
+    if c.call(super::obj::fighter_grounded, 0xFFAE_B380) {
+        return;
+    }
+    c.a[0] = c.pop();
+    if c.c() {
+        c.a[0] = c.movi(0x3_8000);
+        c.a[1] = c.movi(0xFFFA_0000);
+        c.a[2] = c.movi(0x8000);
+        c.a[3] = c.movk(5);
+        c.a[9] = c.movi(0x1E);
+        return super::pstk_call(c, 0xFFAE_B470, 0xFF9B_41E0);
+    }
+    if c.call(super::obj::set_xvel_back, 0xFFAE_B530) {
+        return;
+    }
+    c.a[11] = c.movk(0xA);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAE_B590);
+}
+
+pub fn corner_pushback_hop_landed(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+pub fn corner_pushback_slide(c: &mut Ctx) {
+    if c.call(super::animcmd::attached_follow, 0xFFAE_B5B0) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    c.a[0] = c.movi(1);
+    let ret = if c.a[11] != 0 { 0xFFAE_B590 } else { 0xFFAE_B610 };
+    c.call(process_sleep, ret);
+}
+
+pub fn corner_pushback_slow(c: &mut Ctx) {
+    if c.call(super::animcmd::attached_follow, 0xFFAE_B630) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8].wrapping_add(0x40), 1);
+    c.a[0] = c.sra(c.a[0], 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.cmp(c.a[0], 0x1000);
+    if !c.c() {
+        if c.call(super::obj::set_xvel_back, 0xFFAE_B6D0) {
+            return;
+        }
+        c.a[0] = c.movi(1);
+        c.call(process_sleep, 0xFFAE_B610);
+        return;
+    }
+    if c.call(super::animcmd::attached_follow, 0xFFAE_B700) {
+        return;
+    }
+    c.a[10] = c.movi(0x50);
+    super::pstk_call(c, 0xFFAE_B720, 0xFF9B_0BF0);
+}
+
+pub fn corner_pushback_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Process-stack call: sleep until the opponent is at most A10 up.
+pub fn wait_opp_height(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF9B_0C40);
+}
+
+pub fn wait_opp_height_tick(c: &mut Ctx) {
+    if c.call(super::normals::opp_height, 0xFF9B_0C70) {
+        return;
+    }
+    c.cmp(c.a[0], c.a[10]);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return wait_opp_height(c);
+    }
+    super::pstk_ret(c, 0xFF9B_0CB0);
 }

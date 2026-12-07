@@ -19,6 +19,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_8A30, palette_get),
     f!(0xFF96_8C50, palette_get_bg),
     f!(0xFF96_9050, palette_release),
+    f!(0xFF96_8780, palette_init),
+    f!(0xFF96_80B0, pal_queue_clear),
+    f!(0xFF96_D470, palette_fade_all),
 ];
 
 const SLOTS: u32 = 0x5A;
@@ -194,4 +197,79 @@ pub fn palette_release(c: &mut Ctx) {
     }
     c.a[0] = s0;
     c.a[1] = s1;
+}
+
+/// Empty the palette upload queue.
+pub fn pal_queue_clear(c: &mut Ctx) {
+    c.a[0] = c.movi(PAL_QUEUE);
+    c.st_(PAL_QUEUE_END, 1, c.a[0]);
+    c.st_(PAL_QUEUE_WRITE, 1, c.a[0]);
+}
+
+fn clear_words(c: &mut Ctx, at: u32, n: u32) {
+    c.a[0] = c.movi(at);
+    c.a[2] = c.movi(n);
+    loop {
+        let a = c.a[0];
+        c.st_(a, 0, c.a[1]);
+        c.a[0] = a.wrapping_add(c.fsize(0));
+        c.a[2] = c.a[2].wrapping_sub(1);
+        if c.a[2] == 0 {
+            break;
+        }
+    }
+}
+
+/// Empty the queue and clear the palette slots (and 105D1B0).
+pub fn palette_init(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2]);
+    c.call(pal_queue_clear, 0xFF96_87C0);
+    c.a[1] = c.clr();
+    clear_words(c, PALETTE_SLOTS, 0x168);
+    clear_words(c, 0x0105_D1B0, 0x60);
+    c.mmfm_sp(&[0, 1, 2]);
+}
+
+/// A fade process (fade_step_proc, id 101h) for every palette slot in
+/// use whose palette is not in the 0-ended list A0; A11 = FF96E0B0.
+pub fn palette_fade_all(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+    c.a[11] = c.movi(0xFF96_E0B0);
+    c.a[6] = c.mov(c.a[0]);
+    c.a[9] = c.clr();
+    c.a[9] = c.dec(c.a[9], 1);
+    c.a[2] = c.movi(0x0105_BAF0);
+    'slot: loop {
+        c.a[2] = c.add(c.a[2], 0x40);
+        c.a[9] = c.inc(c.a[9], 1);
+        c.cmp(c.a[9], 0x5A);
+        if c.cc(Cc::Ge) {
+            break;
+        }
+        let a2 = c.a[2];
+        c.a[1] = c.ld(a2.wrapping_add(0x20), 0);
+        if c.z() {
+            continue;
+        }
+        c.a[8] = c.ld(a2, 1);
+        c.a[7] = c.mov(c.a[6]);
+        if !c.z() {
+            loop {
+                let a7 = c.a[7];
+                c.a[1] = c.ld(a7, 1);
+                c.a[7] = a7.wrapping_add(0x20);
+                if c.z() {
+                    break;
+                }
+                c.cmp(c.a[1], c.a[8]);
+                if c.z() {
+                    continue 'slot;
+                }
+            }
+        }
+        c.a[1] = c.movi(0x101);
+        c.a[7] = c.movi(0xFF96_D700);
+        c.call(super::process::process_create, 0xFF96_D6C0);
+    }
+    c.mmfm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
 }

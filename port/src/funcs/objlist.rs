@@ -26,6 +26,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF80_7650, obj_list0_free_flags),
     f!(0xFF80_5A70, obj_lists_sort),
     f!(0xFF80_5BB0, obj_list_sort),
+    f!(0xFF9B_7110, obj_side_change),
+    f!(0xFF9B_6EB0, obj_list_free),
+    f!(0xFF9A_E190, list_append),
 ];
 
 const OBJ_SIZE: u32 = 0x210;
@@ -242,4 +245,59 @@ pub fn obj_list_sort(c: &mut Ctx) {
         }
         c.a[2] = c.ld(c.a[0], 1);
     }
+}
+
+/// Every object after A0 in its list whose side (+1C0h) is A1 gets A2.
+pub fn obj_side_change(c: &mut Ctx) {
+    c.push(c.a[3]);
+    loop {
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.z() {
+            break;
+        }
+        let a = c.a[0].wrapping_add(0x1C0);
+        c.a[3] = c.ld(a, 0);
+        c.cmp(c.a[3], c.a[1]);
+        if c.z() {
+            c.st_(a, 0, c.a[2]);
+        }
+    }
+    c.a[3] = c.pop();
+}
+
+/// Free every object of the list at A2 (palettes released) and empty it.
+pub fn obj_list_free(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.z() {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.st_(c.a[2], 1, c.a[1]);
+    loop {
+        c.a[1] = c.ld(c.a[0], 1);
+        if c.call(super::obj::obj_palette_release, 0xFF9B_6F40) {
+            return;
+        }
+        c.a[2] = c.ld(OBJ_FREE, 1);
+        c.st_(c.a[0], 1, c.a[2]);
+        c.st_(OBJ_FREE, 1, c.a[0]);
+        c.a[0] = c.mov(c.a[1]);
+        if c.z() {
+            break;
+        }
+    }
+}
+
+/// Append A14 at the end of the list at A0 (A14 ends it).
+pub fn list_append(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.z() {
+            break;
+        }
+    }
+    c.st_(c.a[1], 1, c.a[14]);
+    c.a[0] = c.clr();
+    c.st_(c.a[14], 1, c.a[0]);
 }

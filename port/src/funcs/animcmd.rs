@@ -362,8 +362,7 @@ pub fn char_case_inline(c: &mut Ctx) {
         c.cmp(c.a[1], 0x19);
         if !c.z() {
             c.a[0] = c.add(c.a[0], 0x10);
-            c.jump = Some(c.a[0]);
-            return;
+            return super::jump_ptr(c, c.a[0]);
         }
         c.a[1] = c.movi(0xFFB1_3BD0);
     }
@@ -371,5 +370,5 @@ pub fn char_case_inline(c: &mut Ctx) {
     c.a[0] = c.sll(c.a[0], 5);
     c.a[0] = c.add(c.a[0], c.a[1]);
     c.a[0] = c.ld(c.a[0], 1);
-    c.jump = Some(c.a[0]);
+    super::jump_ptr(c, c.a[0]);
 }

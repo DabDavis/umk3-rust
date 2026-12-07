@@ -35,6 +35,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_0E50, adj_addr),
     f!(0xFFB9_0B90, adj_get),
     f!(0xFFB9_0D20, adj_set),
+    f!(0xFFB6_BB30, streak_table_sum),
+    f!(0xFFB6_BC50, cmos_page_c0),
+    f!(0xFFB6_BD10, cmos_page_0_ret),
+    f!(0xFFBA_A5C0, dsw_read_bits),
 ];
 
 const CMOS_UNLOCK: u32 = 0x0148_0000;
@@ -214,4 +218,81 @@ pub fn adj_set(c: &mut Ctx) {
     cmos_write_long(c);
     c.a[0] = s0;
     c.a[7] = s7;
+}
+
+/// CMOS page C0h selected (A1 kept).
+pub fn cmos_page_c0(c: &mut Ctx) {
+    c.push(c.a[1]);
+    c.a[1] = c.movi(0xC0);
+    c.call(cmos_page, 0xFFB6_BCB0);
+    c.call(nop_a0, 0xFFB6_BCE0);
+    c.a[1] = c.pop();
+}
+
+/// Back to CMOS page 0.
+pub fn cmos_page_0_ret(c: &mut Ctx) {
+    c.call(cmos_page_0, 0xFFB6_BD40);
+    nop_a0(c);
+}
+
+/// A5 = the sum of the streak table's bytes (every 10h bits, 140C000 up
+/// to the stored sum at 140C870).
+pub fn streak_table_sum(c: &mut Ctx) {
+    c.call(cmos_page_c0, 0xFFB6_BB50);
+    c.a[7] = c.movi(0x0140_C000);
+    c.a[5] = c.clr();
+    loop {
+        c.a[0] = c.ldb(c.a[7]);
+        c.a[0] = c.sll(c.a[0], 0x18);
+        c.a[0] = c.srl(c.a[0], 0x18);
+        c.a[5] = c.add(c.a[5], c.a[0]);
+        c.a[7] = c.add(c.a[7], 0x10);
+        c.cmp(c.a[7], 0x0140_C870);
+        if c.z() {
+            break;
+        }
+    }
+    c.call(cmos_page_0_ret, 0xFFB6_BC40);
+}
+
+/// A0 = the DIP switches (active low, the two banks swapped) with each
+/// bank's bit order reversed: bit 7-n of bank 1, 15-n of bank 2.
+pub fn dsw_read_bits(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3]);
+    c.a[0] = c.ld(0x0187_FFA0, 0);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.and(c.a[1], 0xFF00);
+    c.a[0] = c.and(c.a[0], 0xFF);
+    c.a[0] = c.sll(c.a[0], 8);
+    c.a[1] = c.srl(c.a[1], 8);
+    c.a[0] = c.or(c.a[0], c.a[1]);
+    c.a[0] = c.not(c.a[0]);
+    c.a[1] = c.clr();
+    c.a[2] = c.movi(7);
+    loop {
+        if c.btst(c.a[0], c.a[2] & 31) {
+            c.a[3] = c.movk(7);
+            c.a[3] = c.sub(c.a[3], c.a[2]);
+            c.a[14] = c.movk(1);
+            c.a[14] = c.sll(c.a[14], c.a[3]);
+            c.a[1] = c.or(c.a[1], c.a[14]);
+        }
+        c.push(c.a[2]);
+        c.a[2] = c.add(c.a[2], 8);
+        if c.btst(c.a[0], c.a[2] & 31) {
+            c.a[3] = c.movk(0xF);
+            c.a[3] = c.sub(c.a[3], c.a[2]);
+            c.a[3] = c.add(c.a[3], 8);
+            c.a[14] = c.movk(1);
+            c.a[14] = c.sll(c.a[14], c.a[3]);
+            c.a[1] = c.or(c.a[1], c.a[14]);
+        }
+        c.a[2] = c.pop();
+        c.a[2] = c.dec(c.a[2], 1);
+        if c.flag(crate::ctx::ST_N) {
+            break;
+        }
+    }
+    c.a[0] = c.mov(c.a[1]);
+    c.mmfm_sp(&[1, 2, 3]);
 }
