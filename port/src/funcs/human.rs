@@ -67,6 +67,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF81_F420, randper_morph),
     f!(0xFF81_F7A0, human_round_begin),
     f!(0xFF81_F8B0, human_wait_fight),
+    f!(0xFF82_5350, human_jump_up_kick),
+    f!(0xFF82_53E0, human_jump_up_kick_done),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -880,4 +882,15 @@ pub fn human_round_begin(c: &mut Ctx) {
 /// Stance until fight_live (process-stack call), then human_stand.
 pub fn human_wait_fight(c: &mut Ctx) {
     super::pstk_call(c, 0xFF81_F8B0, 0xFF9B_09B0);
+}
+
+pub fn human_jump_up_kick(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_5370) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_5370, 0xFFAC_A970);
+}
+
+pub fn human_jump_up_kick_done(c: &mut Ctx) {
+    back_to_neutral(c);
 }

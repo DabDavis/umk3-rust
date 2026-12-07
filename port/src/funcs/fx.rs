@@ -53,6 +53,74 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB1_0520, blood_fatality),
     f!(0xFFB0_E290, blood_6A),
     f!(0xFFB0_E3F0, blood_6A_next),
+    f!(0xFFB0_FA70, blood_spray),
+    f!(0xFFB0_FBD0, blood_spray_slept),
+    f!(0xFFB1_0110, blood_spray_spurt),
+    f!(0xFFB1_0260, blood_spurt_up),
+    f!(0xFFB4_8060, reaction_fx_proc),
+    f!(0xFFB4_8260, reaction_fx_slept),
+    f!(0xFFB4_FBC0, piece_fall),
+    f!(0xFFB4_FC10, piece_fall_slept),
+    f!(0xFFB5_1040, obj_move_set),
+    f!(0xFFB5_12A0, obj_move_set_fell),
+    f!(0xFFB4_FA20, piece_fall_land),
+    f!(0xFFB4_FB20, piece_fall_landed),
+    f!(0xFFB5_0AC0, piece_land_hop),
+    f!(0xFFB5_0BD0, piece_land_hop_done),
+    f!(0xFFB5_0510, piece_land_stop),
+    f!(0xFFB5_05E0, piece_land_stop_hopped),
+    f!(0xFFB5_06C0, piece_land_gone),
+    f!(0xFFB5_0120, piece_land_bounce),
+    f!(0xFFB5_01F0, piece_land_bounce_hopped),
+    f!(0xFFB5_0250, piece_land_bit),
+    f!(0xFFB5_0320, piece_land_bit_hopped),
+    f!(0xFFB5_0330, piece_land_bits),
+    f!(0xFFB5_0730, piece_land_bounce2),
+    f!(0xFFB5_0800, piece_land_bounce2_hopped),
+    f!(0xFFB5_08D0, piece_land_settle),
+    f!(0xFFB5_09E0, piece_land_settled),
+    f!(0xFFB5_0A50, random_pick5_keep),
+    f!(0xFFB4_FF90, piece_land_drop),
+    f!(0xFFB5_00B0, piece_land_dropped),
+    f!(0xFFB4_F610, pieces_spawn),
+    f!(0xFFB4_F410, pieces_spray),
+    f!(0xFFB4_00C0, uppercut_level_fx),
+    f!(0xFFB4_0350, uppercut_piece),
+    f!(0xFFB4_0540, uppercut_piece_fall),
+    f!(0xFFB4_05C0, uppercut_piece_fall_slept),
+    f!(0xFFB4_07B0, uppercut_piece_fell),
+    f!(0xFFB3_D100, debris_spray),
+    f!(0xFFB3_D1A0, debris_piece),
+    f!(0xFFB3_D5B0, debris_piece_fell),
+    f!(0xFFB3_D660, debris_piece_done),
+    f!(0xFFB0_FFB0, blood_41_spurt),
+    f!(0xFFB0_FC10, blood_41_drop),
+    f!(0xFFB4_BCD0, morph_smoke_puff),
+    f!(0xFFB4_C030, morph_smoke_puff_done),
+    f!(0xFFB4_EF70, level_change_burst),
+    f!(0xFFB4_F130, level_change_burst_done),
+    f!(0xFFB4_FD10, level_change_jolt),
+    f!(0xFFB4_FE60, level_change_jolt_slept),
+    f!(0xFFB5_2500, shadow_trail_timer),
+    f!(0xFFB5_2550, shadow_trail_timer_done),
+    f!(0xFFB4_D890, robot_sparks_check),
+    f!(0xFFB4_CEC0, robot_sparks),
+    f!(0xFFB4_CFF0, robot_sparks_loop),
+    f!(0xFFB4_D120, robot_sparks_slept),
+    f!(0xFFB4_D7D0, robot_sparks_end),
+    f!(0xFFB4_D160, robot_spark_proc),
+    f!(0xFFB4_D1D0, robot_spark_slept),
+    f!(0xFFB4_D360, robot_spark_again),
+    f!(0xFFB4_D560, robot_spark_played),
+    f!(0xFFB4_D630, robot_spark_waited),
+    f!(0xFFB4_CCC0, bomb_blast_spark),
+    f!(0xFFB4_CB30, cyrax_bomb_blast),
+    f!(0xFFB4_CA60, cyrax_bomb_blast_2),
+    f!(0xFFB4_CC20, cyrax_bomb_blast_play),
+    f!(0xFFB4_CC90, cyrax_bomb_blast_done),
+    f!(0xFFB4_4C10, misc_image_62),
+    f!(0xFFB4_4E40, misc_image_62_done),
+    f!(0xFFB5_23C0, trail_class_a),
 ];
 
 use super::create::obj_create;
@@ -782,4 +850,1087 @@ pub fn blood_6A_next(c: &mut Ctx) {
         return blood_6A_frame(c);
     }
     process_die(c);
+}
+
+/// Process: 3 frames of a dripping drop and a spurting drop each.
+pub fn blood_spray(c: &mut Ctx) {
+    c.a[11] = c.movk(3);
+    blood_spray_pair(c);
+}
+
+fn blood_spray_pair(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_FCB0);
+    if c.call(process_create, 0xFFB0_FB00) {
+        return;
+    }
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB1_0110);
+    if c.call(process_create, 0xFFB0_FB80) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB0_FBD0);
+}
+
+pub fn blood_spray_slept(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return blood_spray_pair(c);
+    }
+    process_die(c);
+}
+
+/// Process: a drop (A8's place +10h,+60h) thrown forward 2-8 px/frame
+/// and up 3-7, then falls (blood_fall_call).
+pub fn blood_spray_spurt(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(super::fx::blood_drop_create2, 0xFFB1_0140) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x60);
+    if c.call(super::fx::copy_pos_nudge, 0xFFB1_01A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x60000);
+    if c.call(random, 0xFFB1_0200) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x20000);
+    if c.call(set_xvel_forward, 0xFFB1_0260) {
+        return;
+    }
+    blood_spurt_up(c);
+}
+
+/// The spurting drop's upward speed (3-7 px/tick), flipped with its
+/// owner, then it falls.
+pub fn blood_spurt_up(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40000);
+    if c.call(random, 0xFFB1_02C0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x30000);
+    c.a[0] = c.neg(c.a[0]);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    if c.call(obj_flip_x_parts, 0xFFB1_0350) || c.call(obj_insert_a8, 0xFFB1_0380) {
+        return;
+    }
+    c.a[0] = c.movk(8);
+    c.a[9] = c.movi(0xFFB1_34D0);
+    c.a[10] = c.movi(0x6000);
+    super::fx::blood_fall_call(c);
+}
+
+/// Process: none with Kahn or Motaro around; else (id 116h, any other
+/// killed) after 13h ticks a 4% chance of the Toasty popup, 2% of
+/// sound 6Bh, otherwise one of five random sounds.
+pub fn reaction_fx_proc(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_15E0, 0);
+    for (k, ret) in [(0x19, 0xFFB4_8110), (0x18, 0xFFB4_8180)] {
+        c.a[2] = c.movi(k);
+        if c.call(super::obj::eq_either, ret) {
+            return;
+        }
+        if c.z() {
+            return super::jump_ptr(c, 0xFFB5_4100);
+        }
+    }
+    c.a[0] = c.movi(0x116);
+    if c.call(super::process::process_kill_id, 0xFFB4_81F0) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    c.a[0] = c.movi(0x13);
+    c.call(process_sleep, 0xFFB4_8260);
+}
+
+pub fn reaction_fx_slept(c: &mut Ctx) {
+    c.a[11] = c.movi(0x1B);
+    c.a[0] = c.movi(0x28);
+    if c.call(super::random::random_permille, 0xFFB4_82D0) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFFB4_85D0);
+    }
+    c.a[0] = c.movi(0x14);
+    if c.call(super::random::random_permille, 0xFFB4_8330) {
+        return;
+    }
+    if c.c() {
+        c.a[0] = c.movi(0x6B);
+        if c.call(super::sound::sound_call, 0xFFB4_8480) {
+            return;
+        }
+    } else {
+        c.a[0] = c.movk(6);
+        if c.call(random, 0xFFB4_8380) {
+            return;
+        }
+        c.a[0] = c.dec(c.a[0], 1);
+        c.a[0] = c.sll(c.a[0], 4);
+        c.a[0] = c.add(c.a[0], 0xFFB4_84A0);
+        c.a[0] = c.ld(c.a[0], 0);
+        if c.call(super::sound::sound_call, 0xFFB4_8410) {
+            return;
+        }
+    }
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+/// Process-stack call: fall (yvel + A11 per tick, animating) until
+/// moving down and at the ground.
+pub fn piece_fall(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB4_FC10);
+}
+
+pub fn piece_fall_slept(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFB4_FC40) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.a[0] = c.ld(a8 + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[11]);
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return piece_fall(c);
+    }
+    if c.call(super::obj::at_ground, 0xFFB4_FCD0) {
+        return;
+    }
+    if !c.c() {
+        return piece_fall(c);
+    }
+    super::pstk_ret(c, 0xFFB4_FD00);
+}
+
+/// Process-stack call: x/y velocity A0/A1 (Dh = keep), animation rate
+/// A3, gravity A2, animation A9 (if not negative); kept above the
+/// ground; then piece_fall.
+pub fn obj_move_set(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.cmp(c.a[0], 0xD);
+    if !c.z() {
+        c.st_(a8 + 0x40, 1, c.a[0]);
+    }
+    c.cmp(c.a[1], 0xD);
+    if !c.z() {
+        c.st_(a8 + 0x60, 1, c.a[1]);
+    }
+    c.a[0] = c.mov(c.a[3]);
+    if c.call(super::anim::anim_set_rate, 0xFFB5_1120) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[2]);
+    c.a[9] = c.mov(c.a[9]);
+    if !c.cc(Cc::Mi) && c.call(super::obj::char_anim, 0xFFB5_1180) {
+        return;
+    }
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.a[0] = c.ld(a8 + 0xB0, 0);
+    c.a[2] = c.ld(a8 + 0x130, 0);
+    c.a[1] = c.ld(a13 + 0x200, 0);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.cmp(c.a[0], c.a[1]);
+    if !c.cc(Cc::Lt) {
+        c.st_(a8 + 0xB0, 0, c.a[1]);
+    }
+    super::pstk_call(c, 0xFFB5_1230, 0xFFB4_FBC0);
+}
+
+pub fn obj_move_set_fell(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFB5_12C0);
+}
+
+/// Process: a piece falls to the floor (rate A10), then lands by its
+/// kind (230h: piece_land_drop/bounce/stop/bounce2 ...).
+pub fn piece_fall_land(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0105_F460, 0);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x200, 0, c.a[0]);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::anim::anim_set_rate, 0xFFB4_FAB0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB4_FAB0, 0xFFB4_FBC0);
+}
+
+pub fn piece_fall_landed(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x230, 0);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFB4_FEB0);
+    c.a[0] = c.ld(c.a[0], 1);
+    super::jump_ptr(c, c.a[0]);
+}
+
+/// Process-stack call: a hop (random x speed up to A0, up A1) with
+/// gravity 4000h, then yvel 0.
+pub fn piece_land_hop(c: &mut Ctx) {
+    if c.call(super::random::random_range, 0xFFB5_0AF0) {
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0xD);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(2);
+    super::pstk_call(c, 0xFFB5_0B60, 0xFFB5_1040);
+}
+
+pub fn piece_land_hop_done(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    super::pstk_ret(c, 0xFFB5_0C20);
+}
+
+/// Landing: one hop, stop, the vanish animation (FFB51810), gone.
+pub fn piece_land_stop(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20000);
+    c.a[1] = c.movi(0x20000);
+    super::pstk_call(c, 0xFFB5_0570, 0xFFB5_0AC0);
+}
+
+pub fn piece_land_stop_hopped(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFB5_0610) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB5_1810);
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFB5_0650, 0xFF9B_BDE0);
+}
+
+pub fn piece_land_gone(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFB5_0700) {
+        return;
+    }
+    process_die(c);
+}
+
+/// Landing: a hop (with a sound), two bits break off (each its own
+/// piece_land_bit process), another hop, then settle.
+pub fn piece_land_bounce(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40000);
+    c.a[1] = c.movi(0x40000);
+    super::pstk_call(c, 0xFFB5_0180, 0xFFB5_0A50);
+}
+
+pub fn piece_land_bounce_hopped(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    if c.call(piece_land_bits, 0xFFB5_0220) || c.call(piece_land_bits, 0xFFB5_0240) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[10]);
+    piece_land_bit(c);
+}
+
+pub fn piece_land_bit(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40000);
+    c.a[1] = c.movi(0x40000);
+    super::pstk_call(c, 0xFFB5_02B0, 0xFFB5_0A50);
+}
+
+pub fn piece_land_bit_hopped(c: &mut Ctx) {
+    piece_land_settle(c);
+}
+
+/// A bit (FFD6FFD0) at A10's place, animation FFB51490, with its own
+/// process (113h, piece_land_bit) on the same ground.
+pub fn piece_land_bits(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFD6_FFD0);
+    if c.call(obj_create, 0xFFB5_0390) {
+        return;
+    }
+    let (a8, a10) = (c.a[8], c.a[10]);
+    c.mvm(a10 + 0x90, a8 + 0x90, 0);
+    c.mvm(a10 + 0xB0, a8 + 0xB0, 0);
+    if c.call(obj_insert_a8, 0xFFB5_0420) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB5_1490);
+    c.a[1] = c.movi(0x113);
+    c.a[7] = c.movi(0xFFB5_0250);
+    if c.call(process_create, 0xFFB5_04D0) {
+        return;
+    }
+    let (a13, a0) = (c.a[13], c.a[0]);
+    c.mvm(a13 + 0x200, a0 + 0x200, 0);
+}
+
+/// Landing: two hops (with sounds), then settle.
+pub fn piece_land_bounce2(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40000);
+    c.a[1] = c.movi(0x40000);
+    super::pstk_call(c, 0xFFB5_0790, 0xFFB5_0A50);
+}
+
+pub fn piece_land_bounce2_hopped(c: &mut Ctx) {
+    c.a[0] = c.movi(0x30000);
+    c.a[1] = c.movi(0x30000);
+    super::pstk_call(c, 0xFFB5_0860, 0xFFB5_0A50);
+}
+
+/// Stop, a sound, the vanish animation, gone.
+pub fn piece_land_settle(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFB5_0900) || super::call_ptr(c, 0xFFB5_81B0, 0xFFB5_0930) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB5_1810);
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFB5_0970, 0xFF9B_BDE0);
+}
+
+pub fn piece_land_settled(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFB5_0A20) {
+        return;
+    }
+    process_die(c);
+}
+
+/// A sound (pick_random_inline5, A0/A1 kept), then piece_land_hop.
+pub fn random_pick5_keep(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    if super::call_ptr(c, 0xFFB5_81B0, 0xFFB5_0AA0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1]);
+    piece_land_hop(c);
+}
+
+/// Landing: stop, drop 1.5 px/tick while shaking (obj_shake 4,3,4),
+/// gone.
+pub fn piece_land_drop(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFB4_FFC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x18000);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.a[0] = c.movk(4);
+    c.a[1] = c.movk(3);
+    c.a[2] = c.movk(4);
+    super::pstk_call(c, 0xFFB5_0040, 0xFF9B_87F0);
+}
+
+pub fn piece_land_dropped(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFB5_00F0) {
+        return;
+    }
+    process_die(c);
+}
+
+/// A piece (image A5, palette A6, A11 its kind entry) at A2,A3 with a
+/// random x speed (mirrored when B0) and up speed, its own
+/// piece_fall_land process (landing kind, rate A7).
+pub fn pieces_spawn(c: &mut Ctx) {
+    if c.call(obj_create, 0xFFB4_F640) {
+        return;
+    }
+    let a11 = c.a[11];
+    c.a[0] = c.ld(a11 + 0x40, 0);
+    c.a[1] = c.ld(a11 + 0x50, 0);
+    c.a[0] = c.and(c.a[0], 0xFFFF_FFFE);
+    c.a[0] = c.sll(c.a[0], 8);
+    c.a[1] = c.sll(c.a[1], 8);
+    if c.call(random, 0xFFB4_F700) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.b[0] = c.mov(c.b[0]);
+    if !c.z() {
+        c.a[0] = c.neg(c.a[0]);
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x40, 1, c.a[0]);
+    let a11 = c.a[11];
+    c.a[0] = c.ld(a11 + 0x60, 0);
+    c.a[1] = c.ld(a11 + 0x70, 0);
+    c.a[0] = c.sll(c.a[0], 8);
+    c.a[1] = c.sll(c.a[1], 8);
+    if c.call(random, 0xFFB4_F7F0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.neg(c.a[0]);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.st_(a8 + 0x90, 0, c.a[2]);
+    c.st_(a8 + 0xB0, 0, c.a[3]);
+    let a7 = c.a[7];
+    c.push(a7);
+    c.a[1] = c.movi(0x114);
+    c.a[7] = c.movi(0xFFB4_FA20);
+    if c.call(process_create, 0xFFB4_F900) {
+        return;
+    }
+    c.a[7] = c.pop();
+    let (a0, a11) = (c.a[0], c.a[11]);
+    c.a[1] = c.ld(a11 + 0x90, 0);
+    c.st_(a0 + 0x230, 0, c.a[1]);
+    c.st_(a0 + 0xA0, 1, c.a[6]);
+    c.a[1] = c.ld(a11 + 0x80, 0);
+    c.st_(a0 + 0x80, 0, c.a[1]);
+    c.st_(a0 + 0x60, 1, c.a[7]);
+    c.call(obj_insert_a8, 0xFFB4_FA10);
+}
+
+/// Process-stack call: for each group of table A11 (count, x/y offset
+/// from A9, rate; 0 ends) that many pieces of its kind, two (mirrored)
+/// when the kind's bit 0 is set.
+pub fn pieces_spray(c: &mut Ctx) {
+    loop {
+        let a11 = c.a[11];
+        c.a[10] = c.ld(a11, 0);
+        c.a[11] = a11.wrapping_add(c.fsize(0));
+        if c.z() {
+            return super::pstk_ret(c, 0xFFB4_F600);
+        }
+        let a11 = c.a[11];
+        c.a[0] = c.ld(a11, 0);
+        c.a[11] = a11.wrapping_add(c.fsize(0));
+        let a9 = c.a[9];
+        c.a[2] = c.ld(a9 + 0x90, 0);
+        c.a[2] = c.add(c.a[2], c.a[0]);
+        let a11 = c.a[11];
+        c.a[0] = c.ld(a11, 0);
+        c.a[11] = a11.wrapping_add(c.fsize(0));
+        c.a[3] = c.ld(a9 + 0xB0, 0);
+        c.a[3] = c.add(c.a[3], c.a[0]);
+        let a11 = c.a[11];
+        c.a[7] = c.ld(a11, 0);
+        c.a[11] = a11.wrapping_add(c.fsize(0));
+        c.a[7] = c.zext(c.a[7], 0);
+        loop {
+            let a11 = c.a[11];
+            c.a[5] = c.ld(a11, 1);
+            c.a[6] = c.ld(a11 + 0x20, 1);
+            c.b[0] = c.clr();
+            if c.call(pieces_spawn, 0xFFB4_F530) {
+                return;
+            }
+            let a11 = c.a[11];
+            c.a[0] = c.ld(a11 + 0x40, 0);
+            if c.btst(c.a[0], 0) {
+                c.b[0] = c.movk(1);
+                if c.call(pieces_spawn, 0xFFB4_F5A0) {
+                    return;
+                }
+            }
+            c.a[10] = c.a[10].wrapping_sub(1);
+            if c.a[10] == 0 {
+                break;
+            }
+        }
+        c.a[11] = c.add(c.a[11], 0xA0);
+    }
+}
+
+/// Process: an uppercut through the floor: two sounds, the screen
+/// shakes, ten, eight and four pieces (kinds FFB512D0, FFB51490,
+/// FFB51650; landing 5) burst from A8.
+pub fn uppercut_level_fx(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0);
+    if c.call(super::sound::sound_call, 0xFFB4_0120) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    if c.call(super::sound::sound_call, 0xFFB4_0170) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_0010);
+    if c.call(super::attack::shake_screen, 0xFFB4_01D0) {
+        return;
+    }
+    for (n, kind, ret) in [(0xA, 0xFFB5_12D0, 0xFFB4_0240), (8, 0xFFB5_1490, 0xFFB4_02B0), (4, 0xFFB5_1650, 0xFFB4_0320)] {
+        c.a[0] = c.movk(n);
+        c.a[6] = c.movk(5);
+        c.a[11] = c.movi(kind);
+        if c.call(uppercut_piece, ret) {
+            return;
+        }
+    }
+    process_die(c);
+}
+
+/// A0 pieces of kind A11 at A10, each with its uppercut_piece_fall
+/// process (landing A6).
+pub fn uppercut_piece(c: &mut Ctx) {
+    loop {
+        let a13 = c.a[13];
+        c.st_(a13 + 0x250, 0, c.a[0]);
+        let a11 = c.a[11];
+        c.a[5] = c.ld(a11, 1);
+        if c.call(obj_create, 0xFFB4_03B0) {
+            return;
+        }
+        let (a8, a10) = (c.a[8], c.a[10]);
+        c.mvm(a10 + 0x90, a8 + 0x90, 0);
+        c.mvm(a10 + 0xB0, a8 + 0xB0, 0);
+        if c.call(obj_insert_a8, 0xFFB4_0440) {
+            return;
+        }
+        c.a[1] = c.movi(0x201);
+        c.a[7] = c.movi(0xFFB4_0540);
+        if c.call(process_create, 0xFFB4_04C0) {
+            return;
+        }
+        let a0 = c.a[0];
+        c.st_(a0 + 0x230, 0, c.a[6]);
+        c.st_(a0 + 0xA0, 1, c.a[11]);
+        let a13 = c.a[13];
+        c.a[0] = c.ld(a13 + 0x250, 0);
+        c.a[0] = c.a[0].wrapping_sub(1);
+        if c.a[0] == 0 {
+            return;
+        }
+    }
+}
+
+/// Process: after 0-8 ticks, a piece flies (x up to 2 px/tick either
+/// way) and falls to a ground near the floor, then lands by kind.
+pub fn uppercut_piece_fall(c: &mut Ctx) {
+    c.a[0] = c.movi(8);
+    if c.call(random, 0xFFB4_0590) {
+        return;
+    }
+    c.call(process_sleep, 0xFFB4_05C0);
+}
+
+pub fn uppercut_piece_fall_slept(c: &mut Ctx) {
+    c.a[5] = c.ld(0x0105_F460, 0);
+    c.a[0] = c.movk(5);
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(super::random::random_range, 0xFFB4_0640) {
+        return;
+    }
+    c.a[5] = c.sub(c.a[5], c.a[0]);
+    c.a[5] = c.sub(c.a[5], 0x10);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x200, 0, c.a[5]);
+    c.a[0] = c.movi(0x20000);
+    if c.call(super::random::random_signed, 0xFFB4_06F0) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x40, 1, c.a[0]);
+    c.a[11] = c.movi(0x4000);
+    c.a[10] = c.movk(4);
+    super::pstk_call(c, 0xFFB4_0740, 0xFFB4_FBC0);
+}
+
+pub fn uppercut_piece_fell(c: &mut Ctx) {
+    piece_fall_landed(c);
+}
+
+/// Process: 20 more debris_piece processes, and itself one.
+pub fn debris_spray(c: &mut Ctx) {
+    c.a[6] = c.movk(0x14);
+    loop {
+        c.a[1] = c.movi(0x201);
+        c.a[7] = c.movi(0xFFB3_D1A0);
+        if c.call(process_create, 0xFFB3_D190) {
+            return;
+        }
+        c.a[6] = c.a[6].wrapping_sub(1);
+        if c.a[6] == 0 {
+            break;
+        }
+    }
+    // Falls into debris_piece, which is also where the new processes
+    // start: leave it as a jump so it ends like the original.
+    c.jump = Some(0xFFB3_D1A0);
+}
+
+/// Process: a debris piece (image *A9) at A10, 30h-40h above the floor,
+/// thrown (x up to 10 px/tick either way, up 4-6) to fall to the floor
+/// (+0-8), then its animation, gone.
+pub fn debris_piece(c: &mut Ctx) {
+    let a9 = c.a[9];
+    c.a[5] = c.ld(a9, 1);
+    if c.call(obj_create, 0xFFB3_D1E0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.mov(c.a[10]);
+    if c.call(obj_align_to, 0xFFB3_D230) {
+        return;
+    }
+    c.a[1] = c.movi(0x40);
+    c.a[0] = c.movi(0x30);
+    if c.call(super::random::random_range, 0xFFB3_D2A0) {
+        return;
+    }
+    c.a[1] = c.ld(0x0105_F460, 0);
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xB0, 0, c.a[1]);
+    if c.call(obj_insert_a8, 0xFFB3_D330) {
+        return;
+    }
+    c.a[0] = c.movk(8);
+    if c.call(random, 0xFFB3_D370) {
+        return;
+    }
+    c.a[1] = c.ld(0x0105_F460, 0);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x200, 0, c.a[1]);
+    c.a[0] = c.movi(0xA0000);
+    if c.call(super::random::random_signed, 0xFFB3_D430) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x40, 1, c.a[0]);
+    c.a[1] = c.movi(0x40000);
+    c.a[0] = c.movi(0x60000);
+    if c.call(super::random::random_range, 0xFFB3_D4E0) {
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.movk(5);
+    c.a[6] = c.clr();
+    c.a[10] = c.movi(0x6000);
+    super::pstk_call(c, 0xFFB3_D540, 0xFF9B_48E0);
+}
+
+pub fn debris_piece_fell(c: &mut Ctx) {
+    if c.call(anim_skip_segment, 0xFFB3_D5E0) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFB3_D5F0, 0xFF9B_BDE0);
+}
+
+pub fn debris_piece_done(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFB3_D6A0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+/// Process: a spurting drop from A8 +10h,+30h (as blood_spray_spurt).
+pub fn blood_41_spurt(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(blood_drop_create2, 0xFFB0_FFE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x30);
+    if c.call(copy_pos_nudge, 0xFFB1_0040) {
+        return;
+    }
+    c.a[0] = c.movi(0x60000);
+    if c.call(random, 0xFFB1_00A0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x20000);
+    if c.call(set_xvel_forward, 0xFFB1_0100) {
+        return;
+    }
+    blood_spurt_up(c);
+}
+
+/// Process: a dripping drop from A8 +10h,+18h.
+pub fn blood_41_drop(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(blood_drop_create2, 0xFFB0_FC40) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x18);
+    if c.call(copy_pos_nudge, 0xFFB0_FCA0) {
+        return;
+    }
+    blood_spray_drip_go(c);
+}
+
+/// Process (id 10Dh): a smoke puff (FFB4C380) over A8 (lower for char
+/// 13h), the screen shakes, it plays out.
+pub fn morph_smoke_puff(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10D);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    c.a[10] = c.mov(c.a[8]);
+    c.a[9] = c.movi(0xFFB4_C380);
+    if c.call(super::create::proc_obj_create, 0xFFB4_BD80) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_9860, 0xFFB4_BDD0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[8]);
+    c.a[0] = c.mov(c.a[8]);
+    c.a[8] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF9B_CD40, 0xFFB4_BE30) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[11]);
+    c.a[0] = c.movi(0);
+    c.a[1] = c.movi(0x90);
+    let a10 = c.a[10];
+    c.a[14] = c.ld(a10 + 0x1F0, 0);
+    c.cmp(c.a[14], 0x13);
+    if c.z() {
+        c.a[1] = c.movi(0x86);
+    }
+    if c.call(obj_nudge, 0xFFB4_BF20) || c.call(obj_insert_a8, 0xFFB4_BF50) {
+        return;
+    }
+    c.a[11] = c.movi(0x8_0008);
+    if c.call(super::attack::shake_screen, 0xFFB4_BFB0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFB4_BFC0, 0xFF9B_B540);
+}
+
+pub fn morph_smoke_puff_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// Process: the floor bursts: two sounds, the jolt process (103h), the
+/// pieces of FFB4F160.
+pub fn level_change_burst(c: &mut Ctx) {
+    c.a[0] = c.movi(0);
+    if c.call(super::sound::sound_call, 0xFFB4_EFC0) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    if c.call(super::sound::sound_call, 0xFFB4_F010) {
+        return;
+    }
+    c.a[0] = c.movi(0x103);
+    c.a[7] = c.movi(0xFFB4_FD10);
+    if super::call_ptr(c, 0xFF9B_6C10, 0xFFB4_F090) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFB4_F160);
+    super::pstk_call(c, 0xFFB4_F0C0, 0xFFB4_F410);
+}
+
+pub fn level_change_burst_done(c: &mut Ctx) {
+    process_die(c);
+}
+
+/// Process: the screen jolts up and down 6 px, 10 times, 3 ticks each.
+pub fn level_change_jolt(c: &mut Ctx) {
+    c.a[10] = c.movk(0xA);
+    c.a[11] = c.movk(6);
+    jolt_step(c);
+}
+
+fn jolt_step(c: &mut Ctx) {
+    for a in [0x0105_D8A0, 0x0106_2880] {
+        c.a[6] = c.ld(a, 0);
+        c.a[6] = c.sub(c.a[6], c.a[11]);
+        c.st_(a, 0, c.a[6]);
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFB4_FE60);
+}
+
+pub fn level_change_jolt_slept(c: &mut Ctx) {
+    c.a[11] = c.neg(c.a[11]);
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return jolt_step(c);
+    }
+    process_die(c);
+}
+
+/// Process: dies after 80h ticks.
+pub fn shadow_trail_timer(c: &mut Ctx) {
+    c.a[0] = c.movi(0x80);
+    c.call(process_sleep, 0xFFB5_2550);
+}
+
+pub fn shadow_trail_timer_done(c: &mut Ctx) {
+    process_die(c);
+}
+
+/// C = the robot (A13 230h) still runs FFB5DC70.
+pub fn robot_sparks_check(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x230, 1);
+    let a0 = c.a[0];
+    c.a[7] = c.ld(a0 + 0xE0, 1);
+    c.cmp(c.a[7], 0xFFB5_DC70);
+    let eq = c.z();
+    c.setc(eq);
+}
+
+/// Process (10Ch): six spark processes, then random robot sounds every
+/// 10-18 ticks while the robot lasts; then sparks and their objects go.
+pub fn robot_sparks(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    c.a[10] = c.mov(c.a[8]);
+    c.a[11] = c.movk(6);
+    loop {
+        c.a[1] = c.movi(0x10C);
+        c.a[7] = c.movi(0xFFB4_D160);
+        if c.call(process_create, 0xFFB4_CFA0) {
+            return;
+        }
+        let (a0, a13) = (c.a[0], c.a[13]);
+        c.mvm(a13 + 0x230, a0 + 0x230, 1);
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] == 0 {
+            break;
+        }
+    }
+    c.a[8] = c.mov(c.a[10]);
+    robot_sparks_loop(c);
+}
+
+pub fn robot_sparks_loop(c: &mut Ctx) {
+    c.a[0] = c.movi(3);
+    c.a[1] = c.movi(0xF);
+    if c.call(super::random::random_range, 0xFFB4_D060) || c.call(super::sound::char_sound, 0xFFB4_D090) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.a[1] = c.movk(0x12);
+    if c.call(super::random::random_range, 0xFFB4_D0F0) {
+        return;
+    }
+    c.call(process_sleep, 0xFFB4_D120);
+}
+
+pub fn robot_sparks_slept(c: &mut Ctx) {
+    if c.call(robot_sparks_check, 0xFFB4_D140) {
+        return;
+    }
+    if !c.c() {
+        return robot_sparks_end(c);
+    }
+    robot_sparks_loop(c);
+}
+
+pub fn robot_sparks_end(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    if c.call(super::process::process_kill_id, 0xFFB4_D820) {
+        return;
+    }
+    c.a[0] = c.movi(0x300);
+    if c.call(super::misc::obj_kill_id, 0xFFB4_D870) {
+        return;
+    }
+    super::misc::die_jmp(c);
+}
+
+/// Process: after 1-30 ticks, a spark object (id 300h, the robot's
+/// char) placed by A11 (table FFB4D710) at the robot, playing, hidden
+/// below (y F00h) for 17-46 ticks, again while the robot lasts.
+pub fn robot_spark_proc(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1E);
+    if c.call(super::random::random, 0xFFB4_D1A0) {
+        return;
+    }
+    c.call(process_sleep, 0xFFB4_D1D0);
+}
+
+pub fn robot_spark_slept(c: &mut Ctx) {
+    if c.call(robot_sparks_check, 0xFFB4_D1F0) {
+        return;
+    }
+    if !c.c() {
+        return robot_sparks_end(c);
+    }
+    let a8 = c.a[8];
+    c.a[7] = c.ld(a8 + 0x1F0, 0);
+    c.a[9] = c.movk(2);
+    if c.call(super::obj::char_anim_alt, 0xFFB4_D260) {
+        return;
+    }
+    let a9 = c.a[9];
+    c.a[5] = c.ld(a9, 1);
+    if c.call(obj_create, 0xFFB4_D2A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x300);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x1C0, 0, c.a[0]);
+    c.st_(a8 + 0x1F0, 0, c.a[7]);
+    if c.call(super::obj::z_set_51, 0xFFB4_D330) || c.call(obj_insert_a8, 0xFFB4_D360) {
+        return;
+    }
+    robot_spark_again(c);
+}
+
+pub fn robot_spark_again(c: &mut Ctx) {
+    c.a[7] = c.mov(c.a[11]);
+    c.a[7] = c.dec(c.a[7], 1);
+    c.a[7] = c.sll(c.a[7], 5);
+    c.a[7] = c.add(c.a[7], 0xFFB4_D710);
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.mov(c.a[10]);
+    if c.call(obj_align_to, 0xFFB4_D410) {
+        return;
+    }
+    let a7 = c.a[7];
+    c.a[0] = c.ld(a7, 0);
+    c.a[7] = a7.wrapping_add(c.fsize(0));
+    let a7 = c.a[7];
+    c.a[1] = c.ld(a7, 0);
+    if c.call(obj_nudge, 0xFFB4_D460) {
+        return;
+    }
+    c.a[9] = c.movk(2);
+    if c.call(super::obj::char_anim_alt, 0xFFB4_D4A0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    if c.call(super::random::random, 0xFFB4_D4E0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 2);
+    super::pstk_call(c, 0xFFB4_D4F0, 0xFF9B_BDE0);
+}
+
+pub fn robot_spark_played(c: &mut Ctx) {
+    c.a[0] = c.movi(0xF00);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xB0, 0, c.a[0]);
+    c.a[0] = c.movk(0x1E);
+    if c.call(super::random::random, 0xFFB4_D5E0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x10);
+    c.call(process_sleep, 0xFFB4_D630);
+}
+
+pub fn robot_spark_waited(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x230, 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0xE0, 1);
+    c.cmp(c.a[0], 0xFFB5_DC70);
+    if c.z() {
+        return robot_spark_again(c);
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFB4_D6F0) {
+        return;
+    }
+    super::misc::die_jmp(c);
+}
+
+/// CALLed: the blast spark object (10Bh, FFB4DF90) 30h below A10.
+pub fn bomb_blast_spark(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10B);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    c.a[9] = c.movi(0xFFB4_DF90);
+    if c.call(super::create::proc_obj_create, 0xFFB4_CD60) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[0]);
+    if c.call(super::obj::z_set_4e, 0xFFB4_CDB0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[8]);
+    c.a[0] = c.mov(c.a[8]);
+    c.a[8] = c.mov(c.a[10]);
+    if c.call(super::animcmd::obj_copy_pos, 0xFFB4_CE10) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[11]);
+    c.a[0] = c.movi(0);
+    c.a[1] = c.movi(0x30);
+    if c.call(obj_nudge, 0xFFB4_CE90) {
+        return;
+    }
+    obj_insert_a8(c);
+}
+
+/// Process: Cyrax's bomb goes off (shake, sound Dh, the spark), plays
+/// out (4) and ends as a projectile.
+pub fn cyrax_bomb_blast(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0x8_0008);
+    if c.call(super::attack::shake_screen, 0xFFB4_CBA0) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    if c.call(super::sound::char_sound, 0xFFB4_CBF0) || c.call(bomb_blast_spark, 0xFFB4_CC10) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    cyrax_bomb_blast_play(c);
+}
+
+pub fn cyrax_bomb_blast_2(c: &mut Ctx) {
+    c.a[0] = c.movi(0xE);
+    if c.call(super::sound::char_sound, 0xFFB4_CAB0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[8]);
+    if c.call(bomb_blast_spark, 0xFFB4_CAE0) || c.call(anim_skip_segment, 0xFFB4_CB10) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    cyrax_bomb_blast_play(c);
+}
+
+pub fn cyrax_bomb_blast_play(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB4_CC20, 0xFF9B_B540);
+}
+
+pub fn cyrax_bomb_blast_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// Process: sound 62h and image FFD70A90 centred at z 3E8h, played out.
+pub fn misc_image_62(c: &mut Ctx) {
+    c.a[0] = c.movi(0x62);
+    if c.call(super::sound::sound_call, 0xFFB4_4C60) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFD7_0A90);
+    c.a[4] = c.movi(0x50_0000);
+    if c.call(super::create::obj_create_at, 0xFFB4_4CF0) || c.call(super::objfx::obj_center_x, 0xFFB4_4D20) {
+        return;
+    }
+    c.a[0] = c.movi(0x3E8);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    if c.call(obj_insert_a8, 0xFFB4_4D90) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_4E70);
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB4_4DD0, 0xFF9B_BDE0);
+}
+
+pub fn misc_image_62_done(c: &mut Ctx) {
+    process_die(c);
+}
+
+/// A1 = the shadow trail's class: 104h on side 1, else 11Dh.
+pub fn trail_class_a(c: &mut Ctx) {
+    c.a[1] = c.movi(0x104);
+    let a11 = c.a[11];
+    c.a[0] = c.ld(a11 + 0x1C0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[1] = c.movi(0x11D);
+    }
 }

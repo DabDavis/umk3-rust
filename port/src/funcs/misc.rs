@@ -120,6 +120,32 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_7780, credits_room),
     f!(0xFFB9_6F80, coin_stat_inc),
     f!(0xFFB9_5600, select_mode_spawn),
+    f!(0xFF9B_57D0, morph_back),
+    f!(0xFF9B_5C50, morph_back_2),
+    f!(0xFF9B_5CC0, morph_back_3),
+    f!(0xFF9B_5D30, morph_back_done),
+    f!(0xFF9B_5EB0, morph_back_slept),
+    f!(0xFF9B_5EE0, morph_back_step),
+    f!(0xFF9B_5F80, morph_back_step_slept),
+    f!(0xFFB4_5FA0, puff_spawner),
+    f!(0xFFB4_60D0, puff_spawner_slept),
+    f!(0xFFB4_61A0, puff_spawner_piece),
+    f!(0xFFB4_6870, body_explode_puff),
+    f!(0xFFB4_69D0, puff_play),
+    f!(0xFFB4_6A80, puff_done),
+    f!(0xFFB4_EA70, missile_puff),
+    f!(0xFFB4_EB30, missile_puff_insert),
+    f!(0xFFB4_EC10, missile_puff_done),
+    f!(0xFFAF_05D0, block_pushback_3),
+    f!(0xFF8A_70C0, ascr_count_1),
+    f!(0xFF8A_72D0, ascr_rate_6b),
+    f!(0xFF8A_7280, ascr_palette_rate3),
+    f!(0xFF8F_70E0, ascr_palette_temp),
+    f!(0xFFA2_7BC0, sound_stop_proc),
+    f!(0xFFA2_7C10, sound_stop_proc_slept),
+    f!(0xFFA2_7C60, sound_stop_die),
+    f!(0xFFA2_7C90, finisher_end),
+    f!(0xFFB2_8FA0, room_ahead),
 ];
 
 use super::anim::anim_step;
@@ -1549,4 +1575,356 @@ pub fn select_mode_spawn(c: &mut Ctx) {
         return;
     }
     super::pstk_ret(c, 0xFFB9_5680);
+}
+
+/// Shang Tsung changes back: action 401h, the morph sound, the morph
+/// palette (FF8E91D0 per character), y moved by the height difference,
+/// three morph frames (4 ticks each), then as Shang (char Ch): palette,
+/// stance, on the floor; after 4 ticks to FF9CD3D0.
+pub fn morph_back(c: &mut Ctx) {
+    c.a[1] = c.movi(0x401);
+    if c.call(move_begin_action, 0xFF9B_5820) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::flags_clr_20, 0xFF9B_5860) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    c.a[1] = c.movi(0xC);
+    if call_ptr(c, 0xFFB5_A840, 0xFF9B_58C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF8E_91D0);
+    if c.call(char_long, 0xFF9B_5920) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[0]);
+    c.a[0] = c.add(c.a[0], 0x60);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[0] = c.ld(c.a[0], 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x70, 1);
+    if c.call(super::animcmd::palette_temp, 0xFF9B_59C0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0xA0);
+    if call_ptr(c, 0xFF9B_0130, 0xFF9B_5A10) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.a[0] = c.ld(a8 + 0x1F0, 0);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFFB0_5190);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.a[1] = c.movi(0xFFB0_5190);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1 + 0xC0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[2] = c.ld(a8 + 0xB0, 0);
+    c.a[2] = c.add(c.a[2], c.a[0]);
+    c.st_(a8 + 0xB0, 0, c.a[2]);
+    let a9 = c.a[9];
+    c.push(a9);
+    c.a[9] = c.ld(a8 + 0x1F0, 0);
+    c.cmp(c.a[9], 0xF);
+    if !c.c() && c.call(super::obj::flags_clr_shadow, 0xFF9B_5BC0) {
+        return;
+    }
+    c.a[9] = c.pop();
+    super::pstk_call(c, 0xFF9B_5BE0, 0xFF9B_5EE0);
+}
+
+pub fn morph_back_2(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF9B_5C50, 0xFF9B_5EE0);
+}
+
+pub fn morph_back_3(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF9B_5CC0, 0xFF9B_5EE0);
+}
+
+pub fn morph_back_done(c: &mut Ctx) {
+    c.a[0] = c.movk(0xC);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    if c.call(super::combo::flags_200_by_char, 0xFF9B_5D90) || c.call(fighter_palette, 0xFF9B_5DC0) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::anim::char_anim_step, 0xFF9B_5E00) || c.call(super::fighter::stand_on_floor, 0xFF9B_5E30) {
+        return;
+    }
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.mvm(a8 + 0xB0, a13 + 0x200, 0);
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFF9B_5EB0);
+}
+
+pub fn morph_back_slept(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9C_D3D0);
+}
+
+/// Process-stack call: one animation step, A9 back 40h, 4 ticks.
+pub fn morph_back_step(c: &mut Ctx) {
+    if c.call(anim_step, 0xFF9B_5F10) {
+        return;
+    }
+    c.a[9] = c.sub(c.a[9], 0x40);
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFF9B_5F80);
+}
+
+pub fn morph_back_step_slept(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF9B_5FA0);
+}
+
+/// Process (id 18h): two puff pieces, then every 5 ticks two more while
+/// A8 is Smoke (16h/Eh) not hidden (flags bit 5).
+pub fn puff_spawner(c: &mut Ctx) {
+    c.a[0] = c.movi(0x18);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    puff_pair(c);
+}
+
+fn puff_pair(c: &mut Ctx) {
+    c.a[5] = c.movk(2);
+    loop {
+        c.a[1] = c.movi(0x19);
+        c.a[7] = c.movi(0xFFB4_61A0);
+        if c.call(process_create, 0xFFB4_6070) {
+            return;
+        }
+        c.a[5] = c.a[5].wrapping_sub(1);
+        if c.a[5] == 0 {
+            break;
+        }
+    }
+    puff_wait(c);
+}
+
+fn puff_wait(c: &mut Ctx) {
+    c.a[0] = c.movi(5);
+    c.call(process_sleep, 0xFFB4_60D0);
+}
+
+pub fn puff_spawner_slept(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[4] = c.ld(a8 + 0x1F0, 0);
+    c.cmp(c.a[4], 0x16);
+    if !c.z() {
+        c.cmp(c.a[4], 0xE);
+        if !c.z() {
+            return puff_wait(c);
+        }
+    }
+    c.a[4] = c.ld(a8 + 0x160, 0);
+    if c.btst(c.a[4], 5) {
+        return puff_wait(c);
+    }
+    puff_pair(c);
+}
+
+/// Process: a puff (z 51h) somewhere around A8 (x +-18h, y 20h-40h),
+/// drifting up 1-3 px/tick and sideways up to 1.5; it plays out.
+pub fn puff_spawner_piece(c: &mut Ctx) {
+    c.a[6] = c.movi(0x51);
+    if c.call(puff_obj, 0xFFB4_61E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x18);
+    if c.call(random_signed, 0xFFB4_6230) {
+        return;
+    }
+    c.a[14] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0x40);
+    c.a[1] = c.movi(0x20);
+    if c.call(random_range, 0xFFB4_62B0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.mov(c.a[14]);
+    if c.call(obj_nudge, 0xFFB4_6300) {
+        return;
+    }
+    c.a[0] = c.movi(0x3_0000);
+    c.a[1] = c.movi(0x1_0000);
+    if c.call(random_range, 0xFFB4_6390) {
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x1_8000);
+    if c.call(random_signed, 0xFFB4_6420) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x40, 1, c.a[0]);
+    if c.call(obj_insert_a8, 0xFFB4_6470) {
+        return;
+    }
+    puff_play(c);
+}
+
+/// Process: a body-explosion puff (puff_random), up 1-3 px/tick,
+/// sideways up to 2.
+pub fn body_explode_puff(c: &mut Ctx) {
+    if c.call(puff_random, 0xFFB4_6890) {
+        return;
+    }
+    c.a[0] = c.movi(0x3_0000);
+    c.a[1] = c.movi(0x1_0000);
+    if c.call(random_range, 0xFFB4_6920) {
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x2_0000);
+    if c.call(random_signed, 0xFFB4_69B0) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x40, 1, c.a[0]);
+    puff_play(c);
+}
+
+/// The puff animation (FFB4EEB0), then the object deleted.
+pub fn puff_play(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFB4_EEB0);
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB4_6A10, 0xFF9B_BDE0);
+}
+
+pub fn puff_done(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFFB4_6AC0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+/// Process: a missile's puff (z 0) at A8 + offset A11 (FFB4ED90).
+pub fn missile_puff(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    if c.call(puff_obj, 0xFFB4_EAA0) {
+        return;
+    }
+    c.a[11] = c.sll(c.a[11], 5);
+    c.a[11] = c.add(c.a[11], 0xFFB4_ED90);
+    let a11 = c.a[11];
+    c.a[0] = c.ld(a11, 0);
+    let f = c.fsize(0);
+    c.a[1] = c.ld(a11 + f, 0);
+    c.a[11] = a11.wrapping_add(2 * f);
+    if c.call(obj_nudge, 0xFFB4_EB30) {
+        return;
+    }
+    missile_puff_insert(c);
+}
+
+pub fn missile_puff_insert(c: &mut Ctx) {
+    if c.call(obj_insert_a8, 0xFFB4_EB60) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_EEB0);
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB4_EBA0, 0xFF9B_BDE0);
+}
+
+pub fn missile_puff_done(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFFB4_EC50) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+pub fn block_pushback_3(c: &mut Ctx) {
+    c.a[1] = c.movk(3);
+    c.call(block_pushback, 0xFFAF_0600);
+}
+
+/// Animation command: A13 230h = 1.
+pub fn ascr_count_1(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 0, c.a[0]);
+}
+
+/// Animation commands: rate 6 / the fighter's palette and rate 3.
+pub fn ascr_rate_6b(c: &mut Ctx) {
+    c.a[0] = c.movk(6);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1D0, 0, c.a[0]);
+}
+
+pub fn ascr_palette_rate3(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB0_4340, 0xFF8A_72B0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1D0, 0, c.a[0]);
+}
+
+/// Animation command: the palette of the image at *(*A9) made temporary.
+pub fn ascr_palette_temp(c: &mut Ctx) {
+    let a9 = c.a[9];
+    c.a[0] = c.ld(a9, 1);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[0] = c.ld(c.a[0] + 0x70, 1);
+    super::jump_ptr(c, 0xFFB0_4290);
+}
+
+/// Process: 2 ticks, then sound 36h, done.
+pub fn sound_stop_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFFA2_7C10);
+}
+
+pub fn sound_stop_proc_slept(c: &mut Ctx) {
+    c.a[3] = c.movi(0x36);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFA2_7C60) {
+        return;
+    }
+    process_die(c);
+}
+
+pub fn sound_stop_die(c: &mut Ctx) {
+    process_die(c);
+}
+
+/// A finisher ends: finisher_kind = FFFFh; its sound (3Bh for kind 3,
+/// else 37h; none for 4).
+pub fn finisher_end(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_2130, 0);
+    c.a[0] = c.movi(0xFFFF_FFFF);
+    c.st_(0x0106_2130, 0, c.a[0]);
+    c.cmp(c.a[1], 4);
+    if c.z() {
+        return;
+    }
+    c.a[3] = c.movi(0x3B);
+    c.cmp(c.a[1], 3);
+    if !c.z() {
+        c.a[3] = c.movi(0x37);
+    }
+    super::call_ptr(c, 0xFFB5_A110, 0xFFA2_7DE0);
+}
+
+/// A5 = the distance to the wall ahead of A8.
+pub fn room_ahead(c: &mut Ctx) {
+    if c.call(edge_distances_stub, 0xFFB2_8FC0) {
+        return;
+    }
+    c.a[6] = c.xor(c.a[6], c.a[5]);
+    c.a[5] = c.xor(c.a[5], c.a[6]);
+    c.a[6] = c.xor(c.a[6], c.a[5]);
+    let a8 = c.a[8];
+    c.a[4] = c.ld(a8 + 0xF0, 0);
+    if c.btst(c.a[4], 4) {
+        c.a[5] = c.mov(c.a[6]);
+    }
 }

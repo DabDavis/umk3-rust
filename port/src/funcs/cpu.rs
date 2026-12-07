@@ -212,6 +212,113 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB2_9B60, cpu_entry_jump),
     f!(0xFFB2_AD00, cpu_finish_close_in),
     f!(0xFFB2_8530, cpu_try_hk),
+    f!(0xFFB2_9520, opp_finishable),
+    f!(0xFFB2_72B0, char_jump_inline),
+    f!(0xFFB3_17E0, cpu_vs_projectile),
+    f!(0xFFB3_1840, cpu_vs_projectile_by_char),
+    f!(0xFFB3_19F0, cpu_vs_projectile_any),
+    f!(0xFFB3_1B70, cpu_proj_crouch),
+    f!(0xFFB3_1C10, cpu_proj_crouched),
+    f!(0xFFB3_1C80, cpu_proj_waited),
+    f!(0xFFB3_1CF0, cpu_proj_tracked),
+    f!(0xFFB3_1D10, cpu_proj_run_far),
+    f!(0xFFB3_1DD0, cpu_proj_ran_far),
+    f!(0xFFB3_1DF0, cpu_cond_near_f0),
+    f!(0xFFB3_1E80, cpu_proj_run_near),
+    f!(0xFFB3_1F40, cpu_proj_ran_near),
+    f!(0xFFB3_1F50, cpu_cond_near_b0),
+    f!(0xFFB3_35C0, own_projectile_proc),
+    f!(0xFFB3_30C0, cpu_wait_projectile),
+    f!(0xFFB3_3130, cpu_wait_projectile_slept),
+    f!(0xFFB3_3060, cpu_proj_out_check),
+    f!(0xFFB3_3300, cpu_projectile_track),
+    f!(0xFFB3_3350, cpu_projectile_track_slept),
+    f!(0xFFB3_3720, cpu_projectile_mid),
+    f!(0xFFB3_3870, cpu_projectile_mid_out),
+    f!(0xFFB3_3930, cpu_projectile_mid_done),
+    f!(0xFFB3_4480, cpu_sweep_resume),
+    f!(0xFFB3_A4D0, cpu_reptile_open),
+    f!(0xFFB3_A5D0, cpu_reptile_opened),
+    f!(0xFFB3_88E0, cpu_vs_lk),
+    f!(0xFFB3_8900, cpu_vs_kick),
+    f!(0xFFB2_2C00, cpu_run_until),
+    f!(0xFFB2_2CB0, cpu_run_until_slept),
+    f!(0xFFB2_2D40, cpu_run_until_cond),
+    f!(0xFFB3_4F20, cpu_answer_maybe),
+    f!(0xFFB2_E440, cpu_special_28),
+    f!(0xFFB2_E4D0, cpu_special_done),
+    f!(0xFFB2_E4F0, cpu_special_16),
+    f!(0xFFB2_E580, cpu_special_16_done),
+    f!(0xFFB2_E5A0, cpu_special_a0),
+    f!(0xFFB2_E610, cpu_special_a0_done),
+    f!(0xFFB3_88B0, cpu_vs_hk),
+    f!(0xFFB3_7B70, cpu_vs_jump_up_attack),
+    f!(0xFFB3_4C50, cpu_vs_608_618),
+    f!(0xFFB3_4C70, cpu_vs_608_618_go),
+    f!(0xFFB3_4D00, cpu_walk_then_uppercut),
+    f!(0xFFB3_4DB0, cpu_walk_then_uppercut_2),
+    f!(0xFFB3_4E70, cpu_walk_then_uppercut_3),
+    f!(0xFFB3_4E90, cpu_cond_opp_low_air),
+    f!(0xFFB3_4C20, cpu_vs_602_61d_61e),
+    f!(0xFFB3_4C40, cpu_vs_602_61d_61e_go),
+    f!(0xFFB3_0400, cpu_vs_605),
+    f!(0xFFB3_0420, cpu_run_close_kick),
+    f!(0xFFB3_04D0, cpu_run_close_kick_2),
+    f!(0xFFB3_6BC0, cpu_vs_dash_attack),
+    f!(0xFFB3_5B20, cpu_vs_rising_kick),
+    f!(0xFFB3_6AE0, cpu_ans_wait_block),
+    f!(0xFFB3_6BA0, cpu_ans_wait_block_2),
+    f!(0xFFB2_9920, cpu_cond_opp_special_far),
+    f!(0xFFB3_76F0, opp_action_2xx),
+    f!(0xFFB3_4A30, cpu_vs_610),
+    f!(0xFFB3_4B50, cpu_vs_610_walked),
+    f!(0xFFB3_4100, cpu_vs_611_62d),
+    f!(0xFFB3_4120, cpu_vs_611_62d_go),
+    f!(0xFFB3_04F0, cpu_vs_bflk_dash),
+    f!(0xFFB3_23F0, cpu_move_1_1a),
+    f!(0xFFB3_2480, cpu_move_1_1a_done),
+    f!(0xFFB3_6A80, cpu_vs_liukang_ffhk),
+    f!(0xFFB3_0640, cpu_vs_shang_bbf),
+    f!(0xFFB3_06A0, cpu_ans_sweep_then),
+    f!(0xFFB3_2E70, cpu_crouch_reset),
+    f!(0xFFB3_6630, cpu_vs_square_wave),
+    f!(0xFFB3_65B0, cpu_vs_scorpion_dbhp),
+    f!(0xFFB2_6450, air_cb_cpu_up_kick),
+    f!(0xFFB2_62E0, cpu_jump_kick_in),
+    f!(0xFFB2_9120, cpu_vs_square_wave_cond),
+    f!(0xFFB2_89B0, cpu_block_after_proj),
+    f!(0xFFB2_8A70, cpu_block_after_proj_2),
+    f!(0xFFB2_8AE0, cpu_block_after_proj_3),
+    f!(0xFFB2_8BA0, cpu_block_after_proj_4),
+    f!(0xFFB3_83B0, cpu_vs_stun_move),
+    f!(0xFFB3_8580, cpu_vs_stun_move_2),
+    f!(0xFFB3_85A0, cpu_cond_beyond_a0),
+    f!(0xFFB3_8E70, cpu_vs_kano_dfhp_ans),
+    f!(0xFFB3_6690, cpu_vs_square_wave_ans),
+    f!(0xFFB3_67A0, cpu_vs_square_wave_ans_2),
+    f!(0xFFB3_68D0, cpu_vs_square_wave_ans_3),
+    f!(0xFFB3_6A00, cpu_vs_square_wave_ans_4),
+    f!(0xFFB3_5B80, cpu_vs_rising_kick_ans),
+    f!(0xFFB3_5BE0, cpu_wait_opp_attack),
+    f!(0xFFB3_5CA0, cpu_wait_opp_attack_2),
+    f!(0xFFB3_5D30, cpu_crouch_wait),
+    f!(0xFFB3_5D80, cpu_crouch_wait_slept),
+    f!(0xFFB3_5E80, cpu_crouch_wait_turned),
+    f!(0xFFB3_5F10, cpu_crouch_wait_done),
+    f!(0xFFB3_25D0, cpu_vs_reptile_bb_ff),
+    f!(0xFFB3_2B70, cpu_vs_reptile_bb_ff_ans),
+    f!(0xFFB3_2C30, cpu_run_close_throw),
+    f!(0xFFB3_2CE0, cpu_run_close_throw_2),
+    f!(0xFFB3_2DE0, cpu_vs_liukang_air_fireball),
+    f!(0xFFB3_2F10, cpu_crouch_reset_2),
+    f!(0xFFB3_2F80, cpu_crouch_reset_3),
+    f!(0xFFB3_3040, cpu_crouch_reset_4),
+    f!(0xFFB3_64A0, cpu_vs_tele_upper),
+    f!(0xFFB3_6500, cpu_ans_wait_block6),
+    f!(0xFFB3_6590, cpu_ans_wait_block6_2),
+    f!(0xFFB3_8E10, cpu_vs_kano_dfhp),
+    f!(0xFFB2_5280, cpu_wait_proj_out),
+    f!(0xFFB3_1240, cpu_vs_subzero_dfhp),
 ];
 
 pub fn cpu_to_neutral_o(c: &mut Ctx) {
@@ -2392,4 +2499,1028 @@ pub fn cpu_try_hk(c: &mut Ctx) {
     c.a[0] = c.clr();
     c.a[10] = c.movi(0xFFB2_6700);
     cpu_try_attack(c);
+}
+
+/// C = the opponent's process (170h) is at FFB5DC70 (its 0E0h code).
+pub fn opp_finishable(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    let a0 = c.a[0];
+    c.a[7] = c.ld(a0 + 0xE0, 1);
+    c.cmp(c.a[7], 0xFFB5_DC70);
+    let z = c.z();
+    c.setc(z);
+}
+
+/// CALLed with a table after the call (popped): entries of a character
+/// word, a long jump (30h each); a negative word ends it, its next long
+/// is the default. Jumps for A8's character.
+pub fn char_jump_inline(c: &mut Ctx) {
+    c.a[0] = c.pop();
+    let a8 = c.a[8];
+    c.a[1] = c.ld(a8 + 0x1F0, 0);
+    loop {
+        let a0 = c.a[0];
+        c.a[2] = c.ld(a0, 0);
+        if c.cc(crate::ctx::Cc::Mi) {
+            c.a[0] = c.add(c.a[0], 0x10);
+            c.jump = Some(c.a[0]);
+            return;
+        }
+        c.cmp(c.a[2], c.a[1]);
+        if c.z() {
+            c.a[0] = c.ld(a0 + 0x10, 1);
+            c.jump = Some(c.a[0]);
+            return;
+        }
+        c.a[0] = c.add(c.a[0], 0x30);
+    }
+}
+
+/// An opponent projectile: one of two answers (cpu_answer_pick).
+pub fn cpu_vs_projectile(c: &mut Ctx) {
+    c.push(0xFFB3_1800);
+    cpu_answer_pick(c);
+}
+
+/// An opponent projectile: by character (table FFB31860).
+pub fn cpu_vs_projectile_by_char(c: &mut Ctx) {
+    c.push(0xFFB3_1860);
+    char_jump_inline(c);
+}
+
+/// Any projectile: against char 8 block after it; under A0h crouch and
+/// wait it out; over F0h run in (while beyond F0h), D0h-F0h run in
+/// (while beyond B0h and no own projectile); else try a sweep, then by
+/// distance (cpu_projectile_mid), then crouch.
+pub fn cpu_vs_projectile_any(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x140, 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x1F0, 0);
+    c.cmp(c.a[0], 8);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFB2_89B0);
+    }
+    if c.call(super::obj::x_distance, 0xFFB3_1AA0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xA0);
+    if c.c() {
+        return cpu_proj_crouch(c);
+    }
+    c.cmp(c.a[3], 0xF0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_proj_run_far(c);
+    }
+    c.cmp(c.a[3], 0xD0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_proj_run_near(c);
+    }
+    if c.call(cpu_try_sweep, 0xFFB3_1B50) || c.call(cpu_projectile_mid, 0xFFB3_1B70) {
+        return;
+    }
+    cpu_proj_crouch(c);
+}
+
+pub fn cpu_proj_crouch(c: &mut Ctx) {
+    if c.call(super::human::proc_stack_reset, 0xFFB3_1BA0) {
+        return;
+    }
+    pcall(c, 0xFFB3_1BA0, 0xFF82_04B0);
+}
+
+pub fn cpu_proj_crouched(c: &mut Ctx) {
+    pcall(c, 0xFFB3_1C10, 0xFFB3_30C0);
+}
+
+pub fn cpu_proj_waited(c: &mut Ctx) {
+    pcall(c, 0xFFB3_1C80, 0xFFB3_3300);
+}
+
+pub fn cpu_proj_tracked(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_5860);
+}
+
+pub fn cpu_proj_run_far(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0xFFB3_1DF0);
+    pcall(c, 0xFFB3_1D60, 0xFFB2_2C00);
+}
+
+pub fn cpu_proj_ran_far(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_6250);
+}
+
+/// C = within F0h.
+pub fn cpu_cond_near_f0(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_1E20) {
+        return;
+    }
+    c.cmp(c.a[3], 0xF0);
+    let lo = c.c();
+    c.setc(lo);
+}
+
+pub fn cpu_proj_run_near(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0xFFB3_1F50);
+    pcall(c, 0xFFB3_1ED0, 0xFFB2_2C00);
+}
+
+pub fn cpu_proj_ran_near(c: &mut Ctx) {
+    cpu_proj_crouch(c);
+}
+
+/// C = within B0h, or my own projectile is out.
+pub fn cpu_cond_near_b0(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_1F80) {
+        return;
+    }
+    c.cmp(c.a[3], 0xB0);
+    if c.c() {
+        return c.setc(true);
+    }
+    if c.call(own_projectile_proc, 0xFFB3_3970) {
+        return;
+    }
+    let out = !c.z();
+    c.setc(out);
+}
+
+/// A0 = my projectile's process (id 07xxh of my side, side_word), Z if
+/// none.
+pub fn own_projectile_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0800_0700);
+    if c.call(super::misc::side_word, 0xFFB3_3620) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0x0106_A0A0);
+    loop {
+        let a0 = c.a[0];
+        c.a[0] = c.ld(a0, 1);
+        if c.z() {
+            return;
+        }
+        let a0 = c.a[0];
+        c.a[2] = c.ld(a0 + 0x20, 0);
+        c.a[2] = c.and(c.a[2], 0xFF00);
+        c.cmp(c.a[2], c.a[1]);
+        if c.z() {
+            c.a[0] = c.mov(c.a[0]);
+            return;
+        }
+    }
+}
+
+/// Process-stack call: up to 20h frames until my projectile process
+/// (0Fxxh class) appears or the opponent is no longer in a 1-FFh action
+/// (or 604h).
+pub fn cpu_wait_projectile(c: &mut Ctx) {
+    c.a[10] = c.movi(0x20);
+    wait_projectile_sleep(c);
+}
+
+fn wait_projectile_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB3_3130);
+}
+
+pub fn cpu_wait_projectile_slept(c: &mut Ctx) {
+    'end: {
+        c.a[10] = c.dec(c.a[10], 1);
+        if c.z() {
+            break 'end;
+        }
+        c.a[0] = c.movi(0x0800_0700);
+        if c.call(super::misc::side_word, 0xFFB3_31B0) {
+            return;
+        }
+        c.a[1] = c.movi(0xF00);
+        if c.call(super::process::process_find, 0xFFB3_3200) {
+            return;
+        }
+        if !c.z() {
+            break 'end;
+        }
+        if c.call(super::obj::opp_action, 0xFFB3_3240) {
+            return;
+        }
+        c.cmp(c.a[1], 0x604);
+        if c.z() {
+            break 'end;
+        }
+        c.a[1] = c.mov(c.a[1]);
+        if c.z() {
+            break 'end;
+        }
+        c.cmp(c.a[1], 0xFF);
+        if c.cc(crate::ctx::Cc::Hi) {
+            break 'end;
+        }
+        return wait_projectile_sleep(c);
+    }
+    super::pstk_ret(c, 0xFFB3_32F0);
+}
+
+/// C = no projectile of mine is out.
+pub fn cpu_proj_out_check(c: &mut Ctx) {
+    if c.call(own_projectile_proc, 0xFFB3_3080) {
+        return;
+    }
+    let none = c.z();
+    c.setc(none);
+}
+
+/// Process-stack call: each frame until my projectile's front passes my
+/// x (in its direction), then its action 505h; or it is gone.
+pub fn cpu_projectile_track(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB3_3350);
+}
+
+pub fn cpu_projectile_track_slept(c: &mut Ctx) {
+    if c.call(own_projectile_proc, 0xFFB3_3370) {
+        return;
+    }
+    if !c.z() {
+        c.a[7] = c.mov(c.a[0]);
+        let a7 = c.a[7];
+        c.a[0] = c.ld(a7 + 0x100, 1);
+        c.a[5] = c.ld(a7 + 0xC0, 1);
+        let (a0, a5) = (c.a[0], c.a[5]);
+        c.a[3] = c.ld(a5 + 0x90, 0);
+        c.a[2] = c.ld(a0, 0);
+        c.a[4] = c.ld(a0 + 0x20, 0);
+        c.a[6] = c.ld(a5 + 0xF0, 0);
+        if c.btst(c.a[6], 4) {
+            c.a[2] = c.neg(c.a[2]);
+            c.a[4] = c.neg(c.a[4]);
+        }
+        c.a[3] = c.add(c.a[3], c.a[2]);
+        c.a[3] = c.sub(c.a[3], c.a[4]);
+        let a8 = c.a[8];
+        c.a[2] = c.ld(a8 + 0x90, 0);
+        c.a[6] = c.ld(a5 + 0xF0, 0);
+        if c.btst(c.a[6], 4) {
+            c.a[2] = c.xor(c.a[2], c.a[3]);
+            c.a[3] = c.xor(c.a[3], c.a[2]);
+            c.a[2] = c.xor(c.a[2], c.a[3]);
+        }
+        c.cmp(c.a[2], c.a[3]);
+        if c.cc(crate::ctx::Cc::Gt) {
+            return cpu_projectile_track(c);
+        }
+        c.a[1] = c.movi(0x505);
+        let a7 = c.a[7];
+        c.st_(a7 + 0x1F0, 0, c.a[1]);
+    }
+    super::pstk_ret(c, 0xFFB3_35B0);
+}
+
+/// Within B6h: back to the caller. Else (the caller's return dropped)
+/// within F0h jump in (FFB26250); beyond, wait for my projectile to be
+/// gone, then up to 20h frames (cpu_projectile_mid_cb), then jump in.
+pub fn cpu_projectile_mid(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_3740) {
+        return;
+    }
+    c.cmp(c.a[3], 0xB6);
+    if c.c() {
+        return;
+    }
+    c.a[0] = c.pop();
+    if c.call(x_distance_stub, 0xFFB3_37C0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xF0);
+    if c.c() {
+        c.jump = Some(0xFFB2_6250);
+        return;
+    }
+    pcall_j(c, 0xFFB3_3800, 0xFFB2_5280);
+}
+
+/// pcall that leaves the jump to the dispatcher.
+fn pcall_j(c: &mut Ctx, at: u32, to: u32) {
+    c.a[7] = c.add(at + 0x10, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    c.jump = Some(to);
+}
+
+pub fn cpu_projectile_mid_out(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB3_39B0);
+    c.a[10] = c.movi(0x20);
+    pcall(c, 0xFFB3_38C0, 0xFFB2_4FE0);
+}
+
+pub fn cpu_projectile_mid_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_6250);
+}
+
+/// Try a sweep, else back to cpu_react.
+pub fn cpu_sweep_resume(c: &mut Ctx) {
+    if c.call(cpu_try_sweep, 0xFFB3_44A0) {
+        return;
+    }
+    cpu_react_resume(c);
+}
+
+/// Reptile: 30% of the time move 1Bh (move_dispatch_1), then cpu_think.
+pub fn cpu_reptile_open(c: &mut Ctx) {
+    c.a[0] = c.movi(0x12C);
+    if c.call(super::random::random_permille, 0xFFB3_A520) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFFB2_10E0);
+    }
+    c.a[0] = c.movi(0x1B);
+    pcall(c, 0xFFB3_A560, 0xFFAB_F7E0);
+}
+
+pub fn cpu_reptile_opened(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_10E0);
+}
+
+/// An opponent kick (action A1): if it would hit, one of two answers;
+/// else try a sweep.
+pub fn cpu_vs_lk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x104);
+    cpu_vs_kick(c);
+}
+
+pub fn cpu_vs_kick(c: &mut Ctx) {
+    let a1 = c.a[1];
+    c.push(a1);
+    if c.call(opp_attack_test, 0xFFB3_8930) {
+        return;
+    }
+    c.a[1] = c.pop();
+    if !c.c() {
+        if c.call(cpu_try_sweep, 0xFFB3_8AC0) {
+            return;
+        }
+        return cpu_react_resume(c);
+    }
+    c.push(0xFFB3_8980);
+    cpu_answer_pick_a1(c);
+}
+
+/// Process-stack call: run at the opponent up to A10 frames (reacting
+/// each one) until the condition routine A11 sets C; then stop.
+pub fn cpu_run_until(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF82_1CD0, 0xFFB2_2C30) || super::call_ptr(c, 0xFF9B_3FB0, 0xFFB2_2C60) {
+        return;
+    }
+    run_until_sleep(c);
+}
+
+fn run_until_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB2_2CB0);
+}
+
+pub fn cpu_run_until_slept(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF82_1EC0, 0xFFB2_2CE0)
+        || super::call_ptr(c, 0xFFB3_9FD0, 0xFFB2_2D00)
+        || super::call_ptr(c, 0xFFB3_A120, 0xFFB2_2D20)
+        || super::call_ptr(c, 0xFFB2_BBF0, 0xFFB2_2D40)
+    {
+        return;
+    }
+    cpu_run_until_cond(c);
+}
+
+pub fn cpu_run_until_cond(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[11], 0xFFB2_2D50) {
+        return;
+    }
+    if !c.c() {
+        c.a[10] = c.a[10].wrapping_sub(1);
+        if c.a[10] != 0 {
+            return run_until_sleep(c);
+        }
+    }
+    if super::call_ptr(c, 0xFFB3_A060, 0xFFB2_2F90) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB2_2FB0);
+}
+
+/// CALLed: by the answer chance go on after the call (popped), else back
+/// to the reaction.
+pub fn cpu_answer_maybe(c: &mut Ctx) {
+    c.a[14] = c.pop();
+    if super::call_ptr(c, 0xFFB3_9A00, 0xFFB3_4F60) {
+        return;
+    }
+    if !c.c() {
+        c.jump = Some(0xFFB3_90F0);
+        return;
+    }
+    c.jump = Some(c.a[14]);
+}
+
+/// Special move 28h (move_dispatch_3), then back to cpu_think's end.
+pub fn cpu_special_28(c: &mut Ctx) {
+    c.a[0] = c.movi(0x28);
+    pcall(c, 0xFFB2_E460, 0xFFA9_C540);
+}
+
+pub fn cpu_special_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+pub fn cpu_special_16(c: &mut Ctx) {
+    c.a[0] = c.movi(0x16);
+    pcall(c, 0xFFB2_E510, 0xFFA9_C540);
+}
+
+pub fn cpu_special_16_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+/// Special move A0.
+pub fn cpu_special_a0(c: &mut Ctx) {
+    pcall(c, 0xFFB2_E5A0, 0xFFA9_C540);
+}
+
+pub fn cpu_special_a0_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+pub fn cpu_vs_hk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x103);
+    cpu_vs_kick(c);
+}
+
+/// An attack from above: within 60h one of two answers, else back to
+/// the reaction.
+pub fn cpu_vs_jump_up_attack(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_7BA0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x60);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_react_resume(c);
+    }
+    c.push(0xFFB3_7C00);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_dash_attack(c: &mut Ctx) {
+    c.push(0xFFB3_6BE0);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_rising_kick(c: &mut Ctx) {
+    c.push(0xFFB3_5B40);
+    cpu_answer_pick(c);
+}
+
+/// By the answer chance: beyond B0h a projectile, else a special.
+pub fn cpu_vs_608_618(c: &mut Ctx) {
+    c.push(0xFFB3_4C70);
+    cpu_answer_maybe(c);
+}
+
+pub fn cpu_vs_608_618_go(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_4CA0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xB0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_projectile(c);
+    }
+    cpu_special_try(c);
+}
+
+/// By the answer chance: walk in to 40h, wait for the opponent low in
+/// the air, uppercut.
+pub fn cpu_vs_602_61d_61e(c: &mut Ctx) {
+    c.push(0xFFB3_4C40);
+    cpu_answer_maybe(c);
+}
+
+pub fn cpu_vs_602_61d_61e_go(c: &mut Ctx) {
+    cpu_walk_then_uppercut(c);
+}
+
+pub fn cpu_walk_then_uppercut(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0x40);
+    pcall(c, 0xFFB3_4D40, 0xFFB2_2890);
+}
+
+pub fn cpu_walk_then_uppercut_2(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0xFFB3_4E90);
+    pcall(c, 0xFFB3_4E00, 0xFFB2_4FE0);
+}
+
+pub fn cpu_walk_then_uppercut_3(c: &mut Ctx) {
+    cpu_uppercut(c);
+}
+
+/// Condition: C = the opponent at most 40h up.
+pub fn cpu_cond_opp_low_air(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_8FC0, 0xFFB3_4EC0) {
+        return;
+    }
+    c.cmp(c.a[0], 0x40);
+    let hi = c.cc(crate::ctx::Cc::Hi);
+    c.setc(!hi);
+}
+
+/// Try an uppercut, else run in to 40h and kick close.
+pub fn cpu_vs_605(c: &mut Ctx) {
+    if c.call(cpu_try_uppercut, 0xFFB3_0420) {
+        return;
+    }
+    cpu_run_close_kick(c);
+}
+
+pub fn cpu_run_close_kick(c: &mut Ctx) {
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0x40);
+    pcall(c, 0xFFB3_0460, 0xFFB2_2A40);
+}
+
+pub fn cpu_run_close_kick_2(c: &mut Ctx) {
+    cpu_close_kick(c);
+}
+
+/// Wait (30h) for the opponent's 2xx action from 70h away, then block.
+pub fn cpu_ans_wait_block(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB2_9920);
+    c.a[10] = c.movi(0x30);
+    pcall(c, 0xFFB3_6B30, 0xFFB2_4FE0);
+}
+
+pub fn cpu_ans_wait_block_2(c: &mut Ctx) {
+    cpu_block_now(c);
+}
+
+/// Condition: C = the opponent in a 2xx action at 70h or more.
+pub fn cpu_cond_opp_special_far(c: &mut Ctx) {
+    if c.call(opp_action_2xx, 0xFFB2_9940) {
+        return;
+    }
+    if !c.c() {
+        return c.setc(true);
+    }
+    if c.call(super::obj::x_distance, 0xFFB2_9980) {
+        return;
+    }
+    c.cmp(c.a[3], 0x70);
+    let lo = c.c();
+    c.setc(lo);
+}
+
+/// C = the opponent's action is 2xx.
+pub fn opp_action_2xx(c: &mut Ctx) {
+    if c.call(super::misc::opp_action_stub, 0xFFB3_7710) {
+        return;
+    }
+    c.a[1] = c.srl(c.a[1], 8);
+    c.a[1] = c.sll(c.a[1], 8);
+    c.cmp(c.a[1], 0x200);
+    let eq = c.z();
+    c.setc(eq);
+}
+
+/// Action 610h: from 70h on run in (cpu_run_in_40); closer walk in to
+/// 40h, then a grounded opponent is closed in on, one under 10h up
+/// uppercut, else the air approach.
+pub fn cpu_vs_610(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_4A50) {
+        return;
+    }
+    c.cmp(c.a[3], 0x70);
+    if !c.c() {
+        return cpu_run_in_40(c);
+    }
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0x40);
+    pcall(c, 0xFFB3_4AE0, 0xFFB2_2890);
+}
+
+pub fn cpu_vs_610_walked(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded_jmp, 0xFFB3_4B70) {
+        return;
+    }
+    if !c.c() {
+        return cpu_close(c);
+    }
+    if super::call_ptr(c, 0xFF9B_8FC0, 0xFFB3_4BC0) {
+        return;
+    }
+    c.cmp(c.a[0], 0x10);
+    if c.c() {
+        return cpu_uppercut(c);
+    }
+    super::jump_ptr(c, CPU_AIR_APPROACH);
+}
+
+/// By the answer chance: beyond D0h a projectile, else jump-kick in.
+pub fn cpu_vs_611_62d(c: &mut Ctx) {
+    c.push(0xFFB3_4120);
+    cpu_answer_maybe(c);
+}
+
+pub fn cpu_vs_611_62d_go(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_4150) {
+        return;
+    }
+    c.cmp(c.a[3], 0xD0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_projectile(c);
+    }
+    cpu_jump_kick_in_call(c);
+}
+
+/// A dash (213h): blocked if it hit before or by the answer chance.
+pub fn cpu_vs_bflk_dash(c: &mut Ctx) {
+    c.a[1] = c.movi(0x213);
+    if c.call(super::misc::hit_repeats, 0xFFB3_0530) {
+        return;
+    }
+    c.a[3] = c.mov(c.a[3]);
+    if !c.z() {
+        return cpu_block_now(c);
+    }
+    if c.call(cpu_answer_chance, 0xFFB3_05A0) {
+        return;
+    }
+    if c.c() {
+        return cpu_block_now(c);
+    }
+    cpu_react_resume(c);
+}
+
+/// Move 1Ah (move_dispatch_1), then run in.
+pub fn cpu_move_1_1a(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1A);
+    pcall(c, 0xFFB3_2410, 0xFFAB_F7E0);
+}
+
+pub fn cpu_move_1_1a_done(c: &mut Ctx) {
+    cpu_run_in_40(c);
+}
+
+pub fn cpu_vs_liukang_ffhk(c: &mut Ctx) {
+    c.push(0xFFB3_6AA0);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_shang_bbf(c: &mut Ctx) {
+    c.push(0xFFB3_0660);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_square_wave(c: &mut Ctx) {
+    c.push(0xFFB3_6650);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_scorpion_dbhp(c: &mut Ctx) {
+    c.push(0xFFB3_65D0);
+    cpu_answer_pick(c);
+}
+
+/// Try a sweep, else crouch.
+pub fn cpu_ans_sweep_then(c: &mut Ctx) {
+    if c.call(cpu_try_sweep, 0xFFB3_06C0) {
+        return;
+    }
+    cpu_crouch_reset(c);
+}
+
+/// The process stack reset, then crouch (crouch_begin).
+pub fn cpu_crouch_reset(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_2200, 0xFFB3_2EA0) {
+        return;
+    }
+    pcall(c, 0xFFB3_2EA0, 0xFF82_04B0);
+}
+
+/// Air callback: within 90h the jump becomes an up kick (both returns
+/// dropped, the process stack reset).
+pub fn air_cb_cpu_up_kick(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB2_6480) {
+        return;
+    }
+    c.cmp(c.a[3], 0x90);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.a[0] = c.pop();
+    if c.call(super::misc::proc_stack_reset_jmp, 0xFFB2_6510) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAC_A970);
+}
+
+pub fn cpu_jump_kick_in(c: &mut Ctx) {
+    c.a[6] = c.movi(0xFFB2_6330);
+    super::jump_ptr(c, 0xFFB2_40E0);
+}
+
+/// Condition: C = the opponent moving down (y speed > 0).
+pub fn cpu_vs_square_wave_cond(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x140, 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x60, 1);
+    let up = !c.cc(crate::ctx::Cc::P);
+    c.setc(!up);
+}
+
+/// Wait (30h) for the projectile to pass, block, wait (50h) more, then
+/// neutral.
+pub fn cpu_block_after_proj(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB3_3060);
+    c.a[10] = c.movi(0x30);
+    pcall(c, 0xFFB2_8A00, 0xFFB2_5120);
+}
+
+pub fn cpu_block_after_proj_2(c: &mut Ctx) {
+    pcall(c, 0xFFB2_8A70, 0xFFAC_A170);
+}
+
+pub fn cpu_block_after_proj_3(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB3_3060);
+    c.a[10] = c.movi(0x50);
+    pcall(c, 0xFFB2_8B30, 0xFFB2_5340);
+}
+
+pub fn cpu_block_after_proj_4(c: &mut Ctx) {
+    cpu_to_neutral(c);
+}
+
+/// A stunning move: by chance FFB39AF0 answer: beyond A0h a
+/// projectile, under 80h a sweep, else back off (40h) until beyond A0h
+/// and throw one.
+pub fn cpu_vs_stun_move(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB3_9AF0);
+    if c.call(super::misc::cpu_chance, 0xFFB3_8400) {
+        return;
+    }
+    if !c.c() {
+        return cpu_react_resume(c);
+    }
+    if c.call(x_distance_stub, 0xFFB3_8440) {
+        return;
+    }
+    c.cmp(c.a[3], 0xA0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_projectile_go(c);
+    }
+    c.cmp(c.a[3], 0x80);
+    if c.c() {
+        return cpu_sweep(c);
+    }
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0xFFB3_85A0);
+    pcall(c, 0xFFB3_8510, 0xFFB2_4A00);
+}
+
+pub fn cpu_vs_stun_move_2(c: &mut Ctx) {
+    cpu_projectile_go(c);
+}
+
+/// Condition: C = beyond A0h.
+pub fn cpu_cond_beyond_a0(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_85C0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xA0);
+    let hi = c.cc(crate::ctx::Cc::Hi);
+    c.setc(hi);
+}
+
+/// Under 90h block; else by the answer chance a projectile, or FFB35BE0.
+pub fn cpu_vs_kano_dfhp_ans(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_8E90) {
+        return;
+    }
+    c.cmp(c.a[3], 0x90);
+    if c.c() {
+        return cpu_block_now(c);
+    }
+    if c.call(cpu_answer_chance, 0xFFB3_8EF0) {
+        return;
+    }
+    if c.c() {
+        return cpu_projectile(c);
+    }
+    super::jump_ptr(c, 0xFFB3_5BE0);
+}
+
+/// Within FCh wait (40h) to face and turn; beyond wait for the opponent
+/// coming down, then beyond 50h a projectile, else wait for it rising
+/// and uppercut (near a wall) or HK.
+pub fn cpu_vs_square_wave_ans(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_66B0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xFC);
+    if c.cc(crate::ctx::Cc::Hi) {
+        c.a[10] = c.movi(0x40);
+        c.a[11] = c.movi(0xFFB2_9120);
+        return pcall(c, 0xFFB3_6860, 0xFFB2_4FE0);
+    }
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0xFFB2_90D0);
+    pcall(c, 0xFFB3_6730, 0xFFB2_4FE0);
+}
+
+pub fn cpu_vs_square_wave_ans_2(c: &mut Ctx) {
+    pcall(c, 0xFFB3_67A0, 0xFFB2_7BB0);
+}
+
+pub fn cpu_vs_square_wave_ans_3(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_68F0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x50);
+    if !c.c() {
+        return cpu_projectile(c);
+    }
+    c.a[11] = c.movi(0xFFB2_92C0);
+    c.a[10] = c.movi(0x40);
+    pcall(c, 0xFFB3_6990, 0xFFB2_4FE0);
+}
+
+pub fn cpu_vs_square_wave_ans_4(c: &mut Ctx) {
+    if c.call(super::misc::nearest_edge, 0xFFB3_6A20) {
+        return;
+    }
+    c.cmp(c.a[5], 0x50);
+    if c.c() {
+        return cpu_uppercut(c);
+    }
+    cpu_hk(c);
+}
+
+/// Within 70h crouch and wait out the attack (block if turned away);
+/// else wait (40h) for the opponent's attack, then neutral.
+pub fn cpu_vs_rising_kick_ans(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_5BB0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x70);
+    if c.c() {
+        return pcall(c, 0xFFB3_5CC0, 0xFF82_04B0);
+    }
+    cpu_wait_opp_attack(c);
+}
+
+pub fn cpu_wait_opp_attack(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB2_95B0);
+    c.a[10] = c.movi(0x40);
+    pcall(c, 0xFFB3_5C30, 0xFFB2_5120);
+}
+
+pub fn cpu_wait_opp_attack_2(c: &mut Ctx) {
+    cpu_to_neutral(c);
+}
+
+pub fn cpu_crouch_wait(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFB3_5D80);
+}
+
+pub fn cpu_crouch_wait_slept(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB3_5DB0) {
+        return;
+    }
+    if !c.c() {
+        return pcall(c, 0xFFB3_5E10, 0xFFAC_A450);
+    }
+    if c.call(opp_attacking, 0xFFB3_5DE0) {
+        return;
+    }
+    if !c.c() {
+        return cpu_to_neutral(c);
+    }
+    cpu_crouch_wait(c);
+}
+
+pub fn cpu_crouch_wait_turned(c: &mut Ctx) {
+    c.a[10] = c.movi(0x80);
+    pcall(c, 0xFFB3_5EA0, 0xFFB2_74D0);
+}
+
+pub fn cpu_crouch_wait_done(c: &mut Ctx) {
+    cpu_to_neutral(c);
+}
+
+/// Reptile's dash: by chance FFB39A50 answer by character (inline
+/// table after the call).
+pub fn cpu_vs_reptile_bb_ff(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB3_9A50);
+    if c.call(super::misc::cpu_chance, 0xFFB3_2620) {
+        return;
+    }
+    if !c.c() {
+        return cpu_react_resume(c);
+    }
+    c.push(0xFFB3_2660);
+    char_jump_inline(c);
+}
+
+/// Under B0h run in and throw; beyond F0h special 2; else FFB328B0.
+pub fn cpu_vs_reptile_bb_ff_ans(c: &mut Ctx) {
+    if c.call(x_distance_stub, 0xFFB3_2B90) {
+        return;
+    }
+    c.cmp(c.a[3], 0xB0);
+    if c.c() {
+        return cpu_run_close_throw(c);
+    }
+    if c.call(x_distance_stub, 0xFFB3_2BE0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xF0);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_special_2(c);
+    }
+    super::jump_ptr(c, 0xFFB3_28B0);
+}
+
+pub fn cpu_run_close_throw(c: &mut Ctx) {
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0x40);
+    pcall(c, 0xFFB3_2C70, 0xFFB2_2A40);
+}
+
+pub fn cpu_run_close_throw_2(c: &mut Ctx) {
+    cpu_close_throw(c);
+}
+
+/// Liu Kang's air fireball: high (over 18h) a projectile back, else
+/// crouch under it.
+pub fn cpu_vs_liukang_air_fireball(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_8FC0, 0xFFB3_2E10) {
+        return;
+    }
+    c.cmp(c.a[0], 0x18);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_projectile_go(c);
+    }
+    cpu_proj_crouch(c);
+}
+
+/// Crouched: wait for the projectile, then (50h) for it to leave, then
+/// stand.
+pub fn cpu_crouch_reset_2(c: &mut Ctx) {
+    pcall(c, 0xFFB3_2F10, 0xFFB3_30C0);
+}
+
+pub fn cpu_crouch_reset_3(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB3_3060);
+    c.a[10] = c.movi(0x50);
+    pcall(c, 0xFFB3_2FD0, 0xFFB2_5340);
+}
+
+pub fn cpu_crouch_reset_4(c: &mut Ctx) {
+    cpu_stand_then_neutral(c);
+}
+
+pub fn cpu_vs_tele_upper(c: &mut Ctx) {
+    c.push(0xFFB3_64C0);
+    cpu_answer_pick(c);
+}
+
+/// 6 ticks in stance, then block.
+pub fn cpu_ans_wait_block6(c: &mut Ctx) {
+    c.a[10] = c.movi(6);
+    pcall(c, 0xFFB3_6520, 0xFFB2_4DA0);
+}
+
+pub fn cpu_ans_wait_block6_2(c: &mut Ctx) {
+    cpu_block_now(c);
+}
+
+pub fn cpu_vs_kano_dfhp(c: &mut Ctx) {
+    c.push(0xFFB3_8E30);
+    cpu_answer_pick(c);
+}
+
+/// Wait (50h) for the projectile to be out.
+pub fn cpu_wait_proj_out(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB3_3060);
+    c.a[10] = c.movi(0x50);
+    cpu_wait_until_2(c);
+}
+
+pub fn cpu_vs_subzero_dfhp(c: &mut Ctx) {
+    c.push(0xFFB3_1260);
+    cpu_answer_pick(c);
 }

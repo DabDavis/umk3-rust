@@ -71,6 +71,49 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAA_2180, reptile_ball_hit),
     f!(0xFFAA_22B0, reptile_ball_end),
     f!(0xFFAA_22D0, proj_cb_reptile_bb),
+    f!(0xFFAB_4A20, projectile_fly),
+    f!(0xFFAA_1360, reptile_ff_hp),
+    f!(0xFFAA_1480, reptile_ff_hp_thrown),
+    f!(0xFFAA_1560, reptile_ff_hp_slept),
+    f!(0xFFAA_15E0, reptile_ff_hp_done),
+    f!(0xFFAA_1610, reptile_ff_hp_proj),
+    f!(0xFFAA_16E0, reptile_ff_hp_proj_2),
+    f!(0xFFAA_1760, reptile_ff_hp_proj_fly),
+    f!(0xFFAA_1860, reptile_ff_hp_proj_hit),
+    f!(0xFFAA_1AE0, reptile_ff_hp_proj_done),
+    f!(0xFFAA_1B00, reptile_ff_hp_step),
+    f!(0xFFAA_1BC0, reptile_ff_hp_step_slept),
+    f!(0xFFAB_5D70, attack_obj_3f),
+    f!(0xFFAA_9170, liukang_bike_hit),
+    f!(0xFFAA_8DB0, liukang_ff_hplk_proj),
+    f!(0xFFAA_8EA0, liukang_ff_hplk_proj_hit),
+    f!(0xFFAA_4BC0, kabal_bbb_rn),
+    f!(0xFFAA_4CE0, kabal_bbb_rn_2),
+    f!(0xFFAA_4D30, kabal_bbb_rn_3),
+    f!(0xFFAA_4EF0, kabal_bbb_rn_4),
+    f!(0xFFAA_C680, kunglao_bf_lp),
+    f!(0xFFAA_C7A0, kunglao_bf_lp_2),
+    f!(0xFFAA_C870, kunglao_bf_lp_3),
+    f!(0xFFA9_D2B0, csubzero_db_lk),
+    f!(0xFFA9_D3F0, csubzero_db_lk_2),
+    f!(0xFFAB_2CC0, jax_bf_hplplk),
+    f!(0xFFAB_2D80, jax_bf_hplplk_2),
+    f!(0xFFAB_2920, jax_ffbb_hplplk),
+    f!(0xFFAB_29E0, jax_ffbb_hplplk_2),
+    f!(0xFFAB_2A60, jax_ffbb_hplplk_3),
+    f!(0xFFAB_2BF0, jax_ffbb_hplplk_4),
+    f!(0xFFAA_A400, shang_eruption_next),
+    f!(0xFFAA_A4F0, shang_eruption_next_slept),
+    f!(0xFFAA_A1B0, shang_eruption_three),
+    f!(0xFFAA_A2F0, shang_eruption_three_2),
+    f!(0xFFAA_A360, shang_eruption_three_3),
+    f!(0xFFAA_A3D0, shang_eruption_three_done),
+    f!(0xFFAA_AC10, shang_eruption_burst),
+    f!(0xFFAA_AD50, shang_eruption_burst_done),
+    f!(0xFFAA_9E70, shang_fbb_lk),
+    f!(0xFFAA_9F60, shang_fbb_lk_2),
+    f!(0xFFAA_A0B0, shang_fbb_lk_3),
+    f!(0xFFAA_A100, shang_fbb_lk_4),
 ];
 
 /// A projectile process's flight (process-stack call): A6 = per-frame
@@ -964,4 +1007,491 @@ pub fn proj_cb_reptile_bb(c: &mut Ctx) {
     c.a[10] = c.movk(3);
     c.a[0] = c.movk(0x12);
     c.call(super::misc::char_sound_stub, 0xFFAA_2330);
+}
+
+/// projectile_fly_with no per-tick routine (A6 0).
+pub fn projectile_fly(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    super::jump_ptr(c, 0xFFAB_4A30);
+}
+
+/// Process-stack call: Reptile's FF HP (action 23h): the throw
+/// animation, the projectile process, action 604h for 1Fh ticks, the
+/// rest of the animation.
+pub fn reptile_ff_hp(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x23);
+    if super::call_ptr(c, 0xFFAA_8220, 0xFFAA_13B0) {
+        return;
+    }
+    c.a[0] = c.movk(8);
+    if super::call_ptr(c, 0xFFAB_6070, 0xFFAA_13E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x3_0006);
+    super::pstk_call(c, 0xFFAA_1410, 0xFF9B_B1A0);
+}
+
+pub fn reptile_ff_hp_thrown(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAA_1610);
+    if super::call_ptr(c, 0xFFAB_5540, 0xFFAA_14D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x604);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x1F);
+    c.call(process_sleep, 0xFFAA_1560);
+}
+
+pub fn reptile_ff_hp_slept(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAA_1570, 0xFF9B_B540);
+}
+
+pub fn reptile_ff_hp_done(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAA_1600);
+}
+
+/// Process: the projectile's two forming frames (each a hit box), then
+/// it flies 8 px/tick; on a hit: stopped, action 500h, the hit
+/// animation on the opponent (misc process 2Fh), gone.
+pub fn reptile_ff_hp_proj(c: &mut Ctx) {
+    c.a[9] = c.movk(6);
+    c.a[14] = c.movk(3);
+    if super::call_ptr(c, 0xFF9B_A060, 0xFFAA_1660) {
+        return;
+    }
+    c.a[1] = c.movi(0x1C_005E);
+    c.a[2] = c.movi(0xC_0034);
+    c.call(reptile_ff_hp_step, 0xFFAA_16E0);
+}
+
+pub fn reptile_ff_hp_proj_2(c: &mut Ctx) {
+    c.a[1] = c.movi(0x1C_0096);
+    c.a[2] = c.movi(0xC_0034);
+    c.call(reptile_ff_hp_step, 0xFFAA_1760);
+}
+
+pub fn reptile_ff_hp_proj_fly(c: &mut Ctx) {
+    c.a[1] = c.movk(3);
+    c.a[0] = c.movi(0x8_0000);
+    if super::call_ptr(c, 0xFFAB_5390, 0xFFAA_17C0) {
+        return;
+    }
+    c.a[11] = c.movi(0x12);
+    c.a[6] = c.clr();
+    super::pstk_call(c, 0xFFAA_17F0, 0xFFAB_4A30);
+}
+
+pub fn reptile_ff_hp_proj_hit(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFAA_1890) || super::call_ptr(c, 0xFFAB_56C0, 0xFFAA_18B0) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.a[10] = c.ld(a13 + 0x140, 1);
+    c.a[9] = c.movk(7);
+    if super::call_ptr(c, 0xFFAB_6040, 0xFFAA_1900) {
+        return;
+    }
+    c.a[0] = c.movi(0x2F);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFFAA_1950)
+        || super::call_ptr(c, 0xFF9B_86B0, 0xFFAA_1980)
+        || super::call_ptr(c, 0xFF9B_C6F0, 0xFFAA_19B0)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FF40);
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFAA_1A10) {
+        return;
+    }
+    c.a[9] = c.movk(6);
+    c.a[14] = c.movk(4);
+    if super::call_ptr(c, 0xFF9B_A060, 0xFFAA_1A60) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAA_1A70, 0xFF9B_B540);
+}
+
+pub fn reptile_ff_hp_proj_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// One forming frame (hit box A1/A2, kept on the process stack over 2
+/// ticks); a hit goes to reptile_ff_hp_proj_hit, else back to the caller
+/// (its return taken as A11).
+pub fn reptile_ff_hp_step(c: &mut Ctx) {
+    c.a[11] = c.pop();
+    for r in [1, 2] {
+        c.a[12] = c.a[12].wrapping_sub(0x20);
+        let (a12, v) = (c.a[12], c.a[r]);
+        c.wl(a12, v);
+    }
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAA_1B70) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFFAA_1BC0);
+}
+
+pub fn reptile_ff_hp_step_slept(c: &mut Ctx) {
+    for r in [2, 1] {
+        let a12 = c.a[12];
+        c.a[r] = c.rl(a12);
+        c.a[12] = a12.wrapping_add(0x20);
+    }
+    c.a[0] = c.movi(0x12);
+    if super::call_ptr(c, 0xFFAB_5F70, 0xFFAA_1C20) {
+        return;
+    }
+    if c.c() {
+        return reptile_ff_hp_proj_hit(c);
+    }
+    c.jump = Some(c.a[11]);
+}
+
+/// The attack object: animation 3Fh, an attached object put in A10's
+/// list (A9 kept).
+pub fn attack_obj_3f(c: &mut Ctx) {
+    let a9 = c.a[9];
+    c.push(a9);
+    c.a[9] = c.movi(0x3F);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAB_5DD0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    if super::call_ptr(c, 0xFFAB_45F0, 0xFFAB_5E00) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF80_71B0, 0xFFAB_5E40) {
+        return;
+    }
+    c.a[9] = c.pop();
+}
+
+/// The bicycle kick's hit: sound 1, A11 = 10h + the width between the
+/// two objects' edges, the projectile direction flipped.
+pub fn liukang_bike_hit(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_91A0)
+        || c.call(super::hit::obj_right_x, 0xFFAA_91D0)
+        || c.call(super::hit::obj_left_x, 0xFFAA_9200)
+    {
+        return;
+    }
+    c.a[3] = c.sub(c.a[3], c.a[2]);
+    c.a[3] = c.abs(c.a[3]);
+    c.a[11] = c.movi(0x10_0000);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    c.call(proj_dir_flip, 0xFFAA_9280);
+}
+
+/// Process: the bicycle kick's hit box flying forward 8 px/tick.
+pub fn liukang_ff_hplk_proj(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8_0000);
+    c.a[1] = c.movk(4);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_8E10) {
+        return;
+    }
+    c.a[11] = c.movi(0x11);
+    super::pstk_call(c, 0xFFAA_8E30, 0xFFAB_4A20);
+}
+
+pub fn liukang_ff_hplk_proj_hit(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1_0003);
+    if super::call_ptr(c, 0xFFB5_A4B0, 0xFFAA_8F00) || c.call(liukang_bike_hit, 0xFFAA_8F20) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// Kabal's spin (move 1Ch): sound 6, animation, then his spin object
+/// (alt 2, attached) and process FFAA4F30, the rest of the animation.
+pub fn kabal_bbb_rn(c: &mut Ctx) {
+    c.a[1] = c.movi(0x1C);
+    if super::call_ptr(c, 0xFF9D_9280, 0xFFAA_4C10) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_4C40) {
+        return;
+    }
+    c.a[9] = c.movi(0x4_0003);
+    super::pstk_call(c, 0xFFAA_4C70, 0xFF9B_B1A0);
+}
+
+pub fn kabal_bbb_rn_2(c: &mut Ctx) {
+    c.a[0] = c.movi(8);
+    c.call(super::process::process_sleep, 0xFFAA_4D30);
+}
+
+pub fn kabal_bbb_rn_3(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[10] = c.ld(a13 + 0x190, 1);
+    c.mmtm_sp(&[9, 10]);
+    c.a[0] = c.clr();
+    c.st_(a13 + 0x190, 1, c.a[0]);
+    c.a[9] = c.movk(2);
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_4DD0)
+        || c.call(super::spear::attached_obj_create, 0xFFAA_4DF0)
+    {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAA_4F30);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_4E40) {
+        return;
+    }
+    let (a0, a13) = (c.a[0], c.a[13]);
+    c.st_(a0 + 0x230, 1, a13);
+    c.mmfm_sp(&[9, 10]);
+    c.st_(a13 + 0x190, 1, c.a[10]);
+    c.a[0] = c.movi(0x18);
+    c.call(super::process::process_sleep, 0xFFAA_4EF0);
+}
+
+pub fn kabal_bbb_rn_4(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    super::jump_ptr(c, 0xFF9B_B540);
+}
+
+/// Kung Lao's hat (move Ch): sound 1, the throw (30024h), the hat
+/// process, the rest of the animation.
+pub fn kunglao_bf_lp(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0xC);
+    if c.call(move_begin_action_flip, 0xFFAA_C6D0) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C700) {
+        return;
+    }
+    c.a[9] = c.movi(0x3_0024);
+    super::pstk_call(c, 0xFFAA_C730, 0xFF9B_B100);
+}
+
+pub fn kunglao_bf_lp_2(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAA_C8B0);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_C7F0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAA_C800, 0xFF9B_B540);
+}
+
+pub fn kunglao_bf_lp_3(c: &mut Ctx) {
+    c.a[0] = c.movk(5);
+    super::jump_ptr(c, 0xFF9B_B540);
+}
+
+/// Classic Sub-Zero's ground ice (move 26h): sound Eh, the animation,
+/// the ice process (id 7070807h by side), LK stamped, action 604h for
+/// 20h ticks.
+pub fn csubzero_db_lk(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x26);
+    if c.call(move_begin_action_flip, 0xFFA9_D300) {
+        return;
+    }
+    c.a[0] = c.movi(0xE);
+    if c.call(super::sound::char_sound, 0xFFA9_D350) {
+        return;
+    }
+    c.a[9] = c.movi(0x3_0010);
+    super::pstk_call(c, 0xFFA9_D380, 0xFF9B_B1A0);
+}
+
+pub fn csubzero_db_lk_2(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFA9_D580);
+    if c.call(super::fighter::spawn_side_proc, 0xFFA9_D440) {
+        return;
+    }
+    c.a[5] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0x0707_0807);
+    if c.call(super::misc::side_word, 0xFFA9_D4B0) {
+        return;
+    }
+    let a5 = c.a[5];
+    c.st_(a5 + 0x20, 0, c.a[0]);
+    c.a[0] = c.movi(0x0106_2CF0);
+    if c.call(super::obj::stamp_frame, 0xFFA9_D530) {
+        return;
+    }
+    c.a[1] = c.movi(0x20);
+    super::jump_ptr(c, 0xFFAB_5490);
+}
+
+/// Jax's missile (move 3): the shot, then HP stamped and action 604h
+/// for 16h ticks.
+pub fn jax_bf_hplplk(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(3);
+    if c.call(move_begin_action_flip, 0xFFAB_2D10) {
+        return;
+    }
+    super::pstk_call(c, 0xFFAB_2D10, 0xFFAB_2E30);
+}
+
+pub fn jax_bf_hplplk_2(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2C10);
+    if c.call(super::obj::stamp_frame, 0xFFAB_2DE0) {
+        return;
+    }
+    c.a[1] = c.movi(0x16);
+    super::jump_ptr(c, 0xFFAB_5490);
+}
+
+/// Jax's double missile (move 4): the first shot, 6 ticks, a second
+/// (process FFAB3140, 290h = 1) as he steps back 4, 20h ticks.
+pub fn jax_ffbb_hplplk(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(4);
+    if c.call(move_begin_action_flip, 0xFFAB_2970) {
+        return;
+    }
+    super::pstk_call(c, 0xFFAB_2970, 0xFFAB_2E30);
+}
+
+pub fn jax_ffbb_hplplk_2(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAB_2A10) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    c.call(super::process::process_sleep, 0xFFAB_2A60);
+}
+
+pub fn jax_ffbb_hplplk_3(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAB_2A90) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAB_3140);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAB_2AE0) {
+        return;
+    }
+    c.a[1] = c.movk(1);
+    let a0 = c.a[0];
+    c.st_(a0 + 0x290, 0, c.a[1]);
+    c.a[0] = c.movi(0x4_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAB_2B70) || super::call_ptr(c, 0xFF9B_A590, 0xFFAB_2BA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.call(super::process::process_sleep, 0xFFAB_2BF0);
+}
+
+pub fn jax_ffbb_hplplk_4(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2C10);
+    if c.call(super::obj::stamp_frame, 0xFFAB_2C50) || c.call(super::obj::fighter_stop, 0xFFAB_2C80) {
+        return;
+    }
+    c.a[0] = c.movk(7);
+    super::jump_ptr(c, 0xFF9B_B540);
+}
+
+/// Process-stack call: one eruption (process FFAAA530, 203h) at A11,
+/// 12h ticks, A11 moved on by A10.
+pub fn shang_eruption_next(c: &mut Ctx) {
+    c.a[1] = c.movi(0x203);
+    c.a[7] = c.movi(0xFFAA_A530);
+    if c.call(super::process::process_create, 0xFFAA_A480) || c.call(super::obj::copy_opp_to_a0, 0xFFAA_A4A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x12);
+    c.call(super::process::process_sleep, 0xFFAA_A4F0);
+}
+
+pub fn shang_eruption_next_slept(c: &mut Ctx) {
+    c.a[11] = c.add(c.a[11], c.a[10]);
+    super::pstk_ret(c, 0xFFAA_A520);
+}
+
+/// Process: three eruptions from 11Fh in front of Shang, 60h apart
+/// toward the opponent.
+pub fn shang_eruption_three(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[11] = c.ld(a8 + 0x90, 0);
+    c.a[10] = c.movi(0xFFFF_FFA0);
+    c.a[6] = c.movi(0x11F);
+    if c.call(super::obj::opp_is_right, 0xFFAA_A240) {
+        return;
+    }
+    if !c.c() {
+        c.a[10] = c.neg(c.a[10]);
+        c.a[6] = c.neg(c.a[6]);
+    }
+    c.a[11] = c.add(c.a[11], c.a[6]);
+    super::pstk_call(c, 0xFFAA_A280, 0xFFAA_A400);
+}
+
+pub fn shang_eruption_three_2(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAA_A2F0, 0xFFAA_A400);
+}
+
+pub fn shang_eruption_three_3(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAA_A360, 0xFFAA_A400);
+}
+
+pub fn shang_eruption_three_done(c: &mut Ctx) {
+    super::process::process_die(c);
+}
+
+/// An eruption bursts: char Ch, sound 0, shake 60006h, played out.
+pub fn shang_eruption_burst(c: &mut Ctx) {
+    c.a[0] = c.movk(0xC);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAA_AC70) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAA_ACD0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAA_ACE0, 0xFF9B_B540);
+}
+
+pub fn shang_eruption_burst_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// Shang Tsung's eruption (move Fh): the animation, sound 1, the
+/// eruptions process, then the rest after 10h ticks.
+pub fn shang_fbb_lk(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0xF);
+    if c.call(move_begin_action_flip, 0xFFAA_9EC0) {
+        return;
+    }
+    c.a[9] = c.movi(0x3_0019);
+    super::pstk_call(c, 0xFFAA_9EF0, 0xFF9B_B1A0);
+}
+
+pub fn shang_fbb_lk_2(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_9F90) {
+        return;
+    }
+    c.a[1] = c.movi(0x203);
+    c.a[7] = c.movi(0xFFAA_A1B0);
+    if c.call(super::process::process_create, 0xFFAA_A010) || c.call(super::obj::copy_opp_to_a0, 0xFFAA_A030) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAA_A040, 0xFF9B_B540);
+}
+
+pub fn shang_fbb_lk_3(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    c.call(super::process::process_sleep, 0xFFAA_A100);
+}
+
+pub fn shang_fbb_lk_4(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    super::jump_ptr(c, 0xFF9B_B540);
 }

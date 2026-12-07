@@ -17,6 +17,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_BB00, anim_set_rate),
     f!(0xFF9B_BCB0, anim_tick),
     f!(0xFFB3_A1E0, anim_step_stub),
+    f!(0xFFAB_18B0, alt_anim0_play4),
 ];
 
 /// Commands 0-0Fh of anim_step: code pointers (ROM).
@@ -156,4 +157,14 @@ pub fn anim_tick(c: &mut Ctx) {
 
 pub fn anim_step_stub(c: &mut Ctx) {
     anim_step(c);
+}
+
+/// Alt animation 0, played at rate 4 (process-stack call).
+pub fn alt_anim0_play4(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAB_18E0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::jump_ptr(c, 0xFF9B_B6A0);
 }

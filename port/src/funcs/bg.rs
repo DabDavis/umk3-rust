@@ -27,6 +27,24 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF95_A460, obj_set_xy_scrolled),
     f!(0xFF94_80F0, stage_bg_setup),
     f!(0xFF94_7900, stage_bg_load),
+    f!(0xFF95_00C0, dl_y_accum),
+    f!(0xFF95_0170, dl_layer_switch),
+    f!(0xFF95_0080, dl_y_scroll),
+    f!(0xFF94_EB70, level_debris_obj_c),
+    f!(0xFF94_EBB0, level_debris_obj_b),
+    f!(0xFF94_EBF0, level_debris_obj),
+    f!(0xFF94_CE50, level_change_proc),
+    f!(0xFF94_D4C0, level_change_rising),
+    f!(0xFF94_DE00, level_change_waiting),
+    f!(0xFF94_DFE0, level_change_dropping),
+    f!(0xFF94_E260, level_change_settling),
+    f!(0xFF94_E860, level_change_music),
+    f!(0xFF94_E930, level_change_music_2),
+    f!(0xFF94_E950, level_change_music_3),
+    f!(0xFF94_E970, level_change_music_4),
+    f!(0xFF94_E9C0, level_change_music_5),
+    f!(0xFF94_EAA0, level_change_sound),
+    f!(0xFF94_EB60, level_change_sound_slept),
 ];
 
 /// Added to the window: 10608E0 to its top left, 1060900 to its bottom right.
@@ -699,4 +717,421 @@ pub fn stage_bg_load(c: &mut Ctx) {
     c.a[1] = c.movi(7);
     c.a[7] = c.movi(0xFF94_7A10);
     c.call(super::process::process_create, 0xFF94_7A00);
+}
+
+/// Display-list hook: 1062870 += the scroll y speed (A4 the sum).
+pub fn dl_y_accum(c: &mut Ctx) {
+    c.a[7] = c.ld(0x0105_D870, 1);
+    c.a[4] = c.ld(0x0106_2870, 1);
+    c.a[4] = c.add(c.a[4], c.a[7]);
+    c.st_(0x0106_2870, 1, c.a[4]);
+}
+
+/// Display-list hook: A3 = FF950040 while 1062AC0 is set.
+pub fn dl_layer_switch(c: &mut Ctx) {
+    c.a[7] = c.ld(0x0106_2AC0, 0);
+    if !c.z() {
+        c.a[3] = c.movi(0xFF95_0040);
+    }
+}
+
+/// Display-list hook: A4 = scroll y.
+pub fn dl_y_scroll(c: &mut Ctx) {
+    c.a[4] = c.ld(0x0105_D890, 1);
+}
+
+/// A level-change debris object (image FFCE3CC0 / 3C30 / 3BA0) 60h
+/// above 105F470, at z 0 (A5 kept).
+pub fn level_debris_obj_c(c: &mut Ctx) {
+    c.a[6] = c.movi(0xFFCE_3CC0);
+    level_debris(c);
+}
+
+pub fn level_debris_obj_b(c: &mut Ctx) {
+    c.a[6] = c.movi(0xFFCE_3C30);
+    level_debris(c);
+}
+
+pub fn level_debris_obj(c: &mut Ctx) {
+    c.a[6] = c.movi(0xFFCE_3BA0);
+    level_debris(c);
+}
+
+fn level_debris(c: &mut Ctx) {
+    let a5 = c.a[5];
+    c.push(a5);
+    c.a[5] = c.mov(c.a[6]);
+    if c.call(super::create::obj_create, 0xFF94_EC70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0105_F470, 0);
+    c.a[0] = c.sub(c.a[0], 0x60);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xB0, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    c.a[5] = c.pop();
+}
+
+/// Process: the level change (an uppercut through the ceiling): a row
+/// of floor debris across the screen and two pieces at the victim, the
+/// view rises 10 px/tick out of the stage; then the fighters and lists
+/// move to the new stage (A13 310h background, 2F0h layers, 2B0h y,
+/// 2D0h stage number), the view drops in and settles; the fight
+/// processes are made again and the new stage's music plays.
+pub fn level_change_proc(c: &mut Ctx) {
+    c.a[3] = c.movi(0x3E1);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFF94_CEA0) || c.call(super::camera::camera_speeds_clear, 0xFF94_CED0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    if c.call(level_debris_obj, 0xFF94_CF00) {
+        return;
+    }
+    let a9 = c.a[9];
+    c.a[0] = c.ld(a9 + 0x90, 0);
+    if super::call_ptr(c, 0xFF9B_2610, 0xFF94_CF50) || c.call(super::objlist::obj_insert_a8, 0xFF94_CF80) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[8]);
+    let a10 = c.a[10];
+    c.a[5] = c.ld(a10 + 0x90, 0);
+    loop {
+        if c.call(level_debris_obj, 0xFF94_CFD0) {
+            return;
+        }
+        let (a8, a10) = (c.a[8], c.a[10]);
+        c.mvm(a10 + 0xB0, a8 + 0xB0, 0);
+        c.a[0] = c.ld(a8 + 0x120, 0);
+        c.a[4] = c.mov(c.a[5]);
+        c.a[4] = c.sub(c.a[4], c.a[0]);
+        c.st_(a8 + 0x90, 0, c.a[4]);
+        if c.call(super::objlist::obj_insert_a8, 0xFF94_D090) {
+            return;
+        }
+        c.a[5] = c.mov(c.a[4]);
+        c.a[3] = c.ld(0x0105_DAE0, 0);
+        c.a[4] = c.sub(c.a[4], c.a[3]);
+        c.cmp(c.a[4], 0xFFFF_FFF0);
+        if !c.cc(Cc::Gt) {
+            break;
+        }
+    }
+    let a10 = c.a[10];
+    c.a[5] = c.ld(a10 + 0x90, 0);
+    loop {
+        if c.call(level_debris_obj, 0xFF94_D150) {
+            return;
+        }
+        let (a8, a10) = (c.a[8], c.a[10]);
+        c.mvm(a10 + 0xB0, a8 + 0xB0, 0);
+        c.a[0] = c.ld(a10 + 0x120, 0);
+        c.a[4] = c.mov(c.a[5]);
+        c.a[4] = c.add(c.a[4], c.a[0]);
+        c.st_(a8 + 0x90, 0, c.a[4]);
+        if c.call(super::objlist::obj_insert_a8, 0xFF94_D210) {
+            return;
+        }
+        c.a[5] = c.mov(c.a[4]);
+        c.a[3] = c.ld(0x0105_DAE0, 0);
+        c.a[4] = c.sub(c.a[4], c.a[3]);
+        c.cmp(c.a[4], 0x18F);
+        if !c.cc(Cc::Lt) {
+            break;
+        }
+    }
+    if c.call(level_debris_obj_b, 0xFF94_D2B0) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    let (a8, a9) = (c.a[8], c.a[9]);
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    c.a[4] = c.ld(a9 + 0x90, 0);
+    c.a[3] = c.ld(a8 + 0x120, 0);
+    c.a[4] = c.sub(c.a[4], c.a[3]);
+    c.st_(a8 + 0x90, 0, c.a[4]);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 1, a8);
+    if c.call(level_debris_obj_c, 0xFF94_D390) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    let (a8, a9, a13) = (c.a[8], c.a[9], c.a[13]);
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    c.mvm(a9 + 0x90, a8 + 0x90, 0);
+    c.st_(a13 + 0x250, 1, a8);
+    c.a[0] = c.movi(0xFFF6_0000);
+    c.st_(0x0105_D870, 1, c.a[0]);
+    lc_sleep(c, 0xFF94_D4C0);
+}
+
+fn lc_sleep(c: &mut Ctx, ret: u32) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, ret);
+}
+
+pub fn level_change_rising(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0105_D8A0, 0);
+    c.a[1] = c.ld(0x0105_F470, 0);
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    c.a[2] = c.ld(0x0105_F3C0, 0);
+    c.a[2] = c.sub(c.a[2], c.a[1]);
+    if c.cc(Cc::P) {
+        return lc_sleep(c, 0xFF94_D4C0);
+    }
+    c.a[0] = c.ld(0x0105_F3E0, 1);
+    if super::call_ptr(c, 0xFF96_9050, 0xFF94_D5E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x117);
+    if c.call(super::process::process_kill_id, 0xFF94_D630) {
+        return;
+    }
+    c.a[0] = c.movi(0x117);
+    if super::call_ptr(c, 0xFF9B_6B70, 0xFF94_D680) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    if super::call_ptr(c, 0xFF80_7440, 0xFF94_D6E0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_1580, 1);
+    if super::call_ptr(c, 0xFF80_7440, 0xFF94_D740) {
+        return;
+    }
+    c.a[5] = c.ld(0x0106_08C0, 1);
+    let a5 = c.a[5];
+    c.a[6] = c.ld(a5, 1);
+    let a6 = c.a[6];
+    c.a[0] = c.ld(a6, 1);
+    c.st_(0x0106_08C0, 1, c.a[0]);
+    c.push(a5);
+    c.a[5] = c.ld(0x0106_1580, 1);
+    if c.call(super::obj::obj_a5_to_screen, 0xFF94_D850) {
+        return;
+    }
+    c.a[5] = c.ld(0x0106_09D0, 1);
+    if c.call(super::obj::obj_a5_to_screen, 0xFF94_D8B0) {
+        return;
+    }
+    c.a[5] = c.pop();
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFF94_ED40);
+    let f = c.fsize(1);
+    loop {
+        let a1 = c.a[1];
+        c.a[2] = c.ld(a1, 1);
+        c.a[1] = a1.wrapping_add(f);
+        if c.z() {
+            break;
+        }
+        let a1 = c.a[1];
+        c.a[3] = c.ld(a1, 1);
+        c.a[1] = a1.wrapping_add(f);
+        let (a2, a3) = (c.a[2], c.a[3]);
+        c.a[4] = c.ld(a2, 1);
+        c.st_(a2, 1, c.a[0]);
+        c.st_(a3, 1, c.a[4]);
+    }
+    c.mvm(0x0105_D890, 0x0106_2870, 1);
+    let (a5, a6) = (c.a[5], c.a[6]);
+    c.st_(a5, 1, a6);
+    c.st_(a6, 1, c.a[0]);
+    c.st_(0x0105_DC10, 1, a5);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    if super::call_ptr(c, 0xFF94_80F0, 0xFF94_DA90) || c.call(super::obj::world_bounds_wide, 0xFF94_DAC0) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2AC0, 0, c.a[0]);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x2F0, 1);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    if super::call_ptr(c, 0xFF94_7A90, 0xFF94_DB80) {
+        return;
+    }
+    c.a[5] = c.ld(0x0105_D8A0, 0);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x2B0, 0);
+    c.a[5] = c.add(c.a[5], c.a[0]);
+    c.st_(0x0105_D8A0, 0, c.a[5]);
+    c.a[5] = c.ld(0x0106_1580, 1);
+    if c.call(super::obj::obj_to_screen_a5, 0xFF94_DC70) {
+        return;
+    }
+    c.a[5] = c.ld(0x0106_09D0, 1);
+    if c.call(super::obj::obj_to_screen_a5, 0xFF94_DCD0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2AC0, 0, c.a[0]);
+    c.a[0] = c.movi(9);
+    if c.call(super::process::process_kill_id, 0xFF94_DD60) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    if c.call(super::process::process_kill_id, 0xFF94_DDB0) {
+        return;
+    }
+    lc_sleep(c, 0xFF94_DE00);
+}
+
+pub fn level_change_waiting(c: &mut Ctx) {
+    let a9 = c.a[9];
+    c.a[0] = c.ld(a9 + 0xB0, 0);
+    c.cmp(c.a[0], 0xF8);
+    if c.cc(Cc::Gt) {
+        return lc_sleep(c, 0xFF94_DE00);
+    }
+    for (off, ret) in [(0x230, 0xFF94_DED0), (0x250, 0xFF94_DF50)] {
+        let a13 = c.a[13];
+        c.a[0] = c.ld(a13 + off, 1);
+        c.b[4] = c.movi(0x0106_2850);
+        if super::call_ptr(c, 0xFF80_7170, ret) {
+            return;
+        }
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFF94_DF90) {
+        return;
+    }
+    lc_sleep(c, 0xFF94_DFE0);
+}
+
+pub fn level_change_dropping(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0105_D8A0, 0);
+    c.a[1] = c.ld(0x0105_F470, 0);
+    c.a[1] = c.add(c.a[1], 0x3F);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Gt) {
+        return lc_sleep(c, 0xFF94_DFE0);
+    }
+    c.a[2] = c.clr();
+    c.st_(0x0105_D870, 1, c.a[2]);
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    for a in [0x0105_D8A0, 0x0106_2880] {
+        c.a[2] = c.ld(a, 0);
+        c.a[2] = c.sub(c.a[2], c.a[1]);
+        c.st_(a, 0, c.a[2]);
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(0x0105_D870, 1, c.a[0]);
+    lc_sleep(c, 0xFF94_E260);
+}
+
+pub fn level_change_settling(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0105_D8A0, 0);
+    c.a[1] = c.ld(0x0105_F470, 0);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Gt) {
+        return lc_sleep(c, 0xFF94_E260);
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0105_D870, 1, c.a[0]);
+    c.mvm(0x0105_F470, 0x0105_D8A0, 0);
+    for (id, code, ret) in [
+        (9, 0xFF96_EBE0, 0xFF94_E3F0),
+        (6, 0xFF94_8800, 0xFF94_E470),
+        (7, 0xFF94_7A10, 0xFF94_E4F0),
+        (0xA, 0xFF81_5150, 0xFF94_E570),
+    ] {
+        c.a[1] = c.movi(id);
+        c.a[7] = c.movi(code);
+        if c.call(super::process::process_create, ret) {
+            return;
+        }
+    }
+    if c.call(super::hud::hud_idle_side, 0xFF94_E5A0) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x2D0, 0);
+    c.st_(0x0106_2260, 0, c.a[0]);
+    if c.call(super::obj::stage_desc, 0xFF94_E620) {
+        return;
+    }
+    let a1 = c.a[1];
+    c.a[0] = c.ld(a1 + 0x40, 0);
+    c.st_(0x0105_F480, 0, c.a[0]);
+    c.a[0] = c.ld(a1 + 0x50, 0);
+    c.st_(0x0105_F490, 0, c.a[0]);
+    if c.call(super::obj::stage_desc, 0xFF94_E6F0) {
+        return;
+    }
+    let a1 = c.a[1];
+    c.a[0] = c.ld(a1 + 0xA0, 1);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[3] = c.movi(0x0106_2750);
+    loop {
+        c.a[2] = c.mov(c.a[3]);
+        if super::call_ptr(c, 0xFF9B_6EB0, 0xFF94_E7B0) {
+            return;
+        }
+        c.a[3] = c.add(c.a[3], 0x20);
+        c.cmp(c.a[3], 0x0106_2870);
+        if c.z() {
+            break;
+        }
+    }
+    c.a[0] = c.movi(0x40);
+    c.call(super::process::process_sleep, 0xFF94_E860);
+}
+
+pub fn level_change_music(c: &mut Ctx) {
+    c.a[3] = c.movi(0x28);
+    c.a[0] = c.ld(0x0106_2260, 0);
+    c.cmp(c.a[0], 0xD);
+    if c.z() {
+        c.a[0] = c.sll(c.a[0], 4);
+        c.a[0] = c.add(c.a[0], 0xFF81_2F70);
+        let a0 = c.a[0];
+        c.a[3] = c.ld(a0, 0);
+        return level_change_music_send(c);
+    }
+    c.cmp(c.a[0], 4);
+    if !c.z() {
+        return level_change_music_send(c);
+    }
+    c.call(level_change_sound, 0xFF94_E930);
+}
+
+pub fn level_change_music_2(c: &mut Ctx) {
+    c.call(level_change_sound, 0xFF94_E950);
+}
+
+pub fn level_change_music_3(c: &mut Ctx) {
+    c.call(level_change_sound, 0xFF94_E970);
+}
+
+pub fn level_change_music_4(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    c.call(super::process::process_sleep, 0xFF94_E9C0);
+}
+
+pub fn level_change_music_5(c: &mut Ctx) {
+    c.a[3] = c.movi(0x1D);
+    level_change_music_send(c);
+}
+
+fn level_change_music_send(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB5_A110, 0xFF94_EA10) {
+        return;
+    }
+    super::process::process_die(c);
+}
+
+/// CALLed: sound 44h, then 10 ticks, back to the caller.
+pub fn level_change_sound(c: &mut Ctx) {
+    c.a[11] = c.pop();
+    c.a[3] = c.movi(0x44);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFF94_EB10) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.call(super::process::process_sleep, 0xFF94_EB60);
+}
+
+pub fn level_change_sound_slept(c: &mut Ctx) {
+    c.jump = Some(c.a[11]);
 }

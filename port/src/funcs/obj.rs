@@ -85,6 +85,41 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_86B0, move_to_opponent),
     f!(0xFF9B_2D00, process_must_exist),
     f!(0xFF9B_4E90, at_ground),
+    f!(0xFF9E_FF10, opp_hit_count),
+    f!(0xFF9B_1770, opp_facing_me),
+    f!(0xFF9B_1D20, screen_freeze_clear),
+    f!(0xFF9B_1E20, screen_freeze_clear_2),
+    f!(0xFF9B_1EB0, screen_freeze_clear_3),
+    f!(0xFF9B_48E0, fighter_fall),
+    f!(0xFF9B_4A00, fighter_fall_slept),
+    f!(0xFF9B_4D40, fighter_fall_obj_slept),
+    f!(0xFF9B_87F0, obj_shake),
+    f!(0xFF9B_8990, obj_shake_out),
+    f!(0xFF9B_8A90, obj_shake_back),
+    f!(0xFF9B_0550, flags_no_shadow),
+    f!(0xFF9B_0AD0, wait_opp_airborne),
+    f!(0xFF9B_0B20, wait_opp_airborne_slept),
+    f!(0xFFB7_1790, obj_copy_body),
+    f!(0xFF9B_28B0, procs_109_hold),
+    f!(0xFF9B_2780, procs_109_resume),
+    f!(0xFF9B_2A20, obj20_bit15_clear),
+    f!(0xFF9B_29A0, obj20_bit15_set),
+    f!(0xFF9B_3700, obj_to_screen_a5),
+    f!(0xFF9B_3830, obj_a5_to_screen),
+    f!(0xFF9B_3980, obj_a5_screen_xy),
+    f!(0xFF9B_0E60, world_bounds_wide),
+    f!(0xFF9B_9560, stage_desc),
+    f!(0xFFAC_B760, jump_hit_stamp),
+    f!(0xFF9B_8660, opp_to_me),
+    f!(0xFF9B_CCD0, obj_copy_pos_a1),
+    f!(0xFFB0_4270, obj_palette_of_img),
+    f!(0xFF9B_0CC0, edge_dist_min),
+    f!(0xFFAA_A140, copy_opp_to_a0),
+    f!(0xFF9A_E690, ascr_palette_flag6),
+    f!(0xFF9B_02B0, flags_set_8),
+    f!(0xFFA9_CF10, opp_jump_kicked),
+    f!(0xFF9B_8780, opp_shake),
+    f!(0xFF9B_9400, opp_char_long),
 ];
 
 // object fields
@@ -684,4 +719,489 @@ pub fn at_ground(c: &mut Ctx) {
     c.cmp(c.a[2], c.a[0]);
     let lt = c.cc(crate::ctx::Cc::Lt);
     c.setc(!lt);
+}
+
+/// A0 = the opponent's hit count (390h of its process).
+pub fn opp_hit_count(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x390, 0);
+}
+
+/// facing_opponent as the opponent.
+pub fn opp_facing_me(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    let a13 = c.a[13];
+    c.a[8] = c.ld(a13 + 0x140, 1);
+    c.a[13] = c.ld(a13 + 0x170, 1);
+    if c.call(facing_opponent, 0xFF9B_1800) {
+        return;
+    }
+    c.mmfm_sp(&[8, 13]);
+}
+
+/// Process-stack call: freeze (1062170), scrolling stopped, 2 ticks;
+/// 1062160 cleared, 2 ticks; frame task off, blitter synced, objects
+/// reset.
+pub fn screen_freeze_clear(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2170, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0105_D870, 1, c.a[0]);
+    if c.call(super::camera::camera_speeds_clear, 0xFF9B_1DD0) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFF9B_1E20);
+}
+
+pub fn screen_freeze_clear_2(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2160, 0, c.a[0]);
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFF9B_1EB0);
+}
+
+pub fn screen_freeze_clear_3(c: &mut Ctx) {
+    if c.call(frame_task_off, 0xFF9B_1EE0) || super::call_ptr(c, 0xFF9B_1C20, 0xFF9B_1F10) {
+        return;
+    }
+    if c.call(super::objlist::objects_reset, 0xFF9B_1F40) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF9B_1F60);
+}
+
+/// Process-stack call: A8 falls (yvel + A10 per tick) until moving down
+/// at the ground. A fighter (flags bit 1): yvel A1 (if any), rate A0,
+/// per-tick routine A6 (290h), then stopped on the ground, hit count 0.
+/// Else A1/A0/A6 of 16h are kept, A9 16h = no animation; then stopped.
+pub fn fighter_fall(c: &mut Ctx) {
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.a[4] = c.ld(a8 + 0x160, 0);
+    if c.btst(c.a[4], 1) {
+        c.st_(a13 + 0x290, 1, c.a[6]);
+        c.a[1] = c.mov(c.a[1]);
+        if !c.z() {
+            c.st_(a8 + 0x60, 1, c.a[1]);
+        }
+        if c.call(super::anim::anim_set_rate, 0xFF9B_49B0) {
+            return;
+        }
+        return fall_sleep(c);
+    }
+    c.cmp(c.a[1], 0x16);
+    if !c.z() {
+        c.st_(a8 + 0x60, 1, c.a[1]);
+    }
+    c.cmp(c.a[0], 0x16);
+    if !c.z() && c.call(super::anim::anim_set_rate, 0xFF9B_4CA0) {
+        return;
+    }
+    c.cmp(c.a[6], 0x16);
+    if !c.z() {
+        let a13 = c.a[13];
+        c.st_(a13 + 0x290, 1, c.a[6]);
+    }
+    fall_obj_sleep(c);
+}
+
+fn fall_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF9B_4A00);
+}
+
+fn fall_obj_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF9B_4D40);
+}
+
+/// yvel += A10; N: still rising.
+fn fall_gravity(c: &mut Ctx) -> bool {
+    let a8 = c.a[8];
+    c.a[0] = c.ld(a8 + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[10]);
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.cc(crate::ctx::Cc::Mi)
+}
+
+pub fn fighter_fall_slept(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[6] = c.ld(a13 + 0x290, 1);
+    if !c.z() {
+        let a10 = c.a[10];
+        c.push(a10);
+        if super::call_ptr(c, c.a[6], 0xFF9B_4A50) {
+            return;
+        }
+        c.a[10] = c.pop();
+    }
+    if c.call(super::anim::anim_tick, 0xFF9B_4AA0) {
+        return;
+    }
+    if fall_gravity(c) {
+        return fall_sleep(c);
+    }
+    if c.call(at_ground, 0xFF9B_4B20) {
+        return;
+    }
+    if !c.flag(ST_C) {
+        return fall_sleep(c);
+    }
+    if c.call(fighter_stop, 0xFF9B_4B60) || c.call(set_on_ground, 0xFF9B_4B90) {
+        return;
+    }
+    c.a[0] = c.clr();
+    let a13 = c.a[13];
+    c.stb(a13 + 0x390, c.a[0]);
+    super::pstk_ret(c, 0xFF9B_4BE0);
+}
+
+pub fn fighter_fall_obj_slept(c: &mut Ctx) {
+    c.cmp(c.a[9], 0x16);
+    if !c.z() && c.call(super::anim::anim_tick, 0xFF9B_4DA0) {
+        return;
+    }
+    if fall_gravity(c) {
+        return fall_obj_sleep(c);
+    }
+    if c.call(at_ground, 0xFF9B_4E20) {
+        return;
+    }
+    if !c.flag(ST_C) {
+        return fall_obj_sleep(c);
+    }
+    if c.call(obj_stop, 0xFF9B_4E60) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF9B_4E80);
+}
+
+/// Process-stack call: A8 (kept at 230h) shaken A2 times by A0 (x low
+/// word, y high word): out for A1 ticks, back for A1 ticks.
+pub fn obj_shake(c: &mut Ctx) {
+    for r in [9, 10, 11, 1] {
+        c.a[12] = c.a[12].wrapping_sub(0x20);
+        let (a12, v) = (c.a[12], c.a[r]);
+        c.wl(a12, v);
+    }
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 1, c.a[8]);
+    c.a[11] = c.mov(c.a[2]);
+    c.a[9] = c.mov(c.a[0]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[9] = c.zext(c.a[9], 0);
+    c.a[10] = c.srl(c.a[10], 0x10);
+    shake_step(c, false, 0xFF9B_8990);
+}
+
+fn shake_step(c: &mut Ctx, back: bool, ret: u32) {
+    let a13 = c.a[13];
+    c.a[3] = c.ld(a13 + 0x230, 1);
+    let a3 = c.a[3];
+    c.a[0] = c.ld(a3 + 0x90, 0);
+    c.a[0] = if back { c.sub(c.a[0], c.a[9]) } else { c.add(c.a[0], c.a[9]) };
+    c.st_(a3 + 0x90, 0, c.a[0]);
+    c.a[0] = c.ld(a3 + 0xB0, 0);
+    c.a[0] = if back { c.sub(c.a[0], c.a[10]) } else { c.add(c.a[0], c.a[10]) };
+    c.st_(a3 + 0xB0, 0, c.a[0]);
+    let a12 = c.a[12];
+    c.a[0] = c.ld(a12, 1);
+    c.call(super::process::process_sleep, ret);
+}
+
+pub fn obj_shake_out(c: &mut Ctx) {
+    shake_step(c, true, 0xFF9B_8A90);
+}
+
+pub fn obj_shake_back(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return shake_step(c, false, 0xFF9B_8990);
+    }
+    for r in [1, 11, 10, 9] {
+        let a12 = c.a[12];
+        c.a[r] = c.rl(a12);
+        c.a[12] = a12.wrapping_add(0x20);
+    }
+    super::pstk_ret(c, 0xFF9B_8B10);
+}
+
+/// Shadow off and flags bit 5 set.
+pub fn flags_no_shadow(c: &mut Ctx) {
+    if c.call(flags_clr_shadow, 0xFF9B_0570) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.a[14] = c.ld(a8 + 0x160, 0);
+    c.a[14] = c.or(c.a[14], 0x20);
+    c.st_(a8 + 0x160, 0, c.a[14]);
+}
+
+/// Process-stack call: wait while the opponent is on the ground (action
+/// 610h ends it too).
+pub fn wait_opp_airborne(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF9B_0B20);
+}
+
+pub fn wait_opp_airborne_slept(c: &mut Ctx) {
+    if c.call(opp_action, 0xFF9B_0B50) {
+        return;
+    }
+    c.cmp(c.a[1], 0x610);
+    if !c.z() {
+        if super::call_ptr(c, 0xFF9B_1400, 0xFF9B_0BB0) {
+            return;
+        }
+        if c.c() {
+            return wait_opp_airborne(c);
+        }
+    }
+    super::pstk_ret(c, 0xFF9B_0BE0);
+}
+
+/// Object A8's fields from 40h on (1Dh field-0 words) copied to A0;
+/// A0's +20h long cleared.
+pub fn obj_copy_body(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 8]);
+    c.a[14] = c.movi(0x210);
+    c.a[0] = c.add(c.a[0], 0x40);
+    c.a[8] = c.add(c.a[8], 0x40);
+    c.a[14] = c.srl(c.a[14], 4);
+    c.a[14] = c.sub(c.a[14], 4);
+    loop {
+        let (a8, a0) = (c.a[8], c.a[0]);
+        c.mvm(a8, a0, 0);
+        let f = c.fsize(0);
+        c.a[8] = a8.wrapping_add(f);
+        c.a[0] = a0.wrapping_add(f);
+        c.a[14] = c.a[14].wrapping_sub(1);
+        if c.a[14] == 0 {
+            break;
+        }
+    }
+    c.mmfm_sp(&[0, 8]);
+    c.a[14] = c.clr();
+    let a0 = c.a[0];
+    c.st_(a0 + 0x20, 1, c.a[14]);
+}
+
+/// Every process with id 109h held (id bit 15 set).
+pub fn procs_109_hold(c: &mut Ctx) {
+    c.a[0] = c.ld(PROC_ACTIVE, 1);
+    loop {
+        let a0 = c.a[0];
+        c.a[1] = c.ld(a0 + 0x20, 0);
+        c.cmp(c.a[1], 0x109);
+        if c.z() && c.call(obj20_bit15_set, 0xFF9B_2960) {
+            return;
+        }
+        let a0 = c.a[0];
+        c.a[0] = c.ld(a0, 1);
+        if c.z() {
+            return;
+        }
+    }
+}
+
+/// Every held process 109h released.
+pub fn procs_109_resume(c: &mut Ctx) {
+    c.a[0] = c.ld(PROC_ACTIVE, 1);
+    loop {
+        let a0 = c.a[0];
+        c.a[1] = c.ld(a0 + 0x20, 0);
+        c.a[1] = c.zext(c.a[1], 0);
+        c.a[1] = c.and(c.a[1], 0xFFFF_7FFF);
+        c.cmp(c.a[1], 0x109);
+        if c.z() && c.call(obj20_bit15_clear, 0xFF9B_2870) {
+            return;
+        }
+        let a0 = c.a[0];
+        c.a[0] = c.ld(a0, 1);
+        if c.z() {
+            return;
+        }
+    }
+}
+
+/// Bit 15 of A0's +20h word cleared / set.
+pub fn obj20_bit15_clear(c: &mut Ctx) {
+    let a0 = c.a[0];
+    c.a[1] = c.ld(a0 + 0x20, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF_7FFF);
+    c.st_(a0 + 0x20, 0, c.a[1]);
+}
+
+pub fn obj20_bit15_set(c: &mut Ctx) {
+    let a0 = c.a[0];
+    c.a[1] = c.ld(a0 + 0x20, 0);
+    c.a[1] = c.or(c.a[1], 0x8000);
+    c.st_(a0 + 0x20, 0, c.a[1]);
+}
+
+/// A5's place from the screen to the world (+ scroll x, shake y).
+pub fn obj_to_screen_a5(c: &mut Ctx) {
+    a5_shift(c, false);
+}
+
+/// A5's place from the world to the screen.
+pub fn obj_a5_to_screen(c: &mut Ctx) {
+    a5_shift(c, true);
+}
+
+fn a5_shift(c: &mut Ctx, sub: bool) {
+    c.mmtm_sp(&[0, 1, 2, 3]);
+    let a5 = c.a[5];
+    c.a[0] = c.ld(a5 + 0x90, 0);
+    c.a[1] = c.ld(a5 + 0xB0, 0);
+    c.a[2] = c.ld(0x0105_DAE0, 0);
+    c.a[3] = c.ld(0x0105_D8A0, 0);
+    if sub {
+        c.a[0] = c.sub(c.a[0], c.a[2]);
+        c.a[1] = c.sub(c.a[1], c.a[3]);
+    } else {
+        c.a[0] = c.add(c.a[0], c.a[2]);
+        c.a[1] = c.add(c.a[1], c.a[3]);
+    }
+    c.st_(a5 + 0x90, 0, c.a[0]);
+    c.st_(a5 + 0xB0, 0, c.a[1]);
+    c.mmfm_sp(&[0, 1, 2, 3]);
+}
+
+/// A0, A1 = A5's screen place.
+pub fn obj_a5_screen_xy(c: &mut Ctx) {
+    c.mmtm_sp(&[2, 3]);
+    let a5 = c.a[5];
+    c.a[0] = c.ld(a5 + 0x90, 0);
+    c.a[1] = c.ld(a5 + 0xB0, 0);
+    c.a[2] = c.ld(0x0105_DAE0, 0);
+    c.a[3] = c.ld(0x0105_D8A0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[2]);
+    c.a[1] = c.sub(c.a[1], c.a[3]);
+    c.mmfm_sp(&[2, 3]);
+}
+
+/// World bounds -500h..500h.
+pub fn world_bounds_wide(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FB00);
+    c.st_(0x0105_F480, 0, c.a[0]);
+    c.a[0] = c.neg(c.a[0]);
+    c.st_(0x0105_F490, 0, c.a[0]);
+}
+
+/// A1 = the stage's background descriptor (stage_bg_table).
+pub fn stage_desc(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_2260, 0);
+    c.a[1] = c.sll(c.a[1], 5);
+    c.a[1] = c.add(c.a[1], 0xFF95_01F0);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1, 1);
+}
+
+pub fn jump_hit_stamp(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2CB0);
+    stamp_frame(c);
+}
+
+/// The opponent placed at A8.
+pub fn opp_to_me(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x140, 1);
+    super::jump_ptr(c, 0xFF9B_CD40);
+}
+
+/// obj_copy_pos with A1 as the target (A8 kept).
+pub fn obj_copy_pos_a1(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.push(a8);
+    c.a[8] = c.mov(c.a[1]);
+    if super::call_ptr(c, 0xFF9B_CD40, 0xFF9B_CD10) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+}
+
+/// The palette of image A0 made temporary.
+pub fn obj_palette_of_img(c: &mut Ctx) {
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x70, 1);
+    super::jump_ptr(c, 0xFFB0_4290);
+}
+
+/// A5 = the nearer edge distance.
+pub fn edge_dist_min(c: &mut Ctx) {
+    if c.call(super::input::edge_distances, 0xFF9B_0CE0) {
+        return;
+    }
+    c.cmp(c.a[5], c.a[6]);
+    if !c.c() {
+        c.a[5] = c.mov(c.a[6]);
+    }
+}
+
+/// A0's opponent object and process = A13's.
+pub fn copy_opp_to_a0(c: &mut Ctx) {
+    let (a0, a13) = (c.a[0], c.a[13]);
+    c.mvm(a13 + 0x140, a0 + 0x140, 1);
+    c.mvm(a13 + 0x170, a0 + 0x170, 1);
+}
+
+/// Animation command: palette FFBD9920's (FF9AE790 with flags bit 6)
+/// made temporary.
+pub fn ascr_palette_flag6(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBD_9920);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x70, 1);
+    let a8 = c.a[8];
+    c.a[14] = c.ld(a8 + 0x160, 0);
+    if c.btst(c.a[14], 6) {
+        c.a[0] = c.movi(0xFF9A_E790);
+    }
+    c.call(super::animcmd::palette_temp, 0xFF9A_E780);
+}
+
+pub fn flags_set_8(c: &mut Ctx) {
+    flags_or(c, 8)
+}
+
+/// C = the opponent's action is 507h.
+pub fn opp_jump_kicked(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[1] = c.ld(a13 + 0x170, 1);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1 + 0x1F0, 0);
+    c.cmp(c.a[1], 0x507);
+    let eq = c.z();
+    c.setc(eq);
+}
+
+/// Process-stack call: the opponent shaken (as obj_shake).
+pub fn opp_shake(c: &mut Ctx) {
+    for r in [9, 10, 11, 1] {
+        c.a[12] = c.a[12].wrapping_sub(0x20);
+        let (a12, v) = (c.a[12], c.a[r]);
+        c.wl(a12, v);
+    }
+    let a13 = c.a[13];
+    c.mvm(a13 + 0x140, a13 + 0x230, 1);
+    c.a[11] = c.mov(c.a[2]);
+    c.a[9] = c.mov(c.a[0]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[9] = c.zext(c.a[9], 0);
+    c.a[10] = c.srl(c.a[10], 0x10);
+    shake_step(c, false, 0xFF9B_8990);
+}
+
+/// char_long for the opponent.
+pub fn opp_char_long(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    let a13 = c.a[13];
+    c.a[8] = c.ld(a13 + 0x140, 1);
+    c.a[13] = c.ld(a13 + 0x170, 1);
+    if c.call(char_long, 0xFF9B_9490) {
+        return;
+    }
+    c.mmfm_sp(&[8, 13]);
 }

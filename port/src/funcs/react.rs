@@ -146,6 +146,54 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAF_1220, react_fall_shake),
     f!(0xFFAF_1310, react_fall_shake_played),
     f!(0xFFAF_1360, react_fall_shake_done),
+    f!(0xFFAE_3110, fall_speed_cap),
+    f!(0xFFAE_46D0, uppercut_fly_up),
+    f!(0xFFAE_4910, uppercut_fly_up_slept),
+    f!(0xFFAE_4AA0, uppercut_fly_up_gone),
+    f!(0xFFAE_6A20, react_kombo_10),
+    f!(0xFFAD_A820, react_slide),
+    f!(0xFFAD_AA40, react_slide_landed),
+    f!(0xFFAF_0780, block_special),
+    f!(0xFFAE_5E70, level_change_start),
+    f!(0xFFAE_5840, smoke_level_puff),
+    f!(0xFFAE_58F0, level_attacker_drop),
+    f!(0xFFAE_5BF0, level_attacker_drop_slept),
+    f!(0xFFAE_5D40, level_attacker_landed),
+    f!(0xFFAE_4D50, level_change_sounds),
+    f!(0xFFAE_4DF0, level_change_sounds_2),
+    f!(0xFFAE_4E90, level_change_sounds_3),
+    f!(0xFFAE_4F30, level_change_sounds_4),
+    f!(0xFFAE_4FD0, level_change_sounds_5),
+    f!(0xFFAD_7B10, react_pop_up),
+    f!(0xFFAD_7BF0, react_pop_up_slept),
+    f!(0xFFAE_CBA0, react_blast),
+    f!(0xFFAE_CCC0, react_proj_blast),
+    f!(0xFFAE_CA30, react_shang_bb_hp),
+    f!(0xFFAE_C9E0, react_liukang_ff_hplk),
+    f!(0xFFAE_8860, react_jump_punch),
+    f!(0xFFAE_8A90, react_jump_punch_done),
+    f!(0xFFAC_7600, jax_ff_lplk_shake),
+    f!(0xFFAC_7710, jax_ff_lplk_shake_done),
+    f!(0xFFAD_7A70, react_anim_20),
+    f!(0xFFAD_7980, react_ermac_bdb_hk_land),
+    f!(0xFFAD_7CA0, react_drop_land),
+    f!(0xFFAD_7D40, react_drop_land_slept),
+    f!(0xFFAD_7410, react_ermac_bdb_hk),
+    f!(0xFFAD_74D0, react_ermac_bdb_hk_2),
+    f!(0xFFAD_7550, react_ermac_bdb_hk_3),
+    f!(0xFFAD_75C0, react_ermac_bdb_hk_4),
+    f!(0xFFAD_7800, react_ermac_bdb_hk_5),
+    f!(0xFFAD_7930, react_ermac_bdb_hk_6),
+    f!(0xFFAE_ACC0, react_blood_fly_back),
+    f!(0xFFAE_AF00, react_blood_fly_back_2),
+    f!(0xFFAD_C410, react_jax_ff_hklk),
+    f!(0xFFAD_C670, react_jax_ff_hklk_2),
+    f!(0xFFAE_D550, react_jax_bf_hplplk),
+    f!(0xFFAD_DE40, react_sektor_ff_lk),
+    f!(0xFFAD_E160, react_sektor_ff_lk_2),
+    f!(0xFFAE_CA90, react_sheeva_df_hp),
+    f!(0xFFAE_CAE0, react_6e),
+    f!(0xFFAD_A580, react_stryker_ff_hkbl),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -1619,4 +1667,697 @@ pub fn react_fall_shake_played(c: &mut Ctx) {
 
 pub fn react_fall_shake_done(c: &mut Ctx) {
     react_recover(c);
+}
+
+/// A11 = xvel; falling faster than 13h px/tick: gravity off, yvel 13h.
+pub fn fall_speed_cap(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[11] = c.ld(a8 + 0x40, 1);
+    c.a[0] = c.ld(a8 + 0x60, 1);
+    c.cmp(c.a[0], 0x13_0000);
+    if !c.cc(crate::ctx::Cc::Lt) {
+        c.a[0] = c.clr();
+        c.st_(a8 + 0x20, 1, c.a[0]);
+        c.a[0] = c.movi(0x13_0000);
+        c.st_(a8 + 0x60, 1, c.a[0]);
+    }
+}
+
+/// Process-stack call: uppercut through the ceiling: x kept (2D0h), a
+/// sound, processes 6 and 9 killed, up 10h px/tick (animation 1Eh) until
+/// 100h above the ground; stopped, no shadow, misc process 29h; after
+/// 50h ticks a fresh fighter object (by character, FFA285E0) becomes the
+/// side's object, with its palettes.
+pub fn uppercut_fly_up(c: &mut Ctx) {
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.mvm(a8 + 0x90, a13 + 0x2D0, 0);
+    c.a[0] = c.movk(9);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_4740) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    if c.call(super::process::process_kill_id, 0xFFAE_4790) {
+        return;
+    }
+    c.a[0] = c.movi(9);
+    if c.call(super::process::process_kill_id, 0xFFAE_47E0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF0_0000);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim, 0xFFAE_4880) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    if c.call(super::anim::anim_set_rate, 0xFFAE_48C0) {
+        return;
+    }
+    fly_up_sleep(c);
+}
+
+fn fly_up_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAE_4910);
+}
+
+pub fn uppercut_fly_up_slept(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAE_4940) || super::call_ptr(c, 0xFF9B_48B0, 0xFFAE_4970) {
+        return;
+    }
+    c.cmp(c.a[0], 0x100);
+    if c.c() {
+        return fly_up_sleep(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAE_49D0) || c.call(super::obj::flags_clr_shadow, 0xFFAE_4A00) {
+        return;
+    }
+    c.a[0] = c.movi(0x29);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFFAE_4A50) {
+        return;
+    }
+    c.a[0] = c.movi(0x50);
+    c.call(process_sleep, 0xFFAE_4AA0);
+}
+
+pub fn uppercut_fly_up_gone(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    let a10 = c.a[10];
+    c.a[5] = c.ld(a10 + 0x1F0, 0);
+    c.a[5] = c.sll(c.a[5], 5);
+    c.a[5] = c.add(c.a[5], 0xFFA2_85E0);
+    c.a[5] = c.ld(c.a[5], 1);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x2F0, 1, c.a[5]);
+    if c.call(super::create::obj_create, 0xFFAE_4B70) || c.call(super::obj::flags_clr_shadow, 0xFFAE_4BA0) {
+        return;
+    }
+    let (a8, a10) = (c.a[8], c.a[10]);
+    c.mvm(a10 + 0x1F0, a8 + 0x1F0, 0);
+    c.mvm(a10 + 0x1C0, a8 + 0x1C0, 0);
+    c.a[4] = c.movi(0x0106_09D0);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x20, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[4] = c.movi(0x0106_1580);
+    }
+    let a4 = c.a[4];
+    c.st_(a4, 1, a8);
+    if c.call(super::fighter::char_palette_set, 0xFFAE_4CF0) || c.call(super::combo::fighter_palette, 0xFFAE_4D20) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFAE_4D40);
+}
+
+/// Kombo hit 10: sound and shake, knocked (react_knock_shake), flags
+/// bit 4, a random sound, then as kombo hit 14.
+pub fn react_kombo_10(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAE_7510, 0xFFAE_6A40) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(9);
+    if c.call(hit_react_begin, 0xFFAE_6AB0) || c.call(super::obj::flags_set_4, 0xFFAE_6AE0) {
+        return;
+    }
+    if super::call_ptr(c, 0xFFB5_7D90, 0xFFAE_6B10) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_6C10);
+}
+
+/// Swept by a slide: knocked back 3 px/tick, then thrown (3.5 back, 6
+/// up, gravity 6000h, animation 1Eh), then the shake-repeat ending.
+pub fn react_slide(c: &mut Ctx) {
+    c.a[6] = c.movk(7);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_A870) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_A8B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3_0000);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAD_A910) {
+        return;
+    }
+    c.a[0] = c.movi(0x3_8000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(4);
+    c.a[6] = c.clr();
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_A9D0, 0xFF9B_41E0);
+}
+
+pub fn react_slide_landed(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+/// A blocked special: a sound, then block_react_05.
+pub fn block_special(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB5_7F60, 0xFFAF_07B0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_07B0);
+}
+
+/// The level change begins: the opponent, process 5 and the 109h
+/// processes held while transient processes are killed and
+/// level_change_proc (110h) is made with A4-A7 (2B0h, 310h, 2F0h,
+/// 2D0h); then all released again.
+pub fn level_change_start(c: &mut Ctx) {
+    c.mmtm_sp(&[4, 5, 6, 7]);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    if c.call(super::obj::obj20_bit15_set, 0xFFAE_5EE0) {
+        return;
+    }
+    c.a[0] = c.movi(5);
+    if super::call_ptr(c, 0xFF9B_2D00, 0xFFAE_5F30)
+        || c.call(super::obj::obj20_bit15_set, 0xFFAE_5F60)
+        || c.call(super::obj::procs_109_hold, 0xFFAE_5F90)
+        || super::call_ptr(c, 0xFF9B_6570, 0xFFAE_5FC0)
+    {
+        return;
+    }
+    c.a[1] = c.movi(0x110);
+    c.a[7] = c.movi(0xFF94_CE50);
+    if c.call(super::process::process_create, 0xFFAE_6040) {
+        return;
+    }
+    c.mmfm_sp(&[4, 5, 6, 7]);
+    let a0 = c.a[0];
+    c.st_(a0 + 0x2B0, 0, c.a[4]);
+    c.st_(a0 + 0x310, 1, c.a[5]);
+    c.st_(a0 + 0x2F0, 1, c.a[6]);
+    c.st_(a0 + 0x2D0, 0, c.a[7]);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x170, 1);
+    if c.call(super::obj::obj20_bit15_clear, 0xFFAE_6130) {
+        return;
+    }
+    c.a[0] = c.movi(0x8005);
+    if super::call_ptr(c, 0xFF9B_2D00, 0xFFAE_6190) || c.call(super::obj::obj20_bit15_clear, 0xFFAE_61C0) {
+        return;
+    }
+    c.call(super::obj::procs_109_resume, 0xFFAE_61F0);
+}
+
+/// Smoke (char Eh) arrives with his smoke (misc process 1Fh).
+pub fn smoke_level_puff(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[0] = c.ld(a8 + 0x1F0, 0);
+    c.cmp(c.a[0], 0xE);
+    if c.z() {
+        c.a[0] = c.movi(0x1F);
+        super::call_ptr(c, 0xFFB3_B6C0, 0xFFAE_58E0);
+    }
+}
+
+/// Process: the attacker drops into the new level from the top, on the
+/// side away from the opponent, lands and goes on (land_begin, then
+/// FF9CD3D0).
+pub fn level_attacker_drop(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[5] = c.ld(a13 + 0x140, 1);
+    if c.call(super::obj::obj_a5_screen_xy, 0xFFAE_5940) {
+        return;
+    }
+    c.a[4] = c.movi(0x40);
+    c.cmp(c.a[0], 0xC7);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[4] = c.movi(0x14F);
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x90, 0, c.a[4]);
+    c.a[4] = c.movi(0xFD);
+    c.st_(a8 + 0xB0, 0, c.a[4]);
+    c.a[5] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_to_screen_a5, 0xFFAE_5A50) {
+        return;
+    }
+    c.a[9] = c.movi(0x16);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAE_5AA0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAE_5AF0) || super::call_ptr(c, 0xFF9B_3FB0, 0xFFAE_5B20) {
+        return;
+    }
+    c.a[0] = c.clr();
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFF4_0000);
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    drop_sleep(c);
+}
+
+fn drop_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAE_5BF0);
+}
+
+pub fn level_attacker_drop_slept(c: &mut Ctx) {
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.a[0] = c.ld(a8 + 0xB0, 0);
+    c.a[1] = c.ld(a13 + 0x200, 0);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return drop_sleep(c);
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.ld(a8 + 0x60, 1);
+    c.a[2] = c.movi(0x1_0000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFAE_5CD0, 0xFF9B_41E0);
+}
+
+pub fn level_attacker_landed(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB0_50B0, 0xFFAE_5D70) {
+        return;
+    }
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.mvm(a8 + 0xB0, a13 + 0x200, 0);
+    if super::call_ptr(c, 0xFF9B_0710, 0xFFAE_5DD0) || c.call(smoke_level_puff, 0xFFAE_5E00) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9C_D3D0);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a12, a0) = (c.a[12], c.a[0]);
+    c.wl(a12, a0);
+    super::jump_ptr(c, 0xFFAC_C720);
+}
+
+/// Process: the level-change sounds (84h, 85h three times, 86h).
+pub fn level_change_sounds(c: &mut Ctx) {
+    lc_sound(c, 0x84, 0xFFAE_4DA0, 0x10, 0xFFAE_4DF0);
+}
+
+pub fn level_change_sounds_2(c: &mut Ctx) {
+    lc_sound(c, 0x85, 0xFFAE_4E40, 0x38, 0xFFAE_4E90);
+}
+
+pub fn level_change_sounds_3(c: &mut Ctx) {
+    lc_sound(c, 0x85, 0xFFAE_4EE0, 0x38, 0xFFAE_4F30);
+}
+
+pub fn level_change_sounds_4(c: &mut Ctx) {
+    lc_sound(c, 0x85, 0xFFAE_4F80, 0x38, 0xFFAE_4FD0);
+}
+
+fn lc_sound(c: &mut Ctx, s: u32, ret: u32, ticks: u32, next: u32) {
+    c.a[0] = c.movi(s);
+    if c.call(super::sound::sound_call, ret) {
+        return;
+    }
+    c.a[0] = c.movi(ticks);
+    c.call(process_sleep, next);
+}
+
+pub fn level_change_sounds_5(c: &mut Ctx) {
+    c.a[0] = c.movi(0x86);
+    if c.call(super::sound::sound_call, 0xFFAE_5020) {
+        return;
+    }
+    super::process::process_die(c);
+}
+
+/// Process-stack call: popped up (y speed -4, gravity... FFFD0000) for
+/// A10 ticks, then animation 1Eh skipped to its next segment.
+pub fn react_pop_up(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFC_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.st_(a8 + 0x20, 1, c.a[1]);
+    c.a[0] = c.mov(c.a[10]);
+    c.call(process_sleep, 0xFFAD_7BF0);
+}
+
+pub fn react_pop_up_slept(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAD_7C40) || super::call_ptr(c, 0xFF9B_A590, 0xFFAD_7C70) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFAD_7C90);
+}
+
+/// Knocked hard (6) with a 60006h shake, pushed back 4.
+pub fn react_blast(c: &mut Ctx) {
+    c.a[6] = c.movk(6);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_CC10) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_CC70) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_0000);
+    react_push_back(c);
+}
+
+pub fn react_proj_blast(c: &mut Ctx) {
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_CD20) {
+        return;
+    }
+    react_blast(c);
+}
+
+pub fn react_shang_bb_hp(c: &mut Ctx) {
+    react_blast(c);
+}
+
+pub fn react_liukang_ff_hplk(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_CA20) {
+        return;
+    }
+    react_blast(c);
+}
+
+/// Hit by a jump punch: knocked back, animation 4001Ch, then neutral.
+pub fn react_jump_punch(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAE_8890) {
+        return;
+    }
+    c.a[11] = c.movi(0x4_0004);
+    if c.call(super::attack::shake_screen, 0xFFAE_88F0) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_8960) || c.call(super::sound::hit_sound_hard, 0xFFAE_8990) {
+        return;
+    }
+    c.a[0] = c.movi(0x1_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_89F0) {
+        return;
+    }
+    c.a[9] = c.movi(0x4_001C);
+    super::pstk_call(c, 0xFFAE_8A20, 0xFF9B_B100);
+}
+
+pub fn react_jump_punch_done(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+/// Process: Jax's ground pound shake: the screen (90006h) and the
+/// opponent (5, 3 times, 4 ticks).
+pub fn jax_ff_lplk_shake(c: &mut Ctx) {
+    c.a[11] = c.movi(0x9_0006);
+    if c.call(super::attack::shake_screen, 0xFFAC_7660) {
+        return;
+    }
+    c.a[0] = c.movi(5);
+    c.a[1] = c.movk(3);
+    c.a[2] = c.movk(4);
+    super::pstk_call(c, 0xFFAC_76A0, 0xFF9B_8780);
+}
+
+pub fn jax_ff_lplk_shake_done(c: &mut Ctx) {
+    super::process::process_die(c);
+}
+
+/// Animation 20h at its start, a hit sound (group 2).
+pub fn react_anim_20(c: &mut Ctx) {
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_B240, 0xFFAD_7AC0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    c.call(super::sound::sound_group_pick, 0xFFAD_7B00);
+}
+
+/// Process-stack call: lifted (react_anim_20, up 2 px/tick) and shaken
+/// (30003h, twice, 4 ticks).
+pub fn react_ermac_bdb_hk_land(c: &mut Ctx) {
+    if c.call(react_anim_20, 0xFFAD_79A0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x3_0003);
+    c.a[1] = c.movk(2);
+    c.a[2] = c.movk(4);
+    super::obj::obj_shake(c);
+}
+
+/// Process-stack call: falls (gravity 8) to the ground, stopped there.
+pub fn react_drop_land(c: &mut Ctx) {
+    c.a[1] = c.movi(0x8_0000);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[1]);
+    land_drop_sleep(c);
+}
+
+fn land_drop_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_7D40);
+}
+
+pub fn react_drop_land_slept(c: &mut Ctx) {
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.a[0] = c.ld(a8 + 0xB0, 0);
+    c.a[1] = c.ld(a13 + 0x200, 0);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(crate::ctx::Cc::Lt) {
+        return land_drop_sleep(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAD_7DD0) || c.call(super::obj::set_on_ground, 0xFFAD_7E00) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFAD_7E20);
+}
+
+/// Ermac's slam: lifted and shaken, popped up 8, dropped, damaged (9),
+/// slammed (shake 8000Ch, thud), 8 ticks, bounced back up and shaken
+/// on landing.
+pub fn react_ermac_bdb_hk(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_7460) {
+        return;
+    }
+    super::pstk_call(c, 0xFFAD_7460, 0xFFAD_7980);
+}
+
+pub fn react_ermac_bdb_hk_2(c: &mut Ctx) {
+    c.a[10] = c.movk(8);
+    super::pstk_call(c, 0xFFAD_74E0, 0xFFAD_7B10);
+}
+
+pub fn react_ermac_bdb_hk_3(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_7550, 0xFFAD_7CA0);
+}
+
+pub fn react_ermac_bdb_hk_4(c: &mut Ctx) {
+    c.a[10] = c.movi(9);
+    if c.call(super::hit::damage_obj, 0xFFAD_7610) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAD_7660) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAD_76B0) {
+        return;
+    }
+    c.a[11] = c.movi(0x8_000C);
+    if c.call(super::attack::shake_screen, 0xFFAD_7710)
+        || c.call(super::hit::hit_count_dec, 0xFFAD_7740)
+        || c.call(super::misc::thud_sound, 0xFFAD_7770)
+    {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_77B0) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(process_sleep, 0xFFAD_7800);
+}
+
+pub fn react_ermac_bdb_hk_5(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFC_8000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(4);
+    c.a[6] = c.clr();
+    c.a[9] = c.movi(0x43);
+    super::pstk_call(c, 0xFFAD_78C0, 0xFF9B_41E0);
+}
+
+pub fn react_ermac_bdb_hk_6(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFAD_7960) {
+        return;
+    }
+    react_shake_repeat(c);
+}
+
+/// Knocked back bleeding: sounds, blood 1, knocked (FFAEC030),
+/// animation 20h, back 6 px/tick for 8 ticks, then pushed back 4.
+pub fn react_blood_fly_back(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_AD00) {
+        return;
+    }
+    c.a[0] = c.movi(0xF);
+    if c.call(super::sound::sound_call, 0xFFAE_AD50) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    if c.call(blood_effect, 0xFFAE_AD90) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_C030);
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_AE00) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_B240, 0xFFAE_AE50) {
+        return;
+    }
+    c.a[0] = c.movi(0x6_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_AEB0) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(process_sleep, 0xFFAE_AF00);
+}
+
+pub fn react_blood_fly_back_2(c: &mut Ctx) {
+    c.a[0] = c.movi(0x4_0000);
+    react_push_back(c);
+}
+
+/// Hit by Jax's dash punch: knocked (2) and launched forward-up.
+pub fn react_jax_ff_hklk(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(2);
+    if c.call(hit_react_begin, 0xFFAD_C460) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_C4A0) || c.call(pick_random_inline2, 0xFFAD_C4D0) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_C530) {
+        return;
+    }
+    let (a0, a8) = (c.a[0], c.a[8]);
+    c.st_(a0 + 0x140, 1, a8);
+    c.a[0] = c.movi(0x8_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_C600, 0xFF9B_41E0);
+}
+
+pub fn react_jax_ff_hklk_2(c: &mut Ctx) {
+    react_fall_shake(c);
+}
+
+/// Hit by Jax's missile: knocked (FFAEC030) and pushed back 4.
+pub fn react_jax_bf_hplplk(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_D590) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_D5F0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_C030);
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_D660) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_0000);
+    react_push_back(c);
+}
+
+/// Hit by Sektor's teleport uppercut: the attacker's run meter emptied,
+/// 360h = 208h, knocked (4), action 616h, launched up.
+pub fn react_sektor_ff_lk(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_DE80) || c.call(pick_random_inline2, 0xFFAD_DEB0) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_DF10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAD_DF70) {
+        return;
+    }
+    c.a[1] = c.movi(0x208);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x360, 0, c.a[1]);
+    c.a[6] = c.movk(4);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_E000) {
+        return;
+    }
+    c.a[0] = c.movi(0x616);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x1_0000);
+    c.a[1] = c.movi(0xFFF5_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E0F0, 0xFF9B_41E0);
+}
+
+pub fn react_sektor_ff_lk_2(c: &mut Ctx) {
+    react_fall_shake(c);
+}
+
+pub fn react_sheeva_df_hp(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CAD0) {
+        return;
+    }
+    react_blast(c);
+}
+
+/// Opponent sound 9, half damage, the blast.
+pub fn react_6e(c: &mut Ctx) {
+    c.a[0] = c.movk(9);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CB20) || c.call(super::obj::flags_set_half_damage, 0xFFAE_CB50) {
+        return;
+    }
+    react_blast(c);
+}
+
+/// Hit by Stryker's flip: knocked (1), then FFAF0F90.
+pub fn react_stryker_ff_hkbl(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_A5D0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_0F90);
 }

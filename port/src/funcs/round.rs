@@ -108,6 +108,19 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF99_DB60, round_result_draw_shown),
     f!(0xFF99_DBB0, round_result_draw_slept),
     f!(0xFF99_E210, stage_sound_send),
+    f!(0xFF81_2810, finish_him_start),
+    f!(0xFF81_2930, finish_him_start_waited),
+    f!(0xFF81_2AB0, finish_him_start_sounded),
+    f!(0xFF81_2BE0, finish_him_start_slept),
+    f!(0xFF80_F210, round_won_p1),
+    f!(0xFF80_F300, round_won_p2),
+    f!(0xFF80_F5E0, round_win_tail),
+    f!(0xFF80_F420, round_timeout),
+    f!(0xFF80_F4F0, round_decide),
+    f!(0xFF81_5D40, cpu_skill_update),
+    f!(0xFF81_56C0, match_next),
+    f!(0xFF80_FD90, both_playing_check),
+    f!(0xFF80_FE10, streak_initials_check),
 ];
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
@@ -1551,4 +1564,378 @@ pub fn stage_sound_send(c: &mut Ctx) {
     c.a[3] = c.add(c.a[3], 0xFF81_3480);
     c.a[3] = c.ld(c.a[3], 0);
     super::call_ptr(c, 0xFFB5_A110, 0xFF99_E320);
+}
+
+/// Process-stack call: if a finisher is allowed, round_end 3, the FINISH
+/// HIM banner, 28h frames, the stage's finish-him sound (none in a kode
+/// battle), 80h frames, then up to 200h frames until a finisher starts.
+pub fn finish_him_start(c: &mut Ctx) {
+    if c.call(finish_him_allowed, 0xFF81_2830) {
+        return;
+    }
+    if !c.c() {
+        return super::pstk_ret(c, 0xFF81_2C70);
+    }
+    c.a[0] = c.movk(3);
+    c.st_(0x0106_22A0, 0, c.a[0]);
+    if c.call(finish_banner_pick, 0xFF81_28A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x28);
+    super::pstk_call(c, 0xFF81_28C0, 0xFF81_2C80);
+}
+
+pub fn finish_him_start_waited(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2230, 0);
+    if !c.z() {
+        return super::pstk_ret(c, 0xFF81_2C70);
+    }
+    c.a[3] = c.ld(0x0106_2260, 0);
+    c.a[3] = c.sll(c.a[3], 4);
+    c.a[3] = c.add(c.a[3], 0xFF81_32D0);
+    let a3 = c.a[3];
+    c.a[3] = c.ld(a3, 0);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFF81_2A20) {
+        return;
+    }
+    c.a[11] = c.movi(0x80);
+    super::pstk_call(c, 0xFF81_2A40, 0xFF81_2C80);
+}
+
+pub fn finish_him_start_sounded(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A10, 1);
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0 + 0x1F0, 0);
+    c.a[1] = c.ld(0x0106_15C0, 1);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1 + 0x1F0, 0);
+    c.a[11] = c.mov(c.a[11]);
+    if c.z() {
+        return super::pstk_ret(c, 0xFF81_2C70);
+    }
+    c.a[11] = c.movi(0x200);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF81_2BE0);
+}
+
+pub fn finish_him_start_slept(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2130, 0);
+    c.cmp(c.a[0], 0xFFFF_FFFF);
+    if !c.z() {
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            c.a[0] = c.movi(1);
+            c.call(process_sleep, 0xFF81_2BE0);
+            return;
+        }
+    }
+    super::pstk_ret(c, 0xFF81_2C70);
+}
+
+/// Round outcome (process stack): p1 won (round_end 1, its wins and
+/// rounds-won counters up).
+pub fn round_won_p1(c: &mut Ctx) {
+    round_won(c, 1, 0x0106_0A90, 0x0106_2310, 0xFF80_F2A0, 0xFF80_F2F0)
+}
+
+pub fn round_won_p2(c: &mut Ctx) {
+    round_won(c, 2, 0x0106_1640, 0x0106_2320, 0xFF80_F390, 0xFF80_F3E0)
+}
+
+fn round_won(c: &mut Ctx, side: u32, wins: u32, rounds: u32, r1: u32, r2: u32) {
+    c.a[1] = c.movk(side);
+    c.st_(0x0106_22A0, 0, c.a[1]);
+    c.a[0] = c.movi(wins);
+    if c.call(word_inc, r1) {
+        return;
+    }
+    c.a[0] = c.movi(rounds);
+    if c.call(word_inc, r2) {
+        return;
+    }
+    round_win_tail(c);
+}
+
+/// The win icons; if the winner has 2 wins as the only human against a
+/// CPU (state 1) in a tower whose next fight is the end (FFFF), the
+/// tower is beaten (FF80F960); else back to the caller.
+pub fn round_win_tail(c: &mut Ctx) {
+    if c.call(super::hud::wins_icons_show, 0xFF80_F610) {
+        return;
+    }
+    c.a[1] = c.ld(0x0106_15E0, 0);
+    c.a[2] = c.ld(0x0106_0A90, 0);
+    c.a[3] = c.movi(0x0106_09A0);
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[1] = c.ld(0x0106_0A30, 0);
+        c.a[2] = c.ld(0x0106_1640, 0);
+        c.a[3] = c.movi(0x0106_1550);
+    }
+    'out: {
+        c.cmp(c.a[2], 2);
+        if !c.z() {
+            break 'out;
+        }
+        let a3 = c.a[3];
+        c.a[3] = c.ld(a3, 0);
+        c.cmp(c.a[3], 1);
+        if !c.z() {
+            break 'out;
+        }
+        if c.call(humans_playing, 0xFF80_F820) {
+            return;
+        }
+        c.cmp(c.a[0], 2);
+        if c.z() {
+            break 'out;
+        }
+        c.a[0] = c.ld(0x0106_22B0, 1);
+        if c.z() {
+            break 'out;
+        }
+        c.a[1] = c.ld(0x0106_22D0, 0);
+        c.a[1] = c.inc(c.a[1], 1);
+        c.a[1] = c.sll(c.a[1], 4);
+        c.a[0] = c.add(c.a[0], c.a[1]);
+        c.a[0] = c.ld(c.a[0], 0);
+        c.cmp(c.a[0], 0xFFFF_FFFF);
+        if c.z() {
+            c.jump = Some(0xFF80_F960);
+            return;
+        }
+    }
+    super::pstk_ret(c, 0xFF80_F950);
+}
+
+/// Time ran out: the caller's return dropped, 1062230 set, TIME IS UP
+/// (process stack), then round_decide.
+pub fn round_timeout(c: &mut Ctx) {
+    let a12 = c.a[12];
+    c.a[0] = c.ld(a12, 1);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2230, 0, c.a[0]);
+    super::pstk_call(c, 0xFF80_F480, 0xFF81_24D0);
+}
+
+/// health_outcome returning to FF809D80 (FF80B6E0 in play mode 2).
+pub fn round_decide(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFF80_9D80);
+    c.a[1] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[1], 2);
+    if c.z() {
+        c.a[0] = c.movi(0xFF80_B6E0);
+    }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a12, a0) = (c.a[12], c.a[0]);
+    c.wl(a12, a0);
+    super::jump_ptr(c, 0xFF80_DD20);
+}
+
+/// After a match against the CPU: a human (state 1) winner raises the
+/// human streak and the CPU skill (by level, 9 after 3 wins); a loser
+/// lowers them (skill 0 after 3 losses); then capped by the level's
+/// maximum. Two humans: FF8171D0.
+pub fn cpu_skill_update(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_09A0);
+    c.a[5] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[5], 1);
+    if !c.z() {
+        c.a[0] = c.movi(0x0106_1550);
+    }
+    let a0 = c.a[0];
+    c.a[0] = c.ld(a0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[0] = c.ld(0x0106_2280, 0);
+        c.a[0] = c.dec(c.a[0], 1);
+        c.st_(0x0106_2280, 0, c.a[0]);
+        c.cmp(c.a[0], 0xFFFF_FFFD);
+        if c.cc(crate::ctx::Cc::Gt) {
+            c.a[1] = c.movi(0xFFFF_FFFF);
+            if super::call_ptr(c, 0xFF81_6330, 0xFF81_6220) {
+                return;
+            }
+        } else {
+            c.a[0] = c.clr();
+            if super::call_ptr(c, 0xFF81_6370, 0xFF81_61D0) {
+                return;
+            }
+        }
+        return skill_cap(c);
+    }
+    if c.call(humans_playing, 0xFF81_5E70) {
+        return;
+    }
+    c.cmp(c.a[0], 2);
+    if c.z() {
+        return super::jump_ptr(c, 0xFF81_71D0);
+    }
+    c.a[0] = c.ld(0x0106_2280, 0);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.st_(0x0106_2280, 0, c.a[0]);
+    c.cmp(c.a[0], 3);
+    if !c.cc(crate::ctx::Cc::Lt) {
+        c.a[0] = c.movk(9);
+        super::call_ptr(c, 0xFF81_6370, 0xFF81_60F0);
+        return;
+    }
+    if super::call_ptr(c, 0xFF81_6230, 0xFF81_5F90) {
+        return;
+    }
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.add(c.a[1], 0xFF81_62F0);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1, 0);
+    if super::call_ptr(c, 0xFF81_6330, 0xFF81_6000) {
+        return;
+    }
+    skill_cap(c);
+}
+
+fn skill_cap(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2270, 0);
+    if super::call_ptr(c, 0xFF81_6230, 0xFF81_6050) {
+        return;
+    }
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.add(c.a[1], 0xFF81_62B0);
+    let a1 = c.a[1];
+    c.a[1] = c.ld(a1, 0);
+    c.cmp(c.a[0], c.a[1]);
+    if c.c() {
+        c.a[0] = c.mov(c.a[1]);
+    }
+    super::call_ptr(c, 0xFF81_6370, 0xFF81_60F0);
+}
+
+/// The next match: next stage, match count up, round/mercy state and
+/// wins cleared, objects 801h killed, CPU skill moved on; the match
+/// counter stat (2Ch) past the adjustment's limit resets the streak
+/// table and the stats.
+pub fn match_next(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF81_0E00, 0xFF81_56E0) {
+        return;
+    }
+    c.a[2] = c.ld(0x0106_22E0, 0);
+    c.a[2] = c.inc(c.a[2], 1);
+    c.st_(0x0106_22E0, 0, c.a[2]);
+    c.a[0] = c.clr();
+    for a in [0x0106_2290, 0x0106_2410, 0x0106_2B10] {
+        c.st_(a, 0, c.a[0]);
+    }
+    c.a[0] = c.movi(0x801);
+    if super::call_ptr(c, 0xFF9B_6B70, 0xFF81_5840) {
+        return;
+    }
+    c.a[0] = c.clr();
+    for a in [0x0106_0A90, 0x0106_1640, 0x0106_0A80, 0x0106_1630] {
+        c.st_(a, 0, c.a[0]);
+    }
+    if super::call_ptr(c, 0xFF81_6420, 0xFF81_5930) || c.call(cpu_skill_update, 0xFF81_5950) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    if c.call(super::cmos::adj_get, 0xFF81_59A0) {
+        return;
+    }
+    c.a[0] = c.dec(c.a[0], 1);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFF81_5B50);
+    let a0 = c.a[0];
+    c.a[3] = c.ld(a0, 0);
+    c.a[0] = c.movi(0x2C);
+    if super::call_ptr(c, 0xFFB9_0750, 0xFF81_5A50) {
+        return;
+    }
+    c.a[0] = c.movi(0x2C);
+    if super::call_ptr(c, 0xFFB9_0260, 0xFF81_5AA0) {
+        return;
+    }
+    c.cmp(c.a[3], c.a[1]);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return;
+    }
+    if super::call_ptr(c, 0xFFB6_B300, 0xFF81_5AF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2C);
+    super::call_ptr(c, 0xFFB9_07D0, 0xFF81_5B40);
+}
+
+/// Process-stack call: with both sides in the game, streak_initials_check.
+pub fn both_playing_check(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    if !c.z() {
+        c.a[0] = c.ld(0x0106_1550, 0);
+        if !c.z() {
+            return streak_initials_check(c);
+        }
+    }
+    super::pstk_ret(c, 0xFF81_0220);
+}
+
+/// Process-stack call: a winning human (state 1, not against another
+/// human) whose match wins make the streak table enters initials (side
+/// at 210h, wins at 1B0h).
+pub fn streak_initials_check(c: &mut Ctx) {
+    'end: {
+        c.a[0] = c.ld(0x0106_09A0, 0);
+        c.a[1] = c.ld(0x0106_1550, 0);
+        c.a[5] = c.mov(c.a[1]);
+        c.a[5] = c.add(c.a[5], c.a[0]);
+        if c.z() {
+            break 'end;
+        }
+        c.a[0] = c.ld(0x0106_09A0, 0);
+        c.cmp(c.a[0], 1);
+        let mut p1 = true;
+        if c.z() {
+            c.a[0] = c.ld(0x0106_1550, 0);
+            c.cmp(c.a[0], 2);
+            if c.z() {
+                p1 = false;
+            }
+        }
+        if p1 {
+            c.a[0] = c.ld(0x0106_22F0, 0);
+            if super::call_ptr(c, 0xFFB6_A7B0, 0xFF80_FFC0) {
+                return;
+            }
+            if c.c() {
+                c.a[7] = c.clr();
+                c.a[6] = c.ld(0x0106_22F0, 0);
+                return enter_initials(c);
+            }
+        }
+        c.a[0] = c.ld(0x0106_1550, 0);
+        c.cmp(c.a[0], 1);
+        if c.z() {
+            c.a[0] = c.ld(0x0106_09A0, 0);
+            c.cmp(c.a[0], 2);
+            if c.z() {
+                break 'end;
+            }
+        }
+        c.a[0] = c.ld(0x0106_2300, 0);
+        if super::call_ptr(c, 0xFFB6_A7B0, 0xFF81_00F0) {
+            return;
+        }
+        if !c.c() {
+            break 'end;
+        }
+        c.a[7] = c.movk(1);
+        c.a[6] = c.ld(0x0106_2300, 0);
+        return enter_initials(c);
+    }
+    super::pstk_ret(c, 0xFF81_0220);
+}
+
+fn enter_initials(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.st_(a13 + 0x210, 0, c.a[7]);
+    c.st_(a13 + 0x1B0, 1, c.a[6]);
+    super::jump_ptr(c, 0xFFB6_5C30);
 }

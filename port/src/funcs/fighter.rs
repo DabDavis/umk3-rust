@@ -61,6 +61,24 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB0_1E30, p2_fighter_create),
     f!(0xFFB0_45E0, main_palette_ok),
     f!(0xFFB0_0BA0, fighters_create),
+    f!(0xFFB5_D270, round_end_finish_him),
+    f!(0xFFB5_E230, round_end_p1_won),
+    f!(0xFFB5_E250, round_end_p2_won),
+    f!(0xFFB0_7A30, char_palette_set),
+    f!(0xFFB5_EEF0, sonya_victory),
+    f!(0xFFB5_EFC0, sonya_victory_2),
+    f!(0xFFB5_F010, sonya_victory_3),
+    f!(0xFFB5_F090, sonya_victory_done),
+    f!(0xFFB5_F0B0, sonya_victory_short),
+    f!(0xFFB5_F180, sonya_victory_short_done),
+    f!(0xFFB5_EBA0, nightwolf_victory),
+    f!(0xFFB5_EC40, nightwolf_victory_2),
+    f!(0xFFB5_EC90, nightwolf_victory_3),
+    f!(0xFFB5_ED50, nightwolf_victory_4),
+    f!(0xFFB5_EDD0, nightwolf_victory_done),
+    f!(0xFFB5_EDF0, jax_victory),
+    f!(0xFFB5_EED0, jax_victory_done),
+    f!(0xFFB5_F820, kano_victory),
 ];
 
 const ANIM_PLAY: u32 = 0xFF9B_B540;
@@ -836,4 +854,164 @@ pub fn fighters_create(c: &mut Ctx) {
     c.a[1] = c.movk(2);
     c.push(0xFFB0_0F20);
     super::misc::switch_inline(c);
+}
+
+/// Round end for a fighter (A13) not yet handled (210h bit 1): if it
+/// has no fewer wins than the other side, it is marked (210h bit 1) and,
+/// without proc flag 0 as a human, stands (human_stand), else the CPU's
+/// finish-him entry; the other side goes to FFB5D810. The caller's
+/// return is dropped.
+pub fn round_end_finish_him(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[4] = c.ld(a13 + 0x210, 0);
+    if c.btst(c.a[4], 1) {
+        return;
+    }
+    c.a[1] = c.pop();
+    c.a[0] = c.ld(0x0106_0A90, 0);
+    c.a[1] = c.ld(0x0106_1640, 0);
+    c.a[2] = c.ld(a13 + 0x20, 0);
+    c.cmp(c.a[2], 1);
+    if !c.z() {
+        c.a[1] = c.xor(c.a[1], c.a[0]);
+        c.a[0] = c.xor(c.a[0], c.a[1]);
+        c.a[1] = c.xor(c.a[1], c.a[0]);
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.c() {
+        c.jump = Some(0xFFB5_D810);
+        return;
+    }
+    c.a[4] = c.ld(a13 + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 2);
+    c.st_(a13 + 0x210, 0, c.a[4]);
+    if c.call(super::obj::proc_flag0, 0xFFB5_D480) {
+        return;
+    }
+    if c.c() {
+        c.jump = Some(0xFF81_F920);
+        return;
+    }
+    c.a[0] = c.clr();
+    c.jump = Some(0xFFB2_9B60);
+}
+
+/// Round end with side A2 the winner: the caller's return dropped; the
+/// winner poses (victory_pose), the loser collapses.
+pub fn round_end_p1_won(c: &mut Ctx) {
+    c.a[2] = c.movk(1);
+    round_end_won(c);
+}
+
+pub fn round_end_p2_won(c: &mut Ctx) {
+    c.a[2] = c.movk(2);
+    round_end_won(c);
+}
+
+fn round_end_won(c: &mut Ctx) {
+    c.a[3] = c.pop();
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x20, 0);
+    c.cmp(c.a[2], c.a[0]);
+    if c.z() {
+        c.jump = Some(0xFFB5_E460);
+        return;
+    }
+    if c.call(super::obj::set_handler_p, 0xFFB5_E2F0) {
+        return;
+    }
+    c.jump = Some(0xFFB5_FB00);
+}
+
+/// A8's palette from its character's long in FFB07AB0 (palette_temp).
+pub fn char_palette_set(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB0_7AB0);
+    if c.call(super::obj::char_long, 0xFFB0_7A90) {
+        return;
+    }
+    super::animcmd::palette_temp(c);
+}
+
+/// Victory poses: animation Dh played in parts, then victory_idle.
+pub fn sonya_victory(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFB5_EF40) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFB5_EF50, 0xFF9B_B540);
+}
+
+pub fn sonya_victory_2(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC);
+    c.call(process_sleep, 0xFFB5_F010);
+}
+
+pub fn sonya_victory_3(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB5_F020, 0xFF9B_B540);
+}
+
+pub fn sonya_victory_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_FE30);
+}
+
+pub fn sonya_victory_short(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFB5_F100) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB5_F110, 0xFF9B_B540);
+}
+
+pub fn sonya_victory_short_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_FE30);
+}
+
+pub fn nightwolf_victory(c: &mut Ctx) {
+    c.a[9] = c.movi(0x5_000D);
+    super::pstk_call(c, 0xFFB5_EBD0, 0xFF9B_B100);
+}
+
+pub fn nightwolf_victory_2(c: &mut Ctx) {
+    c.a[0] = c.movi(8);
+    c.call(process_sleep, 0xFFB5_EC90);
+}
+
+pub fn nightwolf_victory_3(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_A5F0, 0xFFB5_ECD0) || super::call_ptr(c, 0xFF9B_A590, 0xFFB5_ED00) {
+        return;
+    }
+    c.a[0] = c.movi(9);
+    c.call(process_sleep, 0xFFB5_ED50);
+}
+
+pub fn nightwolf_victory_4(c: &mut Ctx) {
+    c.a[0] = c.movk(6);
+    super::pstk_call(c, 0xFFB5_ED60, 0xFF9B_B540);
+}
+
+pub fn nightwolf_victory_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_FE30);
+}
+
+pub fn jax_victory(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFB5_EE40) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    c.a[1] = c.movk(0xC);
+    super::pstk_call(c, 0xFFB5_EE60, 0xFFB5_F9C0);
+}
+
+pub fn jax_victory_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_FE30);
+}
+
+pub fn kano_victory(c: &mut Ctx) {
+    c.a[10] = c.movk(4);
+    super::jump_ptr(c, 0xFFB5_F8E0);
 }

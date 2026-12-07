@@ -42,6 +42,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA9_FCC0, spear_step_ret),
     f!(0xFFAB_56C0, set_action_500),
     f!(0xFFAB_51E0, projectile_end),
+    f!(0xFF92_A700, ascr_nudge_a5_48),
+    f!(0xFFA9_E830, scorpion_bb_lp),
+    f!(0xFFA9_E860, spear_throw),
+    f!(0xFFA9_EA80, spear_throw_played),
+    f!(0xFFA9_EC60, spear_throw_slept),
+    f!(0xFFA9_ECF0, spear_throw_done),
 ];
 
 /// The spear head (A10) on the opponent: aligned and flipped to it (its
@@ -604,4 +610,94 @@ pub fn projectile_end(c: &mut Ctx) {
         return;
     }
     super::jump_ptr(c, 0xFFAB_60D0);
+}
+
+/// Animation command: the attached object (190h) nudged 48h, 20h.
+pub fn ascr_nudge_a5_48(c: &mut Ctx) {
+    c.a[0] = c.movi(0x48);
+    c.a[1] = c.movi(0x20);
+    let a13 = c.a[13];
+    c.a[5] = c.ld(a13 + 0x190, 1);
+    super::jump_ptr(c, 0xFF9B_CB30);
+}
+
+/// Process-stack call: Scorpion's spear (spear_proc).
+pub fn scorpion_bb_lp(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFA9_EDA0);
+    spear_throw(c);
+}
+
+/// The throw animation (action 1Dh; the opponent's 503h/507h actions
+/// keep the short form), the rope, the spear process A7 (its owner A8
+/// and process) flying 10 px/tick; action 604h for 30h ticks, then the
+/// recovery.
+pub fn spear_throw(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a12, a7) = (c.a[12], c.a[7]);
+    c.wl(a12, a7);
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x1D);
+    if super::call_ptr(c, 0xFFAA_8220, 0xFFA9_E8C0) {
+        return;
+    }
+    c.a[9] = c.movk(9);
+    c.a[14] = c.movk(3);
+    if super::call_ptr(c, 0xFF9B_A060, 0xFFA9_E910) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[9] = c.movi(0x1_0009);
+    if c.call(super::obj::opp_action, 0xFFA9_E980) {
+        return;
+    }
+    c.cmp(c.a[1], 0x503);
+    if !c.z() {
+        c.cmp(c.a[1], 0x507);
+        if !c.z() {
+            c.a[9] = c.movi(0x2_0009);
+        }
+    }
+    super::pstk_call(c, 0xFFA9_EA10, 0xFF9B_B1A0);
+}
+
+pub fn spear_throw_played(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAA_0A20, 0xFFA9_EAA0) {
+        return;
+    }
+    let a12 = c.a[12];
+    c.a[7] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    if super::call_ptr(c, 0xFFAB_5540, 0xFFA9_EAE0) {
+        return;
+    }
+    let a0 = c.a[0];
+    c.st_(a0 + 0x60, 1, c.a[8]);
+    c.st_(a0 + 0x2B0, 1, c.a[13]);
+    let a8 = c.a[8];
+    c.push(a8);
+    c.a[8] = c.mov(c.a[10]);
+    c.a[0] = c.movi(0xA_0000);
+    c.a[1] = c.movi(0xFFF);
+    if super::call_ptr(c, 0xFFAB_5390, 0xFFA9_EBB0) {
+        return;
+    }
+    c.a[8] = c.pop();
+    c.a[0] = c.movi(0x604);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x30);
+    c.call(process_sleep, 0xFFA9_EC60);
+}
+
+pub fn spear_throw_slept(c: &mut Ctx) {
+    c.a[9] = c.movk(9);
+    c.a[0] = c.movk(2);
+    super::pstk_call(c, 0xFFA9_EC80, 0xFF9B_B630);
+}
+
+pub fn spear_throw_done(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    let a13 = c.a[13];
+    c.st_(a13 + 0x1F0, 0, c.a[1]);
+    super::pstk_ret(c, 0xFFA9_ED40);
 }

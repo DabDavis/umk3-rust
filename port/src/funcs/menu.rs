@@ -61,6 +61,20 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA6_4F10, mode_join_labels_off),
     f!(0xFFA6_4FD0, mode_join_labels_on),
     f!(0xFFA6_5080, mode_join_labels_loop),
+    f!(0xFFA7_4BE0, portrait_anim_proc),
+    f!(0xFFA7_4C90, portrait_anim_played),
+    f!(0xFF9A_C6A0, continue_screen_build),
+    f!(0xFF9A_CEC0, continue_slide_down),
+    f!(0xFF9A_CE60, continue_slide_up),
+    f!(0xFF9A_D020, continue_slide_hook),
+    f!(0xFF9A_CB10, continue_text_pick),
+    f!(0xFF9A_D0F0, continue_text_xy),
+    f!(0xFF9A_D400, countdown_digit),
+    f!(0xFF9A_C860, credits_text_pick),
+    f!(0xFF9A_CAC0, credits_text_continue),
+    f!(0xFFB9_8870, credits_short_continue),
+    f!(0xFF9A_BF60, obj_list1_merge),
+    f!(0xFF80_8AD0, start_press_select),
 ];
 
 /// Game state 14h, then the screen (mode_select_setup, process stack).
@@ -875,4 +889,193 @@ pub fn mode_join_labels_on(c: &mut Ctx) {
 
 pub fn mode_join_labels_loop(c: &mut Ctx) {
     mode_join_labels_off(c);
+}
+
+/// Process: animation FFA74CC0 (5 ticks a frame), then idle.
+pub fn portrait_anim_proc(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFA7_4CC0);
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFA7_4C20, 0xFF9B_BDE0);
+}
+
+pub fn portrait_anim_played(c: &mut Ctx) {
+    super::process::process_idle(c);
+}
+
+/// The continue box (FFD7C370, list 1) on the side that is not playing,
+/// its countdown digit at 9 (kept at 230h). Registers kept.
+pub fn continue_screen_build(c: &mut Ctx) {
+    const R: [usize; 7] = [0, 1, 5, 8, 9, 10, 11];
+    c.mmtm_sp(&R);
+    c.a[5] = c.movi(0xFFD7_C370);
+    if c.call(super::create::obj_create, 0xFF9A_C720) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    if c.call(continue_text_xy, 0xFF9A_C770)
+        || c.call(super::obj::obj_set_xy, 0xFF9A_C7A0)
+        || c.call(super::objlist::obj_insert_a8_list1, 0xFF9A_C7D0)
+    {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movk(9);
+    if c.call(countdown_digit, 0xFF9A_C810) {
+        return;
+    }
+    let (a13, a8) = (c.a[13], c.a[8]);
+    c.st_(a13 + 0x230, 1, a8);
+    c.mmfm_sp(&R);
+}
+
+/// The list from A0 jumps up C0h and slides down 3 px/tick (up: down
+/// C0h, sliding up): each object y + A1, yvel A2,
+/// flags bit 0 cleared.
+pub fn continue_slide_down(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFFF_FF40);
+    c.a[2] = c.movi(0x30000);
+    slide_list(c);
+}
+
+pub fn continue_slide_up(c: &mut Ctx) {
+    c.a[1] = c.movi(0xC0);
+    c.a[2] = c.movi(0xFFFD_0000);
+    slide_list(c);
+}
+
+fn slide_list(c: &mut Ctx) {
+    loop {
+        let a0 = c.a[0];
+        c.a[3] = c.ld(a0 + 0xB0, 0);
+        c.a[3] = c.add(c.a[3], c.a[1]);
+        c.st_(a0 + 0xB0, 0, c.a[3]);
+        c.st_(a0 + 0x60, 1, c.a[2]);
+        c.a[3] = c.ld(a0 + 0x160, 0);
+        c.a[3] = c.and(c.a[3], 0xFFFF_FFFE);
+        c.st_(a0 + 0x160, 0, c.a[3]);
+        c.a[0] = c.ld(a0, 1);
+        if c.z() {
+            return;
+        }
+    }
+}
+
+/// Frame hook: count 1062450 down; at 0 freeze (1062170).
+pub fn continue_slide_hook(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2450, 0);
+    c.a[0] = c.dec(c.a[0], 1);
+    c.st_(0x0106_2450, 0, c.a[0]);
+    if c.z() {
+        c.a[0] = c.movk(1);
+        c.st_(0x0106_2170, 0, c.a[0]);
+    }
+}
+
+/// A8 = the continue text: FF9ADB80 without enough credits to continue,
+/// else FF9ACDB0 for a 1-credit continue, FF9ACCD0 (and the price in
+/// 1062240) otherwise.
+pub fn continue_text_pick(c: &mut Ctx) {
+    if c.call(credits_short_continue, 0xFF9A_CB40) {
+        return;
+    }
+    if !c.c() {
+        c.a[8] = c.movi(0xFF9A_DB80);
+        return;
+    }
+    c.a[0] = c.movi(0xC);
+    if c.call(super::cmos::adj_get, 0xFF9A_CBC0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF9A_CDB0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.st_(0x0106_2240, 1, c.a[0]);
+        c.a[8] = c.movi(0xFF9A_CCD0);
+    }
+}
+
+/// A4 = the continue box place: E00068 when p1 is out (state 2), else
+/// E00128.
+pub fn continue_text_xy(c: &mut Ctx) {
+    c.a[4] = c.movi(0x00E0_0068);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        c.a[4] = c.movi(0x00E0_0128);
+    }
+}
+
+/// A8 shows countdown digit A11 (images FFB643D0).
+pub fn countdown_digit(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFB6_43D0);
+    let a0 = c.a[0];
+    c.a[1] = c.ld(a0, 1);
+    c.call(super::image::obj_set_image_keep, 0xFF9A_D490);
+}
+
+/// Text block load, A8 = FF9ADA60, then case A0 of table FF9AC950.
+pub fn credits_text_pick(c: &mut Ctx) {
+    let a0 = c.a[0];
+    c.push(a0);
+    if c.call(super::text::text_block_load, 0xFF9A_C8A0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF9A_DA60);
+    c.a[14] = c.pop();
+    c.a[14] = c.sll(c.a[14], 5);
+    c.a[14] = c.add(c.a[14], 0xFF9A_C950);
+    c.a[14] = c.ld(c.a[14], 1);
+    super::jump_ptr(c, c.a[14]);
+}
+
+pub fn credits_text_continue(c: &mut Ctx) {
+    if c.call(continue_text_pick, 0xFF9A_CAE0) {
+        return;
+    }
+    c.call(continue_screen_build, 0xFF9A_CB00);
+}
+
+/// C = enough credits to continue (free play: adj 12h, Z clear; else
+/// credits >= adj Ch, the continue price).
+pub fn credits_short_continue(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.movi(0x12);
+    if c.call(super::cmos::adj_get, 0xFFB9_88E0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.z() {
+        if c.call(super::misc::credits_get, 0xFFB9_8920) {
+            return;
+        }
+        c.a[1] = c.mov(c.a[0]);
+        c.cmp(c.a[0], 1);
+        if !c.c() {
+            c.a[0] = c.movi(0xC);
+            if c.call(super::cmos::adj_get, 0xFFB9_89B0) {
+                return;
+            }
+            c.cmp(c.a[1], c.a[0]);
+        }
+    }
+    c.mmfm_sp(&[0, 1]);
+}
+
+/// obj_list1 appended to obj_list0, then the whole list slides up.
+pub fn obj_list1_merge(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0105_DC30);
+    c.a[1] = c.movi(0x0105_DC10);
+    if c.call(super::objlist::obj_list_append, 0xFF9A_BFF0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0105_DC10, 1);
+    continue_slide_up(c);
+}
+
+pub fn start_press_select(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF80_8C00);
 }

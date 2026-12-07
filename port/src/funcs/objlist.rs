@@ -31,6 +31,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9A_E190, list_append),
     f!(0xFF9B_6620, obj_insert_a8_list1),
     f!(0xFF9B_60F0, objects_reset),
+    f!(0xFF9B_6DD0, obj_list_append),
 ];
 
 const OBJ_SIZE: u32 = 0x210;
@@ -337,4 +338,28 @@ pub fn objects_reset(c: &mut Ctx) {
             break;
         }
     }
+}
+
+/// List *A0 appended to the end of list A1; *A0 emptied.
+pub fn obj_list_append(c: &mut Ctx) {
+    c.mmtm_sp(&[2, 14]);
+    c.a[14] = c.clr();
+    let a0 = c.a[0];
+    c.a[2] = c.ld(a0, 1);
+    let a1 = c.a[1];
+    c.a[3] = c.ld(a1, 1);
+    if !c.z() {
+        loop {
+            c.a[1] = c.mov(c.a[3]);
+            let a3 = c.a[3];
+            c.a[3] = c.ld(a3, 1);
+            if c.z() {
+                break;
+            }
+        }
+    }
+    let (a0, a1) = (c.a[0], c.a[1]);
+    c.st_(a0, 1, c.a[14]);
+    c.st_(a1, 1, c.a[2]);
+    c.mmfm_sp(&[2, 14]);
 }

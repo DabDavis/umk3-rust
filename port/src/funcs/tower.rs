@@ -48,6 +48,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA8_3E20, tower_pick_wait_slept),
     f!(0xFFA8_4010, tower_pick_wait_moved),
     f!(0xFFA8_40C0, tower_pick_wait_tick),
+    f!(0xFFA8_4110, tower_picked),
+    f!(0xFFA8_42E0, tower_picked_slept),
+    f!(0xFFA8_4490, tower_picked_done),
 ];
 
 const PARTNER: u32 = 0x20;
@@ -744,4 +747,65 @@ pub fn tower_pick_wait_tick(c: &mut Ctx) {
         return tower_pick_wait_sleep(c);
     }
     tower_pstk_ret(c);
+}
+
+/// The tower is chosen: sound 447h, tower_picked_anim, process id 8
+/// killed, 40h frames of the A8 animation (FFA74CC0), both objects
+/// deleted, the tower's sound (A11), 8 ticks, back (tower_pstk_ret).
+pub fn tower_picked(c: &mut Ctx) {
+    c.a[3] = c.movi(0x447);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFA8_4160) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA8_44F0);
+    if c.call(super::process::process_create, 0xFFA8_41E0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a12, a9) = (c.a[12], c.a[9]);
+    c.wl(a12, a9);
+    c.a[0] = c.movi(8);
+    if c.call(super::process::process_kill_id, 0xFFA8_4240) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFA7_4CC0);
+    c.a[10] = c.movi(0x40);
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFA8_42E0);
+}
+
+pub fn tower_picked_slept(c: &mut Ctx) {
+    if c.call(super::objfx::anim_step_b, 0xFFA8_4310) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        c.a[0] = c.movi(1);
+        c.call(super::process::process_sleep, 0xFFA8_42E0);
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete_list1, 0xFFA8_4360) {
+        return;
+    }
+    let a12 = c.a[12];
+    c.a[0] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    if c.call(super::obj::obj_delete_list1, 0xFFA8_43B0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFFA8_44B0);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::sound::sound_call, 0xFFA8_4440) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(super::process::process_sleep, 0xFFA8_4490);
+}
+
+pub fn tower_picked_done(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA8_39E0);
 }
