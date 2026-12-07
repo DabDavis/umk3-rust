@@ -18,6 +18,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_4860, human_lp_swing),
     f!(0xFF82_49E0, human_lp_swung),
     f!(0xFF82_4B30, human_lp_pressed),
+    f!(0xFF82_5D90, human_close_kick),
+    f!(0xFF82_61A0, human_hk),
+    f!(0xFF82_6330, human_lk),
 ];
 
 const KODE_NO_THROWS: u32 = 0x0106_2AE0;
@@ -185,4 +188,54 @@ pub fn human_lp_pressed(c: &mut Ctx) {
     }
     c.cmp(c.a[0], 1);
     c.jump = Some(if c.z() { 0xFF82_4BB0 } else { 0xFF82_4FB0 });
+}
+
+/// Within 4Ah of a grounded opponent: drop the return address, the close
+/// kick (ROM, a process-stack call), then back to neutral.
+pub fn human_close_kick(c: &mut Ctx) {
+    super::obj::x_distance(c);
+    c.cmp(c.a[3], 0x4A);
+    if c.cc(Cc::Hi) {
+        return;
+    }
+    super::obj::opp_grounded(c);
+    if c.c() {
+        return;
+    }
+    c.a[0] = c.pop();
+    pstk(c, 0xFF82_5E40);
+    c.jump = Some(0xFF9F_22F0);
+}
+
+/// HK: back held: the roundhouse; close: the close kick; else the high
+/// kick (the moves are ROM, process-stack calls).
+pub fn human_hk(c: &mut Ctx) {
+    super::obj::set_handler_p(c);
+    super::input::stick_back_held(c);
+    if c.c() {
+        pstk(c, 0xFF82_62A0);
+        c.jump = Some(0xFF9D_7210);
+        return;
+    }
+    if c.call(human_close_kick, 0xFF82_6210) {
+        return;
+    }
+    pstk(c, 0xFF82_6210);
+    c.jump = Some(0xFF9D_7300);
+}
+
+/// LK: close: the close kick; back held: the sweep; else the low kick.
+pub fn human_lk(c: &mut Ctx) {
+    super::obj::set_handler_p(c);
+    if c.call(human_close_kick, 0xFF82_6370) {
+        return;
+    }
+    super::input::stick_back_held(c);
+    if c.c() {
+        pstk(c, 0xFF82_6430);
+        c.jump = Some(0xFF9D_72B0);
+        return;
+    }
+    pstk(c, 0xFF82_63A0);
+    c.jump = Some(0xFF9D_72D0);
 }
