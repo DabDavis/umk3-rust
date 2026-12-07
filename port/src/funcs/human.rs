@@ -55,6 +55,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_2E20, randper_stick_slept),
     f!(0xFF81_FE30, human_jump_up_go),
     f!(0xFFAC_C540, jump_up_begin),
+    f!(0xFFAC_C720, land_begin),
+    f!(0xFFAC_C7B0, land_after_sound),
+    f!(0xFFAC_C930, land_slept),
+    f!(0xFFAC_C9C0, land_done),
+    f!(0xFFAC_CD40, land_handler_q),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -683,4 +688,61 @@ pub fn jump_up_begin(c: &mut Ctx) {
     c.a[3] = c.movk(4);
     pstk_ret(c, 0xFFAC_C6B0);
     super::jump::fighter_jump(c);
+}
+
+/// Landing (a process-stack call): action 304h, sound 18h, two frames of
+/// animation 16h (3 frames each), the stand handler, the combo over.
+/// Without process flag 0: ROM (FFB39160).
+pub fn land_begin(c: &mut Ctx) {
+    c.a[1] = c.movi(0x304);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movi(0x18);
+    if c.call(super::sound::sound_call, 0xFFAC_C7B0) {
+        return;
+    }
+    land_after_sound(c);
+}
+
+pub fn land_after_sound(c: &mut Ctx) {
+    c.a[9] = c.movi(0x16);
+    if c.call(super::obj::char_anim, 0xFFAC_C800) {
+        return;
+    }
+    super::obj::proc_flag0(c);
+    if !c.c() {
+        c.jump = Some(0xFFB3_9160);
+        return;
+    }
+    if c.call(land_handler_q, 0xFFAC_C880) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    c.a[9] = c.add(c.a[9], 0x20);
+    if c.call(super::anim::anim_step, 0xFFAC_C8E0) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFAC_C930);
+}
+
+pub fn land_slept(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[10]);
+    if c.call(super::anim::anim_step, 0xFFAC_C970) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFAC_C9C0);
+}
+
+pub fn land_done(c: &mut Ctx) {
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFFAC_C9F0;
+    c.jump = Some(r);
+}
+
+pub fn land_handler_q(c: &mut Ctx) {
+    super::obj::set_handler_q(c);
+    super::combo::combo_end(c);
 }
