@@ -48,10 +48,12 @@ jump (`c.jump = Some(pc)`) instead of a return. That makes three patterns:
   popped by hand.
 
 So far this covers: the main loop and process dispatcher, object lists, animation,
-palettes, sound calls, CMOS and audits, the camera, fighter pushing, a human
+palettes and palette fades, sound calls, CMOS and audits, background streaming
+(blocks spawned and culled as the window scrolls), the floor's display-list rows,
+the camera, fighter pushing, a human
 fighter's stand, walk, crouch, jumps and basic attacks, hit detection with blocking
 and damage, combo ends, and the first pieces of the CPU opponent. The rest (most move
-scripts, the CPU's decisions, the renderer) is still ROM. With the `port` feature, `umk3 run ...
+scripts, the CPU's decisions, the rest of the renderer) is still ROM. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
 ## Checking against the original

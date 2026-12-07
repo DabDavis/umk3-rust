@@ -49,6 +49,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | human_hp_swung | FF823DF0 | 11 | 0 | 0 | 1049 |
 | human_hp_pressed | FF823F00 | 11 | 0 | 0 | 7 |
 
+## bg
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| bg_block_search | FF9669A0 | 7751 | 0 | 0 | 94 |
+| bg_layer_stream | FF966C60 | 7751 | 0 | 0 | 739 |
+| bg_modules_spawn | FF966E80 | 7751 | 0 | 0 | 360 |
+| bg_module_spawn | FF967250 | 7751 | 0 | 0 | 280 |
+| bg_block_obj | FF967840 | 223 | 0 | 0 | 985 |
+| bg_cull | FF967DA0 | 38361 | 0 | 0 | 116 |
+
 ## camera
 
 | function | address | calls | bad | irq | cycles |
@@ -118,6 +129,24 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_walk_frame | FFB22980 | 940 | 0 | 0 | 103 |
 | cpu_walk_reacted | FFB229E0 | 940 | 0 | 0 | 184 |
 
+## fade
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| fade_step_proc | FF96D700 | 160 | 0 | 0 | 5817 |
+| fade_step_slept | FF96D870 | 976 | 0 | 0 | 4776 |
+| fade_step_done | FF96D8D0 | 160 | 0 | 0 | 122 |
+| fade_palette_step | FF96D900 | 976 | 0 | 0 | 5371 |
+| colour_scale | FF96E990 | 462 | 0 | 0 | 113 |
+
+## floor
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| floor_draw | FF800000 | 11552 | 0 | 0 | 1999 |
+| floor_rows | FF800160 | 11552 | 0 | 0 | 1945 |
+| floor_hook_std | FF9622E0 | 11552 | 0 | 0 | 1958 |
+
 ## fx
 
 | function | address | calls | bad | irq | cycles |
@@ -149,6 +178,12 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | opp_proc_restart | FFAFFD30 | 130 | 0 | 0 | 361 |
 | opp_process_set_entry | FF9B8D60 | 174 | 0 | 0 | 47 |
 | side_health | FF9B4FE0 | 48 | 0 | 0 | 21 |
+
+## hud
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| hud_pos_init | FF9A3250 | 14516 | 0 | 0 | 33 |
 
 ## human
 
@@ -488,4 +523,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-363 rewrites; 299 called and matching in this run.
+## tower
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| tower_item_place | FFA86430 | 1744 | 0 | 0 | 720 |
+
+379 rewrites; 315 called and matching in this run.
