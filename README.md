@@ -62,9 +62,11 @@ Clone both repos side by side:
       umk3/        UMK3-Arcade-Decomp
       umk3-rust/   this repo
 
-and build the emulator with the `port` feature:
+and build the emulator with the rewrites linked in (the decomp's `rust/umk3-native`
+package; the decomp's own build does not need this repo):
 
-    cargo build --release --features port --manifest-path umk3/rust/umk3/Cargo.toml
+    cd umk3
+    cargo build --release --manifest-path rust/umk3-native/Cargo.toml --target-dir target
 
     # every rewrite next to the original (interpreter), here through a bot-played tower
     umk3 natcheck build/umk3_l12_prog.bin 600000000 --cmos build/mame/cmos.bin \
