@@ -55,6 +55,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAD_D140, react_low_kick_begun),
     f!(0xFFAD_D200, react_low_kick_anim),
     f!(0xFFAD_D2B0, react_low_kick_done),
+    f!(0xFFAE_85A0, react_f_lk),
+    f!(0xFFAE_85D0, react_f_lk_sounded),
+    f!(0xFFAE_86A0, react_f_lk_shaken),
+    f!(0xFFAE_8710, react_f_lk_begun),
+    f!(0xFFAE_8840, react_f_lk_done),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -428,5 +433,47 @@ pub fn react_low_kick_anim(c: &mut Ctx) {
 }
 
 pub fn react_low_kick_done(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+/// Hit by a forward low kick: hard hit sound, blood 4, a screen shake,
+/// react_knock_hard, knocked back 1 px a frame, animation 1Ch, neutral.
+pub fn react_f_lk(c: &mut Ctx) {
+    rom(c, 0xFFB5_8040, 0xFFAE_85D0);
+}
+
+pub fn react_f_lk_sounded(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    if c.call(blood_effect, 0xFFAE_8610) {
+        return;
+    }
+    if c.call(sound_group_6, 0xFFAE_8640) {
+        return;
+    }
+    c.a[11] = c.movi(0x4_0004);
+    rom(c, 0xFFB5_3F20, 0xFFAE_86A0);
+}
+
+pub fn react_f_lk_shaken(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAE_8710);
+}
+
+pub fn react_f_lk_begun(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_4, 0xFFAE_8740) {
+        return;
+    }
+    c.a[0] = c.movi(0x10000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_87A0) {
+        return;
+    }
+    c.a[9] = c.movi(0x4_001C);
+    pstk(c, 0xFFAE_87D0);
+    c.jump = Some(0xFF9B_B100);
+}
+
+pub fn react_f_lk_done(c: &mut Ctx) {
     react_to_neutral(c);
 }
