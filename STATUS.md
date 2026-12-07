@@ -404,6 +404,52 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | random_permille | FF96A770 | 181 | 0 | 0 | 96 |
 | random_range | FF9AF680 | 154 | 0 | 0 | 95 |
 
+## react
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| react_stop_if_over | FFAF1DD0 | 72 | 0 | 0 | 21 |
+| react_recover_22 | FFAF1480 | 20 | 0 | 0 | 602 |
+| react_recover | FFAF14B0 | 32 | 0 | 0 | 528 |
+| react_recover_frame | FFAF16D0 | 745 | 0 | 0 | 215 |
+| react_recover_done | FFAF18B0 | 29 | 0 | 0 | 3 |
+| react_to_neutral | FFAF2300 | 83 | 0 | 0 | 560 |
+| blood_effect | FFB0DF70 | 96 | 0 | 0 | 124 |
+| pick_random_inline2 | FFB58140 | 9 | 0 | 0 | 135 |
+| sound_group_6 | FFAF2330 | 77 | 0 | 0 | 205 |
+| react_low_punch | FFAE9A50 | 30 | 0 | 0 | 3 |
+| react_low_punch_counted | FFAE9A70 | 30 | 0 | 0 | 10 |
+| react_low_punch_begun | FFAE9B00 | 24 | 0 | 0 | 211 |
+| react_low_punch_sounded | FFAE9B60 | 24 | 0 | 0 | 4 |
+| react_low_punch_counted2 | FFAE9B90 | 24 | 0 | 0 | 12 |
+| react_low_punch_anim | FFAE9C30 | 24 | 0 | 0 | 10 |
+| react_low_punch_done | FFAE9CE0 | not called | | | |
+| react_sweep | FFAE8BB0 | 21 | 0 | 0 | 8 |
+| react_sweep_begun | FFAE8C20 | 21 | 0 | 0 | 4 |
+| react_sweep_sounded | FFAE8C50 | 21 | 0 | 0 | 209 |
+| react_sweep_fall | FFAE8C90 | 21 | 0 | 0 | 11 |
+| react_sweep_down | FFAE8D30 | 20 | 0 | 0 | 3 |
+| react_sweep_shaken | FFAE8D50 | 20 | 0 | 0 | 223 |
+| react_sweep_cpu | FFAE8E10 | not called | | | |
+| react_sweep_cpu_1 | FFAE8E70 | not called | | | |
+| react_sweep_cpu_2 | FFAE8EC0 | not called | | | |
+| react_sweep_cpu_3 | FFAE8EF0 | not called | | | |
+| react_sweep_cpu_4 | FFAE8F40 | not called | | | |
+| react_sweep_cpu_5 | FFAE8F70 | not called | | | |
+| react_sweep_cpu_done | FFAE8FC0 | not called | | | |
+| react_sweep_get_up | FFAE9050 | 20 | 0 | 0 | 629 |
+| react_high_punch | FFAE97D0 | 8 | 0 | 0 | 3 |
+| react_high_punch_counted | FFAE97F0 | 8 | 0 | 0 | 10 |
+| react_high_punch_begun | FFAE9880 | 6 | 0 | 0 | 211 |
+| react_high_punch_sounded | FFAE98E0 | 6 | 0 | 0 | 4 |
+| react_high_punch_counted2 | FFAE9910 | 6 | 0 | 0 | 150 |
+| react_high_punch_done | FFAE9A30 | 6 | 0 | 0 | 354 |
+| react_low_kick | FFADD070 | 7 | 0 | 0 | 4 |
+| react_low_kick_sounded | FFADD0A0 | 7 | 0 | 0 | 204 |
+| react_low_kick_begun | FFADD140 | 7 | 0 | 0 | 67 |
+| react_low_kick_anim | FFADD200 | 7 | 0 | 0 | 10 |
+| react_low_kick_done | FFADD2B0 | 7 | 0 | 0 | 721 |
+
 ## sound
 
 | function | address | calls | bad | irq | cycles |
@@ -437,4 +483,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-317 rewrites; 261 called and matching in this run.
+358 rewrites; 294 called and matching in this run.
