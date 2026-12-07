@@ -50,6 +50,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAC_9D90, anim_play_action0),
     f!(0xFFAC_9DA0, anim_play_action_combo),
     f!(0xFFAC_9E10, anim_play_action_combo_end),
+    f!(0xFF81_FD70, human_jump_up),
+    f!(0xFF82_2CD0, randper_stick_wait),
+    f!(0xFF82_2E20, randper_stick_slept),
+    f!(0xFF81_FE30, human_jump_up_go),
+    f!(0xFFAC_C540, jump_up_begin),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -68,7 +73,6 @@ const MORPH_FRAME_P1: u32 = 0x0106_2B40;
 const TURN_AROUND: u32 = 0xFFAC_A240;
 const WAIT_FIGHT_START_LOOP: u32 = 0xFF81_F8B0;
 const BLOCK: u32 = 0xFF82_38C0;
-const JUMP_UP: u32 = 0xFF81_FD70;
 const CROUCH_HELD: u32 = 0xFF81_FF60;
 const MORPH_BACK: u32 = 0xFF9B_57D0;
 
@@ -185,7 +189,7 @@ pub fn human_stand_frame(c: &mut Ctx) {
         return;
     }
     stick_held(c);
-    for (bit, to) in [(3, 0xFF82_1160), (2, 0xFF82_10B0), (0, JUMP_UP), (1, 0xFF82_0000)] {
+    for (bit, to) in [(3, 0xFF82_1160), (2, 0xFF82_10B0), (0, 0xFF81_FD70), (1, 0xFF82_0000)] {
         if c.btst(c.a[0], bit) {
             c.jump = Some(to);
             return;
@@ -590,4 +594,93 @@ pub fn anim_play_action_combo_end(c: &mut Ctx) {
     c.a[12] = a12.wrapping_add(0x20);
     c.a[7] = 0xFFAC_9E70;
     c.jump = Some(r);
+}
+
+/// Up: face the opponent, give the stick 3 frames to go diagonal (an
+/// angled jump instead), then jump straight up.
+pub fn human_jump_up(c: &mut Ctx) {
+    if c.call(super::obj::face_opponent, 0xFF81_FDA0) {
+        return;
+    }
+    super::obj::set_handler_p(c);
+    pstk_ret(c, 0xFF81_FDC0);
+    randper_stick_wait(c);
+}
+
+/// A process-stack call: up to 3 frames, up-right or up-left held: drop
+/// the call, angled jump (ROM, FF8220C0 / FF822A10).
+pub fn randper_stick_wait(c: &mut Ctx) {
+    c.a[11] = c.movk(3);
+    stick_wait(c);
+}
+
+fn stick_wait(c: &mut Ctx) {
+    stick_held(c);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.and(c.a[0], 9);
+    c.cmp(c.a[0], 9);
+    let to = if c.z() {
+        Some(0xFF82_20C0)
+    } else {
+        c.a[1] = c.and(c.a[1], 5);
+        c.cmp(c.a[1], 5);
+        if c.z() { Some(0xFF82_2A10) } else { None }
+    };
+    if let Some(to) = to {
+        let a12 = c.a[12];
+        c.a[0] = c.rl(a12);
+        c.a[12] = a12.wrapping_add(0x20);
+        c.jump = Some(to);
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF82_2E20);
+}
+
+pub fn randper_stick_slept(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return stick_wait(c);
+    }
+    let a12 = c.a[12];
+    let r = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[7] = 0xFF82_2E60;
+    c.jump = Some(r);
+}
+
+/// The jump handler, A10 = height above the floor, A11 = no air routine;
+/// jump_up_begin (process-stack call; it lands through land_begin).
+pub fn human_jump_up_go(c: &mut Ctx) {
+    c.b[0] = c.movi(0xFF82_3780);
+    super::obj::set_side_handler(c);
+    super::obj::height_above_floor(c);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[11] = c.clr();
+    pstk_ret(c, 0xFF81_FED0);
+    jump_up_begin(c);
+}
+
+/// Sound group 1, action 30Ah, animation 16h from its second frame,
+/// yvel -A0000h, gravity 8000h, rate 4, air routine A11; fighter_jump
+/// returns to land_begin (ROM).
+pub fn jump_up_begin(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_C580) {
+        return;
+    }
+    c.a[0] = c.movi(0x30A);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movk(0x16);
+    if c.call(super::obj::char_anim, 0xFFAC_C600) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[6] = c.mov(c.a[11]);
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(4);
+    pstk_ret(c, 0xFFAC_C6B0);
+    super::jump::fighter_jump(c);
 }
