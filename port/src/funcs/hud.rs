@@ -44,6 +44,16 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9A_0990, match_wins_show),
     f!(0xFF9B_2DF0, hud_show),
     f!(0xFF9B_2E20, hud_on_set),
+    f!(0xFF9A_33C0, hud_redraw),
+    f!(0xFF9C_0E80, hud_hide_world),
+    f!(0xFF9C_0E30, hud_hide_all),
+    f!(0xFF9B_6460, screen_reset_hud),
+    f!(0xFF9B_6480, screen_reset_hud_2),
+    f!(0xFF9A_5E10, wait_health_fill),
+    f!(0xFF9A_5E60, wait_health_fill_slept),
+    f!(0xFF9A_5EE0, hud_pstk_ret),
+    f!(0xFF9C_0B50, attract_vars),
+    f!(0xFF9C_0C90, attract_vars_2),
 ];
 
 /// Two HUD positions from two widths: 105EBB0 = A6h - [105EBD0] + D4h,
@@ -713,4 +723,117 @@ pub fn hud_show(c: &mut Ctx) {
 
 pub fn hud_on_set(c: &mut Ctx) {
     c.st_(0x0106_2120, 0, c.a[0]);
+}
+
+/// The whole HUD again: bars, names, win icons, match wins, idle side.
+pub fn hud_redraw(c: &mut Ctx) {
+    if c.call(hud_setup, 0xFF9A_33F0) {
+        return;
+    }
+    if c.call(hud_show, 0xFF9A_3420) {
+        return;
+    }
+    if c.call(wins_icons_show, 0xFF9A_3450) {
+        return;
+    }
+    if c.call(match_wins_show, 0xFF9A_3480) {
+        return;
+    }
+    c.call(hud_idle_side, 0xFF9A_34B0);
+}
+
+/// No world layers (the empty list FF9627E0), HUD on.
+pub fn hud_hide_world(c: &mut Ctx) {
+    if c.call(screen_reset_hud, 0xFF9C_0EB0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.st_(0x0105_D810, 0, c.a[0]);
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2120, 0, c.a[0]);
+}
+
+pub fn hud_hide_all(c: &mut Ctx) {
+    if c.call(hud_hide_world, 0xFF9C_0E50) {
+        return;
+    }
+    hud_hide(c);
+}
+
+/// screen_reset (ROM: video), the HUD set up, palette FFDD6F30.
+pub fn screen_reset_hud(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_6510, 0xFF9B_6480) {
+        return;
+    }
+    screen_reset_hud_2(c);
+}
+
+pub fn screen_reset_hud_2(c: &mut Ctx) {
+    if c.call(hud_setup, 0xFF9B_64B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFDD_6F30);
+    super::palette::palette_get(c);
+}
+
+/// Process-stack call: every 5 frames until process 11Ah (the health bar
+/// fill) exists.
+pub fn wait_health_fill(c: &mut Ctx) {
+    c.a[0] = c.movi(5);
+    c.call(process_sleep, 0xFF9A_5E60);
+}
+
+pub fn wait_health_fill_slept(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.movi(0x11A);
+    if c.call(super::process::process_find, 0xFF9A_5ED0) {
+        return;
+    }
+    if c.z() {
+        return wait_health_fill(c);
+    }
+    hud_pstk_ret(c);
+}
+
+pub fn hud_pstk_ret(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF9A_5F00);
+}
+
+/// Attract mode: play mode 0, (DIP switch 8) muted, a random demo
+/// action 0-6, the idle side text.
+pub fn attract_vars(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2FF0, 0, c.a[0]);
+    c.a[0] = c.movk(4);
+    let (a, v) = (c.a[13] + 0x390, c.a[0]);
+    c.stb(a, v);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2430, 0, c.a[0]);
+    if c.call(super::cmos::dsw_read_bits, 0xFF9C_0C30) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 8);
+    if !c.z() && super::call_ptr(c, 0xFF9C_0D80, 0xFF9C_0C90) {
+        return;
+    }
+    attract_vars_2(c);
+}
+
+pub fn attract_vars_2(c: &mut Ctx) {
+    c.a[0] = c.movk(7);
+    if c.call(super::random::random, 0xFF9C_0CD0) {
+        return;
+    }
+    c.a[0] = c.dec(c.a[0], 1);
+    let (a, v) = (c.a[13] + 0x1F0, c.a[0]);
+    c.st_(a, 0, v);
+    if c.call(hud_idle_side, 0xFF9C_0D30) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x010B_A8D0, 0, c.a[0]);
 }

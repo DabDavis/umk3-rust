@@ -24,6 +24,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_10B0, opp_blocks),
     f!(0xFF82_3120, bl_held),
     f!(0xFFAF_F400, attack_check),
+    f!(0xFFAF_F3E0, attack_test),
+    f!(0xFFAF_F3C0, attack_check_desc),
     f!(0xFFAF_F950, attack_hit),
     f!(0xFFB0_00B0, damage_player),
     f!(0xFFB0_0290, damage_player_hooked),
@@ -280,7 +282,27 @@ pub fn bl_held(c: &mut Ctx) {
 /// Yes: the rest is ROM (FFAFF950: reaction, damage, C set).
 pub fn attack_check(c: &mut Ctx) {
     c.b[1] = c.clr();
+    attack_check_b1(c);
+}
+
+/// attack_check with B1 = 1.
+pub fn attack_test(c: &mut Ctx) {
+    c.b[1] = c.movk(1);
+    attack_check_b1(c);
+}
+
+fn attack_check_b1(c: &mut Ctx) {
     attack_desc(c);
+    attack_check_body(c);
+}
+
+/// attack_check with B1 = 0 and A0 already the attack's descriptor.
+pub fn attack_check_desc(c: &mut Ctx) {
+    c.b[1] = c.clr();
+    attack_check_body(c);
+}
+
+fn attack_check_body(c: &mut Ctx) {
     c.mmtm_sp(&[0, 10, 11]);
     c.b[2] = c.clr();
     let a13 = c.a[13];

@@ -64,6 +64,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_5CB0, throw_escaped),
     f!(0xFF82_0770, human_uppercut),
     f!(0xFF82_0800, human_uppercut_done),
+    f!(0xFF81_F420, randper_morph),
+    f!(0xFF81_F7A0, human_round_begin),
+    f!(0xFF81_F8B0, human_wait_fight),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -800,4 +803,81 @@ pub fn human_uppercut(c: &mut Ctx) {
 
 pub fn human_uppercut_done(c: &mut Ctx) {
     back_to_neutral(c);
+}
+
+/// Random-per-round fighter: a new character (any of 15h but the
+/// current), HUD, its sound and palette, standing on the floor; then as a
+/// round begins.
+pub fn randper_morph(c: &mut Ctx) {
+    c.a[5] = c.movi(0x0106_0A30);
+    c.a[0] = c.ld(super::sym::P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if c.a[8] != c.a[0] {
+        c.a[5] = c.movi(0x0106_15E0);
+    }
+    loop {
+        c.a[0] = c.movk(0x15);
+        if c.call(super::random::random, 0xFF81_F510) {
+            return;
+        }
+        c.a[0] = c.dec(c.a[0], 1);
+        c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+        c.cmp(c.a[1], c.a[0]);
+        if !c.z() {
+            break;
+        }
+    }
+    let (a, v) = (c.a[8] + 0x1F0, c.a[0]);
+    c.st_(a, 0, v);
+    let (a, v) = (c.a[5], c.a[0]);
+    c.st_(a, 0, v);
+    if c.call(super::hud::hud_redraw, 0xFF81_F5C0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[0] = c.add(c.a[0], 0x28);
+    if c.call(super::sound::sound_call, 0xFF81_F630) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_20, 0xFF81_F660) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.or(c.a[0], 0x20);
+    let (a, v) = (c.a[13] + 0x210, c.a[0]);
+    c.st_(a, 0, v);
+    if c.call(super::combo::fighter_palette, 0xFF81_F700) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFF81_F740) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFF81_F770) {
+        return;
+    }
+    let v = c.rf(c.a[8] + 0xB0, 16);
+    let a = c.a[13] + 0x200;
+    c.wf(a, 16, v);
+    human_round_begin(c);
+}
+
+/// Handler FF823640, +210h bit 0, then a frame's sleep before waiting for
+/// the fight to start.
+pub fn human_round_begin(c: &mut Ctx) {
+    c.b[0] = c.movi(0xFF82_3640);
+    if c.call(super::obj::set_side_handler, 0xFF81_F7F0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[13] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 1);
+    let (a, v) = (c.a[13] + 0x210, c.a[4]);
+    c.st_(a, 0, v);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF81_F8B0);
+}
+
+/// Stance until fight_live (process-stack call), then human_stand.
+pub fn human_wait_fight(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF81_F8B0, 0xFF9B_09B0);
 }

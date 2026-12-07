@@ -29,6 +29,25 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_81C0, coin_cmos_check),
     f!(0xFFB9_6C10, coin_in_game),
     f!(0xFFB9_6C30, coin_proc_die),
+    f!(0xFFB9_5F10, coin_left),
+    f!(0xFFB9_5F90, coin_center),
+    f!(0xFFB9_6010, coin_bill),
+    f!(0xFFB9_6090, coin_right),
+    f!(0xFFB9_6100, coin_switch),
+    f!(0xFFB9_63C0, coin_switch_frame),
+    f!(0xFFB9_6680, coin_switch_adj1),
+    f!(0xFFB9_6950, coin_switch_counted),
+    f!(0xFFB9_6990, coin_switch_added),
+    f!(0xFFB9_6AD0, coin_in_attract),
+    f!(0xFFB9_6B40, coin_in_attract_cleared),
+    f!(0xFFB9_6B90, coin_in_attract_slept),
+    f!(0xFFB9_6F80, coin_stat_inc),
+    f!(0xFFB9_7000, cmos_stat_inc_a0),
+    f!(0xFFB9_4E90, credits_text),
+    f!(0xFFB9_75B0, credits_store),
+    f!(0xFFB9_8B60, credits_take_start),
+    f!(0xFFB9_3450, credits_line_draw),
+    f!(0xFFB9_3610, credits_line_drawn),
 ];
 
 /// Slot state bytes, slots 1-4 (byte 5 at COIN_SLOT5); +28h a debounce
@@ -388,4 +407,441 @@ pub fn coin_in_game(c: &mut Ctx) {
 
 pub fn coin_proc_die(c: &mut Ctx) {
     super::process::process_die(c);
+}
+
+/// The coin switch processes: A8 = coin adjustment (units per coin), A10
+/// = the slot's debounce state bytes, A11 = slot number.
+pub fn coin_left(c: &mut Ctx) {
+    c.a[8] = c.movi(2);
+    c.a[10] = c.movi(0x010B_A800);
+    c.a[11] = c.movi(1);
+    coin_switch(c);
+}
+pub fn coin_center(c: &mut Ctx) {
+    c.a[8] = c.movi(3);
+    c.a[10] = c.movi(0x010B_A810);
+    c.a[11] = c.movi(2);
+    coin_switch(c);
+}
+pub fn coin_bill(c: &mut Ctx) {
+    c.a[8] = c.movi(0x18);
+    c.a[10] = c.movi(0x010B_A820);
+    c.a[11] = c.movi(5);
+    coin_switch(c);
+}
+pub fn coin_right(c: &mut Ctx) {
+    c.a[8] = c.movi(4);
+    c.a[10] = c.movi(0x010B_A808);
+    c.a[11] = c.movi(3);
+    coin_switch(c);
+}
+
+/// Not in game state 8, the slot's coin value non-zero, no slam: arm the
+/// debounce (2Bh, 4) and wait up to 100h frames for it to accept (bit 1)
+/// or reject (bit 2). Accepted: count the coin (meters, stats) and add
+/// its credit units, then the attract or in-game coin handling.
+pub fn coin_switch(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 8);
+    if c.z() {
+        return coin_die(c);
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::cmos::adj_get, 0xFFB9_61B0) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[0]);
+    if c.z() {
+        return coin_die(c);
+    }
+    if c.call(slam_proc_find, 0xFFB9_6200) {
+        return;
+    }
+    if !c.z() {
+        return coin_die(c);
+    }
+    c.a[0] = c.movi(0x8C00);
+    let (a, v) = (c.a[13] + 0x20, c.a[0]);
+    c.st_(a, 0, v);
+    c.a[0] = c.ldb(c.a[10]);
+    if !c.z() {
+        return coin_die(c);
+    }
+    c.a[1] = c.movi(0x2B);
+    let (a, v) = (c.a[10] + 0x28, c.a[1]);
+    c.stb(a, v);
+    c.a[1] = c.movi(4);
+    let (a, v) = (c.a[10] + 0x50, c.a[1]);
+    c.stb(a, v);
+    c.a[1] = c.movi(1);
+    let (a, v) = (c.a[10], c.a[1]);
+    c.stb(a, v);
+    c.a[9] = c.movi(0x100);
+    coin_switch_sleep(c);
+}
+
+fn coin_switch_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFB9_63C0);
+}
+
+pub fn coin_switch_frame(c: &mut Ctx) {
+    c.a[0] = c.ldb(c.a[10]);
+    if c.btst(c.a[0], 2) {
+        c.a[0] = c.or(c.a[0], 8);
+        let (a, v) = (c.a[10], c.a[0]);
+        c.stb(a, v);
+        return coin_die(c);
+    }
+    if !c.btst(c.a[0], 1) {
+        c.a[9] = c.a[9].wrapping_sub(1);
+        if c.a[9] != 0 {
+            return coin_switch_sleep(c);
+        }
+        return coin_die(c);
+    }
+    c.a[0] = c.clr();
+    let a = c.a[10];
+    c.stb(a, 0);
+    if c.call(slam_proc_find, 0xFFB9_64C0) {
+        return;
+    }
+    if !c.z() {
+        return coin_die(c);
+    }
+    if c.call(super::cmos::dsw_read_bits, 0xFFB9_6500) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x4000);
+    if !c.z() {
+        return coin_mech(c);
+    }
+    c.a[0] = c.movi(0x19);
+    if c.call(super::cmos::adj_get, 0xFFB9_6590) {
+        return;
+    }
+    if !c.z() {
+        c.a[0] = c.movi(0x19);
+        c.a[0] = c.add(c.a[0], c.a[11]);
+        if c.call(super::cmos::adj_get, 0xFFB9_6600) {
+            return;
+        }
+        c.a[2] = c.mov(c.a[0]);
+        c.a[1] = c.movi(0x010B_A8A0);
+        c.a[1] = c.movi(0x010B_A8A0);
+        return coin_meter_add(c);
+    }
+    if super::call_ptr(c, 0xFFBB_8270, 0xFFB9_6680) {
+        return;
+    }
+    coin_switch_adj1(c);
+}
+
+pub fn coin_switch_adj1(c: &mut Ctx) {
+    c.a[6] = c.add(c.a[6], 0xC0);
+    c.a[2] = c.mov(c.a[11]);
+    c.a[2] = c.dec(c.a[2], 1);
+    c.a[2] = c.sll(c.a[2], 4);
+    c.a[6] = c.add(c.a[6], c.a[2]);
+    c.a[2] = c.ld(c.a[6], 0);
+    c.a[2] = c.mov(c.a[2]);
+    if !c.z() {
+        c.a[1] = c.movi(0x010B_A8A0);
+        return coin_meter_add(c);
+    }
+    c.a[0] = c.movk(2);
+    coin_mech(c);
+}
+
+/// The coin meters (10BA8A0: one, or a second for slot 3).
+fn coin_mech(c: &mut Ctx) {
+    c.a[1] = c.movi(0x010B_A8A0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        c.cmp(c.a[11], 1);
+        if !c.z() {
+            c.cmp(c.a[11], 3);
+            if !c.z() {
+                return coin_counted(c);
+            }
+            c.a[1] = c.add(c.a[1], 0x10);
+        }
+    }
+    c.a[2] = c.movk(1);
+    coin_meter_add(c);
+}
+
+fn coin_meter_add(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[1], 0);
+    c.a[0] = c.add(c.a[0], c.a[2]);
+    let (a, v) = (c.a[1], c.a[0]);
+    c.st_(a, 0, v);
+    if c.call(super::misc::coin_meter_find, 0xFFB9_6890) {
+        return;
+    }
+    if c.z() {
+        c.a[1] = c.movi(0x8C0A);
+        c.a[7] = c.movi(0xFFB9_2430);
+        if c.call(super::process::process_create, 0xFFB9_6930) {
+            return;
+        }
+    }
+    coin_counted(c);
+}
+
+fn coin_counted(c: &mut Ctx) {
+    if c.call(coin_stat_inc, 0xFFB9_6950) {
+        return;
+    }
+    coin_switch_counted(c);
+}
+
+pub fn coin_switch_counted(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[8]);
+    if c.z() {
+        return coin_die(c);
+    }
+    if super::call_ptr(c, 0xFFB9_7080, 0xFFB9_6990) {
+        return;
+    }
+    coin_switch_added(c);
+}
+
+pub fn coin_switch_added(c: &mut Ctx) {
+    if c.call(super::cmos::cmos_page_0, 0xFFB9_69C0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 8);
+    if !c.c() {
+        c.a[0] = c.movk(8);
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFB9_6D20);
+    c.a[0] = c.ld(c.a[0], 1);
+    super::jump_ptr(c, c.a[0]);
+}
+
+pub fn coin_in_attract(c: &mut Ctx) {
+    c.a[0] = c.movi(0);
+    let (a, v) = (c.a[13] + 0x20, c.a[0]);
+    c.st_(a, 0, v);
+    if super::call_ptr(c, 0xFFB5_9430, 0xFFB9_6B40) {
+        return;
+    }
+    coin_in_attract_cleared(c);
+}
+
+pub fn coin_in_attract_cleared(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFB9_6B90);
+}
+
+pub fn coin_in_attract_slept(c: &mut Ctx) {
+    if c.call(coin_sound, 0xFFB9_6BB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x11);
+    let (a, v) = (c.a[13] + 0x20, c.a[0]);
+    c.st_(a, 0, v);
+    super::jump_ptr(c, 0xFFB9_2B00);
+}
+
+pub fn coin_die(c: &mut Ctx) {
+    super::process::process_die(c);
+}
+
+pub fn coin_stat_inc(c: &mut Ctx) {
+    c.mmtm_sp(&[0]);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(cmos_stat_inc_a0, 0xFFB9_6FD0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+}
+
+pub fn cmos_stat_inc_a0(c: &mut Ctx) {
+    c.mmtm_sp(&[0]);
+    if c.call(super::stats::cmos_stat_inc, 0xFFB9_7050) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+}
+
+/// A8 = the credits text: "FREE PLAY" (FFB958F0), else "CREDITS: n" and,
+/// with coin units adding up toward a credit, "n/m" (leading zero cut);
+/// built in 10B93F0, copied to num_str_buf. C clear.
+pub fn credits_text(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 7, 10]);
+    if c.call(free_play, 0xFFB9_4ED0) {
+        return;
+    }
+    if !c.z() {
+        c.a[8] = c.movi(0xFFB9_58F0);
+    } else {
+        c.a[7] = c.movi(0x010B_93F0);
+        c.a[8] = c.movi(0xFFB9_56E0);
+        if c.call(super::text::str_copy, 0xFFB9_4FB0) {
+            return;
+        }
+        if c.call(super::misc::credits_get_checked, 0xFFB9_4FD0) {
+            return;
+        }
+        c.a[10] = c.mov(c.a[0]);
+        if c.call(super::text::num_str_copy, 0xFFB9_5000) {
+            return;
+        }
+        'units: {
+            c.a[0] = c.movi(0xA);
+            if c.call(super::cmos::adj_get, 0xFFB9_5050) {
+                return;
+            }
+            if c.z() {
+                break 'units;
+            }
+            if c.call(super::misc::cmos_page_40, 0xFFB9_5080) {
+                return;
+            }
+            if c.call(coin_units_get, 0xFFB9_50A0) {
+                return;
+            }
+            if c.call(super::cmos::cmos_page_0, 0xFFB9_50D0) {
+                return;
+            }
+            c.a[0] = c.mov(c.a[0]);
+            if c.z() {
+                break 'units;
+            }
+            c.a[10] = c.mov(c.a[10]);
+            if c.z() {
+                c.a[8] = c.movi(0x010B_93F0);
+                loop {
+                    c.a[1] = c.ldb(c.a[8]);
+                    if c.z() {
+                        break;
+                    }
+                    c.cmp(c.a[1], 0x30);
+                    if c.z() {
+                        c.a[1] = c.clr();
+                        let a = c.a[8];
+                        c.stb(a, 0);
+                        c.a[7] = c.mov(c.a[8]);
+                        break;
+                    }
+                    c.a[8] = c.add(c.a[8], 8);
+                }
+            }
+            c.a[8] = c.movi(0xFFB9_56D0);
+            if c.call(super::text::str_copy, 0xFFB9_5250) {
+                return;
+            }
+            if c.call(super::text::num_str_copy, 0xFFB9_5270) {
+                return;
+            }
+            c.a[8] = c.movi(0xFFB9_56C0);
+            if c.call(super::text::str_copy, 0xFFB9_52D0) {
+                return;
+            }
+            c.a[0] = c.movi(6);
+            if c.call(super::cmos::adj_get, 0xFFB9_5320) {
+                return;
+            }
+            if c.call(super::text::num_str_copy, 0xFFB9_5340) {
+                return;
+            }
+        }
+        c.a[7] = c.movi(0x010B_9210);
+        c.a[8] = c.movi(0x010B_93F0);
+        if c.call(super::text::str_copy, 0xFFB9_53C0) {
+            return;
+        }
+        c.a[8] = c.movi(0x010B_9210);
+    }
+    c.setc(false);
+    c.mmfm_sp(&[0, 1, 7, 10]);
+}
+
+/// Store A0 credits (capped at credits_max, which also clears the coin
+/// units) in CMOS 1401AA0.
+pub fn credits_store(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 6, 7]);
+    if c.call(credits_max, 0xFFB9_75F0) {
+        return;
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if !c.c() {
+        if super::call_ptr(c, 0xFFB9_7820, 0xFFB9_7630) {
+            return;
+        }
+        c.a[0] = c.mov(c.a[1]);
+    }
+    c.a[7] = c.movi(0x0140_1AA0);
+    if c.call(super::cmos::cmos_poke_byte, 0xFFB9_76A0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 6, 7]);
+}
+
+/// Take the credits to start (adjustment 0Bh, counted in 10BA8E0), the
+/// credits text, stat 2Ah.
+pub fn credits_take_start(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 8]);
+    if c.call(super::misc::credits_get_checked, 0xFFB9_8BA0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0xB);
+    if c.call(super::cmos::adj_get, 0xFFB9_8C00) {
+        return;
+    }
+    c.a[14] = c.ld(0x010B_A8E0, 0);
+    c.a[14] = c.add(c.a[14], c.a[0]);
+    c.st_(0x010B_A8E0, 0, c.a[14]);
+    if c.call(super::misc::credits_set, 0xFFB9_8C90) {
+        return;
+    }
+    if c.call(credits_text, 0xFFB9_8CB0) {
+        return;
+    }
+    if c.call(super::cmos::credits_take_nop, 0xFFB9_8CE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2A);
+    if c.call(super::stats::cmos_stat_inc, 0xFFB9_8D30) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 8]);
+}
+
+/// Process-stack call: the credits line (text block FFB95950, or
+/// FFB95A10 when obj_list1 was empty) printed into obj_list0 while
+/// obj_list1 is set aside.
+pub fn credits_line_draw(c: &mut Ctx) {
+    c.a[2] = c.ld(0x0105_DC30, 1);
+    c.a[0] = c.clr();
+    c.st_(0x0105_DC30, 1, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[2]);
+    c.wl(a, v);
+    c.a[8] = c.movi(0xFFB9_5950);
+    c.a[2] = c.mov(c.a[2]);
+    if c.z() {
+        c.a[8] = c.movi(0xFFB9_5A10);
+    }
+    if c.call(super::text::text_block_load, 0xFFB9_3580) || c.call(credits_text, 0xFFB9_35A0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB9_35A0, 0xFFB6_C200);
+}
+
+pub fn credits_line_drawn(c: &mut Ctx) {
+    let v = c.rl(0x0105_DC30);
+    c.wl(0x0105_DC10, v);
+    let a = c.a[12];
+    c.a[2] = c.rl(a);
+    c.a[12] = a.wrapping_add(0x20);
+    c.st_(0x0105_DC30, 1, c.a[2]);
+    super::pstk_ret(c, 0xFFB9_36D0);
 }

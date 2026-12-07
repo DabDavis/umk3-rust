@@ -112,6 +112,40 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAD_9040, react_scorpion_db_hp),
     f!(0xFFAE_E310, react_push_back_3),
     f!(0xFFAE_B2B0, react_knock_proc),
+    f!(0xFFAD_BB00, kahn_no_override),
+    f!(0xFFAE_9090, react_jump_kick),
+    f!(0xFFAE_9150, react_jump_kick_begun),
+    f!(0xFFAE_91D0, react_kunglao_ud_hk),
+    f!(0xFFAE_9270, react_up_hit),
+    f!(0xFFAE_9410, react_up_hit_landed),
+    f!(0xFFAE_9540, react_up_hit_played),
+    f!(0xFFAE_9590, react_up_hit_recover),
+    f!(0xFFAE_9630, react_up_hit_cpu),
+    f!(0xFFAE_9660, react_up_hit_cpu_1),
+    f!(0xFFAE_96B0, react_up_hit_cpu_2),
+    f!(0xFFAE_96E0, react_up_hit_cpu_3),
+    f!(0xFFAE_9730, react_up_hit_cpu_4),
+    f!(0xFFAE_9760, react_up_hit_cpu_5),
+    f!(0xFFAE_97B0, react_up_hit_cpu_done),
+    f!(0xFFAF_23A0, sound_group_pick_jmp),
+    f!(0xFFAE_E020, react_kunglao_bf_lp),
+    f!(0xFFAE_E090, react_kunglao_bf_lp_begun),
+    f!(0xFFAE_E220, react_kunglao_bf_lp_frame),
+    f!(0xFFAD_9DC0, react_kitana_ff_hplp),
+    f!(0xFFAD_9E30, react_kitana_ff_hplp_begun),
+    f!(0xFFAD_91D0, react_reptile_ff_hp),
+    f!(0xFFAD_92D0, react_reptile_ff_hp_begun),
+    f!(0xFFAD_9330, react_reptile_forceball),
+    f!(0xFFAD_93C0, react_reptile_forceball_begun),
+    f!(0xFFAD_9550, react_reptile_forceball_landed),
+    f!(0xFFAD_ED20, react_uppercut),
+    f!(0xFFAD_EDE0, react_uppercut_begun),
+    f!(0xFFAD_EEF0, react_uppercut_fly),
+    f!(0xFFAD_F1A0, react_uppercut_up),
+    f!(0xFFAD_F310, react_uppercut_landed),
+    f!(0xFFAF_1220, react_fall_shake),
+    f!(0xFFAF_1310, react_fall_shake_played),
+    f!(0xFFAF_1360, react_fall_shake_done),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -1203,4 +1237,386 @@ pub fn react_push_back_3(c: &mut Ctx) {
 pub fn react_knock_proc(c: &mut Ctx) {
     c.a[1] = c.movk(1);
     super::misc::corner_pushback(c);
+}
+
+/// No knock-back (A6 = 0) for a Kahn (char 19h).
+pub fn kahn_no_override(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x19);
+    if c.z() {
+        c.a[6] = c.clr();
+    }
+}
+
+/// Hit by a jump kick: half damage, action 507h, then knocked up as by
+/// Kung Lao's U D HK.
+pub fn react_jump_kick(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_90C0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(8);
+    if c.call(kahn_no_override, 0xFFAE_9120) {
+        return;
+    }
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAE_9150);
+}
+
+pub fn react_jump_kick_begun(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAE_9180) {
+        return;
+    }
+    c.a[0] = c.movi(0x507);
+    let (a, v) = (c.a[13] + 0x1F0, c.a[0]);
+    c.st_(a, 0, v);
+    react_up_hit(c);
+}
+
+pub fn react_kunglao_ud_hk(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_9200) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAE_9270);
+}
+
+/// Knocked up and back (fighter_jump0, animation 1Eh step 5), a shake,
+/// then a human plays out the fall; the CPU waits then gets 3 frames of
+/// cpu_react. Then the recovery.
+pub fn react_up_hit(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAE_92A0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(blood_effect, 0xFFAE_92E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x30000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_93A0, 0xFF9B_41E0);
+}
+
+pub fn react_up_hit_landed(c: &mut Ctx) {
+    if c.call(shake_6_6, 0xFFAE_9430) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAE_9480) {
+        return;
+    }
+    if c.call(super::obj::proc_flag0, 0xFFAE_94B0) {
+        return;
+    }
+    if c.c() {
+        c.a[0] = c.movk(5);
+        return super::pstk_call(c, 0xFFAE_94D0, 0xFF9B_B540);
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAE_95C0, 0xFFB3_9200);
+}
+
+pub fn react_up_hit_played(c: &mut Ctx) {
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFFAE_9590);
+}
+
+pub fn react_up_hit_recover(c: &mut Ctx) {
+    react_recover(c);
+}
+
+pub fn react_up_hit_cpu(c: &mut Ctx) {
+    rom(c, 0xFFB2_BBF0, 0xFFAE_9660);
+}
+pub fn react_up_hit_cpu_1(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_96B0);
+}
+pub fn react_up_hit_cpu_2(c: &mut Ctx) {
+    rom(c, 0xFFB2_BBF0, 0xFFAE_96E0);
+}
+pub fn react_up_hit_cpu_3(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_9730);
+}
+pub fn react_up_hit_cpu_4(c: &mut Ctx) {
+    rom(c, 0xFFB2_BBF0, 0xFFAE_9760);
+}
+pub fn react_up_hit_cpu_5(c: &mut Ctx) {
+    sleep1(c, 0xFFAE_97B0);
+}
+pub fn react_up_hit_cpu_done(c: &mut Ctx) {
+    react_recover(c);
+}
+
+pub fn sound_group_pick_jmp(c: &mut Ctx) {
+    super::sound::sound_group_pick(c);
+}
+
+/// Hit by Kung Lao's hat: 24h frames knocked back at 3 (blood when the
+/// animation count is 1), then neutral.
+pub fn react_kunglao_bf_lp(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    if c.call(kahn_no_override, 0xFFAE_E050) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAE_E090);
+}
+
+pub fn react_kunglao_bf_lp_begun(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(sound_group_pick_jmp, 0xFFAE_E0C0) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim_skip, 0xFFAE_E110) {
+        return;
+    }
+    c.a[0] = c.movi(0x30000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_E170) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    if c.call(super::anim::anim_set_rate, 0xFFAE_E1B0) {
+        return;
+    }
+    c.a[10] = c.movi(0x24);
+    sleep1(c, 0xFFAE_E220);
+}
+
+pub fn react_kunglao_bf_lp_frame(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.a[0] = c.movk(5);
+        if c.call(blood_effect, 0xFFAE_E2B0) {
+            return;
+        }
+    }
+    if c.call(super::anim::anim_tick, 0xFFAE_E2E0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return sleep1(c, 0xFFAE_E220);
+    }
+    react_to_neutral(c);
+}
+
+
+/// Hit by Kitana's fan: half damage, lifted as by Kung Lao's hat.
+pub fn react_kitana_ff_hplp(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    if c.call(kahn_no_override, 0xFFAD_9DF0) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAD_9E30);
+}
+
+pub fn react_kitana_ff_hplp_begun(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_9E60) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(sound_group_pick_jmp, 0xFFAD_9E90) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_9ED0) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim_skip, 0xFFAD_9F20) {
+        return;
+    }
+    c.a[0] = c.movi(0x30000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_9F80) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    if c.call(super::anim::anim_set_rate, 0xFFAD_9FC0) {
+        return;
+    }
+    c.a[10] = c.movi(0x24);
+    react_kunglao_bf_lp_frame(c);
+}
+
+/// Hit by Reptile's slow forceball (F F HP): action 626h, knocked back.
+pub fn react_reptile_ff_hp(c: &mut Ctx) {
+    c.a[0] = c.movi(0x626);
+    let (a, v) = (c.a[13] + 0x360, c.a[0]);
+    c.st_(a, 0, v);
+    c.a[0] = c.movi(0x10);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_9260) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAD_92D0);
+}
+
+pub fn react_reptile_ff_hp_begun(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_9310) {
+        return;
+    }
+    react_push_back_3(c);
+}
+
+/// Hit by Reptile's forceball (action 625h): half damage, knocked up
+/// (animation 43h step 4), then shaken.
+pub fn react_reptile_forceball(c: &mut Ctx) {
+    c.a[1] = c.movi(0x625);
+    let (a, v) = (c.a[13] + 0x360, c.a[1]);
+    c.st_(a, 0, v);
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAD_93C0);
+}
+
+pub fn react_reptile_forceball_begun(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAD_93F0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_9420) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFC_8000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(4);
+    c.a[6] = c.clr();
+    c.a[9] = c.movi(0x43);
+    super::pstk_call(c, 0xFFAD_94E0, 0xFF9B_41E0);
+}
+
+pub fn react_reptile_forceball_landed(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFAD_9580) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+/// Uppercut: knocked up (knock proc unless A10 = EDB00h, the stage
+/// fatality uppercut), blood, a screen shake; on stages 0, 0Ch and 6 (not
+/// in game state 1, opponent still alive, no level change running: procs
+/// 1Dh/21h) to the level-change code (ROM); else up and down, shaken.
+pub fn react_uppercut(c: &mut Ctx) {
+    c.a[6] = c.movk(4);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    c.cmp(c.a[10], 0xE_DB00);
+    if c.z() {
+        c.a[7] = c.clr();
+    }
+    rom(c, 0xFFAE_B880, 0xFFAD_EDE0);
+}
+
+pub fn react_uppercut_begun(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if c.call(blood_effect, 0xFFAD_EE20) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_EE80) {
+        return;
+    }
+    if c.call(pick_random_inline2, 0xFFAD_EEB0) {
+        return;
+    }
+    c.cmp(c.a[10], 0xE_DB00);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFAD_F330);
+    }
+    react_uppercut_fly(c);
+}
+
+pub fn react_uppercut_fly(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_EF30) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        return react_uppercut_up(c);
+    }
+    if c.call(super::hit::side_health, 0xFFAD_EFC0) {
+        return;
+    }
+    if c.z() {
+        return react_uppercut_up(c);
+    }
+    for (id, r) in [(0x1D, 0xFFAD_F040), (0x21, 0xFFAD_F0C0)] {
+        c.a[0] = c.movi(id);
+        c.a[1] = c.clr();
+        c.a[1] = c.not(c.a[1]);
+        if c.call(super::process::process_find, r) {
+            return;
+        }
+        if !c.z() {
+            return react_uppercut_up(c);
+        }
+    }
+    c.a[0] = c.ld(0x0106_2260, 0);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFAE_5190);
+    }
+    c.cmp(c.a[0], 0xC);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFAE_50F0);
+    }
+    c.cmp(c.a[0], 6);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFAE_5050);
+    }
+    react_uppercut_up(c);
+}
+
+pub fn react_uppercut_up(c: &mut Ctx) {
+    c.a[0] = c.movi(0xE);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAD_F1F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_F2A0, 0xFF9B_41E0);
+}
+
+pub fn react_uppercut_landed(c: &mut Ctx) {
+    react_fall_shake(c);
+}
+
+/// Landed: shake, animation 1Eh's next part (step 4), 3 frames, recover.
+pub fn react_fall_shake(c: &mut Ctx) {
+    if c.call(shake_6_6, 0xFFAF_1240) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAF_1290) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAF_12A0, 0xFF9B_B540);
+}
+
+pub fn react_fall_shake_played(c: &mut Ctx) {
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFAF_1360);
+}
+
+pub fn react_fall_shake_done(c: &mut Ctx) {
+    react_recover(c);
 }

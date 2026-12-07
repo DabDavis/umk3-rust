@@ -82,6 +82,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_2680, frame_task_off),
     f!(0xFF9B_26B0, frame_task_set),
     f!(0xFF9B_3F20, char_jump),
+    f!(0xFF9B_86B0, move_to_opponent),
+    f!(0xFF9B_2D00, process_must_exist),
+    f!(0xFF9B_4E90, at_ground),
 ];
 
 // object fields
@@ -636,4 +639,49 @@ pub fn char_jump(c: &mut Ctx) {
     }
     let to = c.a[0];
     super::jump_ptr(c, to);
+}
+
+/// A8 to the opponent's position.
+pub fn move_to_opponent(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 8]);
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[8] = c.xor(c.a[8], c.a[0]);
+    c.a[0] = c.xor(c.a[0], c.a[8]);
+    c.a[8] = c.xor(c.a[8], c.a[0]);
+    if c.call(super::animcmd::obj_copy_pos, 0xFF9B_8750) {
+        return;
+    }
+    c.mmfm_sp(&[0, 8]);
+}
+
+/// A0 = process A0 (any id bits); a fatal lock if there is none.
+pub fn process_must_exist(c: &mut Ctx) {
+    let v = c.a[1];
+    c.push(v);
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    if c.call(super::process::process_find, 0xFF9B_2D60) {
+        return;
+    }
+    if c.z() {
+        c.b[0] = c.movi(4);
+        if super::call_ptr(c, 0xFFB6_12D0, 0xFF9B_2DC0) {
+            return;
+        }
+    }
+    c.mmfm_sp(&[1]);
+}
+
+/// C = the object (A8) is at/below its process's ground y (ypos+10h plus
+/// the field at 130h >= ground_y).
+pub fn at_ground(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[2] = c.ld(a8 + 0xB0, 0);
+    c.a[0] = c.ld(a8 + 0x130, 0);
+    c.a[2] = c.add(c.a[2], c.a[0]);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x200, 0);
+    c.cmp(c.a[2], c.a[0]);
+    let lt = c.cc(crate::ctx::Cc::Lt);
+    c.setc(!lt);
 }

@@ -48,9 +48,11 @@ pub mod stats;
 pub mod text;
 pub mod throw;
 pub mod tower;
+pub mod proj;
+pub mod special;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS, layers::FUNCS, round::FUNCS, buttons::FUNCS, picture::FUNCS, text::FUNCS, coin::FUNCS, fighter::FUNCS, normals::FUNCS, throw::FUNCS, menu::FUNCS, spear::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS, layers::FUNCS, round::FUNCS, buttons::FUNCS, picture::FUNCS, text::FUNCS, coin::FUNCS, fighter::FUNCS, normals::FUNCS, throw::FUNCS, menu::FUNCS, spear::FUNCS, proj::FUNCS, special::FUNCS];
 
 /// The rewrite whose entry is `addr`, if any.
 pub fn find(addr: u32) -> Option<fn(&mut crate::Ctx)> {

@@ -29,6 +29,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_9B40, sound_slot_timers_1),
     f!(0xFFB5_9CA0, sound_slot_timers_2),
     f!(0xFFB5_9E00, sound_slot_timers_3),
+    f!(0xFF94_BA50, scorpion_tele_camera),
+    f!(0xFF94_BEA0, scorpion_tele_camera_next),
 ];
 
 const P1_OBJ: u32 = 0x0106_09D0;
@@ -423,4 +425,67 @@ fn timers_from(c: &mut Ctx, k: usize) {
             return;
         }
     }
+}
+
+/// The camera while Scorpion (action 215h) teleports: scroll toward the
+/// side his opponent is near, until a world edge; otherwise camera_proc.
+pub fn scorpion_tele_camera(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x250, 1);
+    c.a[7] = c.ld(c.a[0] + 0x1F0, 0);
+    c.cmp(c.a[7], 0x215);
+    if !c.z() {
+        return camera_proc(c);
+    }
+    c.a[2] = c.ld(c.a[13] + 0x230, 1);
+    c.a[3] = c.ld(0x0105_DAE0, 0);
+    c.a[4] = c.mov(c.a[3]);
+    c.a[4] = c.add(c.a[4], 0x167);
+    c.a[3] = c.add(c.a[3], 0x28);
+    c.a[0] = c.ld(c.a[2] + 0x90, 0);
+    c.cmp(c.a[0], c.a[3]);
+    let mut clear = false;
+    if c.cc(Cc::Lt) {
+        c.a[0] = c.ld(0x0105_F480, 0);
+        c.a[1] = c.ld(0x0105_DAE0, 0);
+        c.a[1] = c.sub(c.a[1], c.a[0]);
+        c.a[1] = c.abs(c.a[1]);
+        c.cmp(c.a[1], 6);
+        if c.c() {
+            clear = true;
+        } else {
+            c.b[0] = c.ld(0x0105_F4A0, 1);
+            c.a[5] = c.movi(0xFF94_9C20);
+        }
+    } else {
+        c.cmp(c.a[0], c.a[4]);
+        if c.cc(Cc::Le) {
+            clear = true;
+        } else {
+            c.a[0] = c.ld(0x0105_F490, 0);
+            c.a[1] = c.ld(0x0105_DAE0, 0);
+            c.a[1] = c.sub(c.a[1], c.a[0]);
+            c.a[1] = c.abs(c.a[1]);
+            c.cmp(c.a[1], 6);
+            if c.c() {
+                clear = true;
+            } else {
+                c.b[0] = c.ld(0x0105_F4A0, 1);
+                c.a[5] = c.movi(0xFF94_9C90);
+            }
+        }
+    }
+    if clear {
+        c.a[5] = c.movi(0xFF94_B110);
+    }
+    if super::call_ptr(c, c.a[5], 0xFF94_BE10) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0105_D870, 1, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF94_BEA0);
+}
+
+pub fn scorpion_tele_camera_next(c: &mut Ctx) {
+    scorpion_tele_camera(c);
 }

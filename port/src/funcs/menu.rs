@@ -37,6 +37,30 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA6_3EB0, mode_text_list_done),
     f!(0xFFA6_3740, mode_pick_shake),
     f!(0xFFA6_9170, picker_start),
+    f!(0xFFA6_8620, fighter_select_wait),
+    f!(0xFFA6_8640, fighter_select_timer),
+    f!(0xFFA6_8710, fighter_select_tick),
+    f!(0xFFA6_8A10, fighter_select_done),
+    f!(0xFFA6_8BF0, fighter_select_end),
+    f!(0xFFA7_27C0, picker_force),
+    f!(0xFFA6_DDA0, team_pal_step),
+    f!(0xFFA6_DE20, team_pal_step_done),
+    f!(0xFFA6_ECC0, picker_sound),
+    f!(0xFFA6_37D0, mode_music),
+    f!(0xFFA6_3880, mode_music_next),
+    f!(0xFFB9_5690, select_mode_nop),
+    f!(0xFFA6_D6D0, team_picker_done),
+    f!(0xFFA6_83E0, fighter_select_title),
+    f!(0xFFA6_8490, fighter_select_titled),
+    f!(0xFFA6_85F0, fighter_select_go),
+    f!(0xFFA6_DA80, picker_box_image),
+    f!(0xFFA6_D5E0, team_picker_normal),
+    f!(0xFFA6_4AE0, mode_join_labels),
+    f!(0xFFA6_4DC0, mode_join_labels_2),
+    f!(0xFFA6_4EB0, mode_join_labels_blink),
+    f!(0xFFA6_4F10, mode_join_labels_off),
+    f!(0xFFA6_4FD0, mode_join_labels_on),
+    f!(0xFFA6_5080, mode_join_labels_loop),
 ];
 
 /// Game state 14h, then the screen (mode_select_setup, process stack).
@@ -546,4 +570,309 @@ pub fn picker_start(c: &mut Ctx) {
     c.a[1] = c.movk(2);
     c.push(0xFFA6_91E0);
     super::misc::switch_inline(c);
+}
+
+/// The select screen: wait (3 frames a tick, 140h ticks, 3C0h in play
+/// mode) until the four picker processes (0Bh-0Eh) are gone, or force
+/// them; then the players' states from their chars (none picked = 0),
+/// game state 0Dh, and clear the screen's objects and processes.
+pub fn fighter_select_wait(c: &mut Ctx) {
+    if c.call(picker_start, 0xFFA6_8640) {
+        return;
+    }
+    fighter_select_timer(c);
+}
+
+pub fn fighter_select_timer(c: &mut Ctx) {
+    c.a[11] = c.movi(0x140);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    if !c.z() {
+        c.a[11] = c.movi(0x3C0);
+    }
+    fighter_select_sleep(c);
+}
+
+fn fighter_select_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(3);
+    c.call(super::process::process_sleep, 0xFFA6_8710);
+}
+
+pub fn fighter_select_tick(c: &mut Ctx) {
+    c.a[11] = c.dec(c.a[11], 1);
+    if c.z() {
+        for (id, r) in [(0xB, 0xFFA6_8900), (0xC, 0xFFA6_8940), (0xD, 0xFFA6_8980), (0xE, 0xFFA6_89C0)] {
+            c.a[0] = c.movi(id);
+            if c.call(picker_force, r) {
+                return;
+            }
+        }
+    } else {
+        for (id, r) in [(0xB, 0xFFA6_8780), (0xC, 0xFFA6_87E0), (0xD, 0xFFA6_8840), (0xE, 0xFFA6_88A0)] {
+            c.a[0] = c.movi(id);
+            if c.call(super::misc::process_find_id, r) {
+                return;
+            }
+            if !c.z() {
+                return fighter_select_sleep(c);
+            }
+        }
+    }
+    c.a[0] = c.movi(0x1C);
+    c.call(super::process::process_sleep, 0xFFA6_8A10);
+}
+
+pub fn fighter_select_done(c: &mut Ctx) {
+    for (ch, st) in [(0x0106_0A30, 0x0106_09A0), (0x0106_15E0, 0x0106_1550)] {
+        c.a[1] = c.movi(1);
+        c.a[0] = c.ld(ch, 0);
+        if c.cc(crate::ctx::Cc::Mi) {
+            c.a[1] = c.clr();
+        }
+        c.st_(st, 0, c.a[1]);
+    }
+    c.a[0] = c.movi(0xD);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    c.call(super::process::process_sleep, 0xFFA6_8BF0);
+}
+
+pub fn fighter_select_end(c: &mut Ctx) {
+    c.a[0] = c.movi(0x802);
+    if c.call(super::misc::obj_kill_id, 0xFFA6_8C40) {
+        return;
+    }
+    c.a[0] = c.movi(0x803);
+    if c.call(super::misc::obj_kill_id, 0xFFA6_8C90) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFFA6_8CC0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFA6_8CE0);
+}
+
+/// Picker process A0 still running: make it pick now (FFA6CD30).
+pub fn picker_force(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    if c.call(super::misc::process_find_id, 0xFFA7_2810) {
+        return;
+    }
+    if c.z() {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA6_CD30);
+    c.call(super::process::process_set_entry, 0xFFA7_2880);
+}
+
+/// Process-stack call: A8's palette = A0, 2 frames.
+pub fn team_pal_step(c: &mut Ctx) {
+    if c.call(super::objfx::obj_set_palette, 0xFFA6_DDD0) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFFA6_DE20);
+}
+
+pub fn team_pal_step_done(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFA6_DE40);
+}
+
+/// Sound B1 (picker 0Bh) or B2 (the others).
+pub fn picker_sound(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 3, 4]);
+    c.a[0] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[0], 0xB);
+    if !c.z() {
+        c.b[1] = c.mov(c.b[2]);
+    }
+    c.a[0] = c.mov(c.b[1]);
+    if c.call(super::sound::sound_call, 0xFFA6_ED80) {
+        return;
+    }
+    c.mmfm_sp(&[0, 3, 4]);
+}
+
+/// Mode select music (38h), then one of nine jingles every 100h frames.
+pub fn mode_music(c: &mut Ctx) {
+    c.a[3] = c.movi(0x38);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFA6_3820) {
+        return;
+    }
+    c.a[10] = c.clr();
+    mode_music_wait(c);
+}
+
+fn mode_music_wait(c: &mut Ctx) {
+    c.a[0] = c.movi(0x100);
+    c.call(super::process::process_sleep, 0xFFA6_3880);
+}
+
+pub fn mode_music_next(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[10]);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFFA6_3960);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::sound::sound_call, 0xFFA6_3910) {
+        return;
+    }
+    c.a[10] = c.inc(c.a[10], 1);
+    c.cmp(c.a[10], 9);
+    if c.z() {
+        c.a[10] = c.clr();
+    }
+    mode_music_wait(c);
+}
+
+pub fn select_mode_nop(c: &mut Ctx) {
+    super::process::process_die(c);
+}
+
+/// A team picker finished: picker 0Ch sets p1_state, 0Eh p2_state to 4.
+pub fn team_picker_done(c: &mut Ctx) {
+    c.a[0] = c.movi(4);
+    c.a[1] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[1], 0xB);
+    if !c.z() {
+        c.cmp(c.a[1], 0xD);
+        if !c.z() {
+            c.cmp(c.a[1], 0xC);
+            if c.z() {
+                c.st_(0x0106_09A0, 0, c.a[0]);
+            } else {
+                c.cmp(c.a[1], 0xE);
+                if c.z() {
+                    c.st_(0x0106_1550, 0, c.a[0]);
+                }
+            }
+        }
+    }
+    super::process::process_die(c);
+}
+
+/// The select screen's title (A0), the stage name for stages 0-0Ah, the
+/// select music (32h), the pickers, then the wait.
+pub fn fighter_select_title(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[0]);
+    c.a[9] = c.movi(0x8_00C8);
+    super::pstk_call(c, 0xFFA6_8420, 0xFFB6_2D70);
+}
+
+pub fn fighter_select_titled(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2260, 0);
+    c.cmp(c.a[0], 0xA);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[0] = c.sll(c.a[0], 5);
+        c.a[0] = c.add(c.a[0], 0xFFA7_4E20);
+        c.a[8] = c.ld(c.a[0], 1);
+        c.a[9] = c.movi(0xEC_00C8);
+    }
+    if c.call(super::obj::frame_task_on, 0xFFA6_85A0) {
+        return;
+    }
+    c.a[3] = c.movi(0x32);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFA6_85F0) {
+        return;
+    }
+    fighter_select_go(c);
+}
+
+pub fn fighter_select_go(c: &mut Ctx) {
+    if c.call(picker_start, 0xFFA6_8610) {
+        return;
+    }
+    fighter_select_timer(c);
+}
+
+/// The picker's box image table (by play mode 2 or not), entry A0, into
+/// +140h.
+pub fn picker_box_image(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFA6_DBA0);
+    c.a[14] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[14], 2);
+    if c.z() {
+        c.a[1] = c.movi(0xFFA6_DCA0);
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[0], 1);
+    let (a, v) = (c.a[13] + 0x140, c.a[0]);
+    c.st_(a, 1, v);
+}
+
+/// A normal (one fighter) pick: the picker's side state 4.
+pub fn team_picker_normal(c: &mut Ctx) {
+    c.a[0] = c.movi(4);
+    c.a[2] = c.movi(0x0106_09A0);
+    c.a[1] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[1], 0xB);
+    if !c.z() {
+        c.a[2] = c.movi(0x0106_1550);
+    }
+    let (a, v) = (c.a[2], c.a[0]);
+    c.st_(a, 0, v);
+    super::process::process_die(c);
+}
+
+/// The mode select's two side labels ("PRESS START"-style lists, by
+/// adjustment 12h and who is playing), blinking every 0Ah frames (their
+/// list heads 105DB50/105DB30 cleared and restored).
+pub fn mode_join_labels(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFA6_4110);
+    c.a[11] = c.movi(0xFFA6_4248);
+    c.a[0] = c.movi(0x12);
+    if c.call(super::cmos::adj_get, 0xFFA6_4B90) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.z() {
+        c.a[0] = c.ld(0x0106_09A0, 0);
+        c.cmp(c.a[0], 1);
+        if !c.z() {
+            c.a[10] = c.movi(0xFFA6_4080);
+        }
+        c.a[0] = c.ld(0x0106_1550, 0);
+        c.cmp(c.a[0], 1);
+        if !c.z() {
+            c.a[11] = c.movi(0xFFA6_41B8);
+        }
+    }
+    let v = c.a[11];
+    c.push(v);
+    c.a[8] = c.mov(c.a[10]);
+    c.a[9] = c.movi(0xCD_0050);
+    c.a[10] = c.movi(0x0105_DB50);
+    super::pstk_call(c, 0xFFA6_4D50, 0xFFA6_3DB0);
+}
+
+pub fn mode_join_labels_2(c: &mut Ctx) {
+    c.mmfm_sp(&[8]);
+    c.a[9] = c.movi(0xCD_013C);
+    c.a[10] = c.movi(0x0105_DB30);
+    super::pstk_call(c, 0xFFA6_4E40, 0xFFA6_3DB0);
+}
+
+pub fn mode_join_labels_blink(c: &mut Ctx) {
+    c.a[10] = c.ld(0x0105_DB50, 1);
+    c.a[11] = c.ld(0x0105_DB30, 1);
+    mode_join_labels_off(c);
+}
+
+pub fn mode_join_labels_off(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0105_DB50, 1, c.a[0]);
+    c.st_(0x0105_DB30, 1, c.a[0]);
+    c.a[0] = c.movi(0xA);
+    c.call(super::process::process_sleep, 0xFFA6_4FD0);
+}
+
+pub fn mode_join_labels_on(c: &mut Ctx) {
+    c.st_(0x0105_DB50, 1, c.a[10]);
+    c.st_(0x0105_DB30, 1, c.a[11]);
+    c.a[0] = c.movi(0xA);
+    c.call(super::process::process_sleep, 0xFFA6_5080);
+}
+
+pub fn mode_join_labels_loop(c: &mut Ctx) {
+    mode_join_labels_off(c);
 }

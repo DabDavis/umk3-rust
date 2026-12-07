@@ -64,6 +64,50 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF80_8420, p1_start),
     f!(0xFF80_8470, p2_start),
     f!(0xFF80_84B0, start_press),
+    f!(0xFF81_08B0, vs_kode_check),
+    f!(0xFF81_0470, stage_by_chars),
+    f!(0xFF81_2DA0, stage_music),
+    f!(0xFF80_C0B0, vs_screen_first),
+    f!(0xFF80_DF00, round_pstk_ret),
+    f!(0xFF81_1E60, match_100_check),
+    f!(0xFF81_2040, match_100_realm_done),
+    f!(0xFF81_20F0, match_100_ret),
+    f!(0xFF80_D0A0, round_setup),
+    f!(0xFF80_D1D0, round_setup_video),
+    f!(0xFF80_D460, round_setup_koded),
+    f!(0xFF80_D510, round_setup_slept),
+    f!(0xFF80_D7F0, round_setup_faded),
+    f!(0xFF80_9920, match_loop),
+    f!(0xFF80_9960, match_switch),
+    f!(0xFF80_9A30, normal_match),
+    f!(0xFF80_9AA0, normal_match_vs),
+    f!(0xFF80_9B10, normal_match_checked),
+    f!(0xFF80_9CA0, normal_match_round),
+    f!(0xFF80_9CF0, normal_match_char_next),
+    f!(0xFF80_9D70, normal_match_partner_in),
+    f!(0xFF80_9D80, normal_match_outcome),
+    f!(0xFF80_9DF0, normal_match_outcome_done),
+    f!(0xFF80_9FE0, normal_match_finished),
+    f!(0xFF80_A000, normal_match_result),
+    f!(0xFF80_A0B0, normal_match_result_done),
+    f!(0xFF99_CC00, round_result),
+    f!(0xFF99_CDC0, round_result_texted),
+    f!(0xFF99_CED0, round_result_slept),
+    f!(0xFF99_CFB0, round_result_sounded),
+    f!(0xFF99_D0E0, round_result_flawless),
+    f!(0xFF99_D510, round_result_flawless_shown),
+    f!(0xFF99_D580, round_result_finisher),
+    f!(0xFF99_D740, round_result_finisher_slept),
+    f!(0xFF99_D760, round_result_match),
+    f!(0xFF99_D880, round_result_frozen),
+    f!(0xFF99_D940, round_result_faded),
+    f!(0xFF99_D9B0, round_result_cleared),
+    f!(0xFF99_DA20, round_result_reset),
+    f!(0xFF99_DA50, round_result_ret),
+    f!(0xFF99_DA90, round_result_draw),
+    f!(0xFF99_DB60, round_result_draw_shown),
+    f!(0xFF99_DBB0, round_result_draw_slept),
+    f!(0xFF99_E210, stage_sound_send),
 ];
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
@@ -891,4 +935,620 @@ pub fn start_press(c: &mut Ctx) {
     c.a[1] = c.movi(0x15);
     c.push(0xFF80_8570);
     super::misc::switch_inline(c);
+}
+
+/// Process-stack call before round 1: the six VS kode digits (1062E10-60)
+/// packed into a 24-bit number, looked up in the kode list (FF8172C0,
+/// 0-terminated) -> vs_kode_index (-1 none), digits cleared; then
+/// vs_kode_dispatch. Not in game state 1.
+pub fn vs_kode_check(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        return super::jump_ptr(c, 0xFF80_DF00);
+    }
+    c.a[5] = c.ld(0x0106_2290, 0);
+    c.cmp(c.a[5], 1);
+    if !c.z() {
+        return super::jump_ptr(c, 0xFF9A_3800);
+    }
+    c.a[5] = c.clr();
+    for (a, sh) in [(0x0106_2E60, 0), (0x0106_2E50, 4), (0x0106_2E40, 8), (0x0106_2E30, 0xC), (0x0106_2E20, 0x10), (0x0106_2E10, 0x14)] {
+        c.a[0] = c.ld(a, 0);
+        if sh != 0 {
+            c.a[0] = c.sll(c.a[0], sh);
+        }
+        c.a[5] = c.or(c.a[5], c.a[0]);
+    }
+    c.a[0] = c.clr();
+    c.a[0] = c.not(c.a[0]);
+    c.st_(0x0106_2AF0, 0, c.a[0]);
+    c.a[7] = c.clr();
+    c.a[0] = c.movi(0xFF81_72C0);
+    let f1 = c.fsize(1);
+    loop {
+        c.a[1] = c.ld(c.a[0], 1);
+        c.a[0] = c.a[0].wrapping_add(f1);
+        if c.z() {
+            break;
+        }
+        c.cmp(c.a[5], c.a[1]);
+        if c.z() {
+            c.st_(0x0106_2AF0, 0, c.a[7]);
+            break;
+        }
+        c.a[7] = c.inc(c.a[7], 1);
+    }
+    c.a[0] = c.clr();
+    for a in [0x0106_2E10, 0x0106_2E20, 0x0106_2E30, 0x0106_2E40, 0x0106_2E50, 0x0106_2E60] {
+        c.st_(a, 0, c.a[0]);
+    }
+    super::jump_ptr(c, 0xFF9A_3800);
+}
+
+/// With one human: the stage from the pair of characters (list FF8107C0:
+/// char word, stage word; hidden fighters only once unlocked), else the
+/// stage stays.
+pub fn stage_by_chars(c: &mut Ctx) {
+    if c.call(humans_playing, 0xFF81_0490) {
+        return;
+    }
+    c.cmp(c.a[0], 2);
+    if c.z() {
+        return;
+    }
+    c.a[11] = c.ld(0x0106_2260, 0);
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_15E0, 0);
+    c.a[7] = c.movi(0xFF81_07C0);
+    let f0 = c.fsize(0);
+    'next: loop {
+        c.a[2] = c.ld(c.a[7], 0);
+        c.a[7] = c.a[7].wrapping_add(f0);
+        if c.z() {
+            break;
+        }
+        for (ch, flag) in [(0x14, 0x0106_21F0), (0x11, 0x0106_21E0), (0x15, 0x0106_2200)] {
+            c.cmp(c.a[2], ch);
+            if c.z() {
+                c.a[14] = c.ld(flag, 0);
+                if !c.z() {
+                    c.a[7] = c.add(c.a[7], 0x10);
+                    continue 'next;
+                }
+            }
+        }
+        c.a[3] = c.ld(c.a[7], 0);
+        c.a[7] = c.a[7].wrapping_add(f0);
+        if c.call(super::obj::eq_either, 0xFF81_0740) {
+            return;
+        }
+        if !c.z() {
+            continue;
+        }
+        c.a[11] = c.mov(c.a[3]);
+        break;
+    }
+    c.st_(0x0106_2260, 0, c.a[11]);
+}
+
+/// The stage's music (round 1 table FF812F70, else FF813120), unless
+/// kode flag 1.
+pub fn stage_music(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    if c.call(super::throw::kode_flag_test, 0xFF81_2DF0) {
+        return;
+    }
+    if !c.z() {
+        return;
+    }
+    c.a[1] = c.movi(0xFF81_2F70);
+    c.a[0] = c.ld(0x0106_2290, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[1] = c.movi(0xFF81_3120);
+    }
+    c.a[11] = c.ld(0x0106_2260, 0);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[3] = c.ld(c.a[0], 0);
+    super::jump_ptr(c, 0xFFB5_A110);
+}
+
+/// Process-stack call: the VS screen before round 0 only.
+pub fn vs_screen_first(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2290, 0);
+    if !c.z() {
+        return round_pstk_ret(c);
+    }
+    super::jump_ptr(c, 0xFFA8_9470);
+}
+
+pub fn round_pstk_ret(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF80_DF20);
+}
+
+/// Process-stack call: with one human, the 100th match (round 0) goes to
+/// the hidden realm first (player states kept).
+pub fn match_100_check(c: &mut Ctx) {
+    if c.call(humans_playing, 0xFF81_1E80) {
+        return;
+    }
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        return match_100_ret(c);
+    }
+    c.a[0] = c.ld(0x0106_22E0, 0);
+    c.cmp(c.a[0], 0x64);
+    if !c.z() {
+        return match_100_ret(c);
+    }
+    c.a[0] = c.ld(0x0106_2290, 0);
+    if !c.z() {
+        return match_100_ret(c);
+    }
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    // MMTM A12,A0,A1
+    for r in [0usize, 1] {
+        c.a[12] = c.a[12].wrapping_sub(0x20);
+        let (a, v) = (c.a[12], c.a[r]);
+        c.wl(a, v);
+    }
+    super::pstk_call(c, 0xFF81_1FD0, 0xFFAC_CDA0);
+}
+
+pub fn match_100_realm_done(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF81_2070) {
+        return;
+    }
+    for r in [1usize, 0] {
+        let a = c.a[12];
+        c.a[r] = c.rl(a);
+        c.a[12] = a.wrapping_add(0x20);
+    }
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[1]);
+    match_100_ret(c);
+}
+
+pub fn match_100_ret(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF81_2110);
+}
+
+/// Process-stack call: a round's setup (game state 6, screen and HUD,
+/// stage, VS kodes, background, push/camera processes, fighters, music,
+/// round intro, fade in), then 40h frames to fight_start.
+pub fn round_setup(c: &mut Ctx) {
+    if c.call(round_setup_nop, 0xFF80_D0C0) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    if c.call(set_game_state, 0xFF80_D110) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() && c.call(super::hud::screen_reset_hud, 0xFF80_D1A0) {
+        return;
+    }
+    if super::call_ptr(c, 0xFF80_6050, 0xFF80_D1D0) {
+        return;
+    }
+    round_setup_video(c);
+}
+
+pub fn round_setup_video(c: &mut Ctx) {
+    if c.call(super::hud::hud_setup, 0xFF80_D200) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFDD_6F30);
+    if c.call(super::palette::palette_get, 0xFF80_D260) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9A_2E20);
+    c.st_(0x0105_D850, 1, c.a[0]);
+    if c.call(super::obj::frame_task_off, 0xFF80_D2F0)
+        || c.call(stage_by_chars, 0xFF80_D310)
+        || c.call(round_start_reset, 0xFF80_D330)
+        || c.call(super::hud::wins_icons_show, 0xFF80_D360)
+        || c.call(super::hud::hud_idle_side, 0xFF80_D390)
+        || c.call(super::hud::match_wins_show, 0xFF80_D3C0)
+        || c.call(super::hud::hud_show, 0xFF80_D3F0)
+    {
+        return;
+    }
+    super::pstk_call(c, 0xFF80_D3F0, 0xFF81_08B0);
+}
+
+pub fn round_setup_koded(c: &mut Ctx) {
+    c.a[11] = c.ld(0x0106_2260, 0);
+    if c.call(super::bg::stage_bg_load, 0xFF80_D4C0) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFF80_D510);
+}
+
+pub fn round_setup_slept(c: &mut Ctx) {
+    c.a[1] = c.movi(9);
+    c.a[7] = c.movi(0xFF96_EBE0);
+    if c.call(super::process::process_create, 0xFF80_D590) {
+        return;
+    }
+    c.a[1] = c.movi(6);
+    c.a[7] = c.movi(0xFF94_8800);
+    if c.call(super::process::process_create, 0xFF80_D610)
+        || c.call(super::fighter::fighters_create, 0xFF80_D640)
+        || c.call(super::fighter::both_shadows_on, 0xFF80_D670)
+    {
+        return;
+    }
+    c.a[0] = c.movi(7);
+    if c.call(set_game_state, 0xFF80_D6C0) || c.call(stage_music, 0xFF80_D6E0) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF81_19E0);
+    if c.call(super::process::process_create, 0xFF80_D760) {
+        return;
+    }
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFF80_D780, 0xFF96_BC90);
+}
+
+pub fn round_setup_faded(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    c.call(process_sleep, 0xFF80_D840);
+}
+
+/// The match loop: nobody playing -> game over; else by play mode
+/// (inline switch: normal_match, ...).
+pub fn match_loop(c: &mut Ctx) {
+    if c.call(humans_playing, 0xFF80_9940) {
+        return;
+    }
+    if c.z() {
+        return super::jump_ptr(c, 0xFF81_37E0);
+    }
+    match_switch(c);
+}
+
+pub fn match_switch(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(2);
+    c.push(0xFF80_99D0);
+    super::misc::switch_inline(c);
+}
+
+/// A normal match: VS screen (round 0), the 100th-match check, then per
+/// round: setup (two humans: no kodes, game state 7, endurance), the
+/// endurance partners, the outcome, FINISH HIM when someone has two
+/// wins and time is left, the result; then a match winner (2 wins)
+/// goes back to the loop's switch, else on (ROM FF80A170).
+pub fn normal_match(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_9A30, 0xFF80_C0B0);
+}
+
+pub fn normal_match_vs(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_9AA0, 0xFF81_1E60);
+}
+
+pub fn normal_match_checked(c: &mut Ctx) {
+    if c.call(humans_playing, 0xFF80_9B30) {
+        return;
+    }
+    if c.z() {
+        return super::jump_ptr(c, 0xFF81_37E0);
+    }
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        if c.call(vs_kode_clear, 0xFF80_9BA0) {
+            return;
+        }
+        c.a[0] = c.movi(7);
+        c.st_(0x0106_0960, 0, c.a[0]);
+        if c.call(endurance_next, 0xFF80_9C10) {
+            return;
+        }
+        if c.c() {
+            return super::jump_ptr(c, 0xFF81_37E0);
+        }
+    }
+    super::pstk_call(c, 0xFF80_9C30, 0xFF80_D0A0);
+}
+
+pub fn normal_match_round(c: &mut Ctx) {
+    if c.call(endurance_pair_next, 0xFF80_9CC0) {
+        return;
+    }
+    if !c.c() {
+        return normal_match_outcome(c);
+    }
+    if super::call_ptr(c, 0xFF80_CBE0, 0xFF80_9CF0) {
+        return;
+    }
+    normal_match_char_next(c);
+}
+
+pub fn normal_match_char_next(c: &mut Ctx) {
+    if c.cc(crate::ctx::Cc::Mi) {
+        return normal_match_outcome(c);
+    }
+    super::pstk_call(c, 0xFF80_9D00, 0xFF80_C780);
+}
+
+pub fn normal_match_partner_in(c: &mut Ctx) {
+    normal_match_round(c);
+}
+
+pub fn normal_match_outcome(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_9D80, 0xFF80_F120);
+}
+
+pub fn normal_match_outcome_done(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A90, 0);
+    c.a[1] = c.ld(0x0106_1640, 0);
+    c.a[2] = c.movk(2);
+    if c.call(super::obj::eq_either, 0xFF80_9E90) {
+        return;
+    }
+    if !c.z() {
+        return normal_match_result(c);
+    }
+    if c.call(match_win_count, 0xFF80_9EC0) || c.call(super::hud::match_wins_show, 0xFF80_9EF0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0105_F340, 0);
+    c.a[1] = c.ld(0x0105_F330, 0);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    if c.z() {
+        return normal_match_result(c);
+    }
+    super::pstk_call(c, 0xFF80_9F70, 0xFF81_2810);
+}
+
+pub fn normal_match_finished(c: &mut Ctx) {
+    if c.call(round_end_by_health, 0xFF80_A000) {
+        return;
+    }
+    normal_match_result(c);
+}
+
+pub fn normal_match_result(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2230, 0, c.a[0]);
+    super::pstk_call(c, 0xFF80_A040, 0xFF99_CC00);
+}
+
+pub fn normal_match_result_done(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A90, 0);
+    c.a[1] = c.ld(0x0106_1640, 0);
+    c.a[2] = c.movk(2);
+    if c.call(super::obj::eq_either, 0xFF80_A150) {
+        return;
+    }
+    if !c.z() {
+        return match_switch(c);
+    }
+    super::jump_ptr(c, 0xFF80_A170);
+}
+
+/// Process-stack call: a round's result (game state 5): "X WINS" (or the
+/// draw text), the winner's name sound, FLAWLESS VICTORY (winner at full
+/// health A6h), the finisher's banner; at a match win (2 wins) the
+/// screen freezes, fades and clears.
+pub fn round_result(c: &mut Ctx) {
+    c.a[0] = c.movi(5);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(round_result_clear, 0xFF99_CC70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.z() {
+        return round_result_draw(c);
+    }
+    if c.call(winner_text, 0xFF99_CD20) {
+        return;
+    }
+    c.a[9] = c.movi(0x38_00C8);
+    super::pstk_call(c, 0xFF99_CD50, 0xFFB6_2D70);
+}
+
+pub fn round_result_texted(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0105_DC30);
+    c.a[1] = c.movi(0x801);
+    c.a[2] = c.movi(0x100);
+    if c.call(super::objlist::obj_side_change, 0xFF99_CE60) || c.call(stage_sound_send, 0xFF99_CE80) {
+        return;
+    }
+    c.a[0] = c.movi(0x28);
+    c.call(process_sleep, 0xFF99_CED0);
+}
+
+pub fn round_result_slept(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFB5_7C30);
+    if c.call(round_winner_char_mode, 0xFF99_CF20) {
+        return;
+    }
+    c.cmp(c.a[0], 0x19);
+    if !c.z() {
+        c.a[5] = c.movi(0xFFB5_8650);
+    }
+    c.a[0] = c.add(c.a[0], 0x3F);
+    if super::call_ptr(c, c.a[5], 0xFF99_CFB0) {
+        return;
+    }
+    round_result_sounded(c);
+}
+
+pub fn round_result_sounded(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.a[2] = c.movi(0xA6);
+    if c.call(super::obj::eq_either, 0xFF99_D060) {
+        return;
+    }
+    if c.z() {
+        c.a[0] = c.movi(0x72);
+        if c.call(super::sound::sound_call, 0xFF99_D0C0) {
+            return;
+        }
+    }
+    c.call(super::hud::winner_hud_wait, 0xFF99_D0E0);
+}
+
+pub fn round_result_flawless(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[1], 1);
+    if !c.z() {
+        c.a[0] = c.ld(0x0106_1550, 0);
+    }
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        return round_result_finisher(c);
+    }
+    c.a[3] = c.ld(0x0106_0A60, 0);
+    c.a[4] = c.movi(0x0106_0A80);
+    c.a[5] = c.movi(0x0106_1630);
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[3] = c.ld(0x0106_1610, 0);
+        c.a[4] = c.movi(0x0106_1630);
+        c.a[5] = c.movi(0x0106_0A80);
+    }
+    c.a[0] = c.clr();
+    c.a[0] = c.not(c.a[0]);
+    let (a, v) = (c.a[5], c.a[0]);
+    c.st_(a, 0, v);
+    c.cmp(c.a[3], 0xA6);
+    if !c.z() {
+        return round_result_finisher(c);
+    }
+    c.a[0] = c.movk(1);
+    let (a, v) = (c.a[4], c.a[0]);
+    c.st_(a, 0, v);
+    c.a[8] = c.movi(0xFF99_F680);
+    c.a[9] = c.movi(0x60_00C8);
+    super::pstk_call(c, 0xFF99_D4A0, 0xFFB6_2FE0);
+}
+
+pub fn round_result_flawless_shown(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61);
+    if c.call(super::sound::sound_call, 0xFF99_D560) {
+        return;
+    }
+    c.call(super::hud::winner_hud_wait, 0xFF99_D580);
+}
+
+pub fn round_result_finisher(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2130, 0);
+    if c.z() {
+        return round_result_match(c);
+    }
+    c.a[0] = c.movi(0x801);
+    if c.call(super::misc::obj_kill_id, 0xFF99_D610) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2730, 0);
+    if c.z() {
+        c.a[0] = c.movk(1);
+    }
+    c.a[0] = c.dec(c.a[0], 1);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFF99_E330);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::combo::spawn_misc_proc, 0xFF99_D6F0) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFF99_D740);
+}
+
+pub fn round_result_finisher_slept(c: &mut Ctx) {
+    c.call(super::hud::winner_hud_wait, 0xFF99_D760);
+}
+
+pub fn round_result_match(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A90, 0);
+    c.a[1] = c.ld(0x0106_1640, 0);
+    c.a[2] = c.movk(2);
+    if c.call(super::obj::eq_either, 0xFF99_D800) {
+        return;
+    }
+    if c.z() {
+        return round_result_ret(c);
+    }
+    super::pstk_call(c, 0xFF99_D810, 0xFF9B_1D20);
+}
+
+pub fn round_result_frozen(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF99_D8B0) {
+        return;
+    }
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFF99_D8D0, 0xFF96_BB30);
+}
+
+pub fn round_result_faded(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2120, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF96_AEB0, 0xFF99_D9B0) {
+        return;
+    }
+    round_result_cleared(c);
+}
+
+pub fn round_result_cleared(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6510, 0xFF99_DA20) {
+        return;
+    }
+    round_result_reset(c);
+}
+
+pub fn round_result_reset(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF96_AEB0, 0xFF99_DA50) {
+        return;
+    }
+    round_result_ret(c);
+}
+
+pub fn round_result_ret(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF99_DA70);
+}
+
+pub fn round_result_draw(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF99_F650);
+    c.a[9] = c.movi(0x58_00C8);
+    super::pstk_call(c, 0xFF99_DAF0, 0xFFB6_2D70);
+}
+
+pub fn round_result_draw_shown(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    c.call(process_sleep, 0xFF99_DBB0);
+}
+
+pub fn round_result_draw_slept(c: &mut Ctx) {
+    round_result_match(c);
+}
+
+/// The stage's sound (table FF813480), unless finisher kind FFFFh.
+pub fn stage_sound_send(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2130, 0);
+    c.cmp(c.a[0], 0xFFFF);
+    if c.z() {
+        return;
+    }
+    c.a[3] = c.ld(0x0106_2260, 0);
+    c.a[3] = c.sll(c.a[3], 4);
+    c.a[3] = c.add(c.a[3], 0xFF81_3480);
+    c.a[3] = c.ld(c.a[3], 0);
+    super::call_ptr(c, 0xFFB5_A110, 0xFF99_E320);
 }

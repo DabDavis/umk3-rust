@@ -58,6 +58,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_F750, stryker_victory_next),
     f!(0xFFB5_F810, stryker_victory_done),
     f!(0xFFB5_FE30, victory_idle),
+    f!(0xFFB0_1E30, p2_fighter_create),
+    f!(0xFFB0_45E0, main_palette_ok),
+    f!(0xFFB0_0BA0, fighters_create),
 ];
 
 const ANIM_PLAY: u32 = 0xFF9B_B540;
@@ -692,4 +695,145 @@ pub fn stryker_victory_done(c: &mut Ctx) {
 
 pub fn victory_idle(c: &mut Ctx) {
     super::process::process_idle(c);
+}
+
+/// Player 2's fighter: object, process (human or CPU), +200h ground y,
+/// stick/button addresses (187FF88/187FF99), p2_proc, palette (the
+/// alternate one, flags 40h, when both sides are the same character).
+pub fn p2_fighter_create(c: &mut Ctx) {
+    if c.call(p2_fighter_obj, 0xFFB0_1E60) {
+        return;
+    }
+    c.a[1] = c.movi(2);
+    c.a[7] = c.movi(0xFFB2_0CB0);
+    c.a[0] = c.ld(0x0106_1550, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.a[7] = c.movi(0xFF81_F160);
+    }
+    if c.call(super::process::process_create, 0xFFB0_1F70) {
+        return;
+    }
+    let a8 = c.a[8];
+    let a0 = c.a[0];
+    c.mvm(a8 + 0xB0, a0 + 0x200, 0);
+    c.st_(a0 + 0xC0, 1, a8);
+    if c.call(proc_vars_clear, 0xFFB0_1FF0) {
+        return;
+    }
+    let a0 = c.a[0];
+    c.mvm(a8 + 0xB0, a0 + 0x200, 0);
+    c.a[1] = c.movi(0x0187_FF88);
+    c.st_(a0 + 0x100, 1, c.a[1]);
+    c.a[1] = c.movi(0x0187_FF99);
+    c.st_(a0 + 0x120, 1, c.a[1]);
+    c.st_(0x0106_15C0, 1, a0);
+    c.a[0] = c.movi(0xFFB0_48E0);
+    c.a[4] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[4], 4);
+    if !c.z() {
+        let v = c.a[0];
+        c.push(v);
+        if c.call(main_palette_ok, 0xFFB0_21B0) {
+            return;
+        }
+        c.mmfm_sp(&[0]);
+        if !c.c() {
+            c.a[0] = c.ld(c.a[8] + 0x160, 0);
+            c.a[0] = c.or(c.a[0], 0x40);
+            let (a, v) = (c.a[8] + 0x160, c.a[0]);
+            c.st_(a, 0, v);
+            c.a[0] = c.movi(0xFFB0_4C20);
+        }
+    }
+    if c.call(char_palette_obj, 0xFFB0_22A0) {
+        return;
+    }
+    c.call(super::objlist::obj_insert_a8, 0xFFB0_22D0);
+}
+
+/// C set when A8 may use its main palette; clear when it must take the
+/// alternate (both sides the same character, A8 being player 2; char 0Ch
+/// compares by A8's own char).
+pub fn main_palette_ok(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_15E0, 0);
+    c.a[2] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[2], c.a[8]);
+    if !c.z() {
+        c.a[1] = c.xor(c.a[1], c.a[0]);
+        c.a[0] = c.xor(c.a[0], c.a[1]);
+        c.a[1] = c.xor(c.a[1], c.a[0]);
+    }
+    let same;
+    c.cmp(c.a[1], 0xC);
+    if c.z() {
+        c.cmp(c.a[1], c.a[0]);
+        if c.z() {
+            c.a[2] = c.ld(0x0106_1580, 1);
+            c.cmp(c.a[8], c.a[2]);
+            same = c.z();
+        } else {
+            same = false;
+        }
+    } else {
+        c.cmp(c.a[0], 0xC);
+        if c.z() {
+            c.a[2] = c.ld(c.a[8] + 0x1F0, 0);
+            c.cmp(c.a[2], 0xC);
+            if c.z() {
+                same = false;
+            } else {
+                c.cmp(c.a[1], c.a[2]);
+                same = c.z();
+            }
+        } else {
+            c.cmp(c.a[1], c.a[0]);
+            if !c.z() {
+                same = false;
+            } else {
+                c.a[2] = c.ld(0x0106_1580, 1);
+                c.cmp(c.a[8], c.a[2]);
+                same = c.z();
+            }
+        }
+    }
+    c.setc(!same);
+}
+
+/// Both fighters (shadow y first; which is created first by the random
+/// seed's sign), each other's opponent process/object, then by play mode
+/// (inline switch).
+pub fn fighters_create(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.movi(0x0105_F310);
+    if c.call(fighter_shadow_y, 0xFFB0_0C20) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_15E0, 0);
+    c.a[1] = c.movi(0x0105_F320);
+    if c.call(fighter_shadow_y, 0xFFB0_0CA0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0105_B950, 1);
+    if c.cc(crate::ctx::Cc::Mi) {
+        if c.call(p1_fighter_create, 0xFFB0_0D50) || c.call(p2_fighter_create, 0xFFB0_0D70) {
+            return;
+        }
+    } else if c.call(p2_fighter_create, 0xFFB0_0D00) || c.call(p1_fighter_create, 0xFFB0_0D20) {
+        return;
+    }
+    c.a[8] = c.ld(0x0106_09D0, 1);
+    c.a[9] = c.ld(0x0106_1580, 1);
+    c.a[0] = c.ld(0x0106_0A10, 1);
+    c.a[1] = c.ld(0x0106_15C0, 1);
+    let (a0, a1) = (c.a[0], c.a[1]);
+    c.st_(a1 + 0x170, 1, a0);
+    c.st_(a0 + 0x170, 1, a1);
+    c.st_(a1 + 0x140, 1, c.a[8]);
+    c.st_(a0 + 0x140, 1, c.a[9]);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(2);
+    c.push(0xFFB0_0F20);
+    super::misc::switch_inline(c);
 }

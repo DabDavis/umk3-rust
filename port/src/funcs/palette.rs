@@ -36,6 +36,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_C830, fade_wait),
     f!(0xFF96_C890, fade_waited),
     f!(0xFF96_EB70, fade_pstk_ret),
+    f!(0xFF9B_77F0, pal_cycle_proc),
+    f!(0xFF9B_79F0, pal_cycle_next),
 ];
 
 const SLOTS: u32 = 0x5A;
@@ -445,4 +447,56 @@ pub fn fade_waited(c: &mut Ctx) {
 
 pub fn fade_pstk_ret(c: &mut Ctx) {
     super::pstk_ret(c, 0xFF96_EB90);
+}
+
+/// A palette-cycling process: A11 = table (a word whose high byte is the
+/// colour index, frames per step, then one colour word per step; 8000h
+/// loops back). Each step queues one colour into the slot of palette
+/// FFDD6A90h.
+pub fn pal_cycle_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDD_6A90);
+    let f0 = c.fsize(0);
+    c.a[10] = c.ld(c.a[11], 0);
+    c.a[11] = c.a[11].wrapping_add(f0);
+    c.a[10] = c.srl(c.a[10], 8);
+    c.a[9] = c.ld(c.a[11], 0);
+    c.a[11] = c.a[11].wrapping_add(f0);
+    if c.call(super::palette::pal_queue_reset, 0xFF9B_78A0) {
+        return;
+    }
+    if c.z() {
+        c.b[0] = c.movi(8);
+        if super::call_ptr(c, 0xFFB6_12D0, 0xFF9B_7900) {
+            return;
+        }
+    }
+    c.a[0] = c.srl(c.a[0], 8);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sll(c.a[2], 8);
+    c.a[10] = c.or(c.a[10], c.a[2]);
+    c.a[8] = c.mov(c.a[11]);
+    pal_cycle_step(c);
+}
+
+fn pal_cycle_step(c: &mut Ctx) {
+    c.a[2] = c.movk(1);
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(pal_queue_add, 0xFF9B_79B0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[9]);
+    c.call(super::process::process_sleep, 0xFF9B_79F0);
+}
+
+pub fn pal_cycle_next(c: &mut Ctx) {
+    c.a[8] = c.add(c.a[8], 0x10);
+    c.a[0] = c.ld(c.a[8], 0);
+    c.a[0] = c.sll(c.a[0], 16);
+    c.a[0] = c.srl(c.a[0], 16);
+    c.cmp(c.a[0], 0x8000);
+    if c.z() {
+        c.a[8] = c.mov(c.a[11]);
+    }
+    pal_cycle_step(c);
 }

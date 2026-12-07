@@ -15,6 +15,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF80_3340, huff_get),
     f!(0xFF80_2E50, lz_decode),
     f!(0xFF80_34C0, bitmap_row),
+    f!(0xFF80_2000, huff_build),
 ];
 
 const SWITCHES: u32 = 0x0187_FFA0;
@@ -209,4 +210,154 @@ pub fn bitmap_row(c: &mut Ctx) {
             return;
         }
     }
+}
+
+/// Build a Huffman decode table at A7 from the code-length counts at A8
+/// (bytes: n-1, then per entry count<<4 | length-1), checked against the
+/// symbol list after it. A0 = 0 (Z) when built, 1 (a fatal lockup
+/// first) when the counts disagree. The table: one long per symbol
+/// (y = length, x = symbol), the canonical codes written over the
+/// lengths' words, and the symbols' order at 10B6E90.
+pub fn huff_build(c: &mut Ctx) {
+    let v = c.a[4];
+    c.push(v);
+    c.a[5] = c.mov(c.a[7]);
+    c.a[4] = c.clr();
+    let v = c.a[8];
+    c.push(v);
+    c.setf(8, false, 0);
+    let f1 = c.fsize(1);
+    let rd8 = |c: &mut Ctx| {
+        let v = c.ld(c.a[8], 0);
+        c.a[8] = c.a[8].wrapping_add(8);
+        v
+    };
+    c.a[0] = rd8(c);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.a[3] = c.movk(0xF);
+    c.a[6] = c.clr();
+    loop {
+        c.a[1] = rd8(c);
+        c.a[4] = c.add(c.a[4], c.a[1]);
+        c.a[2] = c.mov(c.a[1]);
+        c.a[2] = c.srl(c.a[2], 4);
+        c.a[2] = c.inc(c.a[2], 1);
+        c.a[6] = c.add(c.a[6], c.a[2]);
+        c.a[1] = c.and(c.a[1], c.a[3]);
+        c.a[1] = c.inc(c.a[1], 1);
+        c.a[11] = c.mov(c.a[1]);
+        c.a[11] = c.sll(c.a[11], 16);
+        c.a[1] = c.movy(c.a[11], c.a[1]);
+        loop {
+            let (a, v) = (c.a[7], c.a[1]);
+            c.st_(a, 1, v);
+            c.a[7] = c.a[7].wrapping_add(f1);
+            c.a[2] = c.a[2].wrapping_sub(1);
+            if c.a[2] == 0 {
+                break;
+            }
+        }
+        c.a[0] = c.a[0].wrapping_sub(1);
+        if c.a[0] == 0 {
+            break;
+        }
+    }
+    c.mmfm_sp(&[8]);
+    c.a[2] = c.clr();
+    c.a[0] = rd8(c);
+    c.a[0] = c.inc(c.a[0], 1);
+    loop {
+        c.a[1] = rd8(c);
+        c.a[2] = c.add(c.a[2], c.a[1]);
+        c.a[0] = c.a[0].wrapping_sub(1);
+        if c.a[0] == 0 {
+            break;
+        }
+    }
+    c.setf(16, true, 0);
+    c.cmp(c.a[4], c.a[2]);
+    if !c.z() {
+        c.a[14] = c.movk(9);
+        c.st_(0x01D0_1010, 0, c.a[14]);
+        c.b[0] = c.movi(8);
+        if super::call_ptr(c, 0xFFB6_1330, 0xFF80_25C0) {
+            return;
+        }
+        c.a[0] = c.movk(1);
+        c.mmfm_sp(&[4]);
+        c.a[0] = c.mov(c.a[0]);
+        return;
+    }
+    // order the symbols by length (a selection sort that marks taken
+    // entries with 7654h)
+    c.a[0] = c.movi(0x010B_6E90);
+    c.a[9] = c.mov(c.a[6]);
+    loop {
+        c.a[7] = c.mov(c.a[5]);
+        c.a[14] = c.movi(0x6543);
+        c.b[6] = c.mov(c.a[6]);
+        c.a[1] = c.movi(0x7654);
+        loop {
+            c.a[2] = c.ld(c.a[7], 0);
+            c.cmp(c.a[2], c.a[14]);
+            if !c.cc(Cc::Ge) {
+                c.a[14] = c.mov(c.a[2]);
+                c.a[11] = c.mov(c.a[7]);
+            }
+            c.a[7] = c.add(c.a[7], 0x20);
+            c.b[6] = c.b[6].wrapping_sub(1);
+            if c.b[6] == 0 {
+                break;
+            }
+        }
+        let (a, v) = (c.a[11], c.a[1]);
+        c.st_(a, 0, v);
+        let (a, v) = (c.a[0], c.a[11]);
+        c.st_(a, 1, v);
+        c.a[0] = c.a[0].wrapping_add(f1);
+        c.a[9] = c.a[9].wrapping_sub(1);
+        if c.a[9] == 0 {
+            break;
+        }
+    }
+    // canonical codes, longest first, bit-reversed into each entry
+    c.a[11] = c.clr();
+    c.a[1] = c.clr();
+    c.a[2] = c.clr();
+    c.a[14] = c.mov(c.a[6]);
+    loop {
+        c.a[0] = c.a[0].wrapping_sub(f1);
+        c.a[7] = c.ld(c.a[0], 1);
+        c.a[11] = c.add(c.a[11], c.a[1]);
+        c.a[3] = c.ldb(c.a[7].wrapping_add(0x10));
+        c.cmp(c.a[2], c.a[3]);
+        if !c.z() {
+            c.a[2] = c.mov(c.a[3]);
+            c.a[3] = c.movk(0x10);
+            c.a[3] = c.sub(c.a[3], c.a[2]);
+            c.a[1] = c.movk(1);
+            c.a[1] = c.sll(c.a[1], c.a[3]);
+        }
+        c.a[5] = c.mov(c.a[11]);
+        c.a[9] = c.movk(0x10);
+        loop {
+            c.a[5] = c.sll(c.a[5], 1);
+            c.a[3] = c.movy(c.a[5], c.a[3]);
+            c.a[3] = c.srl(c.a[3], 1);
+            c.a[5] = c.zext(c.a[5], 0);
+            c.a[9] = c.a[9].wrapping_sub(1);
+            if c.a[9] == 0 {
+                break;
+            }
+        }
+        let (a, v) = (c.a[7], c.a[3]);
+        c.st_(a, 0, v);
+        c.a[14] = c.a[14].wrapping_sub(1);
+        if c.a[14] == 0 {
+            break;
+        }
+    }
+    c.a[0] = c.clr();
+    c.mmfm_sp(&[4]);
+    c.a[0] = c.mov(c.a[0]);
 }

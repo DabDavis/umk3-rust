@@ -200,6 +200,18 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB3_7D20, cpu_vs_close_attack),
     f!(0xFFB3_1140, cpu_vs_stryker_dbhp),
     f!(0xFFB2_2870, cpu_walk_in_long),
+    f!(0xFFB3_9200, cpu_react_wait),
+    f!(0xFFB3_9280, cpu_react_wait_loop),
+    f!(0xFFB3_92D0, cpu_react_wait_frame),
+    f!(0xFFB3_9320, cpu_react_wait_check),
+    f!(0xFFB3_9060, cpu_block_if_hit),
+    f!(0xFFB2_85D0, cpu_try_uppercut),
+    f!(0xFFB2_8580, cpu_try_sweep),
+    f!(0xFFB3_A000, attack_test_jmp),
+    f!(0xFFB2_9850, opp_attack_test),
+    f!(0xFFB2_9B60, cpu_entry_jump),
+    f!(0xFFB2_AD00, cpu_finish_close_in),
+    f!(0xFFB2_8530, cpu_try_hk),
 ];
 
 pub fn cpu_to_neutral_o(c: &mut Ctx) {
@@ -2262,4 +2274,122 @@ pub fn cpu_vs_stryker_dbhp(c: &mut Ctx) {
 pub fn cpu_walk_in_long(c: &mut Ctx) {
     c.a[10] = c.movi(0x7D00);
     cpu_walk_to(c);
+}
+
+/// A process-stack call (A0 = animation rate): cpu_react each frame while
+/// the animation runs (*A9 not 0), then back.
+pub fn cpu_react_wait(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    let (a, v) = (c.a[13] + 0x160, c.a[11]);
+    c.st_(a, 0, v);
+    let a12 = c.a[12];
+    c.a[11] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    if c.call(super::anim::anim_set_rate, 0xFFB3_9280) {
+        return;
+    }
+    cpu_react_wait_loop(c);
+}
+
+pub fn cpu_react_wait_loop(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB3_92D0);
+}
+
+pub fn cpu_react_wait_frame(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFB3_9300) {
+        return;
+    }
+    if !super::call_ptr(c, 0xFFB2_BBF0, 0xFFB3_9320) {
+        cpu_react_wait_check(c);
+    }
+}
+
+pub fn cpu_react_wait_check(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[9], 1);
+    if !c.z() {
+        return cpu_react_wait_loop(c);
+    }
+    super::jump_ptr(c, c.a[11]);
+}
+
+/// The opponent's attack would hit: block now; else FFB35BE0 (ROM).
+pub fn cpu_block_if_hit(c: &mut Ctx) {
+    if c.call(opp_attack_test, 0xFFB3_9080) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFFB3_5BE0);
+    }
+    super::jump_ptr(c, 0xFFB2_8680);
+}
+
+/// Uppercut (attack 8) if it would hit: drop the caller and go.
+pub fn cpu_try_uppercut(c: &mut Ctx) {
+    c.a[0] = c.movk(8);
+    c.a[10] = c.movi(0xFFB2_6670);
+    cpu_try_attack(c);
+}
+
+/// Sweep (attack 4) if it would hit.
+pub fn cpu_try_sweep(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    c.a[10] = c.movi(0xFFB2_6550);
+    cpu_try_attack(c);
+}
+
+fn cpu_try_attack(c: &mut Ctx) {
+    if c.call(attack_test_jmp, 0xFFB2_8630) {
+        return;
+    }
+    if !c.c() {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.jump = Some(c.a[10]);
+}
+
+pub fn attack_test_jmp(c: &mut Ctx) {
+    super::hit::attack_test(c);
+}
+
+/// Would the opponent's current attack (+350h) hit me? (attack_test from
+/// its side.)
+pub fn opp_attack_test(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[13] + 0x350, 0);
+    if c.call(attack_test_jmp, 0xFFB2_98F0) {
+        return;
+    }
+    c.mmfm_sp(&[8, 13]);
+}
+
+/// JUMP through table FFB29BC0 by A0.
+pub fn cpu_entry_jump(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFB2_9BC0);
+    c.a[0] = c.ld(c.a[0], 1);
+    super::jump_ptr(c, c.a[0]);
+}
+
+/// Far (>= 100h): jump at the opponent; else walk in (40h frames).
+pub fn cpu_finish_close_in(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB2_AD30) {
+        return;
+    }
+    c.cmp(c.a[3], 0x100);
+    if c.c() {
+        c.a[11] = c.movi(0x40);
+        return super::jump_ptr(c, 0xFFB2_2870);
+    }
+    super::pstk_call(c, 0xFFB2_AD60, 0xFFB2_4300);
+}
+
+/// High kick (attack 0) if it would hit.
+pub fn cpu_try_hk(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[10] = c.movi(0xFFB2_6700);
+    cpu_try_attack(c);
 }

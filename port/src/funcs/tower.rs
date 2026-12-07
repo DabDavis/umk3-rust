@@ -44,6 +44,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA8_5390, tower_climb_anim_step),
     f!(0xFFA8_7610, tower_skill_set),
     f!(0xFFA8_7750, tower_list_set),
+    f!(0xFFA8_3C10, tower_pick_wait),
+    f!(0xFFA8_3E20, tower_pick_wait_slept),
+    f!(0xFFA8_4010, tower_pick_wait_moved),
+    f!(0xFFA8_40C0, tower_pick_wait_tick),
 ];
 
 const PARTNER: u32 = 0x20;
@@ -647,4 +651,97 @@ pub fn tower_list_set(c: &mut Ctx) {
     c.a[1] = c.ld(c.a[1], 0);
     c.a[0] = c.add(c.a[0], c.a[1]);
     c.st_(0x0106_22B0, 1, c.a[0]);
+}
+
+/// The tower choice (1C0h frames): the side's buttons (bits at 230h of
+/// 187FF80) end it; up/down (stick at 250h, 10-frame repeat) move the
+/// choice A11 between 0 and 3 (tower_pick_image).
+pub fn tower_pick_wait(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    c.a[10] = c.clr();
+    c.a[2] = c.movi(0x0007_0070);
+    c.a[3] = c.movi(0x0187_FF80);
+    c.a[7] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[7], 1);
+    if !c.z() {
+        c.a[2] = c.movi(0x0070_7000);
+        c.a[3] = c.movi(0x0187_FF88);
+    }
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 1, c.a[2]);
+    c.st_(a13 + 0x250, 1, c.a[3]);
+    c.a[0] = c.movi(0x1C0);
+    tower_pick_wait_sleep(c);
+}
+
+fn tower_pick_wait_sleep(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.st_(a13 + 0x270, 0, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFA8_3E20);
+}
+
+pub fn tower_pick_wait_slept(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if !c.z() {
+        c.a[10] = c.a[10].wrapping_sub(1);
+        if c.a[10] != 0 {
+            return tower_pick_wait_tick(c);
+        }
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    let a13 = c.a[13];
+    c.a[1] = c.ld(a13 + 0x230, 1);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    if !c.z() {
+        return tower_pstk_ret(c);
+    }
+    c.a[0] = c.ld(a13 + 0x250, 1);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0xF);
+    if c.z() {
+        return tower_pick_wait_tick(c);
+    }
+    c.a[10] = c.movk(0xA);
+    if c.btst(c.a[0], 2) {
+        c.cmp(c.a[11], 0);
+        if c.z() {
+            return tower_pick_wait_tick(c);
+        }
+        c.a[11] = c.dec(c.a[11], 1);
+        c.a[1] = c.movi(0xFFB8);
+        if super::call_ptr(c, 0xFFA8_5DF0, 0xFFA8_4010) {
+            return;
+        }
+        return tower_pick_wait_tick(c);
+    }
+    if !c.btst(c.a[0], 3) {
+        return tower_pick_wait_tick(c);
+    }
+    c.cmp(c.a[11], 3);
+    if c.z() {
+        return tower_pick_wait_tick(c);
+    }
+    c.a[11] = c.inc(c.a[11], 1);
+    c.a[1] = c.movi(0x48);
+    if super::call_ptr(c, 0xFFA8_5DF0, 0xFFA8_40C0) {
+        return;
+    }
+    tower_pick_wait_tick(c);
+}
+
+pub fn tower_pick_wait_moved(c: &mut Ctx) {
+    tower_pick_wait_tick(c);
+}
+
+pub fn tower_pick_wait_tick(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x270, 0);
+    c.a[0] = c.a[0].wrapping_sub(1);
+    if c.a[0] != 0 {
+        return tower_pick_wait_sleep(c);
+    }
+    tower_pstk_ret(c);
 }
