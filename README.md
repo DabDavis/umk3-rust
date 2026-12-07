@@ -26,6 +26,10 @@ A body works on a `Ctx`: registers A0-A14, B0-B14, SP and ST, plus memory throug
 helpers in `ctx.rs` reproduce the CPU's field moves and status flags, because callers
 test flags: C from `opp_is_right`, Z from `obj_alloc`, and so on.
 
+No time passes inside a rewrite, so code that waits for the blitter (polling its
+status register) gets the original's reads back under `natcheck`, and when it
+replaces the ROM code the running blit is finished at once.
+
 At this stage the rewrites mirror the original closely. They keep its register usage
 and leave every register and flag as it would, so each one can stand in for its ROM
 function anywhere.
@@ -52,8 +56,12 @@ palettes and palette fades, sound calls, CMOS and audits, background streaming
 (blocks spawned and culled as the window scrolls), the floor's display-list rows,
 the camera, fighter pushing, a human
 fighter's stand, walk, crouch, jumps and basic attacks, hit detection with blocking
-and damage, combo ends, and the first pieces of the CPU opponent. The rest (most move
-scripts, the CPU's decisions, the rest of the renderer) is still ROM. With the `port` feature, `umk3 run ...
+and damage, combo ends, hit reactions, object creation, the animation script's
+commands, blood and other effect processes, the special-move input scan (and
+every character's button handlers that start it), the fighters' shadows (drawn
+straight to the blitter), and the first pieces of the CPU opponent. The rest (most move
+scripts, the CPU's decisions, the rest of the renderer: its blit queue is fed to
+the blitter by the DMA interrupt) is still ROM. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
 ## Checking against the original

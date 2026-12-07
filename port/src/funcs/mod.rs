@@ -4,6 +4,7 @@ use crate::Func;
 
 pub mod air;
 pub mod anim;
+pub mod animcmd;
 pub mod attack;
 pub mod bg;
 pub mod camera;
@@ -13,14 +14,17 @@ pub mod fade;
 pub mod floor;
 pub mod fx;
 pub mod combo;
+pub mod create;
 pub mod hit;
 pub mod hud;
 pub mod human;
 pub mod image;
 pub mod input;
 pub mod jump;
+pub mod misc;
 pub mod moves;
 pub mod obj;
+pub mod objfx;
 pub mod objlist;
 pub mod palette;
 pub mod play;
@@ -28,12 +32,44 @@ pub mod process;
 pub mod push;
 pub mod random;
 pub mod react;
+pub mod render;
 pub mod sound;
+pub mod specials;
 pub mod stats;
 pub mod tower;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS];
+
+/// The rewrite whose entry is `addr`, if any.
+pub fn find(addr: u32) -> Option<fn(&mut crate::Ctx)> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static MAP: OnceLock<HashMap<u32, fn(&mut crate::Ctx)>> = OnceLock::new();
+    MAP.get_or_init(|| ALL.iter().flat_map(|m| m.iter()).map(|f| (f.addr, f.run)).collect()).get(&addr).copied()
+}
+
+/// CALL Rs (a code pointer) returning to `ret`: the rewrite at `addr` if
+/// there is one, else into ROM. True if the callee ended in ROM (as
+/// `Ctx::call`).
+pub fn call_ptr(c: &mut crate::Ctx, addr: u32, ret: u32) -> bool {
+    match find(addr) {
+        Some(f) => c.call(f, ret),
+        None => {
+            c.push(ret);
+            c.jump = Some(addr);
+            true
+        }
+    }
+}
+
+/// JUMP Rs: the rewrite at `addr`, else into ROM.
+pub fn jump_ptr(c: &mut crate::Ctx, addr: u32) {
+    match find(addr) {
+        Some(f) => f(c),
+        None => c.jump = Some(addr),
+    }
+}
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
