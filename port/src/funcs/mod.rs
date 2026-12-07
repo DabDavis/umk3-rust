@@ -7,6 +7,7 @@ pub mod anim;
 pub mod attack;
 pub mod camera;
 pub mod cmos;
+pub mod cpu;
 pub mod fx;
 pub mod combo;
 pub mod hit;
@@ -26,7 +27,7 @@ pub mod sound;
 pub mod stats;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS];
 
 /// Program ROM addresses this code reads or calls (names from symbols.txt).
 pub mod sym {
