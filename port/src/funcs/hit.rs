@@ -34,6 +34,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAF_FD30, opp_proc_restart),
     f!(0xFF9B_8D60, opp_process_set_entry),
     f!(0xFF9B_4FE0, side_health),
+    f!(0xFF9A_F4C0, opp_hit_count_inc),
+    f!(0xFF9B_2B50, damage_obj),
+    f!(0xFF9A_F410, opp_hit_count_dec),
+    f!(0xFF9A_F3D0, hit_count_dec),
 ];
 
 const P1_HEALTH: u32 = 0x0106_0A60;
@@ -589,4 +593,50 @@ pub fn side_health(c: &mut Ctx) {
         c.a[0] = c.movi(P2_HEALTH);
     }
     c.a[0] = c.ld(c.a[0], 0);
+}
+
+/// Count a hit on the opponent (its byte at +390h).
+pub fn opp_hit_count_inc(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[1] = c.ldb(c.a[0] + 0x390);
+    c.a[1] = c.inc(c.a[1], 1);
+    c.stb(c.a[0] + 0x390, c.a[1]);
+    c.mmfm_sp(&[0, 1]);
+}
+
+/// Damage the player whose object is A8 (A6 side, A1 = 1 for player 1).
+pub fn damage_obj(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    c.a[1] = c.movk(1);
+    c.a[7] = c.ld(super::sym::P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[7]);
+    if !c.z() {
+        c.a[6] = c.movk(1);
+        c.a[1] = c.clr();
+    }
+    damage_player(c);
+}
+
+/// Uncount a hit on the opponent (not below 0).
+pub fn opp_hit_count_dec(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    hit_count_dec_tail(c);
+}
+
+/// Uncount a hit on this fighter.
+pub fn hit_count_dec(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.mov(c.a[13]);
+    hit_count_dec_tail(c);
+}
+
+fn hit_count_dec_tail(c: &mut Ctx) {
+    c.a[1] = c.ldb(c.a[0] + 0x390);
+    if !c.z() {
+        c.a[1] = c.dec(c.a[1], 1);
+        c.stb(c.a[0] + 0x390, c.a[1]);
+    }
+    c.mmfm_sp(&[0, 1]);
 }

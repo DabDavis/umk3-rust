@@ -50,6 +50,15 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_3C70, human_hp_swing),
     f!(0xFF82_3DF0, human_hp_swung),
     f!(0xFF82_3F00, human_hp_pressed),
+    f!(0xFFAE_FD10, block_close_hp),
+    f!(0xFFB4_AD00, fight_banner),
+    f!(0xFFB4_AD80, finish_him_banner),
+    f!(0xFFB4_AE10, finish_her_banner),
+    f!(0xFFB4_AE90, banner_zoom),
+    f!(0xFFB4_B180, banner_zoom_step),
+    f!(0xFFB4_B300, banner_flash_dark),
+    f!(0xFFB4_B3B0, banner_flash_next),
+    f!(0xFFB4_B460, banner_done),
 ];
 
 const KODE_NO_THROWS: u32 = 0x0106_2AE0;
@@ -728,4 +737,127 @@ pub fn opp_proc_flag2(c: &mut Ctx) {
     c.btst(c.a[14], 2);
     let z = c.z();
     c.setc(!z);
+}
+
+/// A blocked close high punch shakes the screen (40004h).
+pub fn block_close_hp(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(shake_screen, 0xFFAE_FD70) {
+        return;
+    }
+    super::normals::block_kombo_b(c);
+}
+
+/// "FIGHT": no sound.
+pub fn fight_banner(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[5] = c.movi(0xFFD7_91D0);
+    c.a[9] = c.movi(0xFFB4_B610);
+    banner_zoom(c);
+}
+
+pub fn finish_him_banner(c: &mut Ctx) {
+    c.a[0] = c.movi(0x15);
+    c.a[5] = c.movi(0xFFD7_9260);
+    c.a[9] = c.movi(0xFFB4_B850);
+    banner_zoom(c);
+}
+
+pub fn finish_her_banner(c: &mut Ctx) {
+    c.a[0] = c.movi(0x16);
+    c.a[5] = c.movi(0xFFD7_92F0);
+    c.a[9] = c.movi(0xFFB4_BA90);
+    banner_zoom(c);
+}
+
+/// Banner image A5 (sound A0, then animation A9) zoomed in from 3x to
+/// full size at the screen center, flashed 6 times, animated, deleted.
+pub fn banner_zoom(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 1, c.a[9]);
+    c.st_(a13 + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x102);
+    c.st_(a13 + 0x20, 0, c.a[0]);
+    let a5 = c.a[5];
+    c.a[11] = c.ld(a5, 0);
+    c.a[11] = c.sll(c.a[11], 8);
+    c.a[10] = c.ld(a5 + 0x10, 0);
+    c.a[10] = c.sll(c.a[10], 8);
+    if c.call(super::create::obj_create_flag1, 0xFFB4_AFA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x48);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::objfx::obj_center_x, 0xFFB4_B010) {
+        return;
+    }
+    c.a[9] = c.movi(0x0300_0300);
+    c.st_(c.a[8] + 0x180, 1, c.a[9]);
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_B090) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    if !c.z() && c.call(super::sound::sound_call, 0xFFB4_B0F0) {
+        return;
+    }
+    banner_zoom_frame(c);
+}
+
+fn banner_zoom_frame(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x180, 1, c.a[9]);
+    if c.call(banner_scale_pos, 0xFFB4_B130) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFB4_B180);
+}
+
+pub fn banner_zoom_step(c: &mut Ctx) {
+    c.a[9] = c.sub(c.a[9], 0x0020_0020);
+    c.cmp(c.a[9], 0x0100_0100);
+    if !c.z() {
+        return banner_zoom_frame(c);
+    }
+    c.st_(c.a[8] + 0x180, 1, c.a[9]);
+    if c.call(super::objfx::obj_center_x, 0xFFB4_B240) {
+        return;
+    }
+    c.a[9] = c.movk(6);
+    banner_flash(c);
+}
+
+fn banner_flash(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDC_80E0);
+    if c.call(super::objfx::obj_set_palette, 0xFFB4_B2B0) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFFB4_B300);
+}
+
+pub fn banner_flash_dark(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDC_7ED0);
+    if c.call(super::objfx::obj_set_palette, 0xFFB4_B360) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFFB4_B3B0);
+}
+
+pub fn banner_flash_next(c: &mut Ctx) {
+    c.a[9] = c.a[9].wrapping_sub(1);
+    if c.a[9] != 0 {
+        return banner_flash(c);
+    }
+    c.a[0] = c.movk(3);
+    c.a[9] = c.ld(c.a[13] + 0x230, 1);
+    super::pstk_call(c, 0xFFB4_B3F0, 0xFF9B_BDE0);
+}
+
+pub fn banner_done(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFFB4_B4A0) {
+        return;
+    }
+    super::misc::die_jmp(c);
 }

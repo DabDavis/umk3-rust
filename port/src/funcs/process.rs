@@ -25,6 +25,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_97A0, process_main_dispatch),
     f!(0xFF9B_6C70, process_create_once),
     f!(0xFF96_9A70, process_init),
+    f!(0xFF9B_8550, process_idle),
+    f!(0xFF9B_85A0, process_idle_slept),
 ];
 
 const ID: u32 = 0x20;
@@ -311,4 +313,14 @@ pub fn process_init(c: &mut Ctx) {
     c.st_(c.a[2], 1, c.a[0]);
     c.a[13] = c.movi(PROC_ACTIVE);
     c.mmfm_sp(&[0, 1, 2, 3]);
+}
+
+/// Sleep 40h frames, forever.
+pub fn process_idle(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    c.call(process_sleep, 0xFF9B_85A0);
+}
+
+pub fn process_idle_slept(c: &mut Ctx) {
+    process_idle(c);
 }

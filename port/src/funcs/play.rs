@@ -26,6 +26,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_B840, anim_play_n),
     f!(0xFF9B_B8D0, anim_play_n_stepped),
     f!(0xFF9B_B920, anim_play_n_slept),
+    f!(0xFFB5_F9C0, anim_play_sleep),
+    f!(0xFFB5_FA50, anim_play_sleep_played),
+    f!(0xFFB5_FAC0, anim_play_sleep_slept),
 ];
 
 const ACTION: u32 = 0x1F0;
@@ -181,4 +184,22 @@ fn n_end(c: &mut Ctx) {
     c.a[0] = pop12(c);
     c.a[10] = pop12(c);
     ret12(c, 0xFF9B_B990);
+}
+
+/// anim_play at rate A0, sleep A1 frames, anim_play again.
+pub fn anim_play_sleep(c: &mut Ctx) {
+    super::cpu::mmtm12(c, &[0, 1]);
+    super::pstk_call(c, 0xFFB5_F9E0, 0xFF9B_B540);
+}
+
+pub fn anim_play_sleep_played(c: &mut Ctx) {
+    super::cpu::mmfm12(c, &[0, 1]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[0] = c.mov(c.a[1]);
+    c.call(super::process::process_sleep, 0xFFB5_FAC0);
+}
+
+pub fn anim_play_sleep_slept(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[10]);
+    anim_play(c);
 }

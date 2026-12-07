@@ -77,6 +77,41 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_B790, corner_pushback_done),
     f!(0xFF9B_0BF0, wait_opp_height),
     f!(0xFF9B_0C40, wait_opp_height_tick),
+    f!(0xFFAD_A100, react_smoke_bb_lp),
+    f!(0xFFAD_A120, react_smoke_bb_lp_go),
+    f!(0xFFAD_A2B0, react_smoke_bb_lp_wait),
+    f!(0xFFAF_1370, react_shake_repeat),
+    f!(0xFFAF_1420, react_shake_repeated),
+    f!(0xFFAF_1470, react_shake_done),
+    f!(0xFFAE_E340, react_push_back),
+    f!(0xFFAE_E450, react_push_back_done),
+    f!(0xFFAE_E560, react_push_back_played),
+    f!(0xFFAE_E5E0, react_push_back_waited),
+    f!(0xFFAE_6B20, react_kombo_14),
+    f!(0xFFAE_6C10, react_kombo_14_blood),
+    f!(0xFFAE_6E00, react_kombo_14_flown),
+    f!(0xFFAE_A060, react_jade_df_lk),
+    f!(0xFFAE_A2A0, react_jade_df_lk_flown),
+    f!(0xFFAE_9D00, react_punch_air),
+    f!(0xFFAE_9F50, react_punch_air_flown),
+    f!(0xFFAD_95A0, react_jade_bf),
+    f!(0xFFAE_BFD0, react_knock_hard),
+    f!(0xFFAE_C030, react_knock_fly),
+    f!(0xFFAE_C160, react_knock_flown),
+    f!(0xFFAD_A0E0, react_scorpion_bb_lp),
+    f!(0xFFAE_AF80, react_low_punch_block),
+    f!(0xFFAE_AF50, react_high_punch_block),
+    f!(0xFFAE_AFA0, block_count_check),
+    f!(0xFFAE_B0F0, block_count_pushed),
+    f!(0xFFAE_84E0, react_close_hp),
+    f!(0xFFAE_66E0, react_kombo_13),
+    f!(0xFFAE_67D0, react_kombo_slide),
+    f!(0xFFAE_6970, react_kombo_slid),
+    f!(0xFFAE_6A00, react_kombo_slide_done),
+    f!(0xFFAE_64E0, react_kombo_11),
+    f!(0xFFAD_9040, react_scorpion_db_hp),
+    f!(0xFFAE_E310, react_push_back_3),
+    f!(0xFFAE_B2B0, react_knock_proc),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -760,4 +795,412 @@ pub fn wait_opp_height_tick(c: &mut Ctx) {
         return wait_opp_height(c);
     }
     super::pstk_ret(c, 0xFF9B_0CB0);
+}
+
+/// Hit by Smoke's spear-like move: a sound, action 1Dh, the hit
+/// reaction, blood; held while the opponent's action is 11Ah.
+pub fn react_smoke_bb_lp(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1F);
+    react_smoke_bb_lp_go(c);
+}
+
+pub fn react_smoke_bb_lp_go(c: &mut Ctx) {
+    if c.call(super::sound::opp_char_sound, 0xFFAD_A150) {
+        return;
+    }
+    c.a[0] = c.movi(0x1D);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_A1E0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_A220) {
+        return;
+    }
+    c.a[0] = c.movk(0xC);
+    if c.call(blood_effect, 0xFFAD_A260) {
+        return;
+    }
+    smoke_bb_lp_hold(c);
+}
+
+fn smoke_bb_lp_hold(c: &mut Ctx) {
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFFAD_A2B0);
+}
+
+pub fn react_smoke_bb_lp_wait(c: &mut Ctx) {
+    c.a[11] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[11] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x11A);
+    if c.z() {
+        return smoke_bb_lp_hold(c);
+    }
+    react_to_neutral(c);
+}
+
+/// A 6,6 shake, the animation repeated (rate 3, once), 4 frames, then
+/// the recovery (react_recover).
+pub fn react_shake_repeat(c: &mut Ctx) {
+    if c.call(shake_6_6, 0xFFAF_1390) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    c.a[10] = c.movk(1);
+    super::pstk_call(c, 0xFFAF_13B0, 0xFFAF_21A0);
+}
+
+pub fn react_shake_repeated(c: &mut Ctx) {
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFFAF_1470);
+}
+
+pub fn react_shake_done(c: &mut Ctx) {
+    react_recover(c);
+}
+
+/// Knocked back (A0): a fighter with flag 0 plays 40020h to neutral;
+/// otherwise animation 20h (40003h frames), then the CPU waits 4.
+pub fn react_push_back(c: &mut Ctx) {
+    if c.call(super::obj::set_xvel_back, 0xFFAE_E370) || c.call(super::obj::proc_flag0, 0xFFAE_E3A0) {
+        return;
+    }
+    if c.c() {
+        c.a[9] = c.movi(0x0004_0020);
+        return super::pstk_call(c, 0xFFAE_E3E0, 0xFF9B_B100);
+    }
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim, 0xFFAE_E4C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0003);
+    super::pstk_call(c, 0xFFAE_E4F0, 0xFF9B_B840);
+}
+
+pub fn react_push_back_done(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+pub fn react_push_back_played(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAE_E570, 0xFFB3_9200);
+}
+
+pub fn react_push_back_waited(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+/// Knocked flying by a kombo hit: shaken, reaction 9, flag 4, a cry,
+/// blood, half damage, misc 0Eh, a jump back (40000h, -80000h), then
+/// the shake and recovery.
+pub fn react_kombo_14(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6B40) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(9);
+    if c.call(hit_react_begin, 0xFFAE_6BB0) || c.call(super::obj::flags_set_4, 0xFFAE_6BE0) || c.call(pick_random_inline2, 0xFFAE_6C10) {
+        return;
+    }
+    react_kombo_14_blood(c);
+}
+
+pub fn react_kombo_14_blood(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    if c.call(blood_effect, 0xFFAE_6C50) || c.call(super::obj::flags_set_half_damage, 0xFFAE_6C80) {
+        return;
+    }
+    c.a[0] = c.movi(0xE);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAE_6CD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_6D90, 0xFF9B_41E0);
+}
+
+pub fn react_kombo_14_flown(c: &mut Ctx) {
+    react_shake_repeat(c);
+}
+
+/// Hit by Jade's flash kick: shaken, a cry, knocked up (60000h, -40000h).
+pub fn react_jade_df_lk(c: &mut Ctx) {
+    c.a[6] = c.movk(3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_A0B0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A110) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A150) || c.call(pick_random_inline2, 0xFFAE_A180) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFC_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A230, 0xFF9B_41E0);
+}
+
+pub fn react_jade_df_lk_flown(c: &mut Ctx) {
+    react_shake_repeat(c);
+}
+
+/// Hit in the air: sounds, action 619h, the opponent's run meter
+/// emptied, a corner pushback, knocked away (30000h, -60000h).
+pub fn react_punch_air(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_9D30) || c.call(sound_group_6, 0xFFAE_9D60) {
+        return;
+    }
+    c.a[0] = c.movi(0x619);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAE_9E00) {
+        return;
+    }
+    c.a[1] = c.movk(2);
+    if c.call(super::misc::corner_pushback, 0xFFAE_9E30) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x7000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_9EE0, 0xFF9B_41E0);
+}
+
+pub fn react_punch_air_flown(c: &mut Ctx) {
+    react_shake_repeat(c);
+}
+
+/// Hit by Jade's boomerang: shaken, sounds, blood, pushed back 40000h
+/// (the knock flight on a knockdown).
+pub fn react_jade_bf(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_9600) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_9640) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_9680) {
+        return;
+    }
+    c.a[0] = c.movk(0xB);
+    if c.call(blood_effect, 0xFFAD_96C0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_C030);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_9730) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    react_push_back(c);
+}
+
+/// Knocked away hard: sounds, then the flight.
+pub fn react_knock_hard(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_C000) || c.call(sound_group_6, 0xFFAE_C030) {
+        return;
+    }
+    react_knock_fly(c);
+}
+
+/// Flight 38000h, -60000h, then the shake and recovery.
+pub fn react_knock_fly(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_8000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_C0F0, 0xFF9B_41E0);
+}
+
+pub fn react_knock_flown(c: &mut Ctx) {
+    react_shake_repeat(c);
+}
+
+/// Scorpion's teleport punch: as Smoke's, with sound 11h.
+pub fn react_scorpion_bb_lp(c: &mut Ctx) {
+    c.a[0] = c.movk(0x11);
+    react_smoke_bb_lp_go(c);
+}
+
+/// A low punch blocked: past 3 blocks (5 if holding back with flag 0)
+/// pushed away.
+pub fn react_low_punch_block(c: &mut Ctx) {
+    c.a[5] = c.movk(5);
+    c.a[6] = c.movk(3);
+    block_count_check(c);
+}
+
+pub fn react_high_punch_block(c: &mut Ctx) {
+    c.a[5] = c.movk(6);
+    c.a[6] = c.movk(4);
+    block_count_check(c);
+}
+
+/// Back to the caller while the block count is below A6; else the
+/// three calls up are dropped and the blocker is pushed away (a hop off
+/// a wall instead with its back to it).
+pub fn block_count_check(c: &mut Ctx) {
+    if c.call(super::obj::proc_flag0, 0xFFAE_AFD0) {
+        return;
+    }
+    if c.c() {
+        if c.call(super::input::stick_back_held, 0xFFAE_B010) {
+            return;
+        }
+        if !c.c() {
+            c.a[6] = c.mov(c.a[5]);
+        }
+    }
+    c.a[0] = c.ldb(c.a[13] + 0x388);
+    c.cmp(c.a[6], c.a[0]);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    c.jump = Some(0xFFAE_B0F0);
+}
+
+pub fn block_count_pushed(c: &mut Ctx) {
+    if c.call(super::misc::back_to_wall, 0xFFAE_B120) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    if !c.c() {
+        return react_push_back(c);
+    }
+    c.a[7] = c.movi(0xFFAE_B310);
+    if c.call(super::throw::opp_set_entry, 0xFFAE_B1D0) {
+        return;
+    }
+    super::normals::block_react_end(c);
+}
+
+/// Hit by a close high punch: blood twice, a cry.
+pub fn react_close_hp(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    if c.call(blood_effect, 0xFFAE_8520) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    if c.call(blood_effect, 0xFFAE_8560) || c.call(super::sound::pick_random_inline4, 0xFFAE_8590) {
+        return;
+    }
+    react_f_lk_sounded(c);
+}
+
+/// A kombo hit: shaken, reaction 5, flag 4, a cry, then the slide.
+pub fn react_kombo_13(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6700) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(5);
+    if c.call(hit_react_begin, 0xFFAE_6770) || c.call(super::obj::flags_set_4, 0xFFAE_67A0) || c.call(pick_random_inline2, 0xFFAE_67D0) {
+        return;
+    }
+    react_kombo_slide(c);
+}
+
+/// Blood, slid back 20000h in animation 1Ch (a step, 3 frames, then the
+/// rest at rate 4), back to neutral.
+pub fn react_kombo_slide(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    if c.call(blood_effect, 0xFFAE_6810) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_6870) {
+        return;
+    }
+    c.a[9] = c.movi(0x1C);
+    if c.call(super::obj::char_anim, 0xFFAE_68C0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    c.a[9] = c.add(c.a[9], 0x60);
+    if c.call(super::anim::anim_step, 0xFFAE_6920) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(super::process::process_sleep, 0xFFAE_6970);
+}
+
+pub fn react_kombo_slid(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAE_6990, 0xFF9B_B540);
+}
+
+pub fn react_kombo_slide_done(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+pub fn react_kombo_11(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6500) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(5);
+    if c.call(hit_react_begin, 0xFFAE_6570) || c.call(super::obj::flags_set_4, 0xFFAE_65A0) || c.call(super::sound::pick_random_inline4, 0xFFAE_65D0) {
+        return;
+    }
+    react_kombo_slide(c);
+}
+
+/// Hit by Scorpion's air throw punch: a cry, half damage, shaken 3,3,
+/// pushed back 30000h (the hard knock on a knockdown).
+pub fn react_scorpion_db_hp(c: &mut Ctx) {
+    if c.call(pick_random_inline2, 0xFFAD_9070) || c.call(super::obj::flags_set_half_damage, 0xFFAD_90A0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_9110) {
+        return;
+    }
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFAD_9170) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_91B0) {
+        return;
+    }
+    react_push_back_3(c);
+}
+
+pub fn react_push_back_3(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0000);
+    react_push_back(c);
+}
+
+pub fn react_knock_proc(c: &mut Ctx) {
+    c.a[1] = c.movk(1);
+    super::misc::corner_pushback(c);
 }

@@ -16,6 +16,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9D_7060, held_buttons_of_a8),
     f!(0xFF9D_6FA0, move_buttons_ok),
     f!(0xFF9C_D0B0, match_input_seq),
+    f!(0xFFAB_F7E0, move_dispatch_1),
+    f!(0xFF9D_7490, move_1_0),
+    f!(0xFF9D_74A0, move_dispatch_1_jmp),
+    f!(0xFF9D_72D0, do_move_lk),
+    f!(0xFF9D_72B0, do_move_sweep),
+    f!(0xFF9D_7230, do_move_uppercut),
 ];
 
 const FRAME_COUNT: u32 = 0x0105_D800;
@@ -133,4 +139,37 @@ fn fail(c: &mut Ctx) {
 fn ok(c: &mut Ctx) {
     c.a[8] = c.pop();
     c.setc(true);
+}
+
+/// Jump to move_table_1 entry A0.
+pub fn move_dispatch_1(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFAB_F840);
+    c.a[0] = c.ld(c.a[0], 1);
+    let to = c.a[0];
+    super::jump_ptr(c, to);
+}
+
+pub fn move_1_0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    move_dispatch_1(c);
+}
+
+pub fn move_dispatch_1_jmp(c: &mut Ctx) {
+    move_dispatch_1(c);
+}
+
+pub fn do_move_lk(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11);
+    move_dispatch_1(c);
+}
+
+pub fn do_move_sweep(c: &mut Ctx) {
+    c.a[0] = c.movk(0x12);
+    move_dispatch_1(c);
+}
+
+pub fn do_move_uppercut(c: &mut Ctx) {
+    c.a[0] = c.movk(0x16);
+    move_dispatch_1(c);
 }

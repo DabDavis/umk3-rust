@@ -22,6 +22,20 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_8780, palette_init),
     f!(0xFF96_80B0, pal_queue_clear),
     f!(0xFF96_D470, palette_fade_all),
+    f!(0xFF96_85F0, pal_queue_reset),
+    f!(0xFF96_D4C0, palette_fade_slots),
+    f!(0xFF96_D030, palette_fade_in0),
+    f!(0xFF96_D260, palette_fade_round),
+    f!(0xFF96_D140, palette_fade_b),
+    f!(0xFF96_D2F0, palette_fade_out2),
+    f!(0xFF96_CE10, fade_out_all),
+    f!(0xFF96_C630, fade_in_screen),
+    f!(0xFF96_BC90, round_fade_in),
+    f!(0xFF96_BB30, fade_out_wait),
+    f!(0xFF96_BC30, screen_fade_out),
+    f!(0xFF96_C830, fade_wait),
+    f!(0xFF96_C890, fade_waited),
+    f!(0xFF96_EB70, fade_pstk_ret),
 ];
 
 const SLOTS: u32 = 0x5A;
@@ -235,6 +249,11 @@ pub fn palette_init(c: &mut Ctx) {
 pub fn palette_fade_all(c: &mut Ctx) {
     c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
     c.a[11] = c.movi(0xFF96_E0B0);
+    palette_fade_slots(c);
+}
+
+/// The palette_fade_all loop with fade table A11 (registers saved).
+pub fn palette_fade_slots(c: &mut Ctx) {
     c.a[6] = c.mov(c.a[0]);
     c.a[9] = c.clr();
     c.a[9] = c.dec(c.a[9], 1);
@@ -272,4 +291,158 @@ pub fn palette_fade_all(c: &mut Ctx) {
         c.call(super::process::process_create, 0xFF96_D6C0);
     }
     c.mmfm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+}
+
+/// A0 = n*101h for palette A0's slot n (A3 = n*100h+1), 0 if it is
+/// not loaded.
+pub fn pal_queue_reset(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3]);
+    c.a[3] = c.movi(0x5A);
+    c.a[1] = c.movi(PALETTE_SLOTS);
+    loop {
+        c.a[2] = c.ld(c.a[1], 1);
+        c.cmp(c.a[2], c.a[0]);
+        if c.z() {
+            c.a[3] = c.sub(c.a[3], 0x5A);
+            c.a[3] = c.neg(c.a[3]);
+            c.a[0] = c.mov(c.a[3]);
+            c.a[3] = c.sll(c.a[3], 8);
+            c.a[0] = c.add(c.a[0], c.a[3]);
+            c.a[3] = c.inc(c.a[3], 1);
+            break;
+        }
+        c.a[1] = c.add(c.a[1], 0x40);
+        c.a[3] = c.a[3].wrapping_sub(1);
+        if c.a[3] == 0 {
+            c.a[0] = c.clr();
+            break;
+        }
+    }
+    c.mmfm_sp(&[1, 2, 3]);
+}
+
+/// palette_fade_all with fade table FF96E3F0h, A14 0.
+pub fn palette_fade_in0(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+    c.a[14] = c.clr();
+    c.a[11] = c.movi(0xFF96_E3F0);
+    palette_fade_slots(c);
+}
+
+/// Every palette but list FF96EBC0h, fade table FF96E4B0h.
+pub fn palette_fade_round(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFF96_EBC0);
+    c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+    c.a[11] = c.movi(0xFF96_E4B0);
+    palette_fade_slots(c);
+}
+
+/// palette_fade_all with fade table FF96DF80h.
+pub fn palette_fade_b(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+    c.a[11] = c.movi(0xFF96_DF80);
+    palette_fade_slots(c);
+}
+
+/// Every palette but list FF96EBC0h, fade table FF96E410h.
+pub fn palette_fade_out2(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFF96_EBC0);
+    c.mmtm_sp(&[0, 1, 2, 6, 7, 8, 9, 11]);
+    c.a[11] = c.movi(0xFF96_E410);
+    palette_fade_slots(c);
+}
+
+/// A fade_out_proc (800h) and every palette but list FF96EBC0h faded.
+pub fn fade_out_all(c: &mut Ctx) {
+    c.a[9] = c.movi(0x800);
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFF96_E630);
+    if c.call(super::process::process_create, 0xFF96_CEB0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_EBC0);
+    palette_fade_all(c);
+}
+
+/// Fade the screen in (800h, palettes but list FF96EBC0h), A10 frames'
+/// wait; a process-stack call.
+pub fn fade_in_screen(c: &mut Ctx) {
+    let a10 = c.a[10];
+    c.push(a10);
+    c.a[0] = c.movi(0xFF96_EBC0);
+    if c.call(palette_fade_in0, 0xFF96_C6A0) || c.call(super::obj::frame_task_on, 0xFF96_C6D0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_EBC0);
+    if c.call(palette_fade_b, 0xFF96_C730) {
+        return;
+    }
+    c.a[9] = c.movi(0x800);
+    c.a[10] = c.ld(0x0105_D7E0, 0);
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFF96_E7A0);
+    if c.call(super::process::process_create, 0xFF96_C800) {
+        return;
+    }
+    c.a[0] = c.pop();
+    fade_wait(c);
+}
+
+/// The round's fade in (400h), A10 frames' wait.
+pub fn round_fade_in(c: &mut Ctx) {
+    let a10 = c.a[10];
+    c.push(a10);
+    c.a[0] = c.movi(0xFF96_EBC0);
+    if c.call(palette_fade_in0, 0xFF96_BD00) {
+        return;
+    }
+    c.a[9] = c.movi(0x400);
+    c.a[10] = c.ld(0x0105_D7E0, 0);
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFF96_E7A0);
+    if c.call(super::process::process_create, 0xFF96_BDD0)
+        || c.call(palette_fade_round, 0xFF96_BE00)
+        || c.call(super::obj::frame_task_on, 0xFF96_BE30)
+    {
+        return;
+    }
+    c.a[0] = c.pop();
+    fade_wait(c);
+}
+
+/// Fade out (400h), A10 frames' wait.
+pub fn fade_out_wait(c: &mut Ctx) {
+    c.a[9] = c.movi(0x400);
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFF96_E630);
+    if c.call(super::process::process_create, 0xFF96_BBD0) || c.call(palette_fade_out2, 0xFF96_BC00) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    fade_wait(c);
+}
+
+pub fn screen_fade_out(c: &mut Ctx) {
+    if c.call(fade_out_all, 0xFF96_BC60) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    fade_wait(c);
+}
+
+/// Sleep A0 frames (if any), then back to the caller.
+pub fn fade_wait(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[0]);
+    if c.z() {
+        return fade_pstk_ret(c);
+    }
+    c.call(super::process::process_sleep, 0xFF96_C890);
+}
+
+pub fn fade_waited(c: &mut Ctx) {
+    fade_pstk_ret(c);
+}
+
+pub fn fade_pstk_ret(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF96_EB90);
 }

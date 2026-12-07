@@ -90,6 +90,36 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_6B70, obj_kill_id),
     f!(0xFF9B_6D80, process_find_id),
     f!(0xFF9B_6570, process_kill_transient),
+    f!(0xFF9A_E220, switch_inline),
+    f!(0xFFAE_B280, react_knock_proc_2),
+    f!(0xFFB5_4A60, danger_proc),
+    f!(0xFFB5_4D80, danger_stepped_1),
+    f!(0xFFB5_4E10, danger_stepped_2),
+    f!(0xFFAC_9F10, move_begin_jmp),
+    f!(0xFFAA_8260, move_begin_flip),
+    f!(0xFFB3_A0C0, proc_stack_reset_jmp),
+    f!(0xFF9D_8350, finisher_input_go),
+    f!(0xFF9D_84C0, finisher_input_air),
+    f!(0xFF9D_8550, finisher_input_flags),
+    f!(0xFF9D_85D0, finisher_input_health),
+    f!(0xFF9A_E2B0, lookup_inline),
+    f!(0xFFAB_6040, char_anim_alt_stub2),
+    f!(0xFFAB_6070, char_sound_stub),
+    f!(0xFFB3_A150, char_word_stub),
+    f!(0xFFB9_7B00, credits_get_checked),
+    f!(0xFFB9_9060, credits_set),
+    f!(0xFFB9_2930, coin_meter_find),
+    f!(0xFFB9_7000, cmos_stat_inc_a0),
+    f!(0xFFB8_2090, process_create_same),
+    f!(0xFF9D_9280, move_begin_action),
+    f!(0xFF9D_9240, move_begin_air),
+    f!(0xFFA6_13A0, char_anim_alt_jmp),
+    f!(0xFFA6_1370, char_anim_jmp),
+    f!(0xFF9A_F580, cmos_count_every),
+    f!(0xFF9B_90D0, opp_set_on_ground),
+    f!(0xFFB9_7780, credits_room),
+    f!(0xFFB9_6F80, coin_stat_inc),
+    f!(0xFFB9_5600, select_mode_spawn),
 ];
 
 use super::anim::anim_step;
@@ -1194,4 +1224,329 @@ pub fn process_kill_transient(c: &mut Ctx) {
     c.a[0] = c.clr();
     c.a[1] = c.movi(0x8000);
     super::process::process_kill_class(c);
+}
+
+/// Jump through the table after the call (on the stack) at entry A0, 0
+/// if A0 is not below A1.
+pub fn switch_inline(c: &mut Ctx) {
+    c.cmp(c.a[1], c.a[0]);
+    if c.c() {
+        c.a[0] = c.clr();
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.mmfm_sp(&[1]);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[0], 1);
+    let to = c.a[0];
+    super::jump_ptr(c, to);
+}
+
+pub fn react_knock_proc_2(c: &mut Ctx) {
+    c.a[1] = c.movk(1);
+    block_pushback(c);
+}
+
+/// The DANGER sign for side A11 (id 16h/17h): a sound, then 12 swings
+/// of danger_step, deleted.
+pub fn danger_proc(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFB5_4100);
+    }
+    c.a[5] = c.movi(0xFFD3_AB80);
+    if c.call(super::create::obj_create_flag1, 0xFFB5_4B30) {
+        return;
+    }
+    c.a[7] = c.movi(0x16);
+    c.a[4] = c.movi(0x0027_0092);
+    c.a[11] = c.dec(c.a[11], 1);
+    if !c.z() {
+        c.a[7] = c.movi(0x17);
+        c.a[4] = c.movi(0x0027_00D7);
+    }
+    c.st_(c.a[13] + 0x20, 0, c.a[7]);
+    c.st_(c.a[8] + 0x1C0, 0, c.a[7]);
+    if c.call(super::obj::obj_set_xy, 0xFFB5_4C60) || c.call(super::objlist::obj_insert_a8, 0xFFB5_4C90) {
+        return;
+    }
+    c.a[0] = c.movi(0x71);
+    if c.call(super::sound::sound_call, 0xFFB5_4CE0) {
+        return;
+    }
+    c.a[10] = c.movk(0xC);
+    danger_swing(c);
+}
+
+fn danger_swing(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFFF_FF80);
+    super::pstk_call(c, 0xFFB5_4D10, 0xFFB5_4E90);
+}
+
+pub fn danger_stepped_1(c: &mut Ctx) {
+    c.a[1] = c.movi(0x80);
+    super::pstk_call(c, 0xFFB5_4DA0, 0xFFB5_4E90);
+}
+
+pub fn danger_stepped_2(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return danger_swing(c);
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFFB5_4E60) {
+        return;
+    }
+    process_die(c);
+}
+
+pub fn move_begin_jmp(c: &mut Ctx) {
+    move_begin(c);
+}
+
+/// move_begin, flipped if A10.
+pub fn move_begin_flip(c: &mut Ctx) {
+    if c.call(move_begin, 0xFFAA_8290) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[10]);
+    if !c.z() {
+        c.call(super::obj::obj_flip_x, 0xFFAA_82E0);
+    }
+}
+
+pub fn proc_stack_reset_jmp(c: &mut Ctx) {
+    super::human::proc_stack_reset(c);
+}
+
+/// A finisher input completed: if FINISH HIM is on (round_end 3, no
+/// finisher yet), the opponent stands and is in its dizzy routine
+/// (FFB5DC70), and this fighter is grounded and alive, its process
+/// resumes at FF9CD3D0. The input process dies.
+pub fn finisher_input_go(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 3);
+    if !c.z() {
+        return process_die(c);
+    }
+    c.a[0] = c.ld(0x0106_2130, 0);
+    if !c.z() {
+        return process_die(c);
+    }
+    if c.call(super::obj::opp_grounded, 0xFF9D_8420) {
+        return;
+    }
+    if c.c() {
+        return process_die(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[0] + 0xE0, 1);
+    c.cmp(c.a[0], 0xFFB5_DC70);
+    if !c.z() {
+        return process_die(c);
+    }
+    finisher_input_air(c);
+}
+
+pub fn finisher_input_air(c: &mut Ctx) {
+    c.pushf(1, c.a[13]);
+    c.a[13] = c.ld(c.a[13] + 0x290, 1);
+    if c.call(super::obj::fighter_grounded, 0xFF9D_8520) {
+        return;
+    }
+    c.mmfm_sp(&[13]);
+    if c.c() {
+        return process_die(c);
+    }
+    finisher_input_flags(c);
+}
+
+pub fn finisher_input_flags(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x290, 1);
+    c.a[4] = c.ld(c.a[0] + 0x210, 0);
+    c.a[4] = c.and(c.a[4], 0x1C);
+    if !c.z() {
+        return process_die(c);
+    }
+    finisher_input_health(c);
+}
+
+pub fn finisher_input_health(c: &mut Ctx) {
+    if c.call(super::hit::side_health, 0xFF9D_8600) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if !c.z() {
+        c.a[0] = c.ld(c.a[13] + 0x290, 1);
+        if c.call(super::process::process_set_entry, 0xFF9D_8670) {
+            return;
+        }
+        c.a[7] = c.movi(0xFF9C_D3D0);
+        c.a[1] = c.ld(c.a[0] + 0x40, 1);
+        c.a[1] = c.a[1].wrapping_sub(c.fsize(1));
+        c.st_(c.a[1], 1, c.a[7]);
+        c.st_(c.a[0] + 0x40, 1, c.a[1]);
+    }
+    process_die(c);
+}
+
+/// A0 = entry A0 (0 if not below A1) of the table after the call; jump
+/// past the table (A1 entries).
+pub fn lookup_inline(c: &mut Ctx) {
+    c.mmfm_sp(&[2]);
+    c.cmp(c.a[1], c.a[0]);
+    if c.c() {
+        c.a[0] = c.clr();
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[1] = c.sll(c.a[1], 5);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.a[1] = c.add(c.a[1], 0x20);
+    c.a[0] = c.add(c.a[0], c.a[2]);
+    c.a[0] = c.ld(c.a[0], 1);
+    let to = c.a[1];
+    super::jump_ptr(c, to);
+}
+
+pub fn char_anim_alt_stub2(c: &mut Ctx) {
+    super::obj::char_anim_alt(c);
+}
+
+pub fn char_sound_stub(c: &mut Ctx) {
+    super::sound::char_sound(c);
+}
+
+pub fn char_word_stub(c: &mut Ctx) {
+    super::input::char_word(c);
+}
+
+/// credits_get after the coin CMOS check.
+pub fn credits_get_checked(c: &mut Ctx) {
+    if c.call(super::coin::coin_cmos_check, 0xFFB9_7B20) {
+        return;
+    }
+    credits_get(c);
+}
+
+/// Credits = A1 - A0 (0 if below), checksummed.
+pub fn credits_set(c: &mut Ctx) {
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    if c.c() {
+        c.a[1] = c.clr();
+    }
+    if c.call(cmos_page_40, 0xFFB9_90B0) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_1AA0);
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::cmos::cmos_poke_byte, 0xFFB9_9120) || c.call(super::coin::coin_cmos_checksum_write, 0xFFB9_9140) {
+        return;
+    }
+    c.call(super::cmos::cmos_page_0, 0xFFB9_9170);
+}
+
+/// The coin meter process (id 8C0Ah).
+pub fn coin_meter_find(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8C0A);
+    c.a[1] = c.movi(0xFFFF);
+    c.call(super::process::process_find, 0xFFB9_29C0);
+}
+
+/// cmos_stat_inc keeping A0.
+pub fn cmos_stat_inc_a0(c: &mut Ctx) {
+    c.mmtm_sp(&[0]);
+    if c.call(super::stats::cmos_stat_inc, 0xFFB9_7050) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+}
+
+/// process_create with this process's id.
+pub fn process_create_same(c: &mut Ctx) {
+    c.mmtm_sp(&[1]);
+    c.a[1] = c.ld(c.a[13] + 0x20, 0);
+    if c.call(super::process::process_create, 0xFFB8_2100) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+}
+
+/// Action A1, then move_begin.
+pub fn move_begin_action(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    move_begin(c);
+}
+
+/// move_begin without the landing.
+pub fn move_begin_air(c: &mut Ctx) {
+    if c.call(fighter_stop, 0xFF9D_9270) {
+        return;
+    }
+    move_begin_face(c);
+}
+
+pub fn char_anim_alt_jmp(c: &mut Ctx) {
+    super::obj::char_anim_alt(c);
+}
+
+pub fn char_anim_jmp(c: &mut Ctx) {
+    super::obj::char_anim(c);
+}
+
+/// Count stat A0; C (and the count reset) once it reaches A2.
+pub fn cmos_count_every(c: &mut Ctx) {
+    if c.call(super::stats::cmos_stat_inc, 0xFF9A_F5B0) || c.call(super::stats::cmos_stat_get, 0xFF9A_F5E0) {
+        return;
+    }
+    c.cmp(c.a[1], c.a[2]);
+    if c.c() {
+        c.setc(false);
+        return;
+    }
+    c.a[1] = c.clr();
+    if c.call(super::stats::cmos_stat_set, 0xFF9A_F640) {
+        return;
+    }
+    c.setc(true);
+}
+
+/// set_on_ground for the opponent.
+pub fn opp_set_on_ground(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    let a13 = c.a[13];
+    c.a[8] = c.ld(a13 + 0x140, 1);
+    c.a[13] = c.ld(a13 + 0x170, 1);
+    if c.call(set_on_ground, 0xFF9B_9530) {
+        return;
+    }
+    pop_a8_a13(c);
+}
+
+/// Flags as credits_max - credits (A0, A1 kept).
+pub fn credits_room(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    if c.call(super::coin::credits_max, 0xFFB9_77C0) || c.call(credits_get_checked, 0xFFB9_77E0) {
+        return;
+    }
+    c.cmp(c.a[0], c.a[1]);
+    c.mmfm_sp(&[0, 1]);
+}
+
+/// Count coin stat A11.
+pub fn coin_stat_inc(c: &mut Ctx) {
+    c.mmtm_sp(&[0]);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(cmos_stat_inc_a0, 0xFFB9_6FD0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+}
+
+/// A do-nothing process with this one's id, then back.
+pub fn select_mode_spawn(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFB9_5690);
+    if c.call(process_create_same, 0xFFB9_5660) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB9_5680);
 }

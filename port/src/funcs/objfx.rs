@@ -26,6 +26,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAB_5390, set_xvel_forward),
     f!(0xFF9B_7690, obj_set_palette),
     f!(0xFF9B_C870, obj_flip_x_parts),
+    f!(0xFFAA_7770, proj_cb_stryker_db_hp),
+    f!(0xFF9B_2610, obj_center_at_x),
+    f!(0xFF9B_25F0, obj_center_x),
 ];
 
 const FATAL_MK_LOCK: u32 = 0xFFB6_12D0;
@@ -246,4 +249,25 @@ pub fn obj_flip_x_parts(c: &mut Ctx) {
     c.st_(a8.wrapping_add(OBJ_OFLAGS), 0, c.a[4]);
     c.a[1] = c.ld(a8.wrapping_add(OBJ_BLIT_PARTS), 1);
     c.call(obj_redraw_parts, 0xFF9B_C930);
+}
+
+/// Stryker's grenade: gravity 6000h.
+pub fn proj_cb_stryker_db_hp(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], 0x6000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+}
+
+/// A8 centred on x A0 (half its width +120h left).
+pub fn obj_center_at_x(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0x120, 0);
+    c.a[1] = c.srl(c.a[1], 1);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+}
+
+/// A8 centred on the screen (x C7h).
+pub fn obj_center_x(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC7);
+    obj_center_at_x(c);
 }

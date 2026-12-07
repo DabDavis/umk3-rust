@@ -24,6 +24,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAC_C050, jump_attack_wait),
     f!(0xFFAC_C0A0, jump_attack_frame),
     f!(0xFFAC_C460, jump_attack_landed),
+    f!(0xFFAC_C480, jump_kick_land_wait),
+    f!(0xFFAC_C510, jump_kick_land_slept),
+    f!(0xFFAC_B6D0, jump_attack_hit_stamp),
 ];
 
 /// GETPC A7 at `at`; ADDI 60h,A7; MOVE A7,-*A12.
@@ -186,4 +189,27 @@ pub fn jump_attack_frame(c: &mut Ctx) {
 pub fn jump_attack_landed(c: &mut Ctx) {
     c.setc(false);
     ret12(c, 0xFFAC_C350);
+}
+
+/// Landed from a jump kick: stop, wait A0 frames, back to the caller.
+pub fn jump_kick_land_wait(c: &mut Ctx) {
+    c.pushf(1, c.a[0]);
+    if c.call(super::obj::fighter_stop, 0xFFAC_C4C0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.call(process_sleep, 0xFFAC_C510);
+}
+
+pub fn jump_kick_land_slept(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAC_C530);
+}
+
+/// If the jump attack hit (B2), stamp the hit on the opponent.
+pub fn jump_attack_hit_stamp(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if !c.z() {
+        c.a[0] = c.movi(0xFFAC_B760);
+        c.call(super::misc::call_as_opponent, 0xFFAC_B750);
+    }
 }

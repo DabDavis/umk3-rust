@@ -172,6 +172,34 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB3_7F40, cpu_close_punish),
     f!(0xFFB2_7FB0, cpu_jump_away_or_at),
     f!(0xFFB2_4040, cpu_jump_up_wait),
+    f!(0xFFB3_9E70, skill_word),
+    f!(0xFF81_6370, cpu_skill_set),
+    f!(0xFFB2_8130, cpu_jump_at_then_back),
+    f!(0xFFB2_81A0, cpu_jump_at_back),
+    f!(0xFF81_6420, cpu_skill_next),
+    f!(0xFF81_6230, cpu_level_get),
+    f!(0xFFB3_9A00, cpu_answer_chance),
+    f!(0xFFB3_90F0, cpu_react_resume),
+    f!(0xFFB3_41B0, cpu_vs_615_623),
+    f!(0xFFB3_4260, cpu_vs_615_623_walked),
+    f!(0xFFB3_4320, cpu_vs_615_623_waited),
+    f!(0xFFB3_7DA0, cpu_ans_throw_or_block),
+    f!(0xFF81_6330, cpu_skill_add),
+    f!(0xFFB2_DAA0, cpu_vs_jump_kicked),
+    f!(0xFFB2_5850, cpu_jump_a14),
+    f!(0xFFB2_5860, cpu_stand_then_neutral),
+    f!(0xFFB2_58D0, cpu_stood_neutral),
+    f!(0xFFB3_A180, x_distance_stub),
+    f!(0xFFB2_9B50, cpu_rets),
+    f!(0xFFB3_97A0, cpu_answer_pick),
+    f!(0xFFB3_97C0, cpu_answer_pick_a1),
+    f!(0xFFB3_8620, cpu_vs_hp),
+    f!(0xFFB3_8650, cpu_vs_lp),
+    f!(0xFFB3_8670, cpu_vs_punch),
+    f!(0xFFB3_90C0, cpu_react_clear),
+    f!(0xFFB3_7D20, cpu_vs_close_attack),
+    f!(0xFFB3_1140, cpu_vs_stryker_dbhp),
+    f!(0xFFB2_2870, cpu_walk_in_long),
 ];
 
 pub fn cpu_to_neutral_o(c: &mut Ctx) {
@@ -954,7 +982,7 @@ pub fn cpu_hp(c: &mut Ctx) {
     pcall(c, 0xFFB2_6840, 0xFFB2_68D0);
 }
 
-fn mmtm12(c: &mut Ctx, regs: &[usize]) {
+pub fn mmtm12(c: &mut Ctx, regs: &[usize]) {
     for &r in regs {
         c.a[12] = c.a[12].wrapping_sub(0x20);
         let (a, v) = (c.a[12], c.a[r]);
@@ -962,7 +990,7 @@ fn mmtm12(c: &mut Ctx, regs: &[usize]) {
     }
 }
 
-fn mmfm12(c: &mut Ctx, regs: &[usize]) {
+pub fn mmfm12(c: &mut Ctx, regs: &[usize]) {
     for &r in regs.iter().rev() {
         let a = c.a[12];
         c.a[r] = c.rl(a);
@@ -1979,4 +2007,259 @@ pub fn cpu_walk_reacted(c: &mut Ctx) {
         }
     }
     cpu_move_end(c);
+}
+
+/// A0 = the word for the CPU skill in the table A0 (16 bits per level).
+pub fn skill_word(c: &mut Ctx) {
+    c.a[14] = c.ld(0x0106_2270, 0);
+    c.a[14] = c.sll(c.a[14], 4);
+    c.a[14] = c.add(c.a[14], c.a[0]);
+    c.a[0] = c.ld(c.a[14], 0);
+}
+
+/// cpu_skill = A0 clamped to 0-9.
+pub fn cpu_skill_set(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[0]);
+    if c.flag(crate::ctx::ST_N) {
+        c.a[0] = c.clr();
+    }
+    c.cmp(c.a[0], 9);
+    if !c.cc(crate::ctx::Cc::Ls) {
+        c.a[0] = c.movk(9);
+    }
+    c.st_(0x0106_2270, 0, c.a[0]);
+}
+
+/// Jump at the opponent, then (unless the round ended) jump back.
+pub fn cpu_jump_at_then_back(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB2_8130, 0xFFB2_4300);
+}
+
+pub fn cpu_jump_at_back(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFFB2_81D0) {
+        return;
+    }
+    cpu_jump_back_do(c);
+}
+
+/// After a one-player match: the human won (round_end = its side) moves
+/// the tower on (10622D0), else counts a loss (1062740).
+pub fn cpu_skill_next(c: &mut Ctx) {
+    if c.call(super::round::humans_playing, 0xFF81_6450) {
+        return;
+    }
+    c.cmp(c.a[0], 2);
+    if c.z() {
+        return;
+    }
+    c.a[1] = c.movk(1);
+    c.a[3] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[3], 1);
+    if !c.z() {
+        c.a[1] = c.movk(2);
+    }
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], c.a[1]);
+    let at = if c.z() { 0x0106_22D0 } else { 0x0106_2740 };
+    c.a[0] = c.ld(at, 0);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.st_(at, 0, c.a[0]);
+}
+
+/// A1 = cpu_level (1 if out of range).
+pub fn cpu_level_get(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_2FB0, 0);
+    c.cmp(c.a[1], 4);
+    if !c.c() {
+        c.a[1] = c.movk(1);
+    }
+}
+
+pub fn cpu_answer_chance(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB3_9AF0);
+    super::misc::cpu_chance(c);
+}
+
+/// Back to the CPU reaction in progress: A10, A11 and the routine from
+/// the process (+120h, +2D0h, +100h).
+pub fn cpu_react_resume(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[10] = c.ld(a13 + 0x120, 1);
+    c.a[11] = c.ld(a13 + 0x2D0, 1);
+    c.a[0] = c.ld(a13 + 0x100, 1);
+    let to = c.a[0];
+    super::jump_ptr(c, to);
+}
+
+/// Answer to actions 615h-623h: walk in to 45h, wait (up to 30h) for the
+/// opponent to land, a close punch.
+pub fn cpu_vs_615_623(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0x45);
+    super::pstk_call(c, 0xFFB3_41F0, 0xFFB2_2890);
+}
+
+pub fn cpu_vs_615_623_walked(c: &mut Ctx) {
+    c.a[10] = c.movi(0x30);
+    c.a[11] = c.movi(0xFFB2_9490);
+    super::pstk_call(c, 0xFFB3_42B0, 0xFFB2_5120);
+}
+
+pub fn cpu_vs_615_623_waited(c: &mut Ctx) {
+    cpu_close_punch(c);
+}
+
+/// By chance a throw when close (under 4Ah), else block.
+pub fn cpu_ans_throw_or_block(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB3_7EA0);
+    if c.call(super::misc::cpu_chance, 0xFFB3_7DF0) {
+        return;
+    }
+    if !c.c() {
+        return cpu_block_now(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFB3_7E40) {
+        return;
+    }
+    c.cmp(c.a[3], 0x4A);
+    if c.c() {
+        return cpu_close_throw(c);
+    }
+    cpu_block_now(c);
+}
+
+pub fn cpu_skill_add(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    cpu_skill_set(c);
+}
+
+/// Answer a jump kick by chance, per character (table after the call).
+pub fn cpu_vs_jump_kicked(c: &mut Ctx) {
+    if c.call(cpu_answer_chance, 0xFFB2_DAC0) {
+        return;
+    }
+    if !c.c() {
+        return cpu_react_resume(c);
+    }
+    c.push(0xFFB2_DB00);
+    jump_inline_table(c);
+}
+
+pub fn cpu_jump_a14(c: &mut Ctx) {
+    let to = c.a[14];
+    super::jump_ptr(c, to);
+}
+
+pub fn cpu_stand_then_neutral(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB2_5860, 0xFFB2_58F0);
+}
+
+pub fn cpu_stood_neutral(c: &mut Ctx) {
+    cpu_to_neutral(c);
+}
+
+pub fn cpu_rets(_c: &mut Ctx) {}
+
+/// CALLed with two answers after the call: the opponent's action, then
+/// cpu_answer_pick_a1.
+pub fn cpu_answer_pick(c: &mut Ctx) {
+    if c.call(super::misc::opp_action_stub, 0xFFB3_97C0) {
+        return;
+    }
+    cpu_answer_pick_a1(c);
+}
+
+/// Two answers after the call (popped): the second if the hit repeats
+/// (A7, at most 3) reach the skill's count, else by skill chances the
+/// first, the second, or no answer (back to the reaction).
+pub fn cpu_answer_pick_a1(c: &mut Ctx) {
+    c.a[2] = c.pop();
+    c.cmp(c.a[7], 3);
+    if !c.cc(crate::ctx::Cc::Ls) {
+        c.a[7] = c.movk(3);
+    }
+    if c.call(super::misc::hit_repeats, 0xFFB3_9840) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB3_9C30);
+    if c.call(skill_word, 0xFFB3_9890) {
+        return;
+    }
+    c.cmp(c.a[3], c.a[0]);
+    let second = if !c.c() {
+        true
+    } else {
+        c.a[0] = c.movi(0xFFB3_9B90);
+        if c.call(skill_word, 0xFFB3_9900) || c.call(super::random::random_permille, 0xFFB3_9930) {
+            return;
+        }
+        if !c.c() {
+            return cpu_react_resume(c);
+        }
+        c.a[0] = c.movi(0xFFB3_9AF0);
+        if c.call(super::misc::cpu_chance, 0xFFB3_99B0) {
+            return;
+        }
+        c.c()
+    };
+    if second {
+        c.a[2] = c.add(c.a[2], 0x20);
+    }
+    c.a[2] = c.ld(c.a[2], 1);
+    let to = c.a[2];
+    super::jump_ptr(c, to);
+}
+
+pub fn cpu_vs_hp(c: &mut Ctx) {
+    c.a[1] = c.movi(0x101);
+    cpu_vs_punch(c);
+}
+
+pub fn cpu_vs_lp(c: &mut Ctx) {
+    c.a[1] = c.movi(0x102);
+    cpu_vs_punch(c);
+}
+
+/// A punch within 60h: answer with a sweep (either pick).
+pub fn cpu_vs_punch(c: &mut Ctx) {
+    let a1 = c.a[1];
+    c.push(a1);
+    if c.call(x_distance_stub, 0xFFB3_86A0) {
+        return;
+    }
+    c.a[1] = c.pop();
+    c.cmp(c.a[3], 0x60);
+    if c.cc(crate::ctx::Cc::Hi) {
+        return cpu_react_clear(c);
+    }
+    c.push(0xFFB3_8720);
+    cpu_answer_pick_a1(c);
+}
+
+pub fn cpu_react_clear(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x160, 0, c.a[0]);
+    cpu_react_resume(c);
+}
+
+/// A close attack: punished (skill 2+, recovering from 309h), else one
+/// of two answers.
+pub fn cpu_vs_close_attack(c: &mut Ctx) {
+    if c.call(cpu_close_punish, 0xFFB3_7D40) {
+        return;
+    }
+    c.push(0xFFB3_7D60);
+    cpu_answer_pick(c);
+}
+
+pub fn cpu_vs_stryker_dbhp(c: &mut Ctx) {
+    c.push(0xFFB3_1160);
+    cpu_answer_pick(c);
+}
+
+/// Walk in for up to 7D00h frames.
+pub fn cpu_walk_in_long(c: &mut Ctx) {
+    c.a[10] = c.movi(0x7D00);
+    cpu_walk_to(c);
 }

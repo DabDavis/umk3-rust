@@ -45,6 +45,14 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAF_0B20, hit_anim_low_pick),
     f!(0xFFAF_0CD0, hit_anim_low_test),
     f!(0xFF9B_8FC0, opp_height),
+    f!(0xFFAC_A170, block_begin),
+    f!(0xFF82_05A0, crouch_block_begin),
+    f!(0xFFAE_FEB0, block_kombo_a),
+    f!(0xFFAE_FD70, block_kombo_b),
+    f!(0xFFAE_FB20, block_kick),
+    f!(0xFFAE_FB90, block_jump_attack),
+    f!(0xFFAE_FBC0, block_react_04),
+    f!(0xFFAE_FBD0, block_react_pushed),
 ];
 
 const DO_ATTACK: u32 = 0xFFAF_EFE0;
@@ -420,4 +428,112 @@ pub fn hit_anim_low_test(c: &mut Ctx) {
     if c.c() {
         c.a[9] = c.mov(c.a[5]);
     }
+}
+
+/// Stop and play the block animation (0Ch) to its hold (action 700h).
+pub fn block_begin(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFAC_A1A0) {
+        return;
+    }
+    c.a[9] = c.movk(0xC);
+    if c.call(super::obj::char_anim, 0xFFAC_A1E0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    c.a[1] = c.movi(0x700);
+    super::play::anim_play_action(c);
+}
+
+/// Stop, face the opponent, crouch block animation (6) to its hold
+/// (action 701h).
+pub fn crouch_block_begin(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_05C0) || c.call(super::obj::face_opponent, 0xFF82_05F0) {
+        return;
+    }
+    c.a[9] = c.movk(6);
+    if c.call(super::obj::char_anim, 0xFF82_0630) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    c.a[1] = c.movi(0x701);
+    super::play::anim_play_action(c);
+}
+
+/// A kombo hit blocked: shaken, pushed back 50000h, rocked (4, 3).
+pub fn block_kombo_a(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFAE_FF10) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAE_B280);
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    if c.call(super::react::block_react_begin, 0xFFAE_FF80) || c.call(super::sound::pick_random_inline2b, 0xFFAE_FFB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAF_0010) {
+        return;
+    }
+    c.a[10] = c.movk(4);
+    c.a[11] = c.movk(3);
+    block_rock(c);
+}
+
+/// A kick blocked: a sound, the knock reaction routine, pushed back.
+pub fn block_kick(c: &mut Ctx) {
+    if c.call(super::sound::pick_random_inline2b, 0xFFAE_FB50) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAE_B280);
+    block_react_pushed(c);
+}
+
+pub fn block_jump_attack(c: &mut Ctx) {
+    if c.call(super::sound::pick_random_inline2b, 0xFFAE_FBC0) {
+        return;
+    }
+    block_react_04(c);
+}
+
+pub fn block_react_04(c: &mut Ctx) {
+    c.a[7] = c.clr();
+    block_react_pushed(c);
+}
+
+/// Block reaction A7: shaken 4,4, pushed back 20000h, rocked (3, 2).
+pub fn block_react_pushed(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    if c.call(super::react::block_react_begin, 0xFFAE_FC10) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFAE_FC70) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_FCD0) {
+        return;
+    }
+    c.a[11] = c.movk(2);
+    c.a[10] = c.movk(3);
+    block_rock(c);
+}
+
+/// A kombo hit blocked (no shake): pushed back 40000h, rocked (3, 2).
+pub fn block_kombo_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAE_B280);
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    if c.call(super::react::block_react_begin, 0xFFAE_FDE0) || c.call(super::sound::pick_random_inline2b, 0xFFAE_FE10) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_FE70) {
+        return;
+    }
+    c.a[11] = c.movk(2);
+    c.a[10] = c.movk(3);
+    block_rock(c);
 }

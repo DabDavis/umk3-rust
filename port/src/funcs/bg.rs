@@ -23,6 +23,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_7DA0, bg_cull),
     f!(0xFF96_6600, bg_clear),
     f!(0xFF9B_62A0, scroll_all_set),
+    f!(0xFF96_1FD0, stage_bg_finish),
+    f!(0xFF95_A460, obj_set_xy_scrolled),
+    f!(0xFF94_80F0, stage_bg_setup),
+    f!(0xFF94_7900, stage_bg_load),
 ];
 
 /// Added to the window: 10608E0 to its top left, 1060900 to its bottom right.
@@ -533,4 +537,166 @@ fn fill_to(c: &mut Ctx, end: u32) {
             break;
         }
     }
+}
+
+/// The rest of a stage header at A0: the floor's image, palette, y,
+/// scroll, hook; the floor on.
+pub fn stage_bg_finish(c: &mut Ctx) {
+    let a = c.a[0];
+    c.a[1] = c.ld(a, 1);
+    c.a[0] = a.wrapping_add(c.fsize(1));
+    c.a[1] = c.add(c.a[1], 0x0200_0960);
+    c.st_(0x0105_F420, 1, c.a[1]);
+    let a = c.a[0];
+    c.a[1] = c.ld(a, 1);
+    c.a[0] = a.wrapping_add(c.fsize(1));
+    c.pushf(1, c.a[0]);
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::palette::palette_get, 0xFF96_20A0) {
+        return;
+    }
+    c.st_(0x0105_F3E0, 1, c.a[0]);
+    c.mmfm_sp(&[0]);
+    c.a[1] = c.clr();
+    c.st_(0x0105_F390, 1, c.a[1]);
+    let a = c.a[0];
+    c.a[1] = c.ld(a, 0);
+    c.a[0] = a.wrapping_add(c.fsize(0));
+    c.st_(0x0105_F3C0, 0, c.a[1]);
+    c.a[2] = c.ld(0x0105_D8A0, 0);
+    c.a[2] = c.add(c.a[2], 0xFE);
+    c.a[2] = c.sub(c.a[2], c.a[1]);
+    c.st_(0x0105_F3B0, 0, c.a[2]);
+    for dst in [0x0105_F440, 0x0105_F400] {
+        let a = c.a[0];
+        c.a[1] = c.ld(a, 1);
+        c.a[0] = a.wrapping_add(c.fsize(1));
+        c.st_(dst, 1, c.a[1]);
+    }
+    c.a[0] = c.movk(1);
+    c.st_(0x0105_F360, 0, c.a[0]);
+}
+
+/// obj_set_xy at A4 plus the scroll (105DAC0, shake_y).
+pub fn obj_set_xy_scrolled(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0105_DAC0, 0);
+    c.a[1] = c.ld(0x0105_D8A0, 0);
+    c.a[1] = c.sll(c.a[1], 0x10);
+    c.a[1] = c.or(c.a[1], c.a[0]);
+    c.a[4] = c.addxy(c.a[4], c.a[1]);
+    c.call(super::obj::obj_set_xy, 0xFF95_A520);
+}
+
+/// MOVE *A0+,Rd,F.
+fn ld_post(c: &mut Ctx, f: u32) -> u32 {
+    let a = c.a[0];
+    let v = c.ld(a, f);
+    c.a[0] = a.wrapping_add(c.fsize(f));
+    v
+}
+
+/// Set up a stage from its header at A0: layer lists cleared, floor and
+/// shake y, scroll, world edges, the stage's init routine, layer ratios
+/// and list, layer pointers (1: kept, FFFFh: end, FFFEh: y fixups), then
+/// the floor (stage_bg_finish).
+pub fn stage_bg_setup(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    for a in [0x0106_3360, 0x0106_3FE0, 0x0106_4C60, 0x0106_58E0, 0x0106_6560, 0x0106_71E0, 0x0106_7E60, 0x0106_8AE0] {
+        c.st_(a, 1, c.a[1]);
+    }
+    c.a[1] = ld_post(c, 0);
+    c.cmp(c.a[1], 0x1BC);
+    if !c.z() {
+        c.st_(0x0105_D7E0, 0, c.a[1]);
+    }
+    c.a[1] = ld_post(c, 0);
+    c.st_(0x0105_D8A0, 0, c.a[1]);
+    c.st_(0x0105_F470, 0, c.a[1]);
+    c.a[2] = ld_post(c, 0);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.st_(FLOOR_Y, 0, c.a[1]);
+    c.a[1] = ld_post(c, 0);
+    c.cmp(c.a[1], 0xFFFF_FFFE);
+    if !c.z() {
+        c.a[1] = c.sll(c.a[1], 0x10);
+        c.pushf(1, c.a[0]);
+        c.a[0] = c.mov(c.a[1]);
+        if c.call(scroll_all_set, 0xFF94_8450) {
+            return;
+        }
+        c.mmfm_sp(&[0]);
+    }
+    c.a[1] = ld_post(c, 0);
+    c.st_(0x0105_F480, 0, c.a[1]);
+    c.a[1] = ld_post(c, 0);
+    c.st_(0x0105_F490, 0, c.a[1]);
+    c.a[1] = ld_post(c, 1);
+    c.mmtm_sp(&[0, 9, 10, 11]);
+    let to = c.a[1];
+    if super::call_ptr(c, to, 0xFF94_8530) {
+        return;
+    }
+    c.mmfm_sp(&[0, 9, 10, 11]);
+    c.a[1] = ld_post(c, 1);
+    c.st_(0x0105_F4A0, 1, c.a[1]);
+    c.a[1] = ld_post(c, 1);
+    c.st_(0x0105_D830, 1, c.a[1]);
+    c.a[1] = ld_post(c, 1);
+    let mut fix = false;
+    loop {
+        c.a[2] = ld_post(c, 1);
+        c.cmp(c.a[2], 1);
+        if c.z() {
+            let a = c.a[1];
+            c.st_(a, 1, c.a[2]);
+            c.a[1] = a.wrapping_add(c.fsize(1));
+            continue;
+        }
+        c.cmp(c.a[2], 0xFFFF_FFFF);
+        if c.z() {
+            break;
+        }
+        c.cmp(c.a[2], 0xFFFF_FFFE);
+        if c.z() {
+            fix = true;
+            break;
+        }
+        c.a[0] = c.sub(c.a[0], 0x20);
+        let a = c.a[1];
+        c.st_(a, 1, c.a[0]);
+        c.a[1] = a.wrapping_add(c.fsize(1));
+        c.a[0] = c.add(c.a[0], 0x40);
+    }
+    if fix {
+        loop {
+            c.a[1] = ld_post(c, 1);
+            if c.z() {
+                break;
+            }
+            c.a[2] = ld_post(c, 1);
+            c.a[1] = c.ld(c.a[1], 0);
+            c.a[1] = c.srl(c.a[1], 1);
+            c.a[1] = c.sub(c.a[1], 0xC7);
+            c.a[1] = c.sll(c.a[1], 0x10);
+            c.st_(c.a[2], 1, c.a[1]);
+        }
+    }
+    c.a[1] = c.ld(c.a[0], 1);
+    if !c.z() {
+        c.call(stage_bg_finish, 0xFF94_8750);
+    }
+}
+
+/// Load stage A11 (stage_bg_table) and start its streaming process.
+pub fn stage_bg_load(c: &mut Ctx) {
+    c.a[11] = c.sll(c.a[11], 5);
+    c.a[11] = c.add(c.a[11], 0xFF95_01F0);
+    c.a[11] = c.ld(c.a[11], 1);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(stage_bg_setup, 0xFF94_7980) {
+        return;
+    }
+    c.a[1] = c.movi(7);
+    c.a[7] = c.movi(0xFF94_7A10);
+    c.call(super::process::process_create, 0xFF94_7A00);
 }

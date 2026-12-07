@@ -24,6 +24,46 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF81_2120, round_draw_check),
     f!(0xFF9A_1170, match_wins_show_c8),
     f!(0xFF9A_11B0, match_wins_show_bb),
+    f!(0xFF81_22A0, humans_playing),
+    f!(0xFF81_2330, count_if_1),
+    f!(0xFF99_DE80, round_winner_char2),
+    f!(0xFF99_DBC0, round_result_clear),
+    f!(0xFF81_68F0, game_vars_reset_quiet),
+    f!(0xFF81_0230, finish_him_allowed),
+    f!(0xFF81_70A0, vs_kode_clear),
+    f!(0xFF81_0E00, stage_next),
+    f!(0xFF9A_FB20, fighters_both),
+    f!(0xFF81_6E40, finish_banner_pick),
+    f!(0xFF81_3FA0, game_vars_reset),
+    f!(0xFF81_4420, match_wins_clear),
+    f!(0xFF80_F120, round_outcome),
+    f!(0xFF99_DDB0, round_winner_char_mode),
+    f!(0xFF81_6DD0, both_chars),
+    f!(0xFF99_E3A0, winner_text),
+    f!(0xFF81_4C40, hist_clear),
+    f!(0xFF81_3630, human_side),
+    f!(0xFF81_6800, human_char_ptr),
+    f!(0xFF81_6700, endurance_next),
+    f!(0xFF81_1C10, round_announce),
+    f!(0xFF81_1D90, round_announce_shown),
+    f!(0xFF81_1DE0, round_announce_done),
+    f!(0xFF81_19E0, round_intro_proc),
+    f!(0xFF81_1AA0, round_intro_announced),
+    f!(0xFF81_1B40, round_intro_fight),
+    f!(0xFF81_1BE0, round_intro_done),
+    f!(0xFF81_4600, round_start_reset),
+    f!(0xFF81_0450, clrc_ret),
+    f!(0xFF80_C9C0, endurance_pair_next),
+    f!(0xFF81_2390, loser_out),
+    f!(0xFF80_C130, round_end_by_health),
+    f!(0xFF81_4590, kodes_clear),
+    f!(0xFF81_72B0, round_setup_nop),
+    f!(0xFF81_7070, word_inc),
+    f!(0xFF9A_FDB0, word_inc_at),
+    f!(0xFF81_5BA0, match_win_count),
+    f!(0xFF80_8420, p1_start),
+    f!(0xFF80_8470, p2_start),
+    f!(0xFF80_84B0, start_press),
 ];
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
@@ -232,4 +272,623 @@ fn digit_show(c: &mut Ctx) {
     c.st_(a0.wrapping_add(0x60), 1, c.a[3]);
     c.st_(a0, 1, c.a[4]);
     c.st_(a0.wrapping_add(0x40), 1, c.a[5]);
+}
+
+/// A0 = how many players are humans (state 1); Z if none.
+pub fn humans_playing(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.ld(0x0106_09A0, 0);
+    c.call(count_if_1, 0xFF81_2300);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    count_if_1(c);
+}
+
+pub fn count_if_1(c: &mut Ctx) {
+    c.cmp(c.a[1], 1);
+    if c.z() {
+        c.a[0] = c.inc(c.a[0], 1);
+    }
+    c.a[0] = c.mov(c.a[0]);
+}
+
+/// A0 = the round winner's character (round_end 1: player 1), 0Ch for a
+/// morphed Shang (A1 its process, state bit 9).
+pub fn round_winner_char2(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_0A10, 1);
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    if c.z() {
+        c.a[0] = c.ld(0x0106_0A30, 0);
+        c.a[1] = c.ld(0x0106_22A0, 0);
+        c.cmp(c.a[1], 1);
+        if !c.z() {
+            c.a[0] = c.ld(0x0106_15E0, 0);
+        }
+        return;
+    }
+    c.a[0] = c.ld(c.a[0] + 0x1F0, 0);
+    c.a[14] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[14], 1);
+    if !c.z() {
+        c.a[1] = c.ld(0x0106_15C0, 1);
+        c.a[0] = c.ld(0x0106_1580, 1);
+        c.a[0] = c.ld(c.a[0] + 0x1F0, 0);
+    }
+    c.a[4] = c.ld(c.a[1] + 0x210, 0);
+    if c.btst(c.a[4], 9) {
+        c.a[0] = c.movk(0xC);
+    }
+}
+
+/// Kill the round result's objects and processes (16h, 17h, 100h, 801h).
+pub fn round_result_clear(c: &mut Ctx) {
+    use super::misc::obj_kill_id;
+    use super::process::process_kill_id;
+    c.a[0] = c.movi(0x16);
+    if c.call(obj_kill_id, 0xFF99_DC10) || c.call(process_kill_id, 0xFF99_DC40) {
+        return;
+    }
+    c.a[0] = c.movi(0x17);
+    if c.call(obj_kill_id, 0xFF99_DC90) || c.call(process_kill_id, 0xFF99_DCC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x100);
+    if c.call(process_kill_id, 0xFF99_DD10) {
+        return;
+    }
+    c.a[0] = c.movi(0x100);
+    if c.call(obj_kill_id, 0xFF99_DD60) {
+        return;
+    }
+    c.a[0] = c.movi(0x801);
+    obj_kill_id(c);
+}
+
+/// A0 = the tower entry's word for the current fight (10622B0 list,
+/// 10622D0 index); a boss entry (bit 7) maps through FFA88960 with
+/// A13+190h cleared.
+pub fn game_vars_reset_quiet(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_22B0, 1);
+    if c.z() {
+        return;
+    }
+    c.a[1] = c.ld(0x0106_22D0, 0);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[0], 0);
+    if !c.btst(c.a[0], 7) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.st_(c.a[13] + 0x190, 0, c.a[1]);
+    c.a[0] = c.and(c.a[0], 0xFFFF_FF7F);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFA8_8960);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[1] = c.ld(c.a[13] + 0x190, 0);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[0], 0);
+}
+
+/// C if FINISH HIM may run: no boss (17h-19h) fighting and time left.
+pub fn finish_him_allowed(c: &mut Ctx) {
+    use super::obj::eq_either;
+    c.a[0] = c.ld(0x0106_15E0, 0);
+    c.a[1] = c.ld(0x0106_0A30, 0);
+    for (k, ret) in [(0x18, 0xFF81_02E0), (0x19, 0xFF81_0340), (0x17, 0xFF81_03A0)] {
+        c.a[2] = c.movi(k);
+        if c.call(eq_either, ret) {
+            return;
+        }
+        if c.z() {
+            c.setc(false);
+            return;
+        }
+    }
+    c.a[0] = c.ld(0x0105_F340, 0);
+    c.a[1] = c.ld(0x0105_F330, 0);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.setc(!c.z());
+}
+
+/// Clear the VS kode digits.
+pub fn vs_kode_clear(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    for a in (0x0106_2E10..=0x0106_2E60).step_by(0x10) {
+        c.st_(a, 0, c.a[0]);
+    }
+}
+
+/// The next stage of the stage order (a longer list once Mileena,
+/// Ermac and classic Sub-Zero are all unlocked), wrapping to the start.
+pub fn stage_next(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_3170, 0);
+    c.a[0] = c.inc(c.a[0], 1);
+    loop {
+        c.st_(0x0106_3170, 0, c.a[0]);
+        c.a[0] = c.sll(c.a[0], 4);
+        c.a[1] = c.movi(0xFF81_1070);
+        'u: {
+            for a in [0x0106_21E0, 0x0106_21F0, 0x0106_2200] {
+                c.a[2] = c.ld(a, 0);
+                if c.z() {
+                    break 'u;
+                }
+            }
+            c.a[1] = c.movi(0xFF81_1060);
+        }
+        c.a[0] = c.add(c.a[0], c.a[1]);
+        c.cmp(c.a[0], 0xFF81_11A0);
+        if c.c() {
+            break;
+        }
+        c.a[0] = c.clr();
+    }
+    c.a[0] = c.ld(c.a[0], 0);
+    c.st_(0x0106_2260, 0, c.a[0]);
+}
+
+/// Halve A8's x velocity, or its player's wanted x velocity if A8 is a
+/// fighter.
+pub fn fighters_both(c: &mut Ctx) {
+    use super::sym::*;
+    c.a[1] = c.movi(P1_XVEL_WANT);
+    c.a[2] = c.ld(P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[2]);
+    let mut at = c.a[1];
+    if !c.z() {
+        c.a[1] = c.movi(P2_XVEL_WANT);
+        c.a[2] = c.ld(P2_OBJ, 1);
+        c.cmp(c.a[8], c.a[2]);
+        at = if c.z() { c.a[1] } else { c.a[8] + 0x40 };
+    }
+    c.a[0] = c.ld(at, 1);
+    c.a[0] = c.sra(c.a[0], 1);
+    c.st_(at, 1, c.a[0]);
+}
+
+/// The FINISH banner kind for the loser: 12h, or 11h unless the winner
+/// is character 1, 6, 0Bh, 0Fh, 10h or 11h.
+pub fn finish_banner_pick(c: &mut Ctx) {
+    c.a[0] = c.movk(0x12);
+    c.a[3] = c.ld(0x0106_09D0, 1);
+    c.a[4] = c.ld(0x0106_0A60, 0);
+    if !c.z() {
+        c.a[3] = c.ld(0x0106_1580, 1);
+    }
+    c.a[3] = c.ld(c.a[3] + 0x1F0, 0);
+    let mut hit = false;
+    for k in [1, 6, 0xB, 0xF, 0x10, 0x11] {
+        c.cmp(c.a[3], k);
+        if c.z() {
+            hit = true;
+            break;
+        }
+    }
+    if !hit {
+        c.a[0] = c.movk(0x11);
+    }
+    super::combo::spawn_misc_proc(c);
+}
+
+/// New game: the first stage, match 1, players and counters cleared,
+/// then match_wins_clear.
+pub fn game_vars_reset(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFFF);
+    c.st_(0x0106_3170, 0, c.a[0]);
+    c.call(stage_next, 0xFF81_4010);
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_22E0, 0, c.a[0]);
+    c.a[0] = c.clr();
+    for (a, f) in [
+        (0x0106_2740, 0),
+        (0x0106_2440, 0),
+        (0x0105_F350, 0),
+        (0x0106_2100, 0),
+        (0x0106_2290, 0),
+        (0x0106_22A0, 0),
+        (0x010B_A8D0, 0),
+        (0x0106_0A40, 1),
+        (0x0106_09D0, 1),
+        (0x0106_0A10, 1),
+        (0x0106_09A0, 0),
+        (0x0106_0AA0, 1),
+        (0x0106_22F0, 0),
+        (0x0106_2310, 0),
+        (0x0106_1580, 1),
+        (0x0106_15C0, 1),
+        (0x0106_15F0, 1),
+        (0x0106_1550, 0),
+        (0x0106_2300, 0),
+        (0x0106_2320, 0),
+    ] {
+        c.st_(a, f, c.a[0]);
+    }
+    match_wins_clear(c);
+}
+
+/// Round wins cleared; both players' handlers FF823280.
+pub fn match_wins_clear(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    for a in [0x0106_0A90, 0x0106_1640, 0x0106_0A80, 0x0106_1630] {
+        c.st_(a, 0, c.a[0]);
+    }
+    c.a[0] = c.movi(0xFF82_3280);
+    c.st_(0x0106_09F0, 1, c.a[0]);
+    c.st_(0x0106_15A0, 1, c.a[0]);
+}
+
+/// Jump on the round outcome A11 (table FF80F190).
+pub fn round_outcome(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFF80_F190);
+    c.a[0] = c.ld(c.a[0], 1);
+    let to = c.a[0];
+    super::jump_ptr(c, to);
+}
+
+/// Switch on play_mode (2 cases inline after the call).
+pub fn round_winner_char_mode(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(2);
+    c.push(0xFF99_DE20);
+    super::misc::switch_inline(c);
+}
+
+pub fn both_chars(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_15E0, 0);
+}
+
+/// A8 = the "... WINS" text: by the winner's character, or in play
+/// mode 1 one of two fixed texts by round_end.
+pub fn winner_text(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[1], 1);
+    if c.z() {
+        c.a[8] = c.movi(0xFF99_E550);
+        c.a[0] = c.ld(0x0106_22A0, 0);
+        c.cmp(c.a[0], 1);
+        if !c.z() {
+            c.a[8] = c.movi(0xFF99_E5B0);
+        }
+        return;
+    }
+    if c.call(round_winner_char_mode, 0xFF99_E420) {
+        return;
+    }
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFF99_E610);
+    c.a[8] = c.ld(c.a[0], 1);
+}
+
+/// Clear an input history at A0: its write pointer to the first entry,
+/// 28h words zeroed.
+pub fn hist_clear(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.add(c.a[1], 0x20);
+    let a = c.a[0];
+    c.st_(a, 1, c.a[1]);
+    c.a[0] = a.wrapping_add(c.fsize(1));
+    c.a[1] = c.movi(0x28);
+    c.mmtm_sp(&[0, 1, 2]);
+    c.a[2] = c.clr();
+    loop {
+        let a = c.a[0];
+        c.st_(a, 0, c.a[2]);
+        c.a[0] = a.wrapping_add(c.fsize(0));
+        c.a[1] = c.a[1].wrapping_sub(1);
+        if c.a[1] == 0 {
+            break;
+        }
+    }
+    c.mmfm_sp(&[0, 1, 2]);
+}
+
+/// A0 = the human player's side (1 or 2: the one in state 1); both
+/// humans lock up (fatal_mk_lock 1).
+pub fn human_side(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_09A0, 0);
+    c.a[2] = c.ld(0x0106_1550, 0);
+    c.cmp(c.a[1], 1);
+    let two = if c.z() {
+        false
+    } else {
+        c.cmp(c.a[2], 1);
+        c.z()
+    };
+    if two {
+        c.cmp(c.a[1], 1);
+        if !c.z() {
+            c.a[0] = c.movk(2);
+            return;
+        }
+    } else {
+        c.cmp(c.a[2], 1);
+        if !c.z() {
+            c.a[0] = c.movk(1);
+            return;
+        }
+    }
+    c.b[0] = c.movi(1);
+    super::call_ptr(c, 0xFFB6_12D0, 0xFF81_37E0);
+}
+
+/// A6 = the human player's character variable.
+pub fn human_char_ptr(c: &mut Ctx) {
+    c.pushf(1, c.a[0]);
+    if c.call(human_side, 0xFF81_6830) {
+        return;
+    }
+    c.a[6] = c.movi(0x0106_15E0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[6] = c.movi(0x0106_0A30);
+    }
+    c.mmfm_sp(&[0]);
+}
+
+/// The next endurance fighter for the human's side: C at the end of the
+/// list (-1); stored in its character variable when a tower is set.
+pub fn endurance_next(c: &mut Ctx) {
+    if c.call(human_char_ptr, 0xFF81_6720) || c.call(game_vars_reset_quiet, 0xFF81_6740) {
+        return;
+    }
+    c.cmp(c.a[0], 0xFFFF_FFFF);
+    if c.z() {
+        c.setc(true);
+        return;
+    }
+    c.a[1] = c.ld(0x0106_22B0, 1);
+    if !c.z() {
+        c.st_(c.a[6], 0, c.a[0]);
+    }
+    c.setc(false);
+}
+
+/// "ROUND n" (its sound for rounds 1-4), 48 frames, removed.
+pub fn round_announce(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2290, 0);
+    c.cmp(c.a[0], 4);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[0] = c.add(c.a[0], 0x10);
+        if c.call(super::sound::sound_call, 0xFF81_1CC0) {
+            return;
+        }
+    }
+    c.a[8] = c.movi(0xFF81_7240);
+    c.a[9] = c.movi(0x0058_00C8);
+    super::pstk_call(c, 0xFF81_1D20, 0xFFB6_2D70);
+}
+
+pub fn round_announce_shown(c: &mut Ctx) {
+    c.a[0] = c.movi(0x30);
+    c.call(process_sleep, 0xFF81_1DE0);
+}
+
+pub fn round_announce_done(c: &mut Ctx) {
+    c.a[0] = c.movi(0x801);
+    if c.call(super::misc::obj_kill_id, 0xFF81_1E30) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF81_1E50);
+}
+
+/// The round intro: misc 13h, the announcement, misc 0Bh (FIGHT), its
+/// sound after 16 frames, 32 more.
+pub fn round_intro_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(0x13);
+    if c.call(super::combo::spawn_misc_proc, 0xFF81_1A30) {
+        return;
+    }
+    super::pstk_call(c, 0xFF81_1A30, 0xFF81_1C10);
+}
+
+pub fn round_intro_announced(c: &mut Ctx) {
+    c.a[0] = c.movi(0xB);
+    if c.call(super::combo::spawn_misc_proc, 0xFF81_1AF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.call(process_sleep, 0xFF81_1B40);
+}
+
+pub fn round_intro_fight(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    if c.call(super::sound::sound_call, 0xFF81_1B90) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.call(process_sleep, 0xFF81_1BE0);
+}
+
+pub fn round_intro_done(c: &mut Ctx) {
+    super::process::process_die(c);
+}
+
+/// A new round: round number on, the 1-3 cycle (1062410), all input
+/// histories cleared, bars full, timer 99, the round variables zeroed,
+/// the bars' blink process.
+pub fn round_start_reset(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2290, 0);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.st_(0x0106_2290, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_2410, 0);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.cmp(c.a[0], 4);
+    if !c.c() {
+        c.a[0] = c.movk(1);
+    }
+    c.st_(0x0106_2410, 0, c.a[0]);
+    c.call(both_chars, 0xFF81_4740);
+    for (h, ret) in [
+        (0x0106_0AD0, 0xFF81_4790),
+        (0x0106_0D70, 0xFF81_47E0),
+        (0x0106_1010, 0xFF81_4830),
+        (0x0106_12B0, 0xFF81_4880),
+        (0x0106_1680, 0xFF81_48D0),
+        (0x0106_1920, 0xFF81_4920),
+        (0x0106_1BC0, 0xFF81_4970),
+        (0x0106_1E60, 0xFF81_49C0),
+    ] {
+        c.a[0] = c.movi(h);
+        c.call(hist_clear, ret);
+    }
+    if c.call(super::hud::bars_reset, 0xFF81_49F0) {
+        return;
+    }
+    c.a[0] = c.movk(9);
+    c.st_(0x0105_F340, 0, c.a[0]);
+    c.st_(0x0105_F330, 0, c.a[0]);
+    c.a[1] = c.movi(0xFF81_4CD0);
+    if c.call(super::misc::zero_words_list, 0xFF81_4AC0) {
+        return;
+    }
+    c.a[1] = c.movi(0xFF81_4F10);
+    if c.call(super::misc::zero_longs_list, 0xFF81_4B20) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0106_2B20);
+    loop {
+        let a = c.a[1];
+        c.st_(a, 0, c.a[0]);
+        c.a[1] = a.wrapping_add(c.fsize(0));
+        c.cmp(c.a[1], 0x0106_2E10);
+        if c.z() {
+            break;
+        }
+    }
+    c.a[1] = c.movi(0xA);
+    c.a[7] = c.movi(0xFF81_5150);
+    c.call(super::process::process_create, 0xFF81_4C30);
+}
+
+/// CLRC; RETS.
+pub fn clrc_ret(c: &mut Ctx) {
+    c.setc(false);
+}
+
+/// C if the one human's side (A11: 0 player 1) is up against an
+/// endurance pair (the tower entry's bit 7).
+pub fn endurance_pair_next(c: &mut Ctx) {
+    if c.call(humans_playing, 0xFF80_C9E0) {
+        return;
+    }
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        return clrc_ret(c);
+    }
+    c.a[0] = c.ld(0x0106_22B0, 1);
+    if c.z() {
+        return clrc_ret(c);
+    }
+    c.a[1] = c.ld(0x0106_22D0, 0);
+    c.a[2] = c.mov(c.a[1]);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.ld(c.a[0], 0);
+    if !c.btst(c.a[0], 7) {
+        return clrc_ret(c);
+    }
+    c.a[14] = c.clr();
+    c.a[3] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[3], 1);
+    if !c.z() {
+        c.a[14] = c.movk(1);
+    }
+    c.cmp(c.a[14], c.a[11]);
+    if !c.z() {
+        return clrc_ret(c);
+    }
+    c.setc(true);
+}
+
+/// The losing side's player, if still playing (state 1), drops to 2.
+pub fn loser_out(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0106_1550);
+    c.a[2] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[2], 1);
+    if !c.z() {
+        c.a[11] = c.movi(0x0106_09A0);
+    }
+    c.a[0] = c.ld(c.a[11], 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.a[0] = c.movi(2);
+        c.st_(c.a[11], 0, c.a[0]);
+    }
+}
+
+/// round_end = 2 if player 1 is out of health, else 1.
+pub fn round_end_by_health(c: &mut Ctx) {
+    c.a[1] = c.movk(2);
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    if !c.z() {
+        c.a[1] = c.movk(1);
+    }
+    c.st_(0x0106_22A0, 0, c.a[1]);
+}
+
+pub fn kodes_clear(c: &mut Ctx) {
+    if c.call(vs_kode_clear, 0xFF81_45B0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2D10, 1, c.a[0]);
+}
+
+pub fn round_setup_nop(_c: &mut Ctx) {}
+
+pub fn word_inc(c: &mut Ctx) {
+    word_inc_at(c);
+}
+
+/// The word at A0 + 1.
+pub fn word_inc_at(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[0], 0);
+    c.a[1] = c.inc(c.a[1], 1);
+    c.st_(c.a[0], 0, c.a[1]);
+}
+
+/// The round winner's match wins + 1 if still playing, else cleared.
+pub fn match_win_count(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_22F0);
+    c.a[1] = c.movi(0x0106_09A0);
+    c.a[2] = c.ld(0x0106_22A0, 0);
+    c.a[2] = c.dec(c.a[2], 1);
+    if !c.z() {
+        c.a[0] = c.movi(0x0106_2300);
+        c.a[1] = c.movi(0x0106_1550);
+    }
+    c.a[1] = c.ld(c.a[1], 0);
+    c.cmp(c.a[1], 1);
+    if c.z() {
+        return word_inc(c);
+    }
+    c.a[1] = c.clr();
+    c.st_(c.a[0], 0, c.a[1]);
+}
+
+pub fn p1_start(c: &mut Ctx) {
+    c.a[2] = c.movi(0x0106_09A0);
+    c.a[4] = c.clr();
+    start_press(c);
+}
+
+pub fn p2_start(c: &mut Ctx) {
+    c.a[2] = c.movi(0x0106_1550);
+    c.a[4] = c.movk(1);
+    start_press(c);
+}
+
+/// A start button (player A4, state A2): switch on game_state.
+pub fn start_press(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_21A0, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.a[1] = c.movi(0x15);
+    c.push(0xFF80_8570);
+    super::misc::switch_inline(c);
 }

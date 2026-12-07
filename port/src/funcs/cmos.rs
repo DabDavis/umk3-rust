@@ -39,6 +39,13 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB6_BC50, cmos_page_c0),
     f!(0xFFB6_BD10, cmos_page_0_ret),
     f!(0xFFBA_A5C0, dsw_read_bits),
+    f!(0xFFBB_8480, to_bcd),
+    f!(0xFFB9_0EE0, adj_names_match),
+    f!(0xFFB9_7AA0, adj_get_page40),
+    f!(0xFFB6_BA30, streak_sum_get),
+    f!(0xFF81_D4D0, dip_options),
+    f!(0xFFB7_C640, test_mode_wanted),
+    f!(0xFF81_D4C0, credits_take_nop),
 ];
 
 const CMOS_UNLOCK: u32 = 0x0148_0000;
@@ -296,3 +303,128 @@ pub fn dsw_read_bits(c: &mut Ctx) {
     c.a[0] = c.mov(c.a[1]);
     c.mmfm_sp(&[1, 2, 3]);
 }
+
+/// A0 in BCD (at most 99999999).
+pub fn to_bcd(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3, 4, 5]);
+    c.cmp(c.a[0], 0x05F5_E0FF);
+    if !c.cc(crate::ctx::Cc::Ls) {
+        c.a[0] = c.movi(0x9999_9999);
+    } else {
+        c.a[1] = c.movi(0xA);
+        c.a[5] = c.clr();
+        c.a[4] = c.clr();
+        c.a[3] = c.mov(c.a[0]);
+        loop {
+            c.a[2] = c.clr();
+            let (q, r) = c.divu_even(c.a[1], c.a[2], c.a[3]);
+            c.a[2] = q;
+            c.a[3] = r;
+            c.a[3] = c.sll(c.a[3], c.a[4]);
+            c.a[5] = c.add(c.a[5], c.a[3]);
+            c.a[4] = c.add(c.a[4], 4);
+            c.a[3] = c.mov(c.a[2]);
+            if c.z() {
+                break;
+            }
+        }
+        c.a[0] = c.mov(c.a[5]);
+    }
+    c.mmfm_sp(&[1, 2, 3, 4, 5]);
+}
+
+/// Z clear unless the 30 name bytes at CMOS 1408B20 match FFB842D0 (up to
+/// a 0).
+pub fn adj_names_match(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 3, 7]);
+    if c.call(cmos_page_adj, 0xFFB9_0F20) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_8B20);
+    c.a[1] = c.movi(0xFFB8_42D0);
+    c.a[2] = c.movi(0x1E);
+    loop {
+        if c.call(cmos_read_byte, 0xFFB9_0FD0) {
+            return;
+        }
+        c.a[3] = c.ldb(c.a[1]);
+        c.a[3] = c.and(c.a[3], 0xFF);
+        c.cmp(c.a[0], c.a[3]);
+        if !c.z() {
+            break;
+        }
+        c.a[1] = c.add(c.a[1], 8);
+        c.a[0] = c.mov(c.a[0]);
+        if c.z() {
+            break;
+        }
+        c.a[2] = c.a[2].wrapping_sub(1);
+        if c.a[2] == 0 {
+            c.a[0] = c.clr();
+            break;
+        }
+    }
+    c.mmfm_sp(&[0, 1, 2, 3, 7]);
+}
+
+pub fn adj_get_page40(c: &mut Ctx) {
+    if c.call(adj_get, 0xFFB9_7AD0) {
+        return;
+    }
+    super::misc::cmos_page_40(c);
+}
+
+/// A5 = the streak table sum (two CMOS bytes from 140C870).
+pub fn streak_sum_get(c: &mut Ctx) {
+    if c.call(cmos_page_c0, 0xFFB6_BA50) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_C870);
+    c.a[5] = c.ldb(c.a[7]);
+    c.a[5] = c.sll(c.a[5], 0x18);
+    c.a[5] = c.srl(c.a[5], 0x18);
+    c.a[7] = c.add(c.a[7], 0x10);
+    c.a[0] = c.ldb(c.a[7]);
+    c.a[0] = c.sll(c.a[0], 0x18);
+    c.a[0] = c.srl(c.a[0], 0x10);
+    c.a[5] = c.or(c.a[5], c.a[0]);
+    c.call(cmos_page_0_ret, 0xFFB6_BB20);
+}
+
+/// DIP switches: no_finishers (bit 0), no_blood (bit 1).
+pub fn dip_options(c: &mut Ctx) {
+    c.a[3] = c.clr();
+    if c.call(dsw_read_bits, 0xFF81_D510) {
+        return;
+    }
+    for (bit, at) in [(1, 0x0106_21C0), (2, 0x0106_21D0)] {
+        if bit == 2 {
+            c.a[3] = c.clr();
+        }
+        c.a[1] = c.mov(c.a[0]);
+        c.a[1] = c.and(c.a[1], bit);
+        if !c.z() {
+            c.a[3] = c.movk(1);
+        }
+        c.st_(at, 0, c.a[3]);
+    }
+}
+
+/// C if test mode is wanted: DIP bit 15 or the test switch.
+pub fn test_mode_wanted(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(dsw_read_bits, 0xFFB7_C680) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x8000);
+    if !c.z() {
+        c.setc(true);
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.not(c.a[0]);
+    let on = c.btst(c.a[0], 0x14);
+    c.setc(on);
+}
+
+pub fn credits_take_nop(_c: &mut Ctx) {}

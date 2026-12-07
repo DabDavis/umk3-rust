@@ -16,6 +16,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_A4A0, char_anim_step),
     f!(0xFF9B_BB00, anim_set_rate),
     f!(0xFF9B_BCB0, anim_tick),
+    f!(0xFFB3_A1E0, anim_step_stub),
 ];
 
 /// Commands 0-0Fh of anim_step: code pointers (ROM).
@@ -151,4 +152,8 @@ pub fn anim_tick(c: &mut Ctx) {
     } else {
         c.jump = Some(ANIM_STEP_B);
     }
+}
+
+pub fn anim_step_stub(c: &mut Ctx) {
+    anim_step(c);
 }

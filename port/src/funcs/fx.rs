@@ -31,6 +31,28 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB1_2EF0, blood_drop_splashed),
     f!(0xFFB1_2F70, blood_obj_done),
     f!(0xFFB1_2FE0, copy_pos_nudge),
+    f!(0xFFB0_E430, blood_6A_drop),
+    f!(0xFFB0_E700, blood_6A_dropped),
+    f!(0xFFB0_E720, blood_6A_spurt),
+    f!(0xFFB1_3070, blood_fall_call),
+    f!(0xFFB1_30E0, blood_fell),
+    f!(0xFFB1_31E0, blood_fell_played),
+    f!(0xFFB1_2F20, blood_wait_12),
+    f!(0xFFAA_2F00, jade_boomerang_trail),
+    f!(0xFFB0_FCB0, blood_spray_drip),
+    f!(0xFFB0_FD40, blood_spray_drip_go),
+    f!(0xFFB0_F8D0, blood_41),
+    f!(0xFFB0_FA30, blood_41_next),
+    f!(0xFFB4_6480, jade_df_lk_fx),
+    f!(0xFFB4_65C0, jade_df_lk_fx_next),
+    f!(0xFFAA_3000, jade_boomerang_ghost),
+    f!(0xFFAA_31E0, jade_boomerang_ghost_done),
+    f!(0xFFB1_07C0, blood_fatality_drop),
+    f!(0xFFB1_0830, blood_obj_anim),
+    f!(0xFFB1_0910, blood_obj_anim_done),
+    f!(0xFFB1_0520, blood_fatality),
+    f!(0xFFB0_E290, blood_6A),
+    f!(0xFFB0_E3F0, blood_6A_next),
 ];
 
 use super::create::obj_create;
@@ -440,4 +462,324 @@ pub fn human_angled_jump_chk(c: &mut Ctx) {
         c.a[0] = c.pop();
         c.jump = Some(0xFF82_2A10);
     }
+}
+
+/// A drop from A8: up or down at random, forward 10000h-30000h, falling
+/// (animation FFB133B0 at rate 6).
+#[allow(non_snake_case)]
+pub fn blood_6A_drop(c: &mut Ctx) {
+    use super::random::{random, random_signed};
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(blood_drop_create2, 0xFFB0_E460) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x20);
+    if c.call(copy_pos_nudge, 0xFFB0_E4B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(random_signed, 0xFFB0_E510) {
+        return;
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(random, 0xFFB0_E590) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x0001_0000);
+    if c.call(set_xvel_forward, 0xFFB0_E5F0) || c.call(obj_flip_x_parts, 0xFFB0_E620) || c.call(obj_insert_a8, 0xFFB0_E650) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB1_33B0);
+    c.a[0] = c.movk(6);
+    super::pstk_call(c, 0xFFB0_E690, 0xFF9B_BDE0);
+}
+
+#[allow(non_snake_case)]
+pub fn blood_6A_dropped(c: &mut Ctx) {
+    blood_obj_done(c);
+}
+
+/// A spurt from A8: forward 20000h-80000h, up 30000h-70000h, then the
+/// fall (blood_drop_fall), splash animation and 12 frames.
+#[allow(non_snake_case)]
+pub fn blood_6A_spurt(c: &mut Ctx) {
+    use super::random::random;
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(blood_drop_create2, 0xFFB0_E750) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x50);
+    if c.call(copy_pos_nudge, 0xFFB0_E7A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    if c.call(random, 0xFFB0_E800) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x0002_0000);
+    if c.call(set_xvel_forward, 0xFFB0_E860) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(random, 0xFFB0_E8C0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x0003_0000);
+    c.a[0] = c.neg(c.a[0]);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.call(obj_flip_x_parts, 0xFFB0_E950) || c.call(obj_insert_a8, 0xFFB0_E980) {
+        return;
+    }
+    c.a[0] = c.movk(8);
+    c.a[9] = c.movi(0xFFB1_34D0);
+    c.a[10] = c.movi(0x6000);
+    blood_fall_call(c);
+}
+
+pub fn blood_fall_call(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB1_3070, 0xFFB1_2490);
+}
+
+pub fn blood_fell(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFB1_34D0);
+    if c.call(anim_skip_segment, 0xFFB1_3140) || c.call(super::sound::sound_pick_3c, 0xFFB1_3160) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    super::pstk_call(c, 0xFFB1_3170, 0xFF9B_BDE0);
+}
+
+pub fn blood_fell_played(c: &mut Ctx) {
+    blood_wait_12(c);
+}
+
+pub fn blood_wait_12(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC);
+    c.call(process_sleep, 0xFFB1_2F70);
+}
+
+/// Every other call, a ghost image process (11Eh) behind the boomerang.
+pub fn jade_boomerang_trail(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.dec(c.a[0], 1);
+    if c.z() {
+        c.a[1] = c.movi(0x11E);
+        c.a[7] = c.movi(0xFFAA_3000);
+        if c.call(process_create, 0xFFAA_2FC0) {
+            return;
+        }
+        c.a[0] = c.movk(2);
+    }
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+}
+
+/// A drip from A8 (nudged 10h, 38h), as blood_6A_drop.
+pub fn blood_spray_drip(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(blood_drop_create2, 0xFFB0_FCE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x38);
+    if c.call(copy_pos_nudge, 0xFFB0_FD40) {
+        return;
+    }
+    blood_spray_drip_go(c);
+}
+
+pub fn blood_spray_drip_go(c: &mut Ctx) {
+    use super::random::{random, random_signed};
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(random_signed, 0xFFB0_FDA0) {
+        return;
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(random, 0xFFB0_FE20) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x0001_0000);
+    if c.call(set_xvel_forward, 0xFFB0_FE80) || c.call(obj_flip_x_parts, 0xFFB0_FEB0) || c.call(obj_insert_a8, 0xFFB0_FEE0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB1_33B0);
+    c.a[0] = c.movk(6);
+    super::pstk_call(c, 0xFFB0_FF20, 0xFF9B_BDE0);
+}
+
+/// 12 frames of blood: a drop and a spurt process each frame.
+pub fn blood_41(c: &mut Ctx) {
+    c.a[11] = c.movk(0xC);
+    blood_41_frame(c);
+}
+
+fn blood_41_frame(c: &mut Ctx) {
+    for (to, ret) in [(0xFFB0_FC10, 0xFFB0_F960), (0xFFB0_FFB0, 0xFFB0_F9E0)] {
+        c.a[1] = c.movi(0x201);
+        c.a[7] = c.movi(to);
+        if c.call(process_create, ret) {
+            return;
+        }
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB0_FA30);
+}
+
+pub fn blood_41_next(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return blood_41_frame(c);
+    }
+    process_die(c);
+}
+
+/// Jade's flash kick: 6 waves of 8 puffs (id 18h), 4 frames apart.
+pub fn jade_df_lk_fx(c: &mut Ctx) {
+    c.a[0] = c.movi(0x18);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[10] = c.movk(6);
+    jade_df_lk_wave(c);
+}
+
+fn jade_df_lk_wave(c: &mut Ctx) {
+    c.a[5] = c.movk(8);
+    loop {
+        c.a[1] = c.movi(0x19);
+        c.a[7] = c.movi(0xFFB4_6600);
+        if c.call(process_create, 0xFFB4_6560) {
+            return;
+        }
+        c.a[5] = c.a[5].wrapping_sub(1);
+        if c.a[5] == 0 {
+            break;
+        }
+    }
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFFB4_65C0);
+}
+
+pub fn jade_df_lk_fx_next(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return jade_df_lk_wave(c);
+    }
+    process_die(c);
+}
+
+/// A fading copy of the boomerang A8 (character 10h, alternate
+/// animation 4 at rate 3), deleted when played.
+pub fn jade_boomerang_ghost(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    c.a[0] = c.movk(0x10);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movk(4);
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_3070) || c.call(anim_skip_segment, 0xFFAA_30A0) {
+        return;
+    }
+    let a = c.a[9];
+    c.a[5] = c.ld(a, 1);
+    c.a[9] = a.wrapping_add(c.fsize(1));
+    if c.call(obj_create, 0xFFAA_30E0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_align_to, 0xFFAA_3130) || c.call(obj_insert_a8, 0xFFAA_3160) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAA_3170, 0xFF9B_BDE0);
+}
+
+pub fn jade_boomerang_ghost_done(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(obj_delete, 0xFFAA_3220) {
+        return;
+    }
+    process_die(c);
+}
+
+/// A blood drop nudged 18h, animated at rate 3 (FFB131F0h).
+pub fn blood_fatality_drop(c: &mut Ctx) {
+    if c.call(blood_drop_create, 0xFFB1_07E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0018_0000);
+    if c.call(super::objfx::align_nudge, 0xFFB1_0830) {
+        return;
+    }
+    blood_obj_anim(c);
+}
+
+pub fn blood_obj_anim(c: &mut Ctx) {
+    if c.call(obj_insert_a8, 0xFFB1_0860) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB1_31F0);
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFB1_08A0, 0xFF9B_BDE0);
+}
+
+pub fn blood_obj_anim_done(c: &mut Ctx) {
+    blood_obj_done(c);
+}
+
+/// Fatality blood: drops, a dripping process, and an animated drop.
+pub fn blood_fatality(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0x0001_0000);
+    c.a[2] = c.movi(0x0005_0000);
+    c.a[3] = c.movi(0x0003_0000);
+    c.a[4] = c.movi(0x0001_0001);
+    c.a[5] = c.movi(0x0004_0000);
+    c.a[10] = c.movk(3);
+    if c.call(blood_drops, 0xFFB1_0690) {
+        return;
+    }
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB1_07C0);
+    if c.call(process_create, 0xFFB1_0710) || c.call(blood_drop_create, 0xFFB1_0730) {
+        return;
+    }
+    c.a[0] = c.movi(0x0018_0005);
+    if c.call(align_nudge, 0xFFB1_0780) || c.call(obj_flip_x_parts, 0xFFB1_07B0) {
+        return;
+    }
+    blood_obj_anim(c);
+}
+
+/// Seven frames of blood drops and spurts.
+#[allow(non_snake_case)]
+pub fn blood_6A(c: &mut Ctx) {
+    c.a[11] = c.movk(7);
+    blood_6A_frame(c);
+}
+
+#[allow(non_snake_case)]
+fn blood_6A_frame(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_E430);
+    if c.call(process_create, 0xFFB0_E320) {
+        return;
+    }
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_E720);
+    if c.call(process_create, 0xFFB0_E3A0) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFB0_E3F0);
+}
+
+#[allow(non_snake_case)]
+pub fn blood_6A_next(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return blood_6A_frame(c);
+    }
+    process_die(c);
 }

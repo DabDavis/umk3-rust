@@ -60,6 +60,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAC_C930, land_slept),
     f!(0xFFAC_C9C0, land_done),
     f!(0xFFAC_CD40, land_handler_q),
+    f!(0xFF82_5A40, throw_escape_chance),
+    f!(0xFF82_5CB0, throw_escaped),
+    f!(0xFF82_0770, human_uppercut),
+    f!(0xFF82_0800, human_uppercut_done),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -745,4 +749,55 @@ pub fn land_done(c: &mut Ctx) {
 pub fn land_handler_q(c: &mut Ctx) {
     super::obj::set_handler_q(c);
     super::combo::combo_end(c);
+}
+
+/// The CPU may escape a throw (chance per skill from FF825CF0, not in
+/// FINISH HIM, not against action 610h): both returns dropped, the
+/// opponent's process restarted at FF825960, 4 frames, neutral.
+pub fn throw_escape_chance(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 3);
+    if c.z() {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFF82_5CF0);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::random::random_permille, 0xFF82_5B50) {
+        return;
+    }
+    if !c.c() {
+        return;
+    }
+    if c.call(super::obj::opp_action, 0xFF82_5B90) {
+        return;
+    }
+    c.cmp(c.a[1], 0x610);
+    if c.z() {
+        return;
+    }
+    c.mmfm_sp(&[7]);
+    c.mmfm_sp(&[7]);
+    c.a[7] = c.movi(0xFF82_5960);
+    if c.call(super::hit::opp_proc_restart, 0xFF82_5C60) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFF82_5CB0);
+}
+
+pub fn throw_escaped(c: &mut Ctx) {
+    fighter_neutral(c);
+}
+
+pub fn human_uppercut(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_0790) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_0790, 0xFF9D_7230);
+}
+
+pub fn human_uppercut_done(c: &mut Ctx) {
+    back_to_neutral(c);
 }

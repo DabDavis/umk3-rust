@@ -27,6 +27,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_3440, proc_obj_create),
     f!(0xFF9B_3A90, obj_create_parts),
     f!(0xFF9B_3C10, obj_alloc_image),
+    f!(0xFF9B_2370, box_obj_create),
 ];
 
 const FATAL_MK_LOCK: u32 = 0xFFB6_12D0;
@@ -231,4 +232,19 @@ pub fn obj_create_parts(c: &mut Ctx) {
     c.st_(a8.wrapping_add(OBJ_BLIT_PARTS), 1, c.a[6]);
     c.mmfm_sp(&[0]);
     anim_set_frame(c);
+}
+
+/// A box object (image FF9B24D0) of colour A0, size A3.
+pub fn box_obj_create(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 3]);
+    c.a[5] = c.movi(0xFF9B_24D0);
+    if c.call(obj_create_image_pal, 0xFF9B_23F0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFFD);
+    c.st_(c.a[8] + 0xF0, 0, c.a[4]);
+    c.mmfm_sp(&[0, 3]);
+    c.st_(c.a[8] + 0x150, 0, c.a[0]);
+    c.st_(c.a[8] + 0x120, 1, c.a[3]);
 }

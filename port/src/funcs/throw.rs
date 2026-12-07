@@ -28,6 +28,43 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_C5E0, anim_play_c_slept),
     f!(0xFF9B_5570, push_off_3),
     f!(0xFFAB_5C30, attack_desc_save),
+    f!(0xFFAB_D220, throw_victim_land),
+    f!(0xFF9B_8B20, opp_set_entry),
+    f!(0xFFAB_EA60, opp_set_entry_a11),
+    f!(0xFFAB_6F50, kitana_throw),
+    f!(0xFFAB_6FF0, kitana_throw_1),
+    f!(0xFFAB_7040, kitana_throw_2),
+    f!(0xFFAB_70E0, kitana_throw_3),
+    f!(0xFFAB_71B0, kitana_throw_4),
+    f!(0xFFAB_7230, kitana_throw_5),
+    f!(0xFFAB_9530, ninja_throw),
+    f!(0xFFAB_9550, ninja_throw_anim),
+    f!(0xFFAB_95D0, ninja_throw_1),
+    f!(0xFFAB_9620, ninja_throw_2),
+    f!(0xFFAB_96C0, ninja_throw_3),
+    f!(0xFFAB_9760, ninja_throw_4),
+    f!(0xFFAB_97E0, ninja_throw_5),
+    f!(0xFFAB_6990, jade_throw),
+    f!(0xFFAB_6A30, jade_throw_1),
+    f!(0xFFAB_6A80, jade_throw_2),
+    f!(0xFFAB_6B20, jade_throw_3),
+    f!(0xFFAB_6BC0, jade_throw_4),
+    f!(0xFFAB_6C40, jade_throw_5),
+    f!(0xFFAB_AF30, nightwolf_throw),
+    f!(0xFFAB_AFD0, nightwolf_throw_1),
+    f!(0xFFAB_B020, nightwolf_throw_2),
+    f!(0xFFAB_B050, nightwolf_throw_play),
+    f!(0xFFAB_B0C0, nightwolf_throw_3),
+    f!(0xFFAB_B160, nightwolf_throw_4),
+    f!(0xFFAB_B1E0, nightwolf_throw_5),
+    f!(0xFFAB_D050, throw_victim_fly),
+    f!(0xFFAB_D070, throw_victim_fly_land),
+    f!(0xFFAB_D1F0, throw_victim_flown),
+    f!(0xFFAB_C760, throw_victim_fly_8),
+    f!(0xFFAB_C840, throw_victim_flown_8),
+    f!(0xFFAB_C670, throw_victim_fly_9),
+    f!(0xFFAB_C750, throw_victim_flown_9),
+    f!(0xFFAB_6160, throw),
 ];
 
 const PUSH_OFF_TIMER: u32 = 0x0106_2140;
@@ -104,8 +141,21 @@ pub fn throw_grab_start(c: &mut Ctx) {
 /// palette, attached object gone; its process goes on at A7.
 pub fn throw_hold_victim(c: &mut Ctx) {
     c.push(c.a[7]);
-    if c.call(push_off_40, 0xFF9B_8B70)
-        || c.call(super::obj::opp_stop, 0xFF9B_8BA0)
+    if c.call(push_off_40, 0xFF9B_8B70) {
+        return;
+    }
+    hold_rest(c);
+}
+
+/// The opponent's process goes on at A7 (opp_stop on, as throw_hold_victim
+/// without the push-off).
+pub fn opp_set_entry(c: &mut Ctx) {
+    c.pushf(1, c.a[7]);
+    hold_rest(c);
+}
+
+fn hold_rest(c: &mut Ctx) {
+    if c.call(super::obj::opp_stop, 0xFF9B_8BA0)
         || c.call(super::hit::opp_handler_p, 0xFF9B_8BD0)
     {
         return;
@@ -232,4 +282,271 @@ pub fn attack_desc_save(c: &mut Ctx) {
     }
     c.st_(c.a[13].wrapping_add(0x100), 1, c.a[0]);
     c.a[0] = c.pop();
+}
+
+/// The thrown fighter lands: on the ground, animation 1Eh skipped to
+/// its landing frame, a thud and a 6,6 shake.
+pub fn throw_victim_land(c: &mut Ctx) {
+    c.pushf(1, c.a[10]);
+    if c.call(super::obj::set_on_ground, 0xFFAB_D260) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAB_D2B0) || c.call(super::anim::anim_step, 0xFFAB_D2E0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::sound_group_pick, 0xFFAB_D320) || c.call(super::react::shake_6_6, 0xFFAB_D350) {
+        return;
+    }
+    c.mmfm_sp(&[10]);
+}
+
+/// opp_set_entry, and A11 into the opponent's process (+A0h).
+pub fn opp_set_entry_a11(c: &mut Ctx) {
+    if c.call(opp_set_entry, 0xFFAB_EA90) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[0] + 0xA0, 1, c.a[11]);
+}
+
+/// MOVI n,A0; CALLA process_sleep returning to `ret`.
+fn nap(c: &mut Ctx, n: u32, ret: u32) {
+    c.a[0] = c.movi(n);
+    c.call(super::process::process_sleep, ret);
+}
+
+const THROW_ANIM: u32 = 0xFFAB_EAE0;
+const ANIM_PLAY_C: u32 = 0xFF9B_C550;
+const ANIM_PLAY: u32 = 0xFF9B_B540;
+const THROW_VICTIM_FLY: u32 = 0xFFAB_D050;
+
+/// Kitana's throw: grab, throw animation at rate 3, 2 frames, sound,
+/// the rest at 3; the victim flies (throw_victim_fly), two 8-frame steps.
+pub fn kitana_throw(c: &mut Ctx) {
+    if c.call(throw_begin, 0xFFAB_6F70) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_6F80, THROW_ANIM);
+}
+
+pub fn kitana_throw_1(c: &mut Ctx) {
+    nap(c, 2, 0xFFAB_7040);
+}
+
+pub fn kitana_throw_2(c: &mut Ctx) {
+    if c.call(throw_sound_4, 0xFFAB_7060) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_7070, ANIM_PLAY_C);
+}
+
+pub fn kitana_throw_3(c: &mut Ctx) {
+    c.a[7] = c.movi(THROW_VICTIM_FLY);
+    if c.call(opp_set_entry_a11, 0xFFAB_7130) || c.call(super::anim::anim_step, 0xFFAB_7160) {
+        return;
+    }
+    nap(c, 8, 0xFFAB_71B0);
+}
+
+pub fn kitana_throw_4(c: &mut Ctx) {
+    if c.call(super::anim::anim_step, 0xFFAB_71E0) {
+        return;
+    }
+    nap(c, 8, 0xFFAB_7230);
+}
+
+pub fn kitana_throw_5(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAB_7250);
+}
+
+/// The ninjas' throw: as Kitana's, the victim on throw_victim_fly_9,
+/// then the recovery at rate 3.
+pub fn ninja_throw(c: &mut Ctx) {
+    if c.call(throw_begin, 0xFFAB_9550) {
+        return;
+    }
+    ninja_throw_anim(c);
+}
+
+pub fn ninja_throw_anim(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_9560, THROW_ANIM);
+}
+
+pub fn ninja_throw_1(c: &mut Ctx) {
+    nap(c, 3, 0xFFAB_9620);
+}
+
+pub fn ninja_throw_2(c: &mut Ctx) {
+    if c.call(throw_sound_4, 0xFFAB_9640) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_9650, ANIM_PLAY_C);
+}
+
+pub fn ninja_throw_3(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C670);
+    if c.call(opp_set_entry_a11, 0xFFAB_9710) {
+        return;
+    }
+    nap(c, 8, 0xFFAB_9760);
+}
+
+pub fn ninja_throw_4(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_9770, ANIM_PLAY);
+}
+
+pub fn ninja_throw_5(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAB_9800);
+}
+
+/// Jade's throw (rate 2 after the grab, 10 frames for the flight).
+pub fn jade_throw(c: &mut Ctx) {
+    if c.call(throw_begin, 0xFFAB_69B0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_69C0, THROW_ANIM);
+}
+
+pub fn jade_throw_1(c: &mut Ctx) {
+    nap(c, 3, 0xFFAB_6A80);
+}
+
+pub fn jade_throw_2(c: &mut Ctx) {
+    if c.call(throw_sound_4, 0xFFAB_6AA0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    super::pstk_call(c, 0xFFAB_6AB0, ANIM_PLAY_C);
+}
+
+pub fn jade_throw_3(c: &mut Ctx) {
+    c.a[7] = c.movi(THROW_VICTIM_FLY);
+    if c.call(opp_set_entry_a11, 0xFFAB_6B70) {
+        return;
+    }
+    nap(c, 0xA, 0xFFAB_6BC0);
+}
+
+pub fn jade_throw_4(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    super::pstk_call(c, 0xFFAB_6BD0, ANIM_PLAY);
+}
+
+pub fn jade_throw_5(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAB_6C60);
+}
+
+/// Nightwolf's throw (recovery at rate 8).
+pub fn nightwolf_throw(c: &mut Ctx) {
+    if c.call(throw_begin, 0xFFAB_AF50) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_AF60, THROW_ANIM);
+}
+
+pub fn nightwolf_throw_1(c: &mut Ctx) {
+    nap(c, 3, 0xFFAB_B020);
+}
+
+pub fn nightwolf_throw_2(c: &mut Ctx) {
+    if c.call(throw_sound_4, 0xFFAB_B040) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    nightwolf_throw_play(c);
+}
+
+pub fn nightwolf_throw_play(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAB_B050, ANIM_PLAY_C);
+}
+
+pub fn nightwolf_throw_3(c: &mut Ctx) {
+    c.a[7] = c.movi(THROW_VICTIM_FLY);
+    if c.call(opp_set_entry_a11, 0xFFAB_B110) {
+        return;
+    }
+    nap(c, 0xA, 0xFFAB_B160);
+}
+
+pub fn nightwolf_throw_4(c: &mut Ctx) {
+    c.a[0] = c.movk(8);
+    super::pstk_call(c, 0xFFAB_B170, ANIM_PLAY);
+}
+
+pub fn nightwolf_throw_5(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAB_B200);
+}
+
+/// The thrown fighter: lands (damaged unless A10 is 0), bounces up
+/// (30000h, -60000h, gravity 8000h, rate 4), then the shake and recovery.
+pub fn throw_victim_fly(c: &mut Ctx) {
+    c.a[10] = c.movi(0x20);
+    throw_victim_fly_land(c);
+}
+
+pub fn throw_victim_fly_land(c: &mut Ctx) {
+    if c.call(super::throw::throw_victim_land, 0xFFAB_D090) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[10]);
+    if !c.z() && c.call(super::hit::damage_obj, 0xFFAB_D0E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(4);
+    super::pstk_call(c, 0xFFAB_D180, 0xFF9B_41E0);
+}
+
+pub fn throw_victim_flown(c: &mut Ctx) {
+    super::react::react_shake_repeat(c);
+}
+
+/// Thrown flat (80000h, rate 6), damaged by the thrower's word FFAB6800h
+/// table, then the shake and recovery.
+pub fn throw_victim_fly_8(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.clr();
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(6);
+    super::pstk_call(c, 0xFFAB_C7D0, 0xFF9B_41E0);
+}
+
+pub fn throw_victim_flown_8(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFAB_6800);
+    if c.call(super::attack::opp_char_word, 0xFFAB_C8A0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    if c.call(super::hit::damage_obj, 0xFFAB_C8E0) {
+        return;
+    }
+    super::react::react_shake_repeat(c);
+}
+
+pub fn throw_victim_fly_9(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0009_0000);
+    c.a[1] = c.clr();
+    c.a[2] = c.movi(0x5000);
+    c.a[3] = c.movk(6);
+    super::pstk_call(c, 0xFFAB_C6E0, 0xFF9B_41E0);
+}
+
+pub fn throw_victim_flown_9(c: &mut Ctx) {
+    throw_victim_flown_8(c);
+}
+
+pub fn throw(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFAB_64C0);
+    super::obj::char_jump(c);
 }

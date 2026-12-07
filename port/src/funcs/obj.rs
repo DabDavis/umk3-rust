@@ -76,6 +76,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_6FF0, obj_delete),
     f!(0xFF9B_7050, obj_delete_list1),
     f!(0xFF9B_5FB0, delete_attached_obj),
+    f!(0xFFB2_9490, opp_grounded_jmp),
+    f!(0xFF9B_C430, opp_anim_step),
+    f!(0xFF9B_B1A0, char_anim_alt_play),
+    f!(0xFF9B_2680, frame_task_off),
+    f!(0xFF9B_26B0, frame_task_set),
+    f!(0xFF9B_3F20, char_jump),
 ];
 
 // object fields
@@ -576,4 +582,58 @@ pub fn delete_attached_obj(c: &mut Ctx) {
     obj_delete(c);
     c.a[0] = c.clr();
     c.st_(a13 + 0x190, 1, 0);
+}
+
+pub fn opp_grounded_jmp(c: &mut Ctx) {
+    opp_grounded(c);
+}
+
+/// Step the opponent's animation (A0: a new character animation unless
+/// negative), noting it in its process (+A0h).
+pub fn opp_anim_step(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 9]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.mov(c.a[0]);
+    if !c.flag(crate::ctx::ST_N) {
+        if c.call(char_anim, 0xFF9B_C4C0) {
+            return;
+        }
+    }
+    if c.call(super::anim::anim_step, 0xFF9B_C4E0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[0] + 0xA0, 1, c.a[9]);
+    c.mmfm_sp(&[8, 9]);
+}
+
+/// Play alternate animation A9 (low word) at the rate in A9's high word.
+pub fn char_anim_alt_play(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[9]);
+    c.a[0] = c.srl(c.a[0], 0x10);
+    c.pushf(1, c.a[0]);
+    c.a[9] = c.zext(c.a[9], 0);
+    if c.call(char_anim_alt, 0xFF9B_B210) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    super::play::anim_play(c);
+}
+
+pub fn frame_task_off(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    frame_task_set(c);
+}
+
+pub fn frame_task_set(c: &mut Ctx) {
+    c.st_(FRAME_TASK_ENABLE, 0, c.a[0]);
+}
+
+/// Jump to the char's entry of table A0.
+pub fn char_jump(c: &mut Ctx) {
+    if c.call(char_long, 0xFF9B_3F40) {
+        return;
+    }
+    let to = c.a[0];
+    super::jump_ptr(c, to);
 }

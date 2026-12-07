@@ -19,6 +19,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | jump_attack_wait | FFACC050 | 13401 | 0 | 0 | 82 |
 | jump_attack_frame | FFACC0A0 | 13378 | 0 | 0 | 515 |
 | jump_attack_landed | FFACC460 | 121 | 0 | 0 | 12 |
+| jump_kick_land_wait | FFACC480 | 978 | 0 | 0 | 165 |
+| jump_kick_land_slept | FFACC510 | 974 | 0 | 0 | 9 |
+| jump_attack_hit_stamp | FFACB6D0 | 978 | 0 | 0 | 10 |
 
 ## anim
 
@@ -29,6 +32,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | char_anim_step | FF9BA4A0 | 1404 | 0 | 0 | 48 |
 | anim_set_rate | FF9BBB00 | 55634 | 0 | 0 | 17 |
 | anim_tick | FF9BBCB0 | 1703751 | 0 | 0 | 27 |
+| anim_step_stub | FFB3A1E0 | 174 | 0 | 0 | 137 |
 
 ## animcmd
 
@@ -57,7 +61,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | attached_follow | FFAEB7B0 | 576 | 0 | 0 | 14 |
 | stage_anim_obj_proc | FF95A530 | 56003 | 0 | 0 | 413 |
 | stage_anim_obj_played | FF95A5C0 | 54775 | 0 | 0 | 423 |
-| char_case_inline | FFB3A240 | 2582 | 0 | 0 | 423 |
+| char_case_inline | FFB3A240 | 2180 | 0 | 6 | 8405 |
 
 ## attack
 
@@ -101,6 +105,15 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | human_hp_swing | FF823C70 | 151 | 0 | 0 | 255 |
 | human_hp_swung | FF823DF0 | 137 | 0 | 0 | 842 |
 | human_hp_pressed | FF823F00 | 133 | 0 | 0 | 2 |
+| block_close_hp | FFAEFD10 | 21 | 0 | 0 | 1165 |
+| fight_banner | FFB4AD00 | 618 | 0 | 0 | 1866 |
+| finish_him_banner | FFB4AD80 | 42 | 0 | 0 | 1248 |
+| finish_her_banner | FFB4AE10 | 8 | 0 | 0 | 969 |
+| banner_zoom | FFB4AE90 | 668 | 0 | 0 | 1730 |
+| banner_zoom_step | FFB4B180 | 10622 | 0 | 0 | 279 |
+| banner_flash_dark | FFB4B300 | 3940 | 0 | 0 | 368 |
+| banner_flash_next | FFB4B3B0 | 3934 | 0 | 0 | 341 |
+| banner_done | FFB4B460 | 638 | 0 | 0 | 276 |
 
 ## bg
 
@@ -116,6 +129,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | bg_cull | FF967DA0 | 2127809 | 0 | 0 | 108 |
 | bg_clear | FF966600 | 4886 | 0 | 0 | 5040 |
 | scroll_all_set | FF9B62A0 | 6653 | 0 | 0 | 34 |
+| stage_bg_finish | FF961FD0 | 632 | 0 | 0 | 1275 |
+| obj_set_xy_scrolled | FF95A460 | 1228 | 0 | 0 | 41 |
+| stage_bg_setup | FF9480F0 | 1767 | 0 | 0 | 141 |
+| stage_bg_load | FF947900 | 1001 | 0 | 0 | 152 |
 
 ## buttons
 
@@ -206,12 +223,37 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cmos_page_c0 | FFB6BC50 | 752 | 0 | 0 | 49 |
 | cmos_page_0_ret | FFB6BD10 | 752 | 0 | 0 | 66 |
 | dsw_read_bits | FFBAA5C0 | 2884 | 0 | 0 | 247 |
+| to_bcd | FFBB8480 | 752 | 0 | 0 | 216 |
+| adj_names_match | FFB90EE0 | 376 | 0 | 0 | 667 |
+| adj_get_page40 | FFB97AA0 | 3006 | 0 | 0 | 6676 |
+| streak_sum_get | FFB6BA30 | 376 | 0 | 0 | 143 |
+| dip_options | FF81D4D0 | 376 | 0 | 0 | 278 |
+| test_mode_wanted | FFB7C640 | 376 | 0 | 0 | 273 |
+| credits_take_nop | FF81D4C0 | 501 | 0 | 0 | 7 |
 
 ## coin
 
 | function | address | calls | bad | irq | cycles |
 |---|---|---:|---:|---:|---:|
 | coin_debounce | FFB99500 | 1522543 | 0 | 0 | 22 |
+| coin_units_get | FFB97CC0 | 3885 | 0 | 0 | 109 |
+| free_play | FFB95B80 | 2635 | 0 | 0 | 6554 |
+| coin_cmos_checksum | FFB97F10 | 6642 | 0 | 0 | 361 |
+| coin_units_set | FFB97D70 | 2004 | 0 | 0 | 102 |
+| coin_meter_on | FFB92710 | 1002 | 0 | 0 | 31 |
+| coin_meter_off | FFB92820 | 1002 | 0 | 0 | 31 |
+| slam_proc_find | FFB99C30 | 2004 | 0 | 0 | 124 |
+| coin_sound | FFB96C60 | 1002 | 0 | 0 | 93 |
+| credits_max | FFB976D0 | 2004 | 0 | 0 | 6885 |
+| coin_units_adjs | FFB97940 | 1002 | 0 | 0 | 19178 |
+| coin_cmos_checksum_write | FFB980E0 | 1503 | 0 | 0 | 391 |
+| coin_units_addto | FFB97C20 | 1002 | 0 | 0 | 246 |
+| coin_meter_proc | FFB92430 | 2004 | 0 | 0 | 118 |
+| coin_meter_ticked | FFB92640 | 1002 | 0 | 0 | 101 |
+| coin_meter_next | FFB926D0 | 1002 | 0 | 0 | 103 |
+| coin_cmos_check | FFB981C0 | 5139 | 0 | 0 | 425 |
+| coin_in_game | FFB96C10 | 625 | 0 | 0 | 96 |
+| coin_proc_die | FFB96C30 | 625 | 0 | 0 | 74 |
 
 ## combo
 
@@ -234,12 +276,12 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_walk_fwd_start | FFB28E60 | 3477 | 0 | 0 | 146 |
 | cpu_walk_to | FFB22890 | 3427 | 0 | 0 | 344 |
 | cpu_walk_loop | FFB228E0 | 76009 | 0 | 0 | 140 |
-| cpu_walk_frame | FFB22980 | 75822 | 0 | 0 | 290 |
+| cpu_walk_frame | FFB22980 | 75820 | 0 | 0 | 292 |
 | cpu_walk_reacted | FFB229E0 | 75736 | 0 | 0 | 172 |
-| cpu_react | FFB2BBF0 | 332438 | 0 | 0 | 43 |
+| cpu_react | FFB2BBF0 | 331562 | 0 | 0 | 44 |
 | cpu_walk_back_to | FFB22D80 | 1373 | 0 | 0 | 350 |
 | cpu_walkb_loop | FFB22DD0 | 29224 | 0 | 0 | 141 |
-| cpu_walkb_frame | FFB22E70 | 29183 | 0 | 0 | 320 |
+| cpu_walkb_frame | FFB22E70 | 29182 | 0 | 0 | 332 |
 | cpu_walkb_reacted | FFB22EB0 | 29153 | 0 | 0 | 218 |
 | cpu_walk_back_start | FFB28E20 | 1906 | 0 | 0 | 151 |
 | cpu_walk_start_tail | FFB28E90 | 5383 | 0 | 0 | 87 |
@@ -256,17 +298,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_return | FFB3A210 | 2964 | 0 | 0 | 9 |
 | cpu_stance | FFB28C30 | 2678 | 0 | 0 | 232 |
 | cpu_stance_wait | FFB24DA0 | 768 | 0 | 0 | 411 |
-| cpu_stance_loop | FFB24DC0 | 70976 | 0 | 0 | 247 |
+| cpu_stance_loop | FFB24DC0 | 70971 | 0 | 0 | 252 |
 | cpu_stance_reacted | FFB24E00 | 70925 | 0 | 0 | 157 |
-| cpu_stance_slept | FFB24EC0 | 70792 | 0 | 0 | 246 |
+| cpu_stance_slept | FFB24EC0 | 70787 | 0 | 0 | 250 |
 | cpu_wait_until | FFB24FE0 | 1577 | 0 | 0 | 234 |
-| cpu_wait_loop | FFB25000 | 133758 | 0 | 0 | 269 |
+| cpu_wait_loop | FFB25000 | 133754 | 0 | 0 | 276 |
 | cpu_wait_reacted | FFB25050 | 133736 | 0 | 0 | 183 |
 | cpu_wait_tested | FFB25070 | 133736 | 0 | 0 | 89 |
-| cpu_wait_slept | FFB25100 | 132969 | 0 | 0 | 268 |
+| cpu_wait_slept | FFB25100 | 132965 | 0 | 0 | 275 |
 | cpu_wait_until_2 | FFB25120 | 333 | 0 | 0 | 235 |
 | cpu_wait2_loop | FFB25140 | 5320 | 0 | 0 | 226 |
-| cpu_wait2_reacted | FFB25190 | 5320 | 0 | 0 | 122 |
+| cpu_wait2_reacted | FFB25190 | 5320 | 0 | 0 | 123 |
 | cpu_wait2_tested | FFB251B0 | 5320 | 0 | 0 | 84 |
 | cpu_wait2_slept | FFB25240 | 4987 | 0 | 0 | 214 |
 | cpu_fighter_proc | FFB20CB0 | 495 | 0 | 0 | 293 |
@@ -274,18 +316,18 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_proc_init | FFB2BB30 | 495 | 0 | 0 | 22 |
 | wait_fight_start | FF9B09B0 | 1240 | 0 | 0 | 219 |
 | wait_fight_slept | FF9B0A30 | 117875 | 0 | 0 | 138 |
-| cpu_round_open | FFB20D80 | 218 | 0 | 0 | 434 |
-| jump_inline_table | FFB26FD0 | 324 | 0 | 0 | 300 |
-| jump_random_inline | FFB27050 | 3621 | 0 | 0 | 457 |
-| cpu_think | FFB210E0 | 3335 | 0 | 0 | 622 |
-| cpu_think_reacted | FFB21180 | 2276 | 0 | 0 | 664 |
-| cpu_think_case | FFB21230 | 2591 | 0 | 0 | 426 |
-| cpu_think_upright | FFB212E0 | 2941 | 0 | 0 | 285 |
-| cpu_think_paused | FFB21300 | 2495 | 0 | 0 | 705 |
-| cpu_think_range | FFB21340 | 2209 | 0 | 0 | 756 |
+| cpu_round_open | FFB20D80 | 109 | 0 | 0 | 260 |
+| jump_inline_table | FFB26FD0 | 213 | 0 | 0 | 163 |
+| jump_random_inline | FFB27050 | 4059 | 0 | 0 | 532 |
+| cpu_think | FFB210E0 | 2373 | 0 | 6 | 2798 |
+| cpu_think_reacted | FFB21180 | 1970 | 0 | 6 | 5576 |
+| cpu_think_case | FFB21230 | 2095 | 0 | 8 | 13287 |
+| cpu_think_upright | FFB212E0 | 2290 | 0 | 2 | 1642 |
+| cpu_think_paused | FFB21300 | 2610 | 0 | 0 | 713 |
+| cpu_think_range | FFB21340 | 2338 | 0 | 0 | 761 |
 | cpu_mid | FFB216A0 | 1945 | 0 | 0 | 646 |
-| cpu_near | FFB217E0 | 563 | 0 | 0 | 539 |
-| cpu_close | FFB21B50 | 131 | 0 | 0 | 877 |
+| cpu_near | FFB217E0 | 1050 | 0 | 18 | 23857 |
+| cpu_close | FFB21B50 | 131 | 0 | 0 | 879 |
 | cpu_maybe_wait | FFB21C90 | 2691 | 0 | 0 | 120 |
 | opp_approaching | FFB29730 | 243 | 0 | 0 | 20 |
 | fighter_low | FF9B1910 | 8601 | 0 | 0 | 117 |
@@ -306,9 +348,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_jump_at | FFB24300 | 117 | 0 | 0 | 470 |
 | cpu_jump_at_air | FFB243C0 | not called | | | |
 | cpu_to_neutral_d | FFB24550 | not called | | | |
-| cpu_sweep | FFB26550 | 442 | 0 | 0 | 8 |
-| cpu_sweep_done | FFB265C0 | 92 | 0 | 0 | 525 |
-| cpu_uppercut | FFB26670 | 26 | 0 | 0 | 8 |
+| cpu_sweep | FFB26550 | 442 | 0 | 0 | 920 |
+| cpu_sweep_done | FFB265C0 | 92 | 0 | 0 | 602 |
+| cpu_uppercut | FFB26670 | 26 | 0 | 0 | 442 |
 | cpu_to_neutral_e | FFB266E0 | 16 | 0 | 0 | 350 |
 | cpu_hk | FFB26700 | 4 | 0 | 0 | 8 |
 | cpu_to_neutral_f | FFB26770 | 4 | 0 | 0 | 349 |
@@ -340,7 +382,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_to_neutral_k | FFB25D80 | 77 | 0 | 0 | 347 |
 | cpu_close_kick | FFB25DA0 | 144 | 0 | 0 | 859 |
 | cpu_to_neutral_l | FFB25E50 | 136 | 0 | 0 | 340 |
-| cpu_lk | FFB25E70 | 818 | 0 | 0 | 8 |
+| cpu_lk | FFB25E70 | 818 | 0 | 0 | 432 |
 | cpu_to_neutral_m | FFB25EE0 | 774 | 0 | 0 | 347 |
 | opp_low | FF9B19B0 | 143 | 0 | 0 | 159 |
 | opp_attacking | FFB295B0 | 242 | 0 | 0 | 37 |
@@ -359,22 +401,22 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_punish | FFB22FC0 | 454 | 0 | 0 | 284 |
 | cpu_back_off | FFB230F0 | 348 | 0 | 0 | 365 |
 | cpu_walk_in | FFB231C0 | 2351 | 0 | 0 | 356 |
-| cpu_walk_in_done | FFB23270 | 159 | 0 | 0 | 550 |
+| cpu_walk_in_done | FFB23270 | 492 | 0 | 30 | 130558 |
 | cpu_jump_in | FFB23290 | 1106 | 0 | 0 | 412 |
 | cpu_jump_punch_in | FFB233F0 | not called | | | |
 | cpu_run_in | FFB234D0 | 631 | 0 | 0 | 407 |
 | cpu_run_in_40 | FFB23530 | 50 | 0 | 0 | 343 |
-| cpu_run_in_done | FFB235E0 | 23 | 0 | 0 | 1093 |
-| cpu_special_try | FFB23830 | 1029 | 0 | 0 | 212 |
+| cpu_run_in_done | FFB235E0 | 32 | 0 | 0 | 1080 |
+| cpu_special_try | FFB23830 | 1029 | 0 | 0 | 407 |
 | cpu_special_2 | FFB23890 | 11 | 0 | 0 | 38 |
-| cpu_special_near | FFB23910 | 1579 | 0 | 0 | 254 |
+| cpu_special_near | FFB23910 | 1579 | 0 | 0 | 398 |
 | cpu_projectile | FFB23B00 | 553 | 0 | 0 | 408 |
 | cpu_projectile_go | FFB23B30 | 80 | 0 | 0 | 36 |
 | cpu_move_3_2b | FFB23C10 | not called | | | |
 | cpu_skill_2plus | FFB23CC0 | 555 | 0 | 0 | 18 |
 | cpu_move_2 | FFB39F60 | 11 | 0 | 0 | 8 |
-| cpu_close_throw | FFB25B80 | 92 | 0 | 0 | 89 |
-| cpu_block_now | FFB28680 | 29 | 0 | 0 | 63 |
+| cpu_close_throw | FFB25B80 | 92 | 0 | 0 | 325 |
+| cpu_block_now | FFB28680 | 29 | 0 | 0 | 435 |
 | cpu_block_now_held | FFB28720 | 10 | 0 | 0 | 107 |
 | cpu_stand_up | FFB258F0 | 42 | 0 | 0 | 255 |
 | cpu_stand_up_1 | FFB25A00 | 42 | 0 | 0 | 176 |
@@ -383,8 +425,36 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cpu_stand_up_2r | FFB25AE0 | 40 | 0 | 0 | 242 |
 | cpu_stand_up_3 | FFB25B60 | 40 | 0 | 0 | 12 |
 | cpu_close_punish | FFB37F40 | 37 | 0 | 0 | 17 |
-| cpu_jump_away_or_at | FFB27FB0 | 219 | 0 | 0 | 472 |
+| cpu_jump_away_or_at | FFB27FB0 | 219 | 0 | 0 | 580 |
 | cpu_jump_up_wait | FFB24040 | not called | | | |
+| skill_word | FFB39E70 | 1239 | 0 | 0 | 17 |
+| cpu_skill_set | FF816370 | 267 | 0 | 0 | 17 |
+| cpu_jump_at_then_back | FFB28130 | 41 | 0 | 0 | 477 |
+| cpu_jump_at_back | FFB281A0 | 41 | 0 | 0 | 520 |
+| cpu_skill_next | FF816420 | 8 | 0 | 0 | 79 |
+| cpu_level_get | FF816230 | 261 | 0 | 0 | 16 |
+| cpu_answer_chance | FFB39A00 | 1558 | 0 | 0 | 118 |
+| cpu_react_resume | FFB390F0 | 4478 | 0 | 0 | 204 |
+| cpu_vs_615_623 | FFB341B0 | 8 | 0 | 0 | 371 |
+| cpu_vs_615_623_walked | FFB34260 | 8 | 0 | 0 | 261 |
+| cpu_vs_615_623_waited | FFB34320 | 8 | 0 | 0 | 1078 |
+| cpu_ans_throw_or_block | FFB37DA0 | 6 | 0 | 0 | 567 |
+| cpu_skill_add | FF816330 | 8 | 0 | 0 | 23 |
+| cpu_vs_jump_kicked | FFB2DAA0 | 141 | 0 | 0 | 1423 |
+| cpu_jump_a14 | FFB25850 | 1498 | 0 | 0 | 707 |
+| cpu_stand_then_neutral | FFB25860 | 32 | 0 | 0 | 267 |
+| cpu_stood_neutral | FFB258D0 | 30 | 0 | 0 | 348 |
+| x_distance_stub | FFB3A180 | 255191 | 0 | 0 | 29 |
+| cpu_rets | FFB29B50 | 30488 | 0 | 0 | 7 |
+| cpu_answer_pick | FFB397A0 | 397 | 0 | 1 | 730 |
+| cpu_answer_pick_a1 | FFB397C0 | 486 | 0 | 0 | 496 |
+| cpu_vs_hp | FFB38620 | 1672 | 0 | 0 | 246 |
+| cpu_vs_lp | FFB38650 | 1516 | 0 | 0 | 271 |
+| cpu_vs_punch | FFB38670 | 3194 | 0 | 0 | 250 |
+| cpu_react_clear | FFB390C0 | 3160 | 0 | 0 | 199 |
+| cpu_vs_close_attack | FFB37D20 | 18 | 0 | 0 | 520 |
+| cpu_vs_stryker_dbhp | FFB31140 | 12 | 0 | 0 | 551 |
+| cpu_walk_in_long | FFB22870 | 44 | 0 | 0 | 367 |
 
 ## create
 
@@ -401,6 +471,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | proc_obj_create | FF9B3440 | 3868 | 0 | 0 | 1483 |
 | obj_create_parts | FF9B3A90 | 5169 | 0 | 0 | 1065 |
 | obj_alloc_image | FF9B3C10 | 65108 | 0 | 0 | 518 |
+| box_obj_create | FF9B2370 | 3765 | 0 | 0 | 306 |
 
 ## fade
 
@@ -439,6 +510,31 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | health_fill_proc | FFB47C90 | 620 | 0 | 0 | 141 |
 | health_fill_next | FFB47E80 | 50100 | 0 | 0 | 121 |
 | combo_number | FFB47150 | 292 | 0 | 0 | 2446 |
+| char_parts_list | FFB040D0 | 3276 | 0 | 0 | 29 |
+| fighter_start_x | FFB02700 | 1248 | 0 | 0 | 36 |
+| spawn_side_proc | FFAB5540 | 503 | 0 | 0 | 139 |
+| throw_anim | FFABEAE0 | 102 | 0 | 0 | 158 |
+| fighter_shadow_y | FFB02880 | 1248 | 0 | 0 | 15 |
+| fighter_alt_palette | FFB04460 | 5 | 0 | 0 | 1445 |
+| fighter_obj_make | FFB03E50 | 1248 | 0 | 0 | 527 |
+| char_palette_obj | FFB02670 | 1290 | 0 | 0 | 1153 |
+| obj_a0_shadow_on | FF9AF9D0 | 1248 | 0 | 0 | 18 |
+| p1_fighter_obj | FFB022E0 | 624 | 0 | 0 | 649 |
+| p2_fighter_obj | FFB02490 | 624 | 0 | 0 | 654 |
+| both_shadows_on | FF9AF910 | 624 | 0 | 0 | 53 |
+| p1_fighter_create | FFB01AF0 | 624 | 0 | 0 | 1868 |
+| picker_stance_create | FFA6B650 | 2028 | 0 | 0 | 1852 |
+| process_die_jmp | FFAB60D0 | 1116 | 0 | 0 | 98 |
+| rets_only | FFAB5F10 | 17605 | 0 | 0 | 7 |
+| z_set_51_a8 | FFAB5440 | 14 | 0 | 0 | 12 |
+| endurance_title_ret | FFB00F80 | 624 | 0 | 0 | 7 |
+| action_604 | FFAB5F20 | 192 | 0 | 0 | 12 |
+| stryker_victory | FFB5F550 | 34 | 0 | 0 | 300 |
+| stryker_victory_played | FFB5F620 | 34 | 0 | 0 | 98 |
+| stryker_victory_slept | FFB5F680 | 102 | 0 | 0 | 122 |
+| stryker_victory_next | FFB5F750 | 102 | 0 | 0 | 338 |
+| stryker_victory_done | FFB5F810 | 10 | 0 | 0 | 87 |
+| victory_idle | FFB5FE30 | 794 | 0 | 0 | 81 |
 
 ## floor
 
@@ -473,6 +569,28 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | blood_drop_splashed | FFB12EF0 | 4899 | 0 | 0 | 98 |
 | blood_obj_done | FFB12F70 | 11519 | 0 | 0 | 325 |
 | copy_pos_nudge | FFB12FE0 | 1866 | 0 | 0 | 55 |
+| blood_6A_drop | FFB0E430 | 147 | 0 | 0 | 1942 |
+| blood_6A_dropped | FFB0E700 | 147 | 0 | 0 | 397 |
+| blood_6A_spurt | FFB0E720 | 147 | 0 | 0 | 1705 |
+| blood_fall_call | FFB13070 | 933 | 0 | 0 | 70 |
+| blood_fell | FFB130E0 | 933 | 0 | 0 | 174 |
+| blood_fell_played | FFB131E0 | 933 | 0 | 0 | 118 |
+| blood_wait_12 | FFB12F20 | 5832 | 0 | 0 | 95 |
+| jade_boomerang_trail | FFAA2F00 | 461 | 0 | 0 | 60 |
+| blood_spray_drip | FFB0FCB0 | 618 | 0 | 0 | 2019 |
+| blood_spray_drip_go | FFB0FD40 | 786 | 0 | 0 | 1460 |
+| blood_41 | FFB0F8D0 | 14 | 0 | 0 | 274 |
+| blood_41_next | FFB0FA30 | 168 | 0 | 0 | 258 |
+| jade_df_lk_fx | FFB46480 | 28 | 0 | 0 | 850 |
+| jade_df_lk_fx_next | FFB465C0 | 164 | 0 | 0 | 734 |
+| jade_boomerang_ghost | FFAA3000 | 222 | 0 | 0 | 1145 |
+| jade_boomerang_ghost_done | FFAA31E0 | 222 | 0 | 0 | 382 |
+| blood_fatality_drop | FFB107C0 | 62 | 0 | 0 | 1335 |
+| blood_obj_anim | FFB10830 | 134 | 0 | 0 | 660 |
+| blood_obj_anim_done | FFB10910 | 118 | 0 | 0 | 493 |
+| blood_fatality | FFB10520 | 62 | 0 | 0 | 3716 |
+| blood_6A | FFB0E290 | 21 | 0 | 0 | 271 |
+| blood_6A_next | FFB0E3F0 | 147 | 0 | 0 | 250 |
 
 ## hit
 
@@ -497,6 +615,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | opp_proc_restart | FFAFFD30 | 4750 | 0 | 0 | 291 |
 | opp_process_set_entry | FF9B8D60 | 5045 | 0 | 0 | 47 |
 | side_health | FF9B4FE0 | 1148 | 0 | 0 | 21 |
+| opp_hit_count_inc | FF9AF4C0 | not called | | | |
+| damage_obj | FF9B2B50 | 108 | 0 | 0 | 86 |
+| opp_hit_count_dec | FF9AF410 | 6 | 0 | 0 | 40 |
+| hit_count_dec | FF9AF3D0 | 1475 | 0 | 0 | 43 |
 
 ## hud
 
@@ -523,6 +645,17 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | hud_idle_regs | FF9A2C30 | 4776 | 0 | 0 | 26 |
 | hud_idle_store | FF9A2AE0 | 4776 | 0 | 0 | 20 |
 | credits_short_start | FFB986F0 | 4523 | 0 | 0 | 11216 |
+| combo_display | FFB46C70 | 146 | 0 | 0 | 659 |
+| combo_display_slept | FFB46E60 | 146 | 0 | 0 | 2616 |
+| combo_damage_display | FFB46F20 | 146 | 0 | 0 | 2532 |
+| match_wins_digit_at | FF9A0FA0 | 1598 | 0 | 0 | 46 |
+| wins_icons_show | FF9A22C0 | 925 | 0 | 0 | 98 |
+| bars_reset | FF9A3090 | 624 | 0 | 0 | 61 |
+| hud_hide | FF9B2E10 | 1133 | 0 | 0 | 11 |
+| match_wins_digits | FF9A0D10 | 799 | 0 | 0 | 206 |
+| match_wins_show | FF9A0990 | 674 | 0 | 0 | 253 |
+| hud_show | FF9B2DF0 | 624 | 0 | 0 | 13 |
+| hud_on_set | FF9B2E20 | 1757 | 0 | 0 | 10 |
 
 ## human
 
@@ -573,6 +706,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | land_slept | FFACC930 | 108 | 0 | 0 | 236 |
 | land_done | FFACC9C0 | 108 | 0 | 0 | 9 |
 | land_handler_q | FFACCD40 | 1487 | 0 | 0 | 197 |
+| throw_escape_chance | FF825A40 | 9 | 0 | 0 | 129 |
+| throw_escaped | FF825CB0 | not called | | | |
+| human_uppercut | FF820770 | 2 | 0 | 0 | 619 |
+| human_uppercut_done | FF820800 | not called | | | |
 
 ## image
 
@@ -662,6 +799,26 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | mode_credits_redraw | FFA63B70 | 1001 | 0 | 0 | 1107 |
 | mode_credits_again | FFA63C40 | 1001 | 0 | 0 | 202 |
 | picker_slot_of | FFA69D60 | 3054 | 0 | 0 | 52 |
+| mode_set_palette | FFA634F0 | 377 | 0 | 0 | 4069 |
+| team_slot_taken | FFA6E8E0 | 1527 | 0 | 0 | 123 |
+| picker_fighter_swap | FFA6FCD0 | 1527 | 0 | 0 | 534 |
+| team_slot_join | FFA69A70 | 1002 | 0 | 0 | 109 |
+| pick_announce | FFA6E670 | 501 | 0 | 0 | 86 |
+| pick_announce_wait | FFA6E6C0 | 501 | 0 | 0 | 242 |
+| pick_announce_slept | FFA6E7F0 | not called | | | |
+| pick_announce_done | FFA6E8B0 | 501 | 0 | 0 | 82 |
+| mode_pick_normal | FFA672A0 | 376 | 0 | 0 | 21 |
+| portrait_setup | FFA68CF0 | 8272 | 0 | 0 | 110 |
+| picker_start_teams | FFA69240 | 501 | 0 | 0 | 255 |
+| text_to_list | FFA63EC0 | 377 | 0 | 0 | 1032 |
+| text_to_list_done | FFA63FC0 | 1885 | 0 | 0 | 29 |
+| mode_boxes_create | FF9AE380 | 377 | 0 | 0 | 2114 |
+| picker_fighter_proc | FFA6AFD0 | 2028 | 0 | 0 | 1915 |
+| picker_fighter_tick | FFA6B370 | 217566 | 0 | 0 | 121 |
+| mode_text_list | FFA63DB0 | 1508 | 0 | 0 | 1379 |
+| mode_text_list_done | FFA63EB0 | 1508 | 0 | 0 | 31 |
+| mode_pick_shake | FFA63740 | 376 | 0 | 0 | 325 |
+| picker_start | FFA69170 | 501 | 0 | 0 | 282 |
 
 ## misc
 
@@ -724,10 +881,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | jade_puff_done | FFB466D0 | 1248 | 0 | 0 | 666 |
 | cpu_hold_range_test | FFB21FF0 | 133014 | 0 | 0 | 101 |
 | cpu_chance | FFB26F00 | 2620 | 0 | 0 | 112 |
-| chance_jump_inline | FFB271D0 | 2792 | 0 | 0 | 116 |
-| cpu_maybe_pause | FFB25720 | 4635 | 0 | 0 | 62 |
+| chance_jump_inline | FFB271D0 | 1729 | 0 | 0 | 804 |
+| cpu_maybe_pause | FFB25720 | 3651 | 0 | 8 | 4173 |
 | cpu_vs_air | FFB225F0 | 6612 | 0 | 0 | 51 |
-| count_if_1 | FF812330 | 8144 | 0 | 0 | 12 |
+| count_if_1 | FF812330 | 16288 | 0 | 0 | 12 |
 | back_to_wall | FF9B1B00 | 536 | 0 | 0 | 79 |
 | corner_pushback | FFAE9F70 | 136 | 0 | 0 | 92 |
 | block_pushback | FFAF0610 | 84 | 0 | 0 | 127 |
@@ -740,6 +897,36 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | obj_kill_id | FF9B6B70 | 3837 | 0 | 0 | 537 |
 | process_find_id | FF9B6D80 | 101919 | 0 | 0 | 77 |
 | process_kill_transient | FF9B6570 | 4898 | 0 | 0 | 137 |
+| switch_inline | FF9AE220 | 3428 | 0 | 0 | 59 |
+| react_knock_proc_2 | FFAEB280 | 68 | 0 | 0 | 131 |
+| danger_proc | FFB54A60 | 115 | 0 | 0 | 1728 |
+| danger_stepped_1 | FFB54D80 | 655 | 0 | 0 | 105 |
+| danger_stepped_2 | FFB54E10 | 619 | 0 | 0 | 107 |
+| move_begin_jmp | FFAC9F10 | 1565 | 0 | 0 | 257 |
+| move_begin_flip | FFAA8260 | not called | | | |
+| proc_stack_reset_jmp | FFB3A0C0 | 1189 | 0 | 0 | 13 |
+| finisher_input_go | FF9D8350 | not called | | | |
+| finisher_input_air | FF9D84C0 | 1141 | 0 | 0 | 189 |
+| finisher_input_flags | FF9D8550 | 1116 | 0 | 0 | 154 |
+| finisher_input_health | FF9D85D0 | 976 | 0 | 0 | 162 |
+| lookup_inline | FF9AE2B0 | 376 | 0 | 0 | 21 |
+| char_anim_alt_stub2 | FFAB6040 | 598 | 0 | 0 | 30 |
+| char_sound_stub | FFAB6070 | 966 | 0 | 0 | 87 |
+| char_word_stub | FFB3A150 | 91 | 0 | 0 | 20 |
+| credits_get_checked | FFB97B00 | 4137 | 0 | 0 | 581 |
+| credits_set | FFB99060 | 501 | 0 | 0 | 504 |
+| coin_meter_find | FFB92930 | 1002 | 0 | 0 | 124 |
+| cmos_stat_inc_a0 | FFB97000 | 1002 | 0 | 0 | 1647 |
+| process_create_same | FFB82090 | 377 | 0 | 0 | 112 |
+| move_begin_action | FF9D9280 | 1047 | 0 | 0 | 256 |
+| move_begin_air | FF9D9240 | 42 | 0 | 0 | 240 |
+| char_anim_alt_jmp | FFA613A0 | 190 | 0 | 0 | 30 |
+| char_anim_jmp | FFA61370 | 87 | 0 | 0 | 28 |
+| cmos_count_every | FF9AF580 | 44 | 0 | 0 | 2320 |
+| opp_set_on_ground | FF9B90D0 | 44 | 0 | 0 | 56 |
+| credits_room | FFB97780 | 1002 | 0 | 0 | 8065 |
+| coin_stat_inc | FFB96F80 | 1002 | 0 | 0 | 1671 |
+| select_mode_spawn | FFB95600 | 377 | 0 | 0 | 128 |
 
 ## moves
 
@@ -749,6 +936,12 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | held_buttons_of_a8 | FF9D7060 | 11841 | 0 | 0 | 25 |
 | move_buttons_ok | FF9D6FA0 | 11308 | 0 | 0 | 46 |
 | match_input_seq | FF9CD0B0 | 11308 | 0 | 0 | 111 |
+| move_dispatch_1 | FFABF7E0 | 1741 | 0 | 0 | 411 |
+| move_1_0 | FF9D7490 | 15 | 0 | 0 | 13 |
+| move_dispatch_1_jmp | FF9D74A0 | 1691 | 0 | 0 | 434 |
+| do_move_lk | FF9D72D0 | 952 | 0 | 0 | 415 |
+| do_move_sweep | FF9D72B0 | 442 | 0 | 0 | 912 |
+| do_move_uppercut | FF9D7230 | 52 | 0 | 0 | 429 |
 
 ## normals
 
@@ -781,6 +974,14 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | hit_anim_low_pick | FFAF0B20 | 112 | 0 | 0 | 158 |
 | hit_anim_low_test | FFAF0CD0 | 112 | 0 | 0 | 136 |
 | opp_height | FF9B8FC0 | 320 | 0 | 0 | 63 |
+| block_begin | FFACA170 | 523 | 0 | 0 | 344 |
+| crouch_block_begin | FF8205A0 | 18 | 0 | 0 | 366 |
+| block_kombo_a | FFAEFEB0 | 3 | 0 | 0 | 1169 |
+| block_kombo_b | FFAEFD70 | 33 | 0 | 0 | 827 |
+| block_kick | FFAEFB20 | 32 | 0 | 0 | 137 |
+| block_jump_attack | FFAEFB90 | 16 | 0 | 0 | 137 |
+| block_react_04 | FFAEFBC0 | 16 | 0 | 0 | 1431 |
+| block_react_pushed | FFAEFBD0 | 48 | 0 | 0 | 1496 |
 
 ## obj
 
@@ -847,6 +1048,12 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | obj_delete | FF9B6FF0 | 25357 | 0 | 0 | 190 |
 | obj_delete_list1 | FF9B7050 | 502 | 0 | 0 | 261 |
 | delete_attached_obj | FF9B5FB0 | 30952 | 0 | 0 | 14 |
+| opp_grounded_jmp | FFB29490 | 391 | 0 | 0 | 36 |
+| opp_anim_step | FF9BC430 | 14 | 0 | 0 | 226 |
+| char_anim_alt_play | FF9BB1A0 | 255 | 0 | 0 | 260 |
+| frame_task_off | FF9B2680 | 2504 | 0 | 0 | 13 |
+| frame_task_set | FF9B26B0 | 5264 | 0 | 0 | 10 |
+| char_jump | FF9B3F20 | 861 | 0 | 0 | 23 |
 
 ## objfx
 
@@ -861,6 +1068,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | set_xvel_forward | FFAB5390 | 12828 | 0 | 0 | 32 |
 | obj_set_palette | FF9B7690 | 29344 | 0 | 0 | 371 |
 | obj_flip_x_parts | FF9BC870 | 2385 | 0 | 0 | 310 |
+| proj_cb_stryker_db_hp | FFAA7770 | 1120 | 0 | 0 | 17 |
+| obj_center_at_x | FF9B2610 | 1588 | 0 | 0 | 17 |
+| obj_center_x | FF9B25F0 | 1580 | 0 | 0 | 19 |
 
 ## objlist
 
@@ -881,6 +1091,8 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | obj_side_change | FF9B7110 | 277 | 0 | 0 | 168 |
 | obj_list_free | FF9B6EB0 | 1079 | 0 | 0 | 945 |
 | list_append | FF9AE190 | 15080 | 0 | 0 | 77 |
+| obj_insert_a8_list1 | FF9B6620 | 4022 | 0 | 0 | 105 |
+| objects_reset | FF9B60F0 | 252 | 0 | 0 | 2237 |
 
 ## palette
 
@@ -893,6 +1105,20 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | palette_init | FF968780 | 4882 | 0 | 0 | 1836 |
 | pal_queue_clear | FF9680B0 | 4882 | 0 | 0 | 416 |
 | palette_fade_all | FF96D470 | 375 | 0 | 0 | 1682 |
+| pal_queue_reset | FF9685F0 | 882 | 0 | 0 | 54 |
+| palette_fade_slots | FF96D4C0 | 3625 | 0 | 0 | 1967 |
+| palette_fade_in0 | FF96D030 | 1501 | 0 | 0 | 1987 |
+| palette_fade_round | FF96D260 | 624 | 0 | 0 | 2601 |
+| palette_fade_b | FF96D140 | 877 | 0 | 0 | 1631 |
+| palette_fade_out2 | FF96D2F0 | 248 | 0 | 0 | 2737 |
+| fade_out_all | FF96CE10 | 375 | 0 | 0 | 1782 |
+| fade_in_screen | FF96C630 | 877 | 0 | 0 | 3489 |
+| round_fade_in | FF96BC90 | 624 | 0 | 0 | 5439 |
+| fade_out_wait | FF96BB30 | 248 | 0 | 0 | 2926 |
+| screen_fade_out | FF96BC30 | 375 | 0 | 0 | 1877 |
+| fade_wait | FF96C830 | 2124 | 0 | 0 | 72 |
+| fade_waited | FF96C890 | 1991 | 0 | 0 | 12 |
+| fade_pstk_ret | FF96EB70 | 2116 | 0 | 0 | 9 |
 
 ## picture
 
@@ -916,6 +1142,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | anim_play_n | FF9BB840 | 310 | 0 | 0 | 244 |
 | anim_play_n_stepped | FF9BB8D0 | 906 | 0 | 0 | 88 |
 | anim_play_n_slept | FF9BB920 | 904 | 0 | 0 | 171 |
+| anim_play_sleep | FFB5F9C0 | 15 | 0 | 0 | 272 |
+| anim_play_sleep_played | FFB5FA50 | 15 | 0 | 0 | 93 |
+| anim_play_sleep_slept | FFB5FAC0 | 15 | 0 | 0 | 288 |
 
 ## process
 
@@ -933,6 +1162,8 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_dispatch | FF9697A0 | 1475011 | 0 | 0 | 57 |
 | process_create_once | FF9B6C70 | 626 | 0 | 0 | 165 |
 | process_init | FF969A70 | 376 | 0 | 0 | 1069 |
+| process_idle | FF9B8550 | 2678 | 0 | 0 | 75 |
+| process_idle_slept | FF9B85A0 | 1743 | 0 | 0 | 78 |
 
 ## push
 
@@ -965,8 +1196,8 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | anim_play_repeat | FFAF21A0 | 246 | 0 | 0 | 274 |
 | anim_play_repeat_played | FFAF22A0 | 246 | 0 | 0 | 19 |
 | block_count_inc | FFAEBD20 | 1930 | 0 | 0 | 16 |
-| hit_react_begin | FFAEB880 | 4728 | 0 | 0 | 482 |
-| block_react_begin | FFAEB960 | 112 | 0 | 0 | 499 |
+| hit_react_begin | FFAEB880 | 4728 | 0 | 0 | 501 |
+| block_react_begin | FFAEB960 | 112 | 0 | 0 | 609 |
 | react_begin_after | FFAEBB80 | 1538 | 0 | 0 | 21 |
 | react_stop_if_over | FFAF1DD0 | 2023 | 0 | 0 | 21 |
 | react_recover_22 | FFAF1480 | 405 | 0 | 0 | 648 |
@@ -977,8 +1208,8 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | blood_effect | FFB0DF70 | 1747 | 0 | 0 | 124 |
 | pick_random_inline2 | FFB58140 | 121 | 0 | 0 | 133 |
 | sound_group_6 | FFAF2330 | 3447 | 0 | 0 | 200 |
-| react_low_punch | FFAE9A50 | 1790 | 0 | 0 | 524 |
-| react_low_punch_counted | FFAE9A70 | 1790 | 0 | 0 | 505 |
+| react_low_punch | FFAE9A50 | 1790 | 0 | 0 | 805 |
+| react_low_punch_counted | FFAE9A70 | 1790 | 0 | 0 | 786 |
 | react_low_punch_begun | FFAE9B00 | 1388 | 0 | 0 | 204 |
 | react_low_punch_sounded | FFAE9B60 | 1388 | 0 | 0 | 4 |
 | react_low_punch_counted2 | FFAE9B90 | 1388 | 0 | 0 | 12 |
@@ -998,10 +1229,10 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | react_sweep_cpu_5 | FFAE8F70 | 4 | 0 | 0 | 101 |
 | react_sweep_cpu_done | FFAE8FC0 | 4 | 0 | 0 | 266 |
 | react_sweep_get_up | FFAE9050 | 427 | 0 | 0 | 632 |
-| react_high_punch | FFAE97D0 | 28 | 0 | 0 | 536 |
-| react_high_punch_counted | FFAE97F0 | 28 | 0 | 0 | 517 |
+| react_high_punch | FFAE97D0 | 28 | 0 | 0 | 815 |
+| react_high_punch_counted | FFAE97F0 | 28 | 0 | 0 | 796 |
 | react_high_punch_begun | FFAE9880 | 22 | 0 | 0 | 209 |
-| react_high_punch_sounded | FFAE98E0 | 22 | 0 | 0 | 4 |
+| react_high_punch_sounded | FFAE98E0 | 22 | 0 | 0 | 192 |
 | react_high_punch_counted2 | FFAE9910 | 22 | 0 | 0 | 145 |
 | react_high_punch_done | FFAE9A30 | 12 | 0 | 0 | 350 |
 | react_low_kick | FFADD070 | 735 | 0 | 0 | 137 |
@@ -1011,7 +1242,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | react_low_kick_done | FFADD2B0 | 703 | 0 | 0 | 679 |
 | react_f_lk | FFAE85A0 | 149 | 0 | 0 | 137 |
 | react_f_lk_sounded | FFAE85D0 | 239 | 0 | 0 | 333 |
-| react_f_lk_shaken | FFAE86A0 | 239 | 0 | 0 | 614 |
+| react_f_lk_shaken | FFAE86A0 | 239 | 0 | 0 | 615 |
 | react_f_lk_begun | FFAE8710 | 236 | 0 | 0 | 93 |
 | react_f_lk_done | FFAE8840 | 220 | 0 | 0 | 637 |
 | corner_pushback_hop | FFAEB310 | 32 | 0 | 0 | 199 |
@@ -1021,6 +1252,41 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | corner_pushback_done | FFAEB790 | 30 | 0 | 0 | 351 |
 | wait_opp_height | FF9B0BF0 | 168 | 0 | 0 | 86 |
 | wait_opp_height_tick | FF9B0C40 | 166 | 0 | 0 | 137 |
+| react_smoke_bb_lp | FFADA100 | 3 | 0 | 0 | 123 |
+| react_smoke_bb_lp_go | FFADA120 | 14 | 0 | 0 | 120 |
+| react_smoke_bb_lp_wait | FFADA2B0 | 196 | 0 | 0 | 100 |
+| react_shake_repeat | FFAF1370 | 246 | 0 | 0 | 473 |
+| react_shake_repeated | FFAF1420 | 246 | 0 | 0 | 86 |
+| react_shake_done | FFAF1470 | 246 | 0 | 0 | 451 |
+| react_push_back | FFAEE340 | 620 | 0 | 0 | 346 |
+| react_push_back_done | FFAEE450 | 337 | 0 | 0 | 708 |
+| react_push_back_played | FFAEE560 | 212 | 0 | 0 | 9 |
+| react_push_back_waited | FFAEE5E0 | 202 | 0 | 0 | 349 |
+| react_kombo_14 | FFAE6B20 | 1 | 0 | 0 | 222 |
+| react_kombo_14_blood | FFAE6C10 | 1 | 0 | 0 | 527 |
+| react_kombo_14_flown | FFAE6E00 | 1 | 0 | 0 | 669 |
+| react_jade_df_lk | FFAEA060 | 15 | 0 | 0 | 1414 |
+| react_jade_df_lk_flown | FFAEA2A0 | 15 | 0 | 0 | 856 |
+| react_punch_air | FFAE9D00 | 8 | 0 | 0 | 137 |
+| react_punch_air_flown | FFAE9F50 | 8 | 0 | 0 | 497 |
+| react_jade_bf | FFAD95A0 | 21 | 0 | 0 | 610 |
+| react_knock_hard | FFAEBFD0 | 55 | 0 | 0 | 137 |
+| react_knock_fly | FFAEC030 | 57 | 0 | 0 | 270 |
+| react_knock_flown | FFAEC160 | 57 | 0 | 0 | 507 |
+| react_scorpion_bb_lp | FFADA0E0 | 11 | 0 | 0 | 123 |
+| react_low_punch_block | FFAEAF80 | 1786 | 0 | 0 | 104 |
+| react_high_punch_block | FFAEAF50 | 24 | 0 | 0 | 76 |
+| block_count_check | FFAEAFA0 | 1810 | 0 | 0 | 98 |
+| block_count_pushed | FFAEB0F0 | 400 | 0 | 0 | 446 |
+| react_close_hp | FFAE84E0 | 90 | 0 | 0 | 395 |
+| react_kombo_13 | FFAE66E0 | 5 | 0 | 0 | 211 |
+| react_kombo_slide | FFAE67D0 | 19 | 0 | 0 | 510 |
+| react_kombo_slid | FFAE6970 | 19 | 0 | 0 | 294 |
+| react_kombo_slide_done | FFAE6A00 | 14 | 0 | 0 | 524 |
+| react_kombo_11 | FFAE64E0 | 14 | 0 | 0 | 211 |
+| react_scorpion_db_hp | FFAD9040 | 3 | 0 | 0 | 138 |
+| react_push_back_3 | FFAEE310 | 18 | 0 | 0 | 407 |
+| react_knock_proc | FFAEB2B0 | 44 | 0 | 0 | 96 |
 
 ## render
 
@@ -1042,6 +1308,46 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | round_draw_check | FF812120 | 302 | 0 | 0 | 29 |
 | match_wins_show_c8 | FF9A1170 | 17715 | 0 | 0 | 54 |
 | match_wins_show_bb | FF9A11B0 | 1468 | 0 | 0 | 52 |
+| humans_playing | FF8122A0 | 4072 | 0 | 0 | 38 |
+| count_if_1 | FF812330 | 16288 | 0 | 0 | 12 |
+| round_winner_char2 | FF99DE80 | 551 | 0 | 0 | 42 |
+| round_result_clear | FF99DBC0 | 277 | 0 | 0 | 1606 |
+| game_vars_reset_quiet | FF8168F0 | 501 | 0 | 0 | 26 |
+| finish_him_allowed | FF810230 | 50 | 0 | 0 | 81 |
+| vs_kode_clear | FF8170A0 | 875 | 0 | 0 | 26 |
+| stage_next | FF810E00 | 385 | 0 | 0 | 39 |
+| fighters_both | FF9AFB20 | not called | | | |
+| finish_banner_pick | FF816E40 | 50 | 0 | 0 | 129 |
+| game_vars_reset | FF813FA0 | 377 | 0 | 0 | 141 |
+| match_wins_clear | FF814420 | 753 | 0 | 0 | 29 |
+| round_outcome | FF80F120 | 302 | 0 | 0 | 10 |
+| round_winner_char_mode | FF99DDB0 | 551 | 0 | 0 | 69 |
+| both_chars | FF816DD0 | 624 | 0 | 0 | 17 |
+| winner_text | FF99E3A0 | 277 | 0 | 0 | 96 |
+| hist_clear | FF814C40 | 4992 | 0 | 0 | 167 |
+| human_side | FF813630 | 998 | 0 | 0 | 25 |
+| human_char_ptr | FF816800 | 499 | 0 | 0 | 51 |
+| endurance_next | FF816700 | 499 | 0 | 0 | 101 |
+| round_announce | FF811C10 | 620 | 0 | 0 | 97 |
+| round_announce_shown | FF811D90 | 620 | 0 | 0 | 86 |
+| round_announce_done | FF811DE0 | 618 | 0 | 0 | 879 |
+| round_intro_proc | FF8119E0 | 620 | 0 | 0 | 206 |
+| round_intro_announced | FF811AA0 | 618 | 0 | 0 | 187 |
+| round_intro_fight | FF811B40 | 616 | 0 | 0 | 102 |
+| round_intro_done | FF811BE0 | 614 | 0 | 0 | 82 |
+| round_start_reset | FF814600 | 624 | 0 | 0 | 2160 |
+| clrc_ret | FF810450 | 800 | 0 | 0 | 8 |
+| endurance_pair_next | FF80C9C0 | 800 | 0 | 0 | 75 |
+| loser_out | FF812390 | 8 | 0 | 0 | 27 |
+| round_end_by_health | FF80C130 | 26 | 0 | 0 | 18 |
+| kodes_clear | FF814590 | 376 | 0 | 0 | 40 |
+| round_setup_nop | FF8172B0 | 624 | 0 | 0 | 7 |
+| word_inc | FF817070 | 604 | 0 | 0 | 15 |
+| word_inc_at | FF9AFDB0 | 604 | 0 | 0 | 12 |
+| match_win_count | FF815BA0 | 50 | 0 | 0 | 35 |
+| p1_start | FF808420 | 377 | 0 | 0 | 106 |
+| p2_start | FF808470 | 125 | 0 | 0 | 36 |
+| start_press | FF8084B0 | 502 | 0 | 0 | 73 |
 
 ## sound
 
@@ -1068,6 +1374,9 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | sound_pick_2b | FFB580D0 | not called | | | |
 | pick_random_inline5 | FFB581B0 | 1392 | 0 | 0 | 135 |
 | hit_sound_low | FFB582D0 | 2555 | 0 | 0 | 133 |
+| sound_2_shake | FFAE7510 | 20 | 0 | 0 | 209 |
+| char_sound_jmp | FFA61490 | 207 | 0 | 0 | 87 |
+| swing_sound_group | FFB58280 | 195 | 0 | 0 | 136 |
 
 ## spear
 
@@ -1084,14 +1393,14 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | spear_pull_in_held | FFAA1290 | 586 | 0 | 0 | 210 |
 | attached_obj_create | FFAB45F0 | 219 | 0 | 0 | 864 |
 | obj_nudge_a5 | FF9BCB30 | 407 | 0 | 0 | 62 |
-| spear_pull | FFA9FCF0 | 14 | 0 | 0 | 464 |
+| spear_pull | FFA9FCF0 | 14 | 0 | 0 | 1791 |
 | spear_pull_up | FFAA00F0 | 84 | 0 | 0 | 218 |
-| spear_pull_down | FFAA0170 | 84 | 0 | 0 | 186 |
+| spear_pull_down | FFAA0170 | 84 | 0 | 0 | 238 |
 | spear_pull_hand_over | FFAA0260 | 14 | 0 | 0 | 146 |
-| spear_pull_reel | FFAA0310 | 14 | 0 | 0 | 90 |
+| spear_pull_reel | FFAA0310 | 14 | 0 | 0 | 283 |
 | spear_pull_tick | FFAA0410 | 90 | 0 | 0 | 978 |
 | spear_proc | FFA9EDA0 | 36 | 0 | 0 | 2231 |
-| spear_fly_tick | FFA9F460 | 935 | 0 | 0 | 947 |
+| spear_fly_tick | FFA9F460 | 935 | 0 | 0 | 949 |
 | spear_blink_1 | FFA9F970 | not called | | | |
 | spear_blink_2 | FFA9F9F0 | not called | | | |
 | spear_blink_3 | FFA9FA70 | not called | | | |
@@ -1101,7 +1410,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | spear_step | FFA9FC50 | not called | | | |
 | spear_step_ret | FFA9FCC0 | not called | | | |
 | set_action_500 | FFAB56C0 | 110 | 0 | 0 | 12 |
-| projectile_end | FFAB51E0 | 744 | 0 | 0 | 318 |
+| projectile_end | FFAB51E0 | 744 | 0 | 0 | 423 |
 
 ## specials
 
@@ -1247,7 +1556,7 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | cmos_stat_inc | FFB90750 | 78733 | 0 | 0 | 1631 |
 | audit_time_tick | FFB99180 | 1475011 | 0 | 0 | 136 |
 | process_main_loop | FF969610 | 1475376 | 0 | 0 | 3 |
-| process_main_idle | FF969640 | 377383917 | 0 | 1433785 | 423 |
+| process_main_idle | FF969640 | 377383961 | 0 | 1433829 | 406 |
 
 ## text
 
@@ -1262,6 +1571,28 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | to_decimal_digits | FFBBED20 | 1128 | 0 | 0 | 629 |
 | nibbles_to_digits | FFBBEE20 | 752 | 0 | 0 | 414 |
 | font_spacing | FFB6F5B0 | 7066 | 0 | 0 | 27 |
+| text_format | FFB6E210 | 7066 | 0 | 0 | 1440 |
+| text_format_nested | FFB6E250 | 7820 | 0 | 0 | 1322 |
+| fmt_next | FFB6FFE0 | 7823 | 0 | 0 | 42 |
+| fmt_flags | FFB6F7B0 | 2148 | 0 | 0 | 30 |
+| fmt_width | FFB6FAA0 | 2148 | 0 | 0 | 29 |
+| fmt_size | FFB6FC50 | 2148 | 0 | 0 | 22 |
+| fmt_arg | FFB70080 | 1394 | 0 | 0 | 19 |
+| fmt_ctrl_arg | FFB70180 | not called | | | |
+| fmt_bcd | FFB710B0 | not called | | | |
+| fmt_hex | FFB70B60 | not called | | | |
+| text_macro | FFB9A300 | not called | | | |
+| text_print | FFB6C200 | 7066 | 0 | 0 | 1460 |
+| text_print_ret | FFB6C290 | 7066 | 0 | 0 | 20 |
+| text_block_load | FFB71630 | 7070 | 0 | 0 | 37 |
+| hw_info_str_cat | FFBC1980 | 376 | 0 | 0 | 100 |
+| hw_info_line_end | FFBC1880 | 376 | 0 | 0 | 86 |
+| num_to_str | FFB70590 | 1881 | 0 | 0 | 178 |
+| num_str_capped | FFBC1250 | 752 | 0 | 0 | 306 |
+| text_style_a | FFB62D70 | 3161 | 0 | 0 | 888 |
+| num_str_copy | FFB95480 | 1881 | 0 | 0 | 244 |
+| text_style_c | FFB62FE0 | 2144 | 0 | 0 | 2522 |
+| text_block_print | FFB71690 | 381 | 0 | 0 | 3785 |
 
 ## throw
 
@@ -1282,6 +1613,43 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | anim_play_c_slept | FF9BC5E0 | 648 | 0 | 0 | 142 |
 | push_off_3 | FF9B5570 | 629 | 0 | 0 | 13 |
 | attack_desc_save | FFAB5C30 | 7821 | 0 | 0 | 47 |
+| throw_victim_land | FFABD220 | 58 | 0 | 0 | 402 |
+| opp_set_entry | FF9B8B20 | 135 | 0 | 0 | 302 |
+| opp_set_entry_a11 | FFABEA60 | 102 | 0 | 0 | 321 |
+| kitana_throw | FFAB6F50 | 47 | 0 | 0 | 208 |
+| kitana_throw_1 | FFAB6FF0 | 47 | 0 | 0 | 86 |
+| kitana_throw_2 | FFAB7040 | 47 | 0 | 0 | 203 |
+| kitana_throw_3 | FFAB70E0 | 47 | 0 | 0 | 564 |
+| kitana_throw_4 | FFAB71B0 | 47 | 0 | 0 | 235 |
+| kitana_throw_5 | FFAB7230 | 47 | 0 | 0 | 9 |
+| ninja_throw | FFAB9530 | 46 | 0 | 0 | 211 |
+| ninja_throw_anim | FFAB9550 | 46 | 0 | 0 | 294 |
+| ninja_throw_1 | FFAB95D0 | 46 | 0 | 0 | 86 |
+| ninja_throw_2 | FFAB9620 | 46 | 0 | 0 | 206 |
+| ninja_throw_3 | FFAB96C0 | 46 | 0 | 0 | 413 |
+| ninja_throw_4 | FFAB9760 | 46 | 0 | 0 | 250 |
+| ninja_throw_5 | FFAB97E0 | 46 | 0 | 0 | 9 |
+| jade_throw | FFAB6990 | 4 | 0 | 0 | 217 |
+| jade_throw_1 | FFAB6A30 | 4 | 0 | 0 | 90 |
+| jade_throw_2 | FFAB6A80 | 4 | 0 | 0 | 211 |
+| jade_throw_3 | FFAB6B20 | 4 | 0 | 0 | 432 |
+| jade_throw_4 | FFAB6BC0 | 4 | 0 | 0 | 358 |
+| jade_throw_5 | FFAB6C40 | 4 | 0 | 0 | 9 |
+| nightwolf_throw | FFABAF30 | 3 | 0 | 0 | 215 |
+| nightwolf_throw_1 | FFABAFD0 | 3 | 0 | 0 | 86 |
+| nightwolf_throw_2 | FFABB020 | 3 | 0 | 0 | 210 |
+| nightwolf_throw_play | FFABB050 | 3 | 0 | 0 | 304 |
+| nightwolf_throw_3 | FFABB0C0 | 3 | 0 | 0 | 428 |
+| nightwolf_throw_4 | FFABB160 | 3 | 0 | 0 | 315 |
+| nightwolf_throw_5 | FFABB1E0 | 3 | 0 | 0 | 9 |
+| throw_victim_fly | FFABD050 | 54 | 0 | 0 | 408 |
+| throw_victim_fly_land | FFABD070 | 56 | 0 | 0 | 405 |
+| throw_victim_flown | FFABD1F0 | 56 | 0 | 0 | 469 |
+| throw_victim_fly_8 | FFABC760 | not called | | | |
+| throw_victim_flown_8 | FFABC840 | 46 | 0 | 0 | 652 |
+| throw_victim_fly_9 | FFABC670 | 46 | 0 | 0 | 238 |
+| throw_victim_flown_9 | FFABC750 | 46 | 0 | 0 | 654 |
+| throw | FFAB6160 | 102 | 0 | 0 | 228 |
 
 ## tower
 
@@ -1297,5 +1665,27 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | tower_centre | FFA84910 | 251 | 0 | 0 | 72 |
 | tower_centre_tick | FFA84A80 | 15562 | 0 | 0 | 63 |
 | tower_table_get | FFA84C30 | 502 | 0 | 0 | 13 |
+| tower_flash_step | FFA84860 | 3514 | 0 | 0 | 477 |
+| tower_flash_slept | FFA84900 | 3514 | 0 | 0 | 352 |
+| tower_climb_piece | FFA85B70 | 753 | 0 | 0 | 936 |
+| tower_player_portrait | FFA856B0 | 253 | 0 | 0 | 28 |
+| tower_frame_box | FFA85580 | 253 | 0 | 0 | 340 |
+| tower_picked_flash | FFA847D0 | 3514 | 0 | 0 | 481 |
+| tower_picked_flash_next | FFA84800 | 3514 | 0 | 0 | 350 |
+| tower_picked_anim | FFA844F0 | 251 | 0 | 0 | 1814 |
+| tower_picked_anim_2 | FFA846F0 | 251 | 0 | 0 | 312 |
+| tower_picked_anim_done | FFA847A0 | 251 | 0 | 0 | 48 |
+| tower_title | FFA83070 | 251 | 0 | 0 | 89 |
+| tower_climb_objs | FFA857D0 | 251 | 0 | 0 | 2829 |
+| tower_pstk_ret | FFA839E0 | 1508 | 0 | 0 | 9 |
+| tower_zoom | FFA84D80 | 251 | 0 | 0 | 52 |
+| tower_zoom_start | FFA84DD0 | 251 | 0 | 0 | 112 |
+| tower_zoom_step | FFA84F30 | 12048 | 0 | 0 | 63 |
+| tower_zoom_held | FFA850C0 | 251 | 0 | 0 | 52 |
+| tower_zoom_done | FFA85110 | 251 | 0 | 0 | 16 |
+| tower_climb_anim | FFA85170 | 251 | 0 | 0 | 3846 |
+| tower_climb_anim_step | FFA85390 | 50564 | 0 | 0 | 81 |
+| tower_skill_set | FFA87610 | 251 | 0 | 0 | 44 |
+| tower_list_set | FFA87750 | 251 | 0 | 0 | 46 |
 
-1063 rewrites; 946 called and matching in this run.
+1453 rewrites; 1324 called and matching in this run.

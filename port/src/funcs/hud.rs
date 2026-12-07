@@ -33,6 +33,17 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9A_2C30, hud_idle_regs),
     f!(0xFF9A_2AE0, hud_idle_store),
     f!(0xFFB9_86F0, credits_short_start),
+    f!(0xFFB4_6C70, combo_display),
+    f!(0xFFB4_6E60, combo_display_slept),
+    f!(0xFFB4_6F20, combo_damage_display),
+    f!(0xFF9A_0FA0, match_wins_digit_at),
+    f!(0xFF9A_22C0, wins_icons_show),
+    f!(0xFF9A_3090, bars_reset),
+    f!(0xFF9B_2E10, hud_hide),
+    f!(0xFF9A_0D10, match_wins_digits),
+    f!(0xFF9A_0990, match_wins_show),
+    f!(0xFF9B_2DF0, hud_show),
+    f!(0xFF9B_2E20, hud_on_set),
 ];
 
 /// Two HUD positions from two widths: 105EBB0 = A6h - [105EBD0] + D4h,
@@ -495,4 +506,211 @@ pub fn credits_short_start(c: &mut Ctx) {
         }
     }
     c.mmfm_sp(&[0, 1]);
+}
+
+/// Combo hits A11 on side A8+1C0h: replace any combo display (id 117h)
+/// with a damage display process; after 10 frames the hit count.
+pub fn combo_display(c: &mut Ctx) {
+    use super::process::{process_create, process_kill_id};
+    let (a8, a13) = (c.a[8], c.a[13]);
+    c.mvm(a8 + 0x1C0, a13 + 0x230, 0);
+    c.a[0] = c.movi(0x117);
+    if c.call(process_kill_id, 0xFFB4_6CF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x117);
+    if c.call(super::misc::obj_kill_id, 0xFFB4_6D40) {
+        return;
+    }
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[1] = c.movi(0x117);
+    c.a[7] = c.movi(0xFFB4_6F20);
+    if c.call(process_create, 0xFFB4_6DE0) {
+        return;
+    }
+    let (a0, a13) = (c.a[0], c.a[13]);
+    c.mvm(a13 + 0x230, a0 + 0x230, 0);
+    c.a[0] = c.movi(0xA);
+    c.call(process_sleep, 0xFFB4_6E60);
+}
+
+pub fn combo_display_slept(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[10]);
+    c.a[4] = c.movi(0x0058_0000);
+    c.a[5] = c.movi(0xFFD3_AC10);
+    c.a[6] = c.movk(1);
+    if c.call(super::fighter::combo_number, 0xFFB4_6F00) {
+        return;
+    }
+    combo_slide(c);
+}
+
+/// The damage figure (A11) beside the count, moved 30h further on unless
+/// on side 2.
+pub fn combo_damage_display(c: &mut Ctx) {
+    c.a[4] = c.movi(0x0048_0000);
+    c.a[5] = c.movi(0xFFD3_ACA0);
+    c.a[6] = c.movk(7);
+    if c.call(super::fighter::combo_number, 0xFFB4_6FB0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        c.a[0] = c.movi(0x30);
+        c.a[1] = c.ld(c.a[8] + 0x90, 0);
+        c.a[2] = c.ld(c.a[9] + 0x90, 0);
+        c.a[1] = c.add(c.a[1], c.a[0]);
+        c.a[2] = c.add(c.a[2], c.a[0]);
+        c.st_(c.a[8] + 0x90, 0, c.a[1]);
+        c.st_(c.a[9] + 0x90, 0, c.a[2]);
+        c.cmp(c.a[10], c.a[9]);
+        if !c.z() {
+            c.a[2] = c.ld(c.a[10] + 0x90, 0);
+            c.a[2] = c.add(c.a[2], c.a[0]);
+            c.st_(c.a[10] + 0x90, 0, c.a[2]);
+        }
+    }
+    combo_slide(c);
+}
+
+/// Digit object A0 showing digit A2 at x A5 (the 1 nudged 2 right).
+pub fn match_wins_digit_at(c: &mut Ctx) {
+    c.a[7] = c.clr();
+    c.cmp(c.a[2], 1);
+    if c.z() {
+        c.a[7] = c.movk(2);
+    }
+    c.a[2] = c.sll(c.a[2], 5);
+    c.a[2] = c.add(c.a[2], 0xFF9A_2180);
+    c.a[2] = c.ld(c.a[2], 1);
+    let (a0, a2) = (c.a[0], c.a[2]);
+    c.mvm(a2 + 0x40, a0 + 0x20, 1);
+    c.mvm(a2, a0 + 0x60, 1);
+    c.a[4] = c.ld(a2 + 0x60, 0);
+    c.a[4] = c.or(c.a[4], 0x8002);
+    c.a[4] = c.sll(c.a[4], 0x10);
+    c.st_(a0, 1, c.a[4]);
+    c.a[5] = c.add(c.a[5], c.a[7]);
+    c.st_(a0 + 0x40, 1, c.a[5]);
+    c.a[5] = c.sub(c.a[5], c.a[7]);
+}
+
+/// The win medals: one image for a win, both slots for two, per player.
+pub fn wins_icons_show(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5]);
+    c.a[5] = c.movi(0xFFD3_AA60);
+    c.a[5] = c.ld(c.a[5], 1);
+    for (wins, s0, s1) in [(0x0106_0A90, 0x0105_F290, 0x0105_F1D0), (0x0106_1640, 0x0105_F110, 0x0105_F050)] {
+        c.a[0] = c.clr();
+        c.a[1] = c.clr();
+        c.a[2] = c.ld(wins, 0);
+        if !c.z() {
+            c.a[0] = c.mov(c.a[5]);
+            c.a[2] = c.dec(c.a[2], 1);
+            if !c.z() {
+                c.a[1] = c.mov(c.a[5]);
+            }
+        }
+        c.st_(s0, 1, c.a[0]);
+        c.st_(s1, 1, c.a[1]);
+    }
+    c.mmfm_sp(&[0, 1, 2, 3, 4, 5]);
+}
+
+/// Full health (A6h) and run meters (30h), shown and kept; then the bar
+/// positions.
+pub fn bars_reset(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA6);
+    for a in [0x0106_0A60, 0x0106_1610, 0x0105_EC90, 0x0105_EBD0] {
+        c.st_(a, 0, c.a[0]);
+    }
+    c.a[0] = c.movi(0x30);
+    for a in [0x0106_0A70, 0x0105_E510, 0x0106_1620, 0x0105_E450] {
+        c.st_(a, 0, c.a[0]);
+    }
+    hud_pos_init(c);
+}
+
+pub fn hud_hide(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2120, 0, c.a[0]);
+}
+
+/// The match wins A3 as digit objects (A0 the last of three, x A5):
+/// all three cleared, then hundreds (if any), tens and units.
+pub fn match_wins_digits(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[0]);
+    c.a[7] = c.clr();
+    for i in 0..3 {
+        if i > 0 {
+            c.a[1] = c.sub(c.a[1], 0xC0);
+        }
+        c.st_(c.a[1] + 0x60, 1, c.a[7]);
+    }
+    c.a[1] = c.mov(c.a[3]);
+    c.a[7] = c.movi(0x64);
+    c.a[1] = c.divs_odd(c.a[7], c.a[1]);
+    if !c.z() {
+        c.a[2] = c.mov(c.a[1]);
+        c.a[7] = c.movi(0x64);
+        c.a[1] = c.mpys(c.a[7], c.a[1]) as u32;
+        c.a[3] = c.sub(c.a[3], c.a[1]);
+        c.call(match_wins_digit_at, 0xFF9A_0E90);
+        c.a[5] = c.add(c.a[5], 0xA);
+    }
+    c.a[0] = c.sub(c.a[0], 0xC0);
+    c.a[1] = c.mov(c.a[3]);
+    c.a[7] = c.movk(0xA);
+    c.a[1] = c.divs_odd(c.a[7], c.a[1]);
+    c.a[2] = c.mov(c.a[1]);
+    c.a[1] = c.sll(c.a[1], 1);
+    c.a[3] = c.sub(c.a[3], c.a[1]);
+    c.a[1] = c.sll(c.a[1], 2);
+    c.a[3] = c.sub(c.a[3], c.a[1]);
+    c.call(match_wins_digit_at, 0xFF9A_0F60);
+    c.a[5] = c.add(c.a[5], 0xA);
+    c.a[0] = c.sub(c.a[0], 0xC0);
+    c.a[2] = c.mov(c.a[3]);
+    match_wins_digit_at(c);
+}
+
+/// Each human player's match wins under the bars, with its label.
+pub fn match_wins_show(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.a[3] = c.ld(0x0106_22F0, 0);
+        c.a[0] = c.movi(0x0105_E930);
+        c.a[5] = c.movi(0x000A_0042);
+        c.call(match_wins_digits, 0xFF9A_0AA0);
+        c.a[5] = c.movi(0x000A_0015);
+        c.a[0] = c.movi(0x0105_EE70);
+        c.st_(c.a[0] + 0x40, 1, c.a[5]);
+    }
+    c.a[0] = c.ld(0x0106_1550, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        return;
+    }
+    c.a[3] = c.ld(0x0106_2300, 0);
+    c.a[5] = c.movi(0x000A_0156);
+    c.a[0] = c.movi(0x0105_E6F0);
+    c.call(match_wins_digits, 0xFF9A_0C30);
+    c.a[5] = c.movi(0x000A_012A);
+    c.cmp(c.a[3], 0x64);
+    if !c.c() {
+        c.a[5] = c.sub(c.a[5], 0xA);
+    }
+    c.a[0] = c.movi(0x0105_EF30);
+    c.st_(c.a[0] + 0x40, 1, c.a[5]);
+}
+
+pub fn hud_show(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    hud_on_set(c);
+}
+
+pub fn hud_on_set(c: &mut Ctx) {
+    c.st_(0x0106_2120, 0, c.a[0]);
 }

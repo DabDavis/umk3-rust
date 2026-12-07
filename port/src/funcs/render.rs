@@ -10,7 +10,9 @@ macro_rules! f {
     };
 }
 
-pub static FUNCS: &[Func] = &[f!(0xFF80_1480, fighter_shadow)];
+pub static FUNCS: &[Func] = &[
+    f!(0xFF80_1480, fighter_shadow),
+];
 
 const VIDEO_CONTROL: u32 = 0x01B0_0000;
 /// The RAM copy of VIDEO_CONTROL.

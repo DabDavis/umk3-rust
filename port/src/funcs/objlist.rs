@@ -29,6 +29,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_7110, obj_side_change),
     f!(0xFF9B_6EB0, obj_list_free),
     f!(0xFF9A_E190, list_append),
+    f!(0xFF9B_6620, obj_insert_a8_list1),
+    f!(0xFF9B_60F0, objects_reset),
 ];
 
 const OBJ_SIZE: u32 = 0x210;
@@ -300,4 +302,39 @@ pub fn list_append(c: &mut Ctx) {
     c.st_(c.a[1], 1, c.a[14]);
     c.a[0] = c.clr();
     c.st_(c.a[14], 1, c.a[0]);
+}
+
+pub fn obj_insert_a8_list1(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    obj_insert_list1(c);
+}
+
+/// Empty every object list; chain the 166h+1 free objects (210h bits
+/// each from 102D6F0).
+pub fn objects_reset(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2160, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0105_DB10);
+    loop {
+        let a = c.a[1];
+        c.st_(a, 1, c.a[0]);
+        c.a[1] = a.wrapping_add(c.fsize(1));
+        c.cmp(c.a[1], 0x0105_DC70);
+        if c.z() {
+            break;
+        }
+    }
+    c.a[1] = c.movi(0x0102_D6F0);
+    c.st_(OBJ_FREE, 1, c.a[1]);
+    c.a[3] = c.movi(0x166);
+    loop {
+        c.a[2] = c.mov(c.a[1]);
+        c.a[1] = c.add(c.a[1], 0x210);
+        c.st_(c.a[2], 1, c.a[1]);
+        c.a[3] = c.a[3].wrapping_sub(1);
+        if c.a[3] == 0 {
+            break;
+        }
+    }
 }

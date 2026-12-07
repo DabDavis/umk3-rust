@@ -39,6 +39,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_80D0, sound_pick_2b),
     f!(0xFFB5_81B0, pick_random_inline5),
     f!(0xFFB5_82D0, hit_sound_low),
+    f!(0xFFAE_7510, sound_2_shake),
+    f!(0xFFA6_1490, char_sound_jmp),
+    f!(0xFFB5_8280, swing_sound_group),
 ];
 
 const SOUND_TABLE: u32 = 0xFFB5_4F60;
@@ -417,4 +420,27 @@ pub fn hit_sound_low(c: &mut Ctx) {
     c.a[0] = c.movk(2);
     c.push(0xFFB5_8300);
     pick_random_inline(c);
+}
+
+/// Sound group 2 and a 60006h screen shake.
+pub fn sound_2_shake(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(sound_group_pick, 0xFFAE_7550) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    super::attack::shake_screen(c);
+}
+
+pub fn char_sound_jmp(c: &mut Ctx) {
+    char_sound(c);
+}
+
+/// The big swing sound, then sound group 0.
+pub fn swing_sound_group(c: &mut Ctx) {
+    if c.call(super::misc::swing_sound_big, 0xFFB5_82A0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    sound_group_pick(c);
 }
