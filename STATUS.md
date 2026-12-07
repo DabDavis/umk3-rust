@@ -5,6 +5,21 @@ Checked with `umk3 natcheck ... 600000000 --bot (a bot-played Novice tower, ~147
 calls: times the original ran; bad: mismatches; irq: mismatches in calls an interrupt came into
 (the interrupt changed what the original read; not counted as failures); cycles: the original's average.
 
+## air
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| human_jump_kick | FF8264C0 | not called | | | |
+| human_jump_punch | FF826570 | not called | | | |
+| jump_kick | FFACADB0 | 22 | 0 | 0 | 237 |
+| jump_kick_done | FFACAFE0 | 19 | 0 | 0 | 2 |
+| jump_punch | FFACB230 | not called | | | |
+| jump_punch_done | FFACB460 | not called | | | |
+| jump_attack_air | FFACBF70 | 22 | 0 | 0 | 155 |
+| jump_attack_wait | FFACC050 | 416 | 0 | 0 | 95 |
+| jump_attack_frame | FFACC0A0 | 415 | 0 | 0 | 646 |
+| jump_attack_landed | FFACC460 | 9 | 0 | 0 | 12 |
+
 ## anim
 
 | function | address | calls | bad | irq | cycles |
@@ -25,6 +40,14 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | human_lp_swing | FF824860 | 3 | 0 | 0 | 255 |
 | human_lp_swung | FF8249E0 | 3 | 0 | 0 | 839 |
 | human_lp_pressed | FF824B30 | 3 | 0 | 0 | 7 |
+| human_close_kick | FF825D90 | 12 | 0 | 0 | 89 |
+| human_hk | FF8261A0 | 12 | 0 | 0 | 200 |
+| human_lk | FF826330 | not called | | | |
+| human_close_hp | FF8253F0 | 26 | 0 | 0 | 75 |
+| human_hp | FF823BB0 | 26 | 0 | 0 | 248 |
+| human_hp_swing | FF823C70 | 11 | 0 | 0 | 257 |
+| human_hp_swung | FF823DF0 | 11 | 0 | 0 | 1049 |
+| human_hp_pressed | FF823F00 | 11 | 0 | 0 | 7 |
 
 ## camera
 
@@ -79,6 +102,21 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | spawn_misc_proc | FFB3B6C0 | 36 | 0 | 0 | 97 |
 | flags_200_by_char | FFB041B0 | 852 | 0 | 0 | 35 |
 | fighter_palette | FFB04340 | 1352 | 0 | 0 | 15 |
+
+## cpu
+
+| function | address | calls | bad | irq | cycles |
+|---|---|---:|---:|---:|---:|
+| round_end_jump_jmp | FFB39FD0 | 1463 | 0 | 0 | 17 |
+| anim_tick_stub | FFB3A120 | 3203 | 0 | 0 | 69 |
+| x_distance_stub | FFB3A180 | 3043 | 0 | 0 | 29 |
+| char_anim_stub | FFB3A1B0 | 174 | 0 | 0 | 28 |
+| fighter_stop_jmp2 | FFB3A060 | 162 | 0 | 0 | 75 |
+| cpu_walk_fwd_start | FFB28E60 | 99 | 0 | 0 | 146 |
+| cpu_walk_to | FFB22890 | 99 | 0 | 0 | 361 |
+| cpu_walk_loop | FFB228E0 | 945 | 0 | 0 | 154 |
+| cpu_walk_frame | FFB22980 | 940 | 0 | 0 | 103 |
+| cpu_walk_reacted | FFB229E0 | 940 | 0 | 0 | 184 |
 
 ## fx
 
@@ -144,6 +182,23 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | attack_check_mark | FF8246F0 | 47 | 0 | 0 | 784 |
 | wait_new_press | FF825FC0 | 49 | 0 | 0 | 90 |
 | wait_new_press_frame | FF826010 | 49 | 0 | 0 | 510 |
+| human_crouch_lk | FF820E10 | not called | | | |
+| crouch_lk_done | FF820E80 | not called | | | |
+| crouch_lk_slept | FF820F60 | not called | | | |
+| crouch_lk_recovered | FF820FE0 | not called | | | |
+| anim_play_action0 | FFAC9D90 | not called | | | |
+| anim_play_action_combo | FFAC9DA0 | 43 | 0 | 0 | 268 |
+| anim_play_action_combo_end | FFAC9E10 | 42 | 0 | 0 | 173 |
+| human_jump_up | FF81FD70 | not called | | | |
+| randper_stick_wait | FF822CD0 | not called | | | |
+| randper_stick_slept | FF822E20 | not called | | | |
+| human_jump_up_go | FF81FE30 | not called | | | |
+| jump_up_begin | FFACC540 | not called | | | |
+| land_begin | FFACC720 | not called | | | |
+| land_after_sound | FFACC7B0 | not called | | | |
+| land_slept | FFACC930 | not called | | | |
+| land_done | FFACC9C0 | not called | | | |
+| land_handler_q | FFACCD40 | 33 | 0 | 0 | 203 |
 
 ## image
 
@@ -382,4 +437,4 @@ calls: times the original ran; bad: mismatches; irq: mismatches in calls an inte
 | process_main_loop | FF969610 | 14512 | 0 | 0 | 3 |
 | process_main_idle | FF969640 | 4275447 | 0 | 14111 | 308 |
 
-272 rewrites; 235 called and matching in this run.
+317 rewrites; 261 called and matching in this run.

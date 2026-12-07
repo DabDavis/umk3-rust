@@ -28,8 +28,31 @@ test flags: C from `opp_is_right`, Z from `obj_alloc`, and so on.
 
 At this stage the rewrites mirror the original closely. They keep its register usage
 and leave every register and flag as it would, so each one can stand in for its ROM
-function anywhere. Higher-level rewrites (whole processes, then the main loop) come
-next. They will be checked the same way.
+function anywhere.
+
+### Porting piecewise
+
+A rewrite does not have to cover a whole ROM routine. A `Func` can start at any
+address the CPU reaches (a label, the address after a call), and a body can end in a
+jump (`c.jump = Some(pc)`) instead of a return. That makes three patterns:
+
+- **Calling another rewrite**: `c.call(f, ret)` pushes the ROM return address and runs
+  `f`. If `f` ended in a jump into ROM, the caller returns at once, and the ROM code
+  later returns to `ret`. `ret` is then registered as its own `Func` (a continuation)
+  that does the rest of the caller.
+- **Calling ROM code**: push the return address and jump; the return address is a
+  continuation, as above.
+- **Processes**: `process_sleep` saves A7-A12 and jumps to the next process, so each
+  point where a process resumes after sleeping is an entry. Process-stack calls (the
+  `GETPC A7 / ADDI 60h,A7 / MOVE A7,-*A12` pattern, back with `EXGPC`) are pushed and
+  popped by hand.
+
+So far this covers: the main loop and process dispatcher, object lists, animation,
+palettes, sound calls, CMOS and audits, the camera, fighter pushing, a human
+fighter's stand, walk, crouch, jumps and basic attacks, hit detection with blocking
+and damage, combo ends, and the first pieces of the CPU opponent. The rest (most move
+scripts, the CPU's decisions, the renderer) is still ROM. With the `port` feature, `umk3 run ...
+--bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
 ## Checking against the original
 
@@ -58,9 +81,19 @@ interrupt wrote. When an interrupt came in during the call, the B registers are 
 compared (the display interrupt keeps state there) and mismatches are counted apart,
 in the `irq` column.
 
+Before the original runs, a dry run of the rewrite (the probe) finds where it will
+leave (its return or jump, and SP), so the check knows when the original is done. The
+probe reads RAM, ROM and the input ports as they are; other hardware reads as FFFF.
+A check whose original never reaches that exit is counted as `lost` (usually an
+interrupt changed the path).
+
 `UMK3_NATIVE=name,..` limits both commands to some rewrites, `UMK3_NATIVE_SKIP=..`
-leaves some out, and `UMK3_NATIVE_SHOW=N` sets how many mismatches to print per
-function.
+leaves some out, `UMK3_NATIVE_SHOW=N` sets how many mismatches to print per
+function, and `UMK3_NATIVE_LOST=1` prints the lost checks. `UMK3_NATIVE_CYCLES_OUT=F`
+writes each rewrite's average cycle count, and `UMK3_NATIVE_CYCLES=F` makes replace
+mode charge those.
+
+`tools/status.py NATCHECK_OUTPUT > STATUS.md` writes the status table.
 
 ## Status
 
