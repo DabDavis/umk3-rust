@@ -44,6 +44,17 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_8F70, react_sweep_cpu_5),
     f!(0xFFAE_8FC0, react_sweep_cpu_done),
     f!(0xFFAE_9050, react_sweep_get_up),
+    f!(0xFFAE_97D0, react_high_punch),
+    f!(0xFFAE_97F0, react_high_punch_counted),
+    f!(0xFFAE_9880, react_high_punch_begun),
+    f!(0xFFAE_98E0, react_high_punch_sounded),
+    f!(0xFFAE_9910, react_high_punch_counted2),
+    f!(0xFFAE_9A30, react_high_punch_done),
+    f!(0xFFAD_D070, react_low_kick),
+    f!(0xFFAD_D0A0, react_low_kick_sounded),
+    f!(0xFFAD_D140, react_low_kick_begun),
+    f!(0xFFAD_D200, react_low_kick_anim),
+    f!(0xFFAD_D2B0, react_low_kick_done),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -342,4 +353,80 @@ pub fn react_sweep_get_up(c: &mut Ctx) {
 
 pub fn react_sweep_cpu_done(c: &mut Ctx) {
     react_sweep_get_up(c);
+}
+
+/// Hit by a high punch: as the low punch, with blood 3 and animation 1Ch.
+pub fn react_high_punch(c: &mut Ctx) {
+    rom(c, 0xFFAE_BD20, 0xFFAE_97F0);
+}
+
+pub fn react_high_punch_counted(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_9D00);
+    c.a[7] = c.movi(0xFFAE_AF50);
+    rom(c, 0xFFAE_B880, 0xFFAE_9880);
+}
+
+pub fn react_high_punch_begun(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAE_98B0) {
+        return;
+    }
+    rom(c, 0xFFB5_7FD0, 0xFFAE_98E0);
+}
+
+pub fn react_high_punch_sounded(c: &mut Ctx) {
+    rom(c, 0xFF9A_F3D0, 0xFFAE_9910);
+}
+
+pub fn react_high_punch_counted2(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    if c.call(blood_effect, 0xFFAE_9950) {
+        return;
+    }
+    c.a[0] = c.movi(0x509);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x3_001C);
+    pstk(c, 0xFFAE_99C0);
+    c.jump = Some(0xFF9B_B100);
+}
+
+pub fn react_high_punch_done(c: &mut Ctx) {
+    react_to_neutral(c);
+}
+
+/// Hit by a low kick: sounds, react_knock_hard, knocked back 4 px a
+/// frame, animation 1Dh (7 when low), step 4, then neutral.
+pub fn react_low_kick(c: &mut Ctx) {
+    rom(c, 0xFFB5_82D0, 0xFFAD_D0A0);
+}
+
+pub fn react_low_kick_sounded(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAD_D0D0) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    rom(c, 0xFFAE_B880, 0xFFAD_D140);
+}
+
+pub fn react_low_kick_begun(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_D1A0) {
+        return;
+    }
+    c.a[9] = c.movi(0x4_001D);
+    rom(c, 0xFF9B_1910, 0xFFAD_D200);
+}
+
+pub fn react_low_kick_anim(c: &mut Ctx) {
+    if c.c() {
+        c.a[9] = c.movi(0x4_0007);
+    }
+    pstk(c, 0xFFAD_D240);
+    c.jump = Some(0xFF9B_B100);
+}
+
+pub fn react_low_kick_done(c: &mut Ctx) {
+    react_to_neutral(c);
 }
