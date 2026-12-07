@@ -11,12 +11,25 @@ macro_rules! f {
     };
 }
 
+const REACT_LOW_PUNCH_BLOCK: u32 = 0xFFAE_AF80;
+
 pub static FUNCS: &[Func] = &[
     f!(0xFFAF_1DD0, react_stop_if_over),
     f!(0xFFAF_1480, react_recover_22),
     f!(0xFFAF_14B0, react_recover),
     f!(0xFFAF_16D0, react_recover_frame),
     f!(0xFFAF_18B0, react_recover_done),
+    f!(0xFFAF_2300, react_to_neutral),
+    f!(0xFFB0_DF70, blood_effect),
+    f!(0xFFB5_8140, pick_random_inline2),
+    f!(0xFFAF_2330, sound_group_6),
+    f!(0xFFAE_9A50, react_low_punch),
+    f!(0xFFAE_9A70, react_low_punch_counted),
+    f!(0xFFAE_9B00, react_low_punch_begun),
+    f!(0xFFAE_9B60, react_low_punch_sounded),
+    f!(0xFFAE_9B90, react_low_punch_counted2),
+    f!(0xFFAE_9C30, react_low_punch_anim),
+    f!(0xFFAE_9CE0, react_low_punch_done),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -128,4 +141,95 @@ pub fn react_recover_frame(c: &mut Ctx) {
 
 pub fn react_recover_done(c: &mut Ctx) {
     c.jump = Some(0xFFAF_2300);
+}
+
+pub fn react_to_neutral(c: &mut Ctx) {
+    super::human::fighter_neutral(c);
+}
+
+/// A0 = blood effect (below Dh; none with no_blood): its process
+/// (class 201h, table FFB0E0F0); A0 = it, Z: none.
+pub fn blood_effect(c: &mut Ctx) {
+    c.push(c.a[2]);
+    c.a[2] = c.ld(0x0106_21D0, 0);
+    if c.z() {
+        c.a[2] = c.movi(0xD);
+        c.cmp(c.a[0], c.a[2]);
+        if c.c() {
+            c.a[0] = c.sll(c.a[0], 5);
+            c.a[0] = c.add(c.a[0], 0xFFB0_E0F0);
+            c.a[7] = c.ld(c.a[0], 1);
+            c.a[1] = c.movi(0x201);
+            if c.call(super::process::process_create, 0xFFB0_E0B0) {
+                return;
+            }
+        }
+    }
+    c.a[2] = c.pop();
+    c.a[0] = c.mov(c.a[0]);
+}
+
+/// One of two sounds (the inline table after the call).
+pub fn pick_random_inline2(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.push(0xFFB5_8170);
+    super::sound::pick_random_inline(c);
+}
+
+
+pub fn sound_group_6(c: &mut Ctx) {
+    c.a[0] = c.movk(6);
+    super::sound::sound_group_pick(c);
+}
+
+/// Hit by a low punch. block_count_inc, hit_react_begin, hit_sound_low,
+/// hit_count_dec, fighter_low and char_anim_play are ROM; the rest is
+/// glue: action 509h, animation 1Dh (7 when low), then neutral.
+pub fn react_low_punch(c: &mut Ctx) {
+    c.push(0xFFAE_9A70);
+    c.jump = Some(0xFFAE_BD20);
+}
+
+pub fn react_low_punch_counted(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_9D00);
+    c.a[7] = c.movi(REACT_LOW_PUNCH_BLOCK);
+    c.push(0xFFAE_9B00);
+    c.jump = Some(0xFFAE_B880);
+}
+
+pub fn react_low_punch_begun(c: &mut Ctx) {
+    if c.call(sound_group_6, 0xFFAE_9B30) {
+        return;
+    }
+    c.push(0xFFAE_9B60);
+    c.jump = Some(0xFFB5_82D0);
+}
+
+pub fn react_low_punch_sounded(c: &mut Ctx) {
+    c.push(0xFFAE_9B90);
+    c.jump = Some(0xFF9A_F3D0);
+}
+
+pub fn react_low_punch_counted2(c: &mut Ctx) {
+    c.a[0] = c.movi(0x509);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x3_001D);
+    c.push(0xFFAE_9C30);
+    c.jump = Some(0xFF9B_1910);
+}
+
+pub fn react_low_punch_anim(c: &mut Ctx) {
+    if c.c() {
+        c.a[9] = c.movi(0x3_0007);
+    }
+    c.a[7] = c.add(0xFFAE_9C80, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    c.jump = Some(0xFF9B_B100);
+}
+
+pub fn react_low_punch_done(c: &mut Ctx) {
+    react_to_neutral(c);
 }
