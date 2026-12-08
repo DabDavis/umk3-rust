@@ -146,6 +146,15 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA2_7C60, sound_stop_die),
     f!(0xFFA2_7C90, finisher_end),
     f!(0xFFB2_8FA0, room_ahead),
+    f!(0xFFAC_1550, babality_run),
+    f!(0xFFAC_15E0, babality_run_b),
+    f!(0xFFAC_1690, babality_run_c),
+    f!(0xFFAC_16A0, babality_begin),
+    f!(0xFFAC_1780, babality_begin_b),
+    f!(0xFFAC_1840, babality_victim),
+    f!(0xFFAC_1940, babality_victim_b),
+    f!(0xFFAC_1BC0, babality_victim_c),
+    f!(0xFF9B_9740, approx_dist),
 ];
 
 use super::anim::anim_step;
@@ -1927,4 +1936,121 @@ pub fn room_ahead(c: &mut Ctx) {
     if c.btst(c.a[4], 4) {
         c.a[5] = c.mov(c.a[6]);
     }
+}
+
+/// A babality: the finisher begun (5), the victim's process to
+/// babality_victim, 50h frames, the finisher over, the palette back,
+/// the victory pose.
+pub fn babality_run(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAC_9F10, 0xFFAC_1570) {
+        return;
+    }
+    super::pstk_call(c, 0xFFAC_1570, 0xFFAC_16A0);
+}
+
+pub fn babality_run_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAC_1840);
+    if super::call_ptr(c, 0xFF9B_8B20, 0xFFAC_1640) {
+        return;
+    }
+    c.a[0] = c.movi(0x50);
+    c.call(super::process::process_sleep, 0xFFAC_1690);
+}
+
+pub fn babality_run_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFA2_7C90, 0xFFAC_17E0) || super::call_ptr(c, 0xFFB0_4340, 0xFFAC_1810) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_E460);
+}
+
+/// A process-stack call: finisher_begin (5), animation 0 at its start,
+/// 20h frames.
+pub fn babality_begin(c: &mut Ctx) {
+    c.a[1] = c.movi(5);
+    if super::call_ptr(c, 0xFFA2_7680, 0xFFAC_16F0) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if super::call_ptr(c, 0xFF9B_B240, 0xFFAC_1730) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.call(super::process::process_sleep, 0xFFAC_1780);
+}
+
+pub fn babality_begin_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAC_17A0);
+}
+
+/// The victim turned baby: sound 8Ch, a misc process (1Eh), 8 frames;
+/// no shadow, the baby image of their character (table FFAC1C40; its
+/// palette if any) on the floor, 30h frames, sound 8Dh, idle.
+pub fn babality_victim(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8C);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFFAC_1890) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0x1E);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFFAC_18F0) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(super::process::process_sleep, 0xFFAC_1940);
+}
+
+pub fn babality_victim_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_0550, 0xFFAC_1970) {
+        return;
+    }
+    c.a[5] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[5] = c.sll(c.a[5], 6);
+    c.a[5] = c.add(c.a[5], 0xFFAC_1C40);
+    c.a[6] = c.mov(c.a[5]);
+    c.a[5] = c.ld(c.a[5], 1);
+    if super::call_ptr(c, 0xFF9B_30E0, 0xFFAC_1A20) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[6] + 0x20, 1);
+    if !c.z() && super::call_ptr(c, 0xFF9B_7690, 0xFFAC_1A80) {
+        return;
+    }
+    let v = c.ld(c.a[10] + 0x90, 0);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x90, 0, v);
+    c.a[0] = c.ld(super::sym::FLOOR_Y, 0);
+    c.a[1] = c.ld(a8 + 0x130, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[0] = c.dec(c.a[0], 9);
+    c.st_(a8 + 0xB0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6660, 0xFFAC_1B70) {
+        return;
+    }
+    c.a[0] = c.movi(0x30);
+    c.call(super::process::process_sleep, 0xFFAC_1BC0);
+}
+
+pub fn babality_victim_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8D);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFFAC_1C10) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9B_8550);
+}
+
+/// A14 = an approximate distance from dx A7, dy A14: the larger plus
+/// half the smaller.
+pub fn approx_dist(c: &mut Ctx) {
+    c.a[7] = c.abs(c.a[7]);
+    c.a[14] = c.abs(c.a[14]);
+    c.cmp(c.a[7], c.a[14]);
+    if !c.c() {
+        let (x, y) = (c.a[7], c.a[14]);
+        c.a[7] = c.xor(x, y);
+        c.a[14] = c.xor(y, c.a[7]);
+        c.a[7] = c.xor(c.a[7], c.a[14]);
+    }
+    c.a[7] = c.srl(c.a[7], 1);
+    c.a[14] = c.add(c.a[14], c.a[7]);
 }

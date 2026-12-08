@@ -121,6 +121,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF81_56C0, match_next),
     f!(0xFF80_FD90, both_playing_check),
     f!(0xFF80_FE10, streak_initials_check),
+    f!(0xFF82_7270, shang_round_start),
 ];
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
@@ -1938,4 +1939,12 @@ fn enter_initials(c: &mut Ctx) {
     c.st_(a13 + 0x210, 0, c.a[7]);
     c.st_(a13 + 0x1B0, 1, c.a[6]);
     super::jump_ptr(c, 0xFFB6_5C30);
+}
+
+/// Shang Tsung's round start: flag 200h in his process (210h).
+pub fn shang_round_start(c: &mut Ctx) {
+    let a = c.a[13] + 0x210;
+    c.a[4] = c.ld(a, 0);
+    c.a[4] = c.or(c.a[4], 0x200);
+    c.st_(a, 0, c.a[4]);
 }

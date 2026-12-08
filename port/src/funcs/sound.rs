@@ -42,6 +42,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_7510, sound_2_shake),
     f!(0xFFA6_1490, char_sound_jmp),
     f!(0xFFB5_8280, swing_sound_group),
+    f!(0xFFB5_A840, char_sound_as_2),
+    f!(0xFFB5_A4F0, sound_call_half),
+    f!(0xFFB5_A4B0, char_sound_half),
 ];
 
 const SOUND_TABLE: u32 = 0xFFB5_4F60;
@@ -443,4 +446,37 @@ pub fn swing_sound_group(c: &mut Ctx) {
     }
     c.a[0] = c.clr();
     sound_group_pick(c);
+}
+
+/// char_sound A0 as character A1.
+pub fn char_sound_as_2(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[2] = c.ld(a8 + 0x1F0, 0);
+    c.push(c.a[2]);
+    c.st_(a8 + 0x1F0, 0, c.a[1]);
+    if c.call(char_sound, 0xFFB5_A8B0) {
+        return;
+    }
+    c.a[1] = c.pop();
+    c.st_(a8 + 0x1F0, 0, c.a[1]);
+}
+
+/// B2 = 0: the high word of A0, else the low: sound_call / char_sound.
+fn sound_half(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if c.z() {
+        c.a[0] = c.srl(c.a[0], 0x10);
+    }
+    c.a[0] = c.zext(c.a[0], 0);
+    super::jump_ptr(c, c.a[14]);
+}
+
+pub fn sound_call_half(c: &mut Ctx) {
+    c.a[14] = c.movi(0xFFB5_8650);
+    sound_half(c);
+}
+
+pub fn char_sound_half(c: &mut Ctx) {
+    c.a[14] = c.movi(0xFFB5_A5F0);
+    sound_half(c);
 }

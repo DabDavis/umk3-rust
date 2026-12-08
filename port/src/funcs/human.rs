@@ -69,6 +69,11 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF81_F8B0, human_wait_fight),
     f!(0xFF82_5350, human_jump_up_kick),
     f!(0xFF82_53E0, human_jump_up_kick_done),
+    f!(0xFF82_72F0, smoke_round_start),
+    f!(0xFF82_7460, human_smoke_hold),
+    f!(0xFF82_75E0, human_smoke_hold_b),
+    f!(0xFF82_52B0, human_kunglao_du),
+    f!(0xFF82_5340, human_kunglao_du_b),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -893,4 +898,88 @@ pub fn human_jump_up_kick(c: &mut Ctx) {
 
 pub fn human_jump_up_kick_done(c: &mut Ctx) {
     back_to_neutral(c);
+}
+
+/// Round start for Smoke (0Eh): a misc process 1Fh; the human-Smoke
+/// code held (proc_flag0): a process watching for it (human_smoke_hold).
+pub fn smoke_round_start(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1F);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFF82_7340) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xE);
+    if !c.z() {
+        return;
+    }
+    if super::call_ptr(c, 0xFF9B_15F0, 0xFF82_73C0) {
+        return;
+    }
+    if !c.c() {
+        return;
+    }
+    c.a[1] = c.movi(0x2A);
+    c.a[7] = c.movi(0xFF82_7460);
+    super::call_ptr(c, 0xFF96_9DD0, 0xFF82_7450);
+}
+
+/// The player's buttons (bits A9) must read exactly A10 for 20h frames
+/// with the fight not live: then the fighter's process becomes
+/// human_smoke_morph.
+pub fn human_smoke_hold(c: &mut Ctx) {
+    c.a[10] = c.movi(0x40074);
+    c.a[9] = c.movi(0x70074);
+    c.a[0] = c.ld(super::sym::P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if !c.z() {
+        c.a[10] = c.movi(0x0040_7800);
+        c.a[9] = c.movi(0x0070_7800);
+    }
+    c.a[11] = c.movi(0x20);
+    smoke_hold_sleep(c);
+}
+
+fn smoke_hold_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF82_75E0);
+}
+
+pub fn human_smoke_hold_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], c.a[9]);
+    c.cmp(c.a[10], c.a[0]);
+    if !c.z() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return smoke_hold_sleep(c);
+    }
+    c.a[0] = c.ld(0x0106_2150, 0);
+    if !c.z() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    c.a[0] = c.ld(0x0106_0A10, 1);
+    c.a[1] = c.ld(super::sym::P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[1]);
+    if !c.z() {
+        c.a[0] = c.ld(0x0106_15C0, 1);
+    }
+    c.a[7] = c.movi(0xFF82_7870);
+    if super::call_ptr(c, 0xFF9B_6980, 0xFF82_77F0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);
+}
+
+pub fn human_kunglao_du(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF82_6890, 0xFF82_52D0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_52D0, 0xFFAC_A810);
+}
+
+pub fn human_kunglao_du_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
 }

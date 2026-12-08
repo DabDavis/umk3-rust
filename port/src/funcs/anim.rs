@@ -18,6 +18,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_BCB0, anim_tick),
     f!(0xFFB3_A1E0, anim_step_stub),
     f!(0xFFAB_18B0, alt_anim0_play4),
+    f!(0xFFAB_17D0, alt_anim0_rate4),
+    f!(0xFFAB_17E0, alt_anim0_rate),
+    f!(0xFFA0_0190, char_anim_as),
 ];
 
 /// Commands 0-0Fh of anim_step: code pointers (ROM).
@@ -167,4 +170,35 @@ pub fn alt_anim0_play4(c: &mut Ctx) {
     }
     c.a[0] = c.movk(4);
     super::jump_ptr(c, 0xFF9B_B6A0);
+}
+
+pub fn alt_anim0_rate4(c: &mut Ctx) {
+    c.a[0] = c.movk(4);
+    alt_anim0_rate(c);
+}
+
+/// Sound 0Bh, alternate animation 0, played at rate A0.
+pub fn alt_anim0_rate(c: &mut Ctx) {
+    c.push(c.a[0]);
+    c.a[0] = c.movi(0xB);
+    if super::call_ptr(c, 0xFFAB_6070, 0xFFAB_1830) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if super::call_ptr(c, 0xFFAB_6040, 0xFFAB_1860) {
+        return;
+    }
+    c.a[0] = c.pop();
+    super::jump_ptr(c, 0xFF9B_B540);
+}
+
+/// char_anim as character A0.
+pub fn char_anim_as(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.a[1] = c.ld(a8 + 0x1F0, 0);
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFA0_0200) {
+        return;
+    }
+    c.st_(a8 + 0x1F0, 0, c.a[1]);
 }

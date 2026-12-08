@@ -32,6 +32,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_6620, obj_insert_a8_list1),
     f!(0xFF9B_60F0, objects_reset),
     f!(0xFF9B_6DD0, obj_list_append),
+    f!(0xFF80_5DF0, obj_screen_pos),
 ];
 
 const OBJ_SIZE: u32 = 0x210;
@@ -362,4 +363,37 @@ pub fn obj_list_append(c: &mut Ctx) {
     c.st_(a0, 1, c.a[14]);
     c.st_(a1, 1, c.a[2]);
     c.mmfm_sp(&[2, 14]);
+}
+
+/// Z set when the object A8 (its position less the scroll, plus its
+/// size 120h) is inside the window 10608E0..1060900; registers kept.
+pub fn obj_screen_pos(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2, 3]);
+    c.a[2] = c.ld(0x0106_08E0, 1);
+    c.a[3] = c.ld(0x0106_0900, 1);
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[1] = c.ld(c.a[8] + 0x90, 0);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.movx(c.a[1], c.a[0]);
+    c.a[1] = c.ld(0x0105_D890, 1);
+    c.a[4] = c.ld(0x0105_DAE0, 0);
+    c.a[1] = c.movx(c.a[4], c.a[1]);
+    c.a[0] = c.subxy(c.a[0], c.a[1]);
+    c.a[1] = c.ld(c.a[8] + 0x120, 1);
+    c.a[1] = c.addxy(c.a[1], c.a[0]);
+    let mut out = true;
+    c.cmpxy(c.a[0], c.a[3]);
+    if c.c() && c.cc(crate::ctx::Cc::Vs) {
+        c.cmpxy(c.a[1], c.a[2]);
+        if !c.cc(crate::ctx::Cc::Ls) && !c.cc(crate::ctx::Cc::Lt) {
+            out = false;
+        }
+    }
+    if out {
+        c.a[0] = c.movk(1);
+        c.a[0] = c.mov(c.a[0]);
+    } else {
+        c.a[0] = c.clr();
+    }
+    c.mmfm_sp(&[0, 1, 2, 3]);
 }

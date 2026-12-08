@@ -53,6 +53,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_FB90, block_jump_attack),
     f!(0xFFAE_FBC0, block_react_04),
     f!(0xFFAE_FBD0, block_react_pushed),
+    f!(0xFFAF_02F0, block_low_punch),
 ];
 
 const DO_ATTACK: u32 = 0xFFAF_EFE0;
@@ -536,4 +537,32 @@ pub fn block_kombo_b(c: &mut Ctx) {
     c.a[11] = c.movk(2);
     c.a[10] = c.movk(3);
     block_rock(c);
+}
+
+/// A low punch blocked: sound, the reaction (block_pushback_3), pushed
+/// back (50000h crouching, else 30000h), rock 3 frames.
+pub fn block_low_punch(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB5_7F60, 0xFFAF_0320) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.movi(0xFFAF_05D0);
+    if super::call_ptr(c, 0xFFAE_B960, 0xFFAF_0390) {
+        return;
+    }
+    c.a[14] = c.movi(0x50000);
+    if super::call_ptr(c, 0xFF9B_1910, 0xFFAF_03F0) {
+        return;
+    }
+    if !c.c() {
+        c.a[14] = c.movi(0x30000);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAF_0470) {
+        return;
+    }
+    c.a[11] = c.movk(2);
+    c.a[10] = c.movk(3);
+    super::jump_ptr(c, 0xFFAF_0920);
 }

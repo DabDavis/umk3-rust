@@ -75,6 +75,23 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_8870, credits_short_continue),
     f!(0xFF9A_BF60, obj_list1_merge),
     f!(0xFF80_8AD0, start_press_select),
+    f!(0xFF9A_C330, wait_credit_change),
+    f!(0xFF9A_C3C0, wait_credit_change_b),
+    f!(0xFF9A_C410, credits_redraw),
+    f!(0xFF9A_C560, credits_redraw_b),
+    f!(0xFF9A_A6F0, credits_screen),
+    f!(0xFF9A_A960, credits_screen_b),
+    f!(0xFF9A_A9D0, credits_screen_c),
+    f!(0xFF9A_AE00, credits_screen_p1),
+    f!(0xFF9A_AF00, credits_screen_p1_b),
+    f!(0xFF9A_B020, credits_screen_p1_c),
+    f!(0xFF9A_B040, credits_screen_p2),
+    f!(0xFF9A_B140, credits_screen_p2_b),
+    f!(0xFF9A_B260, continue_countdown),
+    f!(0xFF9A_B280, continue_slide_in),
+    f!(0xFF9A_B810, continue_slide_wait),
+    f!(0xFF9A_BAD0, continue_count_start),
+    f!(0xFF9A_BCA0, continue_count_tick),
 ];
 
 /// Game state 14h, then the screen (mode_select_setup, process stack).
@@ -1078,4 +1095,375 @@ pub fn obj_list1_merge(c: &mut Ctx) {
 
 pub fn start_press_select(c: &mut Ctx) {
     super::jump_ptr(c, 0xFF80_8C00);
+}
+
+const OBJ_LIST0: u32 = 0x0105_DC10;
+const OBJ_LIST1: u32 = 0x0105_DC30;
+
+/// Every 3 frames till the credit count changes, then the credits line
+/// redrawn (old list 1 freed; the new objects, z 14h, become list 1).
+pub fn wait_credit_change(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_7B20, 0xFF9A_C360) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    credit_sleep(c);
+}
+
+fn credit_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(3);
+    c.call(super::process::process_sleep, 0xFF9A_C3C0);
+}
+
+pub fn wait_credit_change_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_7B20, 0xFF9A_C3F0) {
+        return;
+    }
+    c.cmp(c.a[10], c.a[0]);
+    if c.z() {
+        return credit_sleep(c);
+    }
+    credits_redraw(c);
+}
+
+pub fn credits_redraw(c: &mut Ctx) {
+    c.a[1] = c.ld(OBJ_LIST0, 1);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[1]);
+    c.wl(a, v);
+    c.a[0] = c.clr();
+    c.st_(OBJ_LIST0, 1, c.a[0]);
+    c.a[2] = c.movi(OBJ_LIST1);
+    if super::call_ptr(c, 0xFF9B_6EB0, 0xFF9A_C4F0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF9A_C4F0, 0xFFB9_3450);
+}
+
+pub fn credits_redraw_b(c: &mut Ctx) {
+    let a12 = c.a[12];
+    c.a[1] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    c.a[4] = c.movk(0x14);
+    c.a[0] = c.ld(OBJ_LIST0, 1);
+    c.a[2] = c.mov(c.a[0]);
+    loop {
+        let a = c.a[0] + 0xB0;
+        c.st_(a, 0, c.a[4]);
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.z() {
+            break;
+        }
+    }
+    c.mvm(OBJ_LIST0, OBJ_LIST1, 1);
+    c.st_(OBJ_LIST0, 1, c.a[1]);
+    wait_credit_change(c);
+}
+
+const P1_STATE: u32 = 0x0106_09A0;
+const P2_STATE: u32 = 0x0106_1550;
+
+/// The continue screen (a process-stack call; eq_either finds no side
+/// in state 2: straight back): game state 3, the loser's match wins cleared, the
+/// screen cleared, the stage background, credit prices from adjustment
+/// 0Bh, each waiting side's text, the panels slide in, then a 9..0
+/// countdown (faster with a button held) that restarts on a credit.
+pub fn credits_screen(c: &mut Ctx) {
+    c.a[0] = c.ld(P1_STATE, 0);
+    c.a[1] = c.ld(P2_STATE, 0);
+    c.a[2] = c.movi(2);
+    if super::call_ptr(c, 0xFF9B_2330, 0xFF9A_A7A0) {
+        return;
+    }
+    if !c.z() {
+        return super::pstk_ret(c, 0xFF9A_BF50);
+    }
+    c.a[0] = c.movk(3);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    c.a[6] = c.movi(0x0106_22F0);
+    c.a[0] = c.ld(P1_STATE, 0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        c.a[6] = c.movi(0x0106_2300);
+    }
+    c.a[0] = c.clr();
+    let a6 = c.a[6];
+    c.st_(a6, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6570, 0xFF9A_A910) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFF9A_A960);
+}
+
+pub fn credits_screen_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF9A_A960, 0xFF9B_1D20);
+}
+
+pub fn credits_screen_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF96_6600, 0xFF9A_AA00) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(super::sym::P1_OBJ, 1, c.a[0]);
+    c.st_(super::sym::P2_OBJ, 1, c.a[0]);
+    c.st_(0x0105_F350, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_2E10, 0xFF9A_AAD0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_0D50);
+    if super::call_ptr(c, 0xFF94_80F0, 0xFF9A_AB30) || super::call_ptr(c, 0xFF94_7A90, 0xFF9A_AB60) {
+        return;
+    }
+    c.a[0] = c.movi(0xB);
+    if super::call_ptr(c, 0xFFB9_0B90, 0xFF9A_ABB0) {
+        return;
+    }
+    c.st_(0x0106_2240, 1, c.a[0]);
+    for a in [0x0106_3180, 0x0106_31A0, 0x0106_31C0] {
+        c.a[0] = c.sll(c.a[0], 1);
+        c.st_(a, 1, c.a[0]);
+    }
+    c.a[8] = c.movi(0xFF9A_C040);
+    c.a[9] = c.movi(0x00A7_0065);
+    c.a[0] = c.ld(P1_STATE, 0);
+    c.cmp(c.a[0], 2);
+    if c.z() {
+        c.a[9] = c.movi(0x00A7_0128);
+    }
+    super::pstk_call(c, 0xFF9A_AD90, 0xFFB6_2FE0);
+}
+
+/// Player 1 out (state 2): their text block and credits line.
+pub fn credits_screen_p1(c: &mut Ctx) {
+    c.a[0] = c.ld(P1_STATE, 0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        return credits_screen_p2(c);
+    }
+    c.a[8] = c.movi(0xFF9A_D770);
+    super::pstk_call(c, 0xFF9A_AE90, 0xFFB7_1690);
+}
+
+pub fn credits_screen_p1_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF9A_D990);
+    c.a[0] = c.ld(P1_STATE, 0);
+    if c.call(credits_text_pick, 0xFF9A_AF80) {
+        return;
+    }
+    c.a[9] = c.movi(0x00B6_0065);
+    super::pstk_call(c, 0xFF9A_AFB0, 0xFFB6_2D70);
+}
+
+pub fn credits_screen_p1_c(c: &mut Ctx) {
+    if c.call(obj_list1_merge, 0xFF9A_B040) {
+        return;
+    }
+    credits_screen_p2(c);
+}
+
+pub fn credits_screen_p2(c: &mut Ctx) {
+    c.a[0] = c.ld(P2_STATE, 0);
+    c.cmp(c.a[0], 2);
+    if !c.z() {
+        return continue_slide_in(c);
+    }
+    c.a[8] = c.movi(0xFF9A_D880);
+    super::pstk_call(c, 0xFF9A_B0D0, 0xFFB7_1690);
+}
+
+pub fn credits_screen_p2_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF9A_D990);
+    c.a[0] = c.ld(P2_STATE, 0);
+    if c.call(credits_text_pick, 0xFF9A_B1C0) {
+        return;
+    }
+    c.a[9] = c.movi(0x00B6_0128);
+    super::pstk_call(c, 0xFF9A_B1F0, 0xFFB6_2D70);
+}
+
+pub fn continue_countdown(c: &mut Ctx) {
+    if c.call(obj_list1_merge, 0xFF9A_B280) {
+        return;
+    }
+    continue_slide_in(c);
+}
+
+/// Split list `head` at the first object with z 64h: the rest go to `to`.
+fn split_at_z64(c: &mut Ctx, head: u32, to: u32) {
+    c.a[0] = c.movi(head);
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        c.a[14] = c.ld(c.a[0] + 0xC0, 1);
+        c.cmp(c.a[14], 0x64);
+        if c.z() {
+            break;
+        }
+    }
+    c.a[14] = c.clr();
+    let a1 = c.a[1];
+    c.st_(a1, 1, c.a[14]);
+    c.st_(to, 1, c.a[0]);
+}
+
+/// A palette cycle, the panels (lists 105DBF0/105DBB0 down, 105DBD0/
+/// 105DB90 up) sliding in on the frame hook, the sound; then waits.
+pub fn continue_slide_in(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF9A_D590);
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF9B_77F0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFF9A_B330) {
+        return;
+    }
+    split_at_z64(c, 0x0105_DBF0, 0x0105_DBB0);
+    split_at_z64(c, 0x0105_DBD0, 0x0105_DB90);
+    for (l, f, r) in [
+        (0x0105_DBF0, continue_slide_down as fn(&mut Ctx), 0xFF9A_B560),
+        (0x0105_DBB0, continue_slide_down, 0xFF9A_B5B0),
+        (0x0105_DBD0, continue_slide_up, 0xFF9A_B600),
+        (0x0105_DB90, continue_slide_up, 0xFF9A_B650),
+    ] {
+        c.a[0] = c.ld(l, 1);
+        if c.call(f, r) {
+            return;
+        }
+    }
+    c.a[0] = c.movi(0x41);
+    c.st_(0x0106_2450, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF9A_D020);
+    c.st_(0x0105_D850, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2170, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_26A0, 0xFF9A_B770) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFF9A_B7C0) {
+        return;
+    }
+    slide_sleep(c);
+}
+
+fn slide_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF9A_B810);
+}
+
+/// Till the slide is done (1062170): sound 4, the lower lists freed, a
+/// shake, the credits line process, 20h frames.
+pub fn continue_slide_wait(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2170, 0);
+    if c.z() {
+        return slide_sleep(c);
+    }
+    c.a[0] = c.movi(4);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFF9A_B8A0) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    c.a[2] = c.movi(0x0105_DBB0);
+    if super::call_ptr(c, 0xFF9B_6EB0, 0xFF9A_B940) {
+        return;
+    }
+    c.a[2] = c.movi(0x0105_DB90);
+    if super::call_ptr(c, 0xFF9B_6EB0, 0xFF9A_B9A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x30005);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFF9A_BA00) {
+        return;
+    }
+    c.a[1] = c.movi(0xF);
+    c.a[7] = c.movi(0xFF9A_C410);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFF9A_BA80) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.call(super::process::process_sleep, 0xFF9A_BAD0);
+}
+
+/// Music 38h, 3 restarts allowed (1E0h).
+pub fn continue_count_start(c: &mut Ctx) {
+    c.a[3] = c.movi(0x38);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFF9A_BB20) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    let a = c.a[13] + 0x1E0;
+    c.st_(a, 0, c.a[0]);
+    count_restart(c);
+}
+
+fn count_restart(c: &mut Ctx) {
+    c.a[8] = c.ld(c.a[13] + 0x230, 1);
+    if super::call_ptr(c, 0xFFB9_7B20, 0xFF9A_BBA0) {
+        return;
+    }
+    let a = c.a[13] + 0x1D0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_21A0, 0, c.a[0]);
+    c.a[11] = c.movk(9);
+    count_digit(c);
+}
+
+fn count_digit(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9A_D400, 0xFF9A_BC30) {
+        return;
+    }
+    c.a[10] = c.movi(0x30);
+    count_sleep(c);
+}
+
+fn count_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFF9A_BCA0);
+}
+
+/// Each 2 frames: credits changed: restart; 10621A0 set (and restarts
+/// left): restart; a button held: at most 5 more; 30h per digit.
+pub fn continue_count_tick(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_7B20, 0xFF9A_BCD0) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[13] + 0x1D0, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if !c.z() {
+        return count_restart(c);
+    }
+    c.a[0] = c.ld(0x0106_21A0, 0);
+    if !c.z() {
+        c.a[0] = c.clr();
+        c.st_(0x0106_21A0, 0, c.a[0]);
+        let a = c.a[13] + 0x1E0;
+        c.a[0] = c.ld(a, 0);
+        if !c.z() {
+            c.a[0] = c.dec(c.a[0], 1);
+            c.st_(a, 0, c.a[0]);
+            return count_restart(c);
+        }
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0077_7070);
+    if !c.z() {
+        c.cmp(c.a[10], 5);
+        if !c.cc(crate::ctx::Cc::Ls) {
+            c.a[10] = c.movk(5);
+        }
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return count_sleep(c);
+    }
+    c.a[11] = c.dec(c.a[11], 1);
+    if !c.cc(crate::ctx::Cc::Mi) {
+        return count_digit(c);
+    }
+    if super::call_ptr(c, 0xFF9A_D1C0, 0xFF9A_BF30) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF9A_BF50);
 }

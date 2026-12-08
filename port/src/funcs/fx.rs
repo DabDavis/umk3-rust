@@ -121,6 +121,17 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB4_4C10, misc_image_62),
     f!(0xFFB4_4E40, misc_image_62_done),
     f!(0xFFB5_23C0, trail_class_a),
+    f!(0xFFB4_8500, toasty_popup_wait),
+    f!(0xFFB4_85D0, toasty_popup_check),
+    f!(0xFFB5_3820, subzero_fx_proc),
+    f!(0xFFB5_3CB0, subzero_fx_proc_b),
+    f!(0xFFB5_2460, trail_class_b),
+    f!(0xFFB5_2DA0, misc_pieces_both),
+    f!(0xFFB5_2F10, misc_pieces_left),
+    f!(0xFFB5_3020, misc_pieces_vel),
+    f!(0xFFB5_30F0, misc_pieces_right),
+    f!(0xFFB5_3360, misc_pieces_fall_b),
+    f!(0xFFB5_3440, misc_pieces_fall_c),
 ];
 
 use super::create::obj_create;
@@ -1933,4 +1944,239 @@ pub fn trail_class_a(c: &mut Ctx) {
     if !c.z() {
         c.a[1] = c.movi(0x11D);
     }
+}
+
+/// The Toasty popup after 13h frames, unless the game state is 1 or a
+/// fighter is already out of health.
+pub fn toasty_popup_wait(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    c.a[0] = c.movi(0x13);
+    c.call(super::process::process_sleep, 0xFFB4_85D0);
+}
+
+pub fn toasty_popup_check(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    for hp in [0x0106_0A60, 0x0106_1610] {
+        c.a[0] = c.ld(hp, 0);
+        if c.z() {
+            return super::jump_ptr(c, 0xFFB5_4100);
+        }
+    }
+    super::jump_ptr(c, 0xFFB4_86F0);
+}
+
+/// A frost effect (id 11Bh) at the middle of the fighter's box: Sub-Zero
+/// (character 4) animation 1 as its image, z 52h, played; then gone.
+pub fn subzero_fx_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11B);
+    let a = c.a[13] + 0x20;
+    c.st_(a, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_D210, 0xFFB5_3890)
+        || super::call_ptr(c, 0xFF9B_D380, 0xFFB5_38C0)
+        || super::call_ptr(c, 0xFF9B_D500, 0xFFB5_38F0)
+        || super::call_ptr(c, 0xFF9B_D670, 0xFFB5_3920)
+    {
+        return;
+    }
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    c.a[1] = c.abs(c.a[1]);
+    c.a[1] = c.srl(c.a[1], 1);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[3] = c.sub(c.a[3], c.a[2]);
+    c.a[3] = c.abs(c.a[3]);
+    c.a[3] = c.srl(c.a[3], 1);
+    c.a[2] = c.add(c.a[2], c.a[3]);
+    c.mmtm_sp(&[0, 2]);
+    c.a[11] = c.mov(c.a[8]);
+    c.a[6] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[0] = c.movi(4);
+    let a = c.a[8] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[9] = c.movk(1);
+    if super::call_ptr(c, 0xFFB0_2A90, 0xFFB5_3A70) {
+        return;
+    }
+    let a = c.a[8] + 0x1F0;
+    c.st_(a, 0, c.a[6]);
+    if super::call_ptr(c, 0xFF9B_3440, 0xFFB5_3AC0) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[0]);
+    c.a[0] = c.movi(4);
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    c.mmfm_sp(&[0, 2]);
+    c.st_(a8 + 0xB0, 0, c.a[0]);
+    c.st_(a8 + 0x90, 0, c.a[2]);
+    c.a[0] = c.movi(0x52);
+    c.st_(a8 + 0xD0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6660, 0xFFB5_3BF0) {
+        return;
+    }
+    c.a[9] = c.movk(1);
+    if super::call_ptr(c, 0xFFB0_2A90, 0xFFB5_3C30) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFB5_3C40, 0xFF9B_B540);
+}
+
+pub fn subzero_fx_proc_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);
+}
+
+/// A1 = 106h for side 1 of the fighter A11, else 107h.
+pub fn trail_class_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x106);
+    c.a[0] = c.ld(c.a[11] + 0x1C0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[1] = c.movi(0x107);
+    }
+}
+
+/// 8 pieces flying right and 8 left (process 201h each), then gone.
+pub fn misc_pieces_both(c: &mut Ctx) {
+    for (f, r) in [(0xFFB5_30F0, 0xFFB5_2E30), (0xFFB5_2F10, 0xFFB5_2ED0)] {
+        c.a[5] = c.movk(8);
+        loop {
+            c.a[1] = c.movi(0x201);
+            c.a[7] = c.movi(f);
+            if super::call_ptr(c, 0xFF96_9DD0, r) {
+                return;
+            }
+            c.a[5] = c.a[5].wrapping_sub(1);
+            if c.a[5] == 0 {
+                break;
+            }
+        }
+    }
+    super::jump_ptr(c, 0xFF96_9950);
+}
+
+/// A piece flying left.
+pub fn misc_pieces_left(c: &mut Ctx) {
+    if c.call(misc_pieces_vel, 0xFFB5_2F30) {
+        return;
+    }
+    let a = c.a[8] + 0x40;
+    c.a[0] = c.ld(a, 1);
+    c.a[0] = c.neg(c.a[0]);
+    c.st_(a, 1, c.a[0]);
+    pieces_go(c, 0xFFB5_2FD0);
+}
+
+/// A piece flying right.
+pub fn misc_pieces_right(c: &mut Ctx) {
+    if c.call(misc_pieces_vel, 0xFFB5_3110) {
+        return;
+    }
+    pieces_go(c, 0xFFB5_3160);
+}
+
+/// Gravity 6000h + random(3000h), then fall.
+fn pieces_go(c: &mut Ctx, r: u32) {
+    c.a[0] = c.movi(0x3000);
+    if super::call_ptr(c, 0xFF96_A630, r) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], 0x6000);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[0] = c.movk(8);
+    c.a[4] = c.movi(0x10);
+    c.a[7] = c.ld(c.a[8] + 0x40, 1);
+    if !c.cc(crate::ctx::Cc::P) {
+        c.a[4] = c.clr();
+    }
+    c.a[5] = c.ld(c.a[8] + 0xF0, 0);
+    c.a[5] = c.and(c.a[5], 0x10);
+    c.cmp(c.a[5], c.a[0]);
+    if c.z() {
+        c.mmtm_sp(&[0, 1, 6, 9, 10]);
+        if super::call_ptr(c, 0xFF9B_C870, 0xFFB5_32C0) {
+            return;
+        }
+        c.mmfm_sp(&[0, 1, 6, 9, 10]);
+    }
+    c.a[6] = c.clr();
+    super::pstk_call(c, 0xFFB5_32F0, 0xFF9B_48E0);
+}
+
+pub fn misc_pieces_fall_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(4);
+    if super::call_ptr(c, 0xFF9B_9FF0, 0xFFB5_33C0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFB5_33D0, 0xFF9B_BDE0);
+}
+
+pub fn misc_pieces_fall_c(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if super::call_ptr(c, 0xFF9B_6FF0, 0xFFB5_3480) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);
+}
+
+/// A piece object (segment 3 of animation 24h; its character from the
+/// fighter A8) 80h,40h off the fighter; x velocity random(60000h) +
+/// 20000h forward, ground the floor, A1 = -(random(80000h) + 50000h).
+pub fn misc_pieces_vel(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6_0000);
+    c.a[1] = c.movi(0x2_0000);
+    c.a[2] = c.movi(0x8_0000);
+    c.a[3] = c.movi(0x5_0000);
+    c.mmtm_sp(&[0, 1, 2, 3]);
+    c.a[10] = c.mov(c.a[8]);
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(3);
+    if super::call_ptr(c, 0xFF9B_9FF0, 0xFFB5_3540) {
+        return;
+    }
+    c.a[5] = c.ld(c.a[9], 1);
+    if super::call_ptr(c, 0xFF9B_30E0, 0xFFB5_3580) {
+        return;
+    }
+    let v = c.ld(c.a[10] + 0x1F0, 0);
+    let a = c.a[8] + 0x1F0;
+    c.st_(a, 0, v);
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF9B_5290, 0xFFB5_3620) {
+        return;
+    }
+    c.a[0] = c.movi(0x80);
+    c.a[1] = c.movi(0x40);
+    if super::call_ptr(c, 0xFF9B_CBA0, 0xFFB5_3690) || super::call_ptr(c, 0xFF9B_6660, 0xFFB5_36C0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 3]);
+    if super::call_ptr(c, 0xFF96_A630, 0xFFB5_3710) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    if super::call_ptr(c, 0xFFAB_5390, 0xFFB5_3750) {
+        return;
+    }
+    c.a[0] = c.ld(super::sym::FLOOR_Y, 0);
+    let a = c.a[13] + 0x200;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.mov(c.a[2]);
+    if super::call_ptr(c, 0xFF96_A630, 0xFFB5_37E0) {
+        return;
+    }
+    c.a[0] = c.add(c.a[0], c.a[3]);
+    c.a[0] = c.neg(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
 }

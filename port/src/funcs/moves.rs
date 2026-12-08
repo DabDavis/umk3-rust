@@ -207,6 +207,34 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9D_8D70, shang_morph_ermac),
     f!(0xFF9D_8D90, shang_morph_15),
     f!(0xFF9D_FC40, mileena_check),
+    f!(0xFF9F_04E0, stage_fatality_check),
+    f!(0xFFAC_9F40, move_begin_action_jmp),
+    f!(0xFFA2_7F70, stage_fatality),
+    f!(0xFFA2_8140, stage_fatality_b),
+    f!(0xFFA2_8190, stage_fatality_c),
+    f!(0xFFA2_8200, stage_fatality_d),
+    f!(0xFFA2_82D0, stage_fatality_e),
+    f!(0xFF9F_0F30, pre_shang_rnrnrn_hp_up),
+    f!(0xFF9F_1020, pre_dist_mercy),
+    f!(0xFF9F_10D0, pre_dist_round_end),
+    f!(0xFF9F_1A10, pre_mercy_round_end),
+    f!(0xFF9F_1A50, pre_round_end_3),
+    f!(0xFF9F_0CB0, pre_mileena_bbbf_lk),
+    f!(0xFF9E_5960, pre_subzero_df_lp),
+    f!(0xFF9E_0CE0, pre_kitana_ff_hplp),
+    f!(0xFF9E_0670, pre_jax_ff_lplk),
+    f!(0xFF9E_07E0, pre_smoke_bb_lp),
+    f!(0xFF9D_FEB0, pre_mileena_hp_up),
+    f!(0xFF9E_7A90, pre_jax_bf_hplplk),
+    f!(0xFF9E_E580, pre_shang_bb_hp),
+    f!(0xFF9E_0DE0, pre_reptile_ff_hplp),
+    f!(0xFF9D_1E20, kunglao_up),
+    f!(0xFF9D_47E0, jax_lk_up),
+    f!(0xFF9E_01D0, pre_jade_bbf_lp),
+    f!(0xFF9D_A4D0, pre_cyrax_bb_lk),
+    f!(0xFF9E_03E0, pre_jade_df_lk),
+    f!(0xFF9E_F4C0, pre_kabal_bbb_rn),
+    f!(0xFF9F_1B10, pre_kano_fdf_hklk),
 ];
 
 const FRAME_COUNT: u32 = 0x0105_D800;
@@ -2053,4 +2081,325 @@ pub fn mileena_check(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_21E0, 0);
     let z = c.z();
     c.setc(!z);
+}
+
+/// Stage fatality input: only on the stages with one (0, 0Ch, 7, 0Ah)
+/// and facing each other, else FF9F2080.
+pub fn stage_fatality_check(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2260, 0);
+    let ok = c.z() || [0xC, 7, 0xA].iter().any(|&k| {
+        c.cmp(c.a[0], k);
+        c.z()
+    });
+    if !ok {
+        return super::jump_ptr(c, 0xFF9F_2080);
+    }
+    if c.call(super::obj::opp_facing_me, 0xFF9F_05F0) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFF9F_2080);
+    }
+    super::jump_ptr(c, 0xFF9F_0D00);
+}
+
+pub fn move_begin_action_jmp(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9D_9280);
+}
+
+/// The stage fatality: sounds stop, finisher kind 2, the opponent's
+/// process told to fall (EDB00h), then crouch, uppercut, and the
+/// uppercut's last frames into FFA27EB0.
+pub fn stage_fatality(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9D_92A0, 0xFFA2_7FA0) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA2_7BC0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA2_8020) {
+        return;
+    }
+    c.a[1] = c.movk(2);
+    c.st_(0x0106_2130, 0, c.a[1]);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[1] = c.movi(0xEDB00);
+    let a = c.a[0] + 0x80;
+    c.st_(a, 1, c.a[1]);
+    super::pstk_call(c, 0xFFA2_80D0, 0xFF82_04B0);
+}
+
+pub fn stage_fatality_b(c: &mut Ctx) {
+    c.a[0] = c.movi(8);
+    c.call(super::process::process_sleep, 0xFFA2_8190);
+}
+
+pub fn stage_fatality_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_8190, 0xFF9D_7230);
+}
+
+pub fn stage_fatality_d(c: &mut Ctx) {
+    c.a[9] = c.movi(0xB);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFA2_8250) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFA2_8260, 0xFF9B_B540);
+}
+
+pub fn stage_fatality_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA2_7EB0);
+}
+
+/// None: ended in ROM; Some(false): the check failed (C cleared).
+fn chk(c: &mut Ctx, r: Option<bool>) -> Option<()> {
+    match r {
+        None => None,
+        Some(false) => {
+            c.setc(false);
+            None
+        }
+        Some(true) => Some(()),
+    }
+}
+
+/// Shang's morph (RN RN RN HP up): HP held 40h frames, 70h-A0h off, mercy.
+pub fn pre_shang_rnrnrn_hp_up(c: &mut Ctx) {
+    let r = since(c, 0x0106_2450, 0xFF9F_0F90, 0x40);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.a[5] = c.movi(0x70);
+    c.a[6] = c.movi(0xA0);
+    pre_dist_mercy(c);
+}
+
+/// Distance A5..A6 from the opponent and the given-mercy test passed,
+/// the round end state 3.
+pub fn pre_dist_mercy(c: &mut Ctx) {
+    if dist_between(c, 0xFF9F_1050).is_none() {
+        return;
+    }
+    pre_mercy_round_end(c);
+}
+
+/// Distance A5..A6, the round end state 3.
+pub fn pre_dist_round_end(c: &mut Ctx) {
+    if dist_between(c, 0xFF9F_1100).is_none() {
+        return;
+    }
+    pre_round_end_3(c);
+}
+
+fn dist_between(c: &mut Ctx, ret: u32) -> Option<()> {
+    if c.call(super::obj::x_distance, ret) {
+        return None;
+    }
+    c.cmp(c.a[3], c.a[5]);
+    let near = c.c();
+    let far = !near && {
+        c.cmp(c.a[3], c.a[6]);
+        c.cc(Cc::Hi)
+    };
+    chk(c, Some(!near && !far))
+}
+
+pub fn pre_mercy_round_end(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9F_1AC0, 0xFF9F_1A30) {
+        return;
+    }
+    if !c.c() {
+        return c.setc(false);
+    }
+    pre_round_end_3(c);
+}
+
+pub fn pre_round_end_3(c: &mut Ctx) {
+    c.a[4] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[4], 3);
+    let eq = c.z();
+    c.setc(eq);
+}
+
+/// Mileena's BBBF LK: F0h-150h off, round end state 3.
+pub fn pre_mileena_bbbf_lk(c: &mut Ctx) {
+    c.a[5] = c.movi(0xF0);
+    c.a[6] = c.movi(0x150);
+    pre_dist_round_end(c);
+}
+
+/// Sub-Zero's DF LP (ice shower): opponent hit under 2 times, neither of
+/// the side's two processes (2040205h, 7070807h by side) running, the
+/// opponent's action not 509h.
+pub fn pre_subzero_df_lp(c: &mut Ctx) {
+    let r = hits_under(c, 0xFF9E_5980, 2);
+    if chk(c, r).is_none() {
+        return;
+    }
+    for (id, r1, r2) in [(0x0204_0205, 0xFF9E_59F0, 0xFF9E_5A70), (0x0707_0807, 0xFF9E_5AF0, 0xFF9E_5B40)] {
+        c.a[0] = c.movi(id);
+        if super::call_ptr(c, 0xFF9B_8320, r1) {
+            return;
+        }
+        c.a[1] = c.clr();
+        c.a[1] = c.not(c.a[1]);
+        if super::call_ptr(c, 0xFF96_A170, r2) {
+            return;
+        }
+        if !c.z() {
+            return c.setc(false);
+        }
+    }
+    let r = opp_not(c, 0xFF9E_5B90, 0x509);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.setc(true);
+}
+
+/// Kitana's FF HPLP: HP+LP held exactly, LP (1062C30) A0h frames ago.
+pub fn pre_kitana_ff_hplp(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9E_0FA0, 0xFF9E_0D00) {
+        return;
+    }
+    if !c.c() {
+        return c.setc(false);
+    }
+    let r = since(c, 0x0106_2C30, 0xFF9E_0D80, 0xA0);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.setc(true);
+}
+
+/// Jax's FF LPLK: 30h frames, the opponent not in 509h or 600h.
+pub fn pre_jax_ff_lplk(c: &mut Ctx) {
+    let r = since(c, 0x0106_2CB0, 0xFF9E_06D0, 0x30);
+    if chk(c, r).is_none() {
+        return;
+    }
+    let r = opp_not(c, 0xFF9E_0740, 0x509);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.cmp(c.a[1], 0x600);
+    let eq = c.z();
+    c.setc(!eq);
+}
+
+pub fn pre_smoke_bb_lp(c: &mut Ctx) {
+    let r = since(c, 0x0106_2CB0, 0xFF9E_0840, 0x30);
+    if chk(c, r).is_none() {
+        return;
+    }
+    let r = since(c, 0x0106_2C90, 0xFF9E_08E0, 0x60);
+    if chk(c, r).is_none() {
+        return;
+    }
+    let r = hits_under(c, 0xFF9E_0940, 5);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.setc(true);
+}
+
+pub fn pre_mileena_hp_up(c: &mut Ctx) {
+    let r = since(c, 0x0106_2CB0, 0xFF9D_FF10, 0x20);
+    if chk(c, r).is_none() {
+        return;
+    }
+    let r = since(c, 0x0106_2450, 0xFF9D_FFB0, 0x28);
+    if chk(c, r).is_none() {
+        return;
+    }
+    c.setc(true);
+}
+
+pub fn pre_jax_bf_hplplk(c: &mut Ctx) {
+    pressed_since(c, 0x0106_2C10, 0xFF9E_7AF0, 0x80);
+}
+
+pub fn pre_shang_bb_hp(c: &mut Ctx) {
+    pressed_since(c, 0x0106_2DB0, 0xFF9E_E5E0, 0x38);
+}
+
+pub fn pre_reptile_ff_hplp(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2D90);
+    pre_reptile_bb_check(c);
+}
+
+/// Kung Lao's down-up: the sequence (list FF9DA0E0) starts do_kunglao_du.
+pub fn kunglao_up(c: &mut Ctx) {
+    match seq(c, 0x30070, 0x0030_7000, 0xFF9D_A0E0, 0xFF9D_1ED0) {
+        None => (),
+        Some(false) => no_move(c),
+        Some(true) => start_move(c, 0xFF9D_7590),
+    }
+}
+
+/// Jax's LK release: held long enough (inline: button, frames) starts
+/// do_jax_lk_hold.
+pub fn jax_lk_up(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    c.a[7] = c.movi(0xFF9D_73B0);
+    c.push(0xFF9D_4840);
+    release_check(c);
+}
+
+/// Jade's BBF LP: only against a human (opp_is_human).
+pub fn pre_jade_bbf_lp(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9B_1550);
+}
+
+/// Cyrax's net: the opponent hit under 3 times, not in 607h; press
+/// slots 1062CB0 30h frames ago or more, 1062BA0 50h.
+pub fn pre_cyrax_bb_lk(c: &mut Ctx) {
+    chk!(c, hits_under(c, 0xFF9D_A4F0, 3));
+    chk!(c, opp_not(c, 0xFF9D_A560, 0x607));
+    chk!(c, since(c, 0x0106_2CB0, 0xFF9D_A600, 0x30));
+    chk!(c, since(c, 0x0106_2BA0, 0xFF9D_A6A0, 0x50));
+    c.setc(true);
+}
+
+/// Jade's DF LK: the opponent not in 60Ch, 509h or 600h, hit under 2
+/// times; press slot 1062CB0 20h frames ago or more.
+pub fn pre_jade_df_lk(c: &mut Ctx) {
+    chk!(c, opp_not(c, 0xFF9E_0410, 0x60C));
+    c.cmp(c.a[1], 0x509);
+    if c.z() {
+        return c.setc(false);
+    }
+    c.cmp(c.a[1], 0x600);
+    if c.z() {
+        return c.setc(false);
+    }
+    chk!(c, hits_under(c, 0xFF9E_04F0, 2));
+    chk!(c, since(c, 0x0106_2CB0, 0xFF9E_0590, 0x20));
+    c.setc(true);
+}
+
+/// Kabal's spin (BBB RN): no process 206h or 207h, the opponent hit
+/// under 3 times and not in 617h.
+pub fn pre_kabal_bbb_rn(c: &mut Ctx) {
+    for (id, r) in [(0x206, 0xFF9E_F530), (0x207, 0xFF9E_F5C0)] {
+        c.a[1] = c.clr();
+        c.a[1] = c.not(c.a[1]);
+        c.a[0] = c.movi(id);
+        if super::call_ptr(c, 0xFF96_A170, r) {
+            return;
+        }
+        if !c.z() {
+            return c.setc(false);
+        }
+    }
+    chk!(c, hits_under(c, 0xFF9E_F600, 3));
+    chk!(c, opp_not(c, 0xFF9E_F670, 0x617));
+    c.setc(true);
+}
+
+/// Kano's FDF HKLK: press slots 1062DB0 40h frames ago or more,
+/// 1062CB0 28h.
+pub fn pre_kano_fdf_hklk(c: &mut Ctx) {
+    chk!(c, since(c, 0x0106_2DB0, 0xFF9F_1B70, 0x40));
+    chk!(c, since(c, 0x0106_2CB0, 0xFF9F_1C00, 0x28));
+    c.setc(true);
 }

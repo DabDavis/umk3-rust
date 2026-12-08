@@ -120,6 +120,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA9_CF10, opp_jump_kicked),
     f!(0xFF9B_8780, opp_shake),
     f!(0xFF9B_9400, opp_char_long),
+    f!(0xFF9B_85B0, opp_to_me_flip),
+    f!(0xFF9B_0670, attached_no_shadow),
+    f!(0xFF9B_0630, attached_flags_clr_20),
+    f!(0xFF9B_CA70, obj_to_floor),
+    f!(0xFF9B_0F00, dir_from_far_wall),
+    f!(0xFF9B_2AA0, damage_opponent),
 ];
 
 // object fields
@@ -1204,4 +1210,76 @@ pub fn opp_char_long(c: &mut Ctx) {
         return;
     }
     c.mmfm_sp(&[8, 13]);
+}
+
+/// opp_to_me, then the opponent flipped.
+pub fn opp_to_me_flip(c: &mut Ctx) {
+    c.push(c.a[8]);
+    if super::call_ptr(c, 0xFF9B_8660, 0xFF9B_85E0) {
+        return;
+    }
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    if super::call_ptr(c, 0xFF9B_C6F0, 0xFF9B_8630) {
+        return;
+    }
+    c.a[8] = c.pop();
+}
+
+fn attached_call(c: &mut Ctx) {
+    c.push(c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x190, 1);
+    if super::call_ptr(c, c.a[14], 0xFF9B_06E0) {
+        return;
+    }
+    c.a[8] = c.pop();
+}
+
+/// flags_no_shadow on the attached object.
+pub fn attached_no_shadow(c: &mut Ctx) {
+    c.a[14] = c.movi(0xFF9B_0550);
+    attached_call(c);
+}
+
+/// flags_clr_20 on the attached object.
+pub fn attached_flags_clr_20(c: &mut Ctx) {
+    c.a[14] = c.movi(0xFF9B_05D0);
+    attached_call(c);
+}
+
+/// The object's bottom put on the floor.
+pub fn obj_to_floor(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_D380, 0xFF9B_CA90) {
+        return;
+    }
+    c.a[0] = c.ld(super::sym::FLOOR_Y, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    let a = c.a[8] + 0xB0;
+    c.a[1] = c.ld(a, 0);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.st_(a, 0, c.a[1]);
+}
+
+/// A0 kept if edge_distances gives A6 > A5, else negated.
+pub fn dir_from_far_wall(c: &mut Ctx) {
+    c.push(c.a[0]);
+    if super::call_ptr(c, 0xFF9B_0D20, 0xFF9B_0F30) {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.cmp(c.a[6], c.a[5]);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[0] = c.neg(c.a[0]);
+    }
+}
+
+/// damage_obj A0 to the opponent (B0 0).
+pub fn damage_opponent(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 10]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.b[0] = c.clr();
+    if super::call_ptr(c, 0xFF9B_2B50, 0xFF9B_2B20) {
+        return;
+    }
+    c.mmfm_sp(&[8, 10]);
 }

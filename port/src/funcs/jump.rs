@@ -21,6 +21,18 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_4540, fighter_air_frame),
     f!(0xFF9B_4590, fighter_air_after_routine),
     f!(0xFF9B_45E0, fighter_air_after_tick),
+    f!(0xFFAC_A970, jump_up_kick),
+    f!(0xFFAC_AAD0, jump_attack_go),
+    f!(0xFFAC_AB80, jump_attack_go_b),
+    f!(0xFFAC_AC10, jump_attack_go_c),
+    f!(0xFFAC_AD80, jump_attack_go_d),
+    f!(0xFFAC_A810, kunglao_du_attack),
+    f!(0xFFAC_B7C0, jump_attack_cpu_wait),
+    f!(0xFFAC_B8F0, jump_attack_cpu_wait_b),
+    f!(0xFFAC_BB10, jump_attack_cpu_wait_c),
+    f!(0xFFAC_BC50, jump_attack_cpu_wait_d),
+    f!(0xFFAC_BD20, jump_attack_cpu_wait_e),
+    f!(0xFFAC_BDB0, jump_attack_cpu_wait_f),
 ];
 
 /// "Leave as it is" for each argument of fighter_jump.
@@ -136,4 +148,184 @@ pub fn fighter_air_after_tick(c: &mut Ctx) {
     // EXGPC A7: A7 = the address after it
     c.a[7] = 0xFF9B_4700;
     c.jump = Some(ret);
+}
+
+/// Straight-up jump kick: action 10Bh, face, attack sound, attack 0Ah,
+/// animation 17h.
+pub fn jump_up_kick(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10B);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_3FB0, 0xFFAC_A9E0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAC_AA20) || super::call_ptr(c, 0xFFB5_83F0, 0xFFAC_AA50) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    let a = c.a[13] + 0x350;
+    c.st_(a, 0, c.a[0]);
+    c.a[1] = c.movk(0x10);
+    c.a[2] = c.movk(3);
+    c.a[9] = c.movi(0x17);
+    jump_attack_go(c);
+}
+
+/// The air attack (jump_attack_air, A3 8000h, A4 4); landed (no C): land;
+/// else the CPU waits 8, then action 609h, the next animation (A9+20h),
+/// no air routine, gravity E000h, down to the floor, land.
+pub fn jump_attack_go(c: &mut Ctx) {
+    c.a[3] = c.movi(0x8000);
+    c.a[4] = c.movk(4);
+    super::pstk_call(c, 0xFFAC_AB10, 0xFFAC_BF70);
+}
+
+pub fn jump_attack_go_b(c: &mut Ctx) {
+    if !c.c() {
+        return jump_attack_go_d(c);
+    }
+    c.a[0] = c.movk(8);
+    super::pstk_call(c, 0xFFAC_ABA0, 0xFFAC_B7C0);
+}
+
+pub fn jump_attack_go_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x609);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[1] = c.clr();
+    c.a[0] = c.movk(3);
+    c.a[3] = c.clr();
+    let a = c.a[13] + 0x290;
+    c.st_(a, 1, c.a[3]);
+    c.a[3] = c.movi(0xE000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[3]);
+    super::pstk_call(c, 0xFFAC_AD10, 0xFF9B_44F0);
+}
+
+pub fn jump_attack_go_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_C720);
+}
+
+/// Kung Lao's dive kick: action 10Ch, attack 9, animation 18h.
+pub fn kunglao_du_attack(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_3FB0, 0xFFAC_A880) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAC_A8C0) || super::call_ptr(c, 0xFFB5_83F0, 0xFFAC_A8F0) {
+        return;
+    }
+    c.a[0] = c.movk(9);
+    let a = c.a[13] + 0x350;
+    c.st_(a, 0, c.a[0]);
+    c.a[1] = c.movk(0xF);
+    c.a[2] = c.movk(3);
+    c.a[9] = c.movi(0x18);
+    jump_attack_go(c);
+}
+
+/// After an air hit: stop, wait A0 frames (4 less per check); the
+/// opponent on the ground: back; a player still in the air can follow
+/// with HP (close_hp) or a kick (close_kick) when pressed meanwhile.
+pub fn jump_attack_cpu_wait(c: &mut Ctx) {
+    c.a[1] = c.mov(c.b[2]);
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[1]);
+    c.push(c.a[0]);
+    if super::call_ptr(c, 0xFF82_2B40, 0xFFAC_B830) || super::call_ptr(c, 0xFF9F_80C0, 0xFFAC_B860) {
+        return;
+    }
+    c.a[10] = c.pop();
+    let a = c.a[13] + 0x1E0;
+    c.st_(a, 0, c.a[10]);
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFFAC_B8F0);
+}
+
+pub fn jump_attack_cpu_wait_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_1400, 0xFFAC_B920) {
+        return;
+    }
+    if c.c() {
+        c.a[10] = c.sub(c.a[10], 4);
+        if c.cc(crate::ctx::Cc::Mi) {
+            c.a[10] = c.movk(1);
+        }
+        c.a[0] = c.mov(c.a[10]);
+        c.call(super::process::process_sleep, 0xFFAC_BDB0);
+        return;
+    }
+    if super::call_ptr(c, 0xFF9B_15F0, 0xFFAC_B960) {
+        return;
+    }
+    if !c.c() {
+        return jaw_grab(c, 0xFFAC_BBC0, 0xFFAC_BBE0, 0xFF9F_2650);
+    }
+    c.a[3] = c.movk(0x10);
+    c.a[11] = c.movi(0x0106_2590);
+    c.a[10] = c.movi(0x0106_25F0);
+    c.a[0] = c.ld(super::sym::P1_OBJ, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if !c.z() {
+        c.a[10] = c.add(c.a[10], c.a[3]);
+        c.a[11] = c.add(c.a[11], c.a[3]);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.a[0] = c.sub(c.a[0], 4);
+    if c.cc(crate::ctx::Cc::Mi) {
+        c.a[0] = c.movk(1);
+    }
+    jaw_tick(c);
+}
+
+fn jaw_tick(c: &mut Ctx) {
+    let a = c.a[13] + 0x1E0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFAC_BB10);
+}
+
+fn jaw_grab(c: &mut Ctx, ret: u32, at: u32, to: u32) {
+    if super::call_ptr(c, 0xFFAC_BDE0, ret) {
+        return;
+    }
+    let a12 = c.a[12];
+    c.a[0] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    super::pstk_call(c, at, to);
+}
+
+pub fn jump_attack_cpu_wait_c(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[11], 0);
+    if !c.z() {
+        return jaw_grab(c, 0xFFAC_BBC0, 0xFFAC_BBE0, 0xFF9F_2650);
+    }
+    c.a[0] = c.ld(c.a[10], 0);
+    if !c.z() {
+        return jaw_grab(c, 0xFFAC_BC90, 0xFFAC_BCB0, 0xFF9F_22F0);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.a[0] = c.a[0].wrapping_sub(1);
+    if c.a[0] != 0 {
+        return jaw_tick(c);
+    }
+    super::jump_ptr(c, 0xFFAC_75D0);
+}
+
+pub fn jump_attack_cpu_wait_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_9EE0);
+}
+
+pub fn jump_attack_cpu_wait_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_9EE0);
+}
+
+pub fn jump_attack_cpu_wait_f(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAC_BDD0);
 }

@@ -194,6 +194,47 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAE_CA90, react_sheeva_df_hp),
     f!(0xFFAE_CAE0, react_6e),
     f!(0xFFAD_A580, react_stryker_ff_hkbl),
+    f!(0xFFAE_CB60, react_sonya_df_lp),
+    f!(0xFFAE_CD30, react_proj_push),
+    f!(0xFFAE_C180, react_kabal_bf_lk),
+    f!(0xFFAE_C440, react_kabal_bf_lk_b),
+    f!(0xFFAE_C860, react_kabal_bf_lk_c),
+    f!(0xFFAD_7E30, react_stryker_bf_hp),
+    f!(0xFFAD_80D0, react_stryker_bf_hp_b),
+    f!(0xFFAE_A520, react_kano_fdf_hklk),
+    f!(0xFFAE_A760, react_kano_fdf_hklk_b),
+    f!(0xFFAD_B030, react_liukang_ff_hklk),
+    f!(0xFFAD_B270, react_liukang_ff_hklk_b),
+    f!(0xFFAE_C880, react_kabal_bb_hp),
+    f!(0xFFAE_CE30, react_quake),
+    f!(0xFFAE_D030, react_quake_b),
+    f!(0xFFAE_CA40, react_kano_db_hplk),
+    f!(0xFFAD_8AB0, react_mileena_bbd_hkhp),
+    f!(0xFFAD_8D00, react_mileena_bbd_hkhp_b),
+    f!(0xFFAE_8AB0, react_stryker_fb_lp),
+    f!(0xFFAD_ACF0, react_sheeva_du),
+    f!(0xFFAD_AEB0, react_sheeva_du_b),
+    f!(0xFFAD_AF30, react_sheeva_du_c),
+    f!(0xFFAD_B010, react_sheeva_du_d),
+    f!(0xFFAD_AA60, react_stomp_bounce),
+    f!(0xFFAD_AC00, react_stomp_bounce_b),
+    f!(0xFFAD_ACC0, react_stomp_bounce_c),
+    f!(0xFFAE_D730, react_subzero_df_hp),
+    f!(0xFFAE_DD00, react_freeze_b),
+    f!(0xFFAE_DDB0, react_freeze_c),
+    f!(0xFFAE_DE00, react_freeze_thaw),
+    f!(0xFFAE_DF90, react_freeze_thaw_b),
+    f!(0xFFAD_CB60, react_high_kick),
+    f!(0xFFAD_CDB0, react_high_kick_b),
+    f!(0xFFAD_CE30, react_high_kick_c),
+    f!(0xFFAD_CE90, react_high_kick_d),
+    f!(0xFFAD_D050, react_high_kick_e),
+    f!(0xFFAD_B3A0, react_cyrax_bb_lk),
+    f!(0xFFAD_B740, react_cyrax_bb_lk_b),
+    f!(0xFFAD_B8E0, react_cyrax_bb_lk_c),
+    f!(0xFFAD_BA30, react_cyrax_bb_lk_d),
+    f!(0xFFAD_BA50, react_3e_tick),
+    f!(0xFFAD_BAA0, react_3e_tick_b),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -2360,4 +2401,731 @@ pub fn react_stryker_ff_hkbl(c: &mut Ctx) {
         return;
     }
     super::jump_ptr(c, 0xFFAF_0F90);
+}
+
+pub fn react_sonya_df_lp(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CBA0) {
+        return;
+    }
+    react_blast(c);
+}
+
+/// Pushed by a projectile: sound group 2, knocked (1), 40000h back.
+pub fn react_proj_push(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_CD70) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_CDE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x40000);
+    super::jump_ptr(c, 0xFFAE_E340);
+}
+
+/// Hit by Kabal's dash: spun (character 6's alternate animation 8) for 30h double frames with a sound every 4th, the combo
+/// ended (count kept), then down (or the air reaction).
+pub fn react_kabal_bf_lk(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    if super::call_ptr(c, 0xFFAD_BB00, 0xFFAE_C1B0) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_C1F0)
+        || super::call_ptr(c, 0xFF82_2B40, 0xFFAE_C220)
+        || super::call_ptr(c, 0xFF9B_0190, 0xFFAE_C250)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0x617);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    let a8 = c.a[8];
+    c.a[0] = c.ld(a8 + 0x1F0, 0);
+    c.push(c.a[0]);
+    c.a[0] = c.movk(6);
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movk(8);
+    if super::call_ptr(c, 0xFFB0_2A90, 0xFFAE_C330) {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.st_(a8 + 0x1F0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAE_C3A0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[0]);
+    c.a[10] = c.movi(0x30);
+    kabal_spin_sleep(c);
+}
+
+fn kabal_spin_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFFAE_C440);
+}
+
+pub fn react_kabal_bf_lk_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAE_C470) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.a[0] = c.dec(c.a[0], 1);
+    if c.z() {
+        if super::call_ptr(c, 0xFFB5_83F0, 0xFFAE_C4E0) {
+            return;
+        }
+        c.a[0] = c.movk(4);
+    }
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[0]);
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kabal_spin_sleep(c);
+    }
+    let a13 = c.a[13];
+    c.a[0] = c.ldb(a13 + 0x390);
+    c.a[1] = c.ld(a13 + 0x370, 0);
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.clr();
+    c.st_(a13 + 0x390, 0, c.a[0]);
+    c.st_(a13 + 0x370, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9A_ECE0, 0xFFAE_C600) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1]);
+    let a13 = c.a[13];
+    c.stb(a13 + 0x390, c.a[0]);
+    c.st_(a13 + 0x370, 0, c.a[1]);
+    c.a[0] = c.movi(0x617);
+    c.st_(a13 + 0x1F0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_1510, 0xFFAE_C6D0) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFFAF_1130);
+    }
+    if super::call_ptr(c, 0xFF9B_D1D0, 0xFFAE_C720) || super::call_ptr(c, 0xFFB2_91C0, 0xFFAE_C750) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    c.a[9] = c.movi(0x25);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAE_C7C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x5000C);
+    super::pstk_call(c, 0xFFAE_C7F0, 0xFF9B_B840);
+}
+
+pub fn react_kabal_bf_lk_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Hit by Stryker's baton charge: half damage, a shake, 30000h back,
+/// 30h frames of the hit animation with blood every 6th.
+pub fn react_stryker_bf_hp(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_7E80)
+        || super::call_ptr(c, 0xFFAD_81C0, 0xFFAD_7EA0)
+        || super::call_ptr(c, 0xFF9A_FF10, 0xFFAD_7ED0)
+    {
+        return;
+    }
+    c.a[11] = c.movi(0x5000A);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAD_7F30) {
+        return;
+    }
+    c.a[0] = c.movi(0x30000);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAD_7F90) || super::call_ptr(c, 0xFFA1_B040, 0xFFAD_7FC0) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFAD_8010) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    if super::call_ptr(c, 0xFF9B_BB00, 0xFFAD_8050) {
+        return;
+    }
+    c.a[11] = c.movi(0x30);
+    c.a[10] = c.movk(6);
+    stryker_hit_sleep(c);
+}
+
+fn stryker_hit_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_80D0);
+}
+
+pub fn react_stryker_bf_hp_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] == 0 {
+        c.a[0] = c.movk(5);
+        if super::call_ptr(c, 0xFFB0_DF70, 0xFFAD_8120) || super::call_ptr(c, 0xFFB5_7D90, 0xFFAD_8150) {
+            return;
+        }
+        c.a[10] = c.movk(6);
+    }
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFAD_8190) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return stryker_hit_sleep(c);
+    }
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Knocked (A6), a shake, sound group 2, a random hit sound, launched
+/// (x, y, gravity 4000h), then react_shake_repeat.
+fn react_launch(c: &mut Ctx, rets: [u32; 4], x: u32, y: u32, at: u32) {
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, rets[0]) {
+        return;
+    }
+    c.a[11] = c.movi(0x60006);
+    if super::call_ptr(c, 0xFFB5_3F20, rets[1]) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, rets[2]) || super::call_ptr(c, 0xFFB5_8140, rets[3]) {
+        return;
+    }
+    c.a[0] = c.movi(x);
+    c.a[1] = c.movi(y);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, at, 0xFF9B_41E0);
+}
+
+pub fn react_kano_fdf_hklk(c: &mut Ctx) {
+    c.a[6] = c.movk(3);
+    react_launch(c, [0xFFAE_A570, 0xFFAE_A5D0, 0xFFAE_A610, 0xFFAE_A640], 0x40000, 0xFFFC_0000, 0xFFAE_A6F0);
+}
+
+pub fn react_kano_fdf_hklk_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+pub fn react_liukang_ff_hklk(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_B080) || super::call_ptr(c, 0xFFB5_8040, 0xFFAD_B0B0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_B0F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x50005);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAD_B150) {
+        return;
+    }
+    c.a[0] = c.movi(0x60000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_B200, 0xFF9B_41E0);
+}
+
+pub fn react_liukang_ff_hklk_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+pub fn react_kabal_bb_hp(c: &mut Ctx) {
+    c.a[11] = c.movi(0x60006);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAE_C8E0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_C950) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::opp_char_sound, 0xFFAE_C990) {
+        return;
+    }
+    c.a[0] = c.movi(0x40000);
+    react_push_back(c);
+}
+
+/// Thrown by a quake: knocked hard (6), 28000h back, 14h frames of
+/// animation 40020h.
+pub fn react_quake(c: &mut Ctx) {
+    c.a[0] = c.movi(0x113);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[0]);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(6);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_CEE0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_CF20) {
+        return;
+    }
+    c.a[0] = c.movi(0x28000);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAE_CF80) {
+        return;
+    }
+    c.a[10] = c.movk(0x14);
+    c.a[9] = c.movi(0x40020);
+    super::pstk_call(c, 0xFFAE_CFC0, 0xFF9B_B100);
+}
+
+pub fn react_quake_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+pub fn react_kano_db_hplk(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CA80) {
+        return;
+    }
+    react_blast(c);
+}
+
+/// Hit by Mileena's roll: half damage, launched back (A1 written to 360h
+/// as the original does, A0 219h unused).
+pub fn react_mileena_bbd_hkhp(c: &mut Ctx) {
+    c.a[0] = c.movi(0x219);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[1]);
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_8B40)
+        || super::call_ptr(c, 0xFFAF_2330, 0xFFAD_8B70)
+        || super::call_ptr(c, 0xFF9A_FF10, 0xFFAD_8BA0)
+        || super::call_ptr(c, 0xFFB5_8140, 0xFFAD_8BD0)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFC_8000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(4);
+    c.a[6] = c.clr();
+    c.a[9] = c.movi(0x43);
+    super::pstk_call(c, 0xFFAD_8C90, 0xFF9B_41E0);
+}
+
+pub fn react_mileena_bbd_hkhp_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+pub fn react_stryker_fb_lp(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAE_8B00) || super::call_ptr(c, 0xFFB5_82D0, 0xFFAE_8B30) {
+        return;
+    }
+    c.a[0] = c.movk(6);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_8B70) || super::call_ptr(c, 0xFF9B_D1D0, 0xFFAE_8BA0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_8C90);
+}
+
+/// Stomped by Sheeva: action 30Bh, animation 1Eh; then while Sheeva's
+/// action is 20Fh wait for it to change; then the recovery (FFAF14B0).
+pub fn react_sheeva_du(c: &mut Ctx) {
+    c.a[6] = c.movk(1);
+    if super::call_ptr(c, 0xFFAD_BB00, 0xFFAD_AD20) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(hit_react_begin, 0xFFAD_AD60) {
+        return;
+    }
+    c.a[0] = c.movi(0x30B);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_ADE0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAD_AE30) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    super::pstk_call(c, 0xFFAD_AE40, 0xFF9B_B540);
+}
+
+pub fn react_sheeva_du_b(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    super::pstk_call(c, 0xFFAD_AEC0, 0xFF9B_B540);
+}
+
+pub fn react_sheeva_du_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9A_FA50, 0xFFAD_AF60) {
+        return;
+    }
+    c.cmp(c.a[1], 0x20F);
+    if !c.z() {
+        return super::jump_ptr(c, 0xFFAF_14B0);
+    }
+    super::pstk_call(c, 0xFFAD_AFA0, 0xFFAF_1020);
+}
+
+pub fn react_sheeva_du_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_14B0);
+}
+
+/// Bounced 3 times on the floor by the stomp (animation 1Eh frames).
+pub fn react_stomp_bounce(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_AAA0) {
+        return;
+    }
+    c.a[11] = c.movk(3);
+    stomp_bounce(c);
+}
+
+fn stomp_bounce(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1E);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFAD_AB00) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    c.a[10] = c.add(c.a[10], 0x20);
+    c.a[9] = c.sub(c.a[9], 0x40);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAD_AB80) || super::call_ptr(c, 0xFF9B_CA70, 0xFFAD_ABB0) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFAD_AC00);
+}
+
+pub fn react_stomp_bounce_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB0_50B0, 0xFFAD_AC30) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAD_AC70) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFAD_ACC0);
+}
+
+pub fn react_stomp_bounce_c(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return stomp_bounce(c);
+    }
+    react_sheeva_du_c(c);
+}
+
+/// Frozen by Sub-Zero: a dark flash, the hit counted off. Already
+/// frozen (610h): the opponent's process gets this reaction and this one
+/// thaws at once. Else stop, drawn behind, a frost process when health
+/// is 8 or less, action 610h, the frozen palette (character 0Ah: frame
+/// 1 on four frames), two shakes, 60h frames; thawed on the ground: to
+/// neutral, in the air: a fall.
+pub fn react_subzero_df_hp(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9A_9950, 0xFFAE_D760) {
+        return;
+    }
+    c.a[1] = c.movi(6);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[1]);
+    if super::call_ptr(c, 0xFFAE_E630, 0xFFAE_D7C0) || super::call_ptr(c, 0xFF9A_F3D0, 0xFFAE_D7F0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x610);
+    if c.z() {
+        c.a[7] = c.movi(0xFFAE_D730);
+        if super::call_ptr(c, 0xFF9B_8B20, 0xFFAE_E010) {
+            return;
+        }
+        return react_freeze_thaw(c);
+    }
+    if super::call_ptr(c, 0xFF82_2B40, 0xFFAE_D870)
+        || super::call_ptr(c, 0xFF9B_0190, 0xFFAE_D8A0)
+        || super::call_ptr(c, 0xFF82_6B30, 0xFFAE_D8D0)
+        || super::call_ptr(c, 0xFF9B_4FE0, 0xFFAE_D900)
+    {
+        return;
+    }
+    c.cmp(c.a[0], 8);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[0] = c.movi(0x17);
+        if super::call_ptr(c, 0xFFB3_B6C0, 0xFFAE_D980) {
+            return;
+        }
+        c.a[2] = c.movi(0x1C);
+        let a = c.a[0] + 0x60;
+        c.st_(a, 1, c.a[2]);
+    }
+    c.a[0] = c.movi(0x610);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    let a = c.a[8] + 0x160;
+    c.a[4] = c.ld(a, 0);
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFF7);
+    c.st_(a, 0, c.a[4]);
+    if super::call_ptr(c, 0xFFB0_7A30, 0xFFAE_DAA0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xA);
+    if c.z() {
+        c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+        let hit = [0xFF8D_4A00, 0xFF8D_49C0, 0xFF8D_4980, 0xFF8D_4940].iter().any(|&f| {
+            c.cmp(c.a[0], f);
+            c.z()
+        });
+        if hit {
+            c.a[9] = c.movk(1);
+            if super::call_ptr(c, 0xFF9B_B2C0, 0xFFAE_DC50) {
+                return;
+            }
+        }
+    }
+    c.a[0] = c.movi(4);
+    c.a[1] = c.movk(3);
+    c.a[2] = c.movk(2);
+    super::pstk_call(c, 0xFFAE_DC90, 0xFF9B_87F0);
+}
+
+pub fn react_freeze_b(c: &mut Ctx) {
+    c.a[0] = c.movi(4);
+    c.a[1] = c.movk(3);
+    c.a[2] = c.movk(8);
+    super::pstk_call(c, 0xFFAE_DD40, 0xFF9B_87F0);
+}
+
+pub fn react_freeze_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x60);
+    c.call(process_sleep, 0xFFAE_DE00);
+}
+
+pub fn react_freeze_thaw(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB0_4340, 0xFFAE_DE30) || super::call_ptr(c, 0xFF9B_1510, 0xFFAE_DE60) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x10000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_DF20, 0xFF9B_41E0);
+}
+
+pub fn react_freeze_thaw_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+/// Hit by a high kick: blood (2), a hit sound, the reaction (A5
+/// react_knock_hard), pushed back at 48000h, two frames of the
+/// stagger, 0Ah frames slowing (x velocity less 1/64th each), stopped,
+/// the recovery; then to neutral.
+pub fn react_high_kick(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB0_DF70, 0xFFAD_CBA0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_CBE0) || super::call_ptr(c, 0xFFB5_8140, 0xFFAD_CC10) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_CC80) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_8000);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAD_CCE0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1C);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAD_CD30) || super::call_ptr(c, 0xFF9B_A590, 0xFFAD_CD60) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFFAD_CDB0);
+}
+
+pub fn react_high_kick_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFAD_CDE0) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    c.call(process_sleep, 0xFFAD_CE30);
+}
+
+pub fn react_high_kick_c(c: &mut Ctx) {
+    c.a[10] = c.movk(0xA);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_CE90);
+}
+
+pub fn react_high_kick_d(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 6);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAD_CF20) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        c.a[0] = c.movi(1);
+        c.call(process_sleep, 0xFFAD_CE90);
+        return;
+    }
+    if super::call_ptr(c, 0xFF82_2B40, 0xFFAD_CF60) {
+        return;
+    }
+    c.a[9] = c.movi(0x1C);
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFAD_CFB0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAD_CFE0, 0xFF9B_B540);
+}
+
+pub fn react_high_kick_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Caught in Cyrax's net: 360h = 0Ah, the reaction (Kahn excepted), the
+/// hit taken back, sound group 8, action 607h; dragged in (30000h, less
+/// 2000h each frame) up to 50h frames, after 28h of them stopping
+/// within 46h; 20h frames held; then to neutral, or a fall in the air.
+pub fn react_cyrax_bb_lk(c: &mut Ctx) {
+    c.a[1] = c.movi(0xA);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[1]);
+    c.a[6] = c.movk(1);
+    if c.call(kahn_no_override, 0xFFAD_B410) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_B450) || super::call_ptr(c, 0xFF9A_F3D0, 0xFFAD_B480) {
+        return;
+    }
+    c.a[0] = c.movk(8);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_B4C0)
+        || super::call_ptr(c, 0xFF9B_0310, 0xFFAD_B4F0)
+        || super::call_ptr(c, 0xFF9B_0190, 0xFFAD_B520)
+    {
+        return;
+    }
+    c.a[1] = c.movi(0x607);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[1]);
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFAD_B5B0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    if super::call_ptr(c, 0xFF9B_BB00, 0xFFAD_B5F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x3_0000);
+    c.a[10] = c.movi(0x2000);
+    c.a[0] = c.movi(0x50);
+    net_drag(c);
+}
+
+fn net_drag(c: &mut Ctx) {
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[0]);
+    c.a[11] = c.sub(c.a[11], c.a[10]);
+    c.a[0] = c.mov(c.a[11]);
+    if super::call_ptr(c, 0xFF9B_4700, 0xFFAD_B6D0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFAD_B6D0, 0xFFAD_BA50);
+}
+
+pub fn react_cyrax_bb_lk_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 0x28);
+    let mut stop = false;
+    if !c.cc(crate::ctx::Cc::Hi) {
+        if super::call_ptr(c, 0xFF82_5EC0, 0xFFAD_B7C0) {
+            return;
+        }
+        c.cmp(c.a[3], 0x46);
+        stop = c.c();
+    }
+    if !stop {
+        c.a[0] = c.ld(c.a[13] + 0x230, 0);
+        c.a[0] = c.a[0].wrapping_sub(1);
+        if c.a[0] != 0 {
+            return net_drag(c);
+        }
+    }
+    if super::call_ptr(c, 0xFF82_2B40, 0xFFAD_B850) {
+        return;
+    }
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFFAD_B870, 0xFFAD_BA50);
+}
+
+pub fn react_cyrax_bb_lk_c(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return super::pstk_call(c, 0xFFAD_B870, 0xFFAD_BA50);
+    }
+    if super::call_ptr(c, 0xFF9B_1510, 0xFFAD_B920) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.clr();
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_B9C0, 0xFF9B_41E0);
+}
+
+pub fn react_cyrax_bb_lk_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1220);
+}
+
+/// A process-stack call: a frame and an animation tick.
+pub fn react_3e_tick(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_BAA0);
+}
+
+pub fn react_3e_tick_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFAD_BAD0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFAD_BAF0);
 }

@@ -42,6 +42,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF95_A530, stage_anim_obj_proc),
     f!(0xFF95_A5C0, stage_anim_obj_played),
     f!(0xFFB3_A240, char_case_inline),
+    f!(0xFF8A_7100, ascr_count_step),
+    f!(0xFF9B_9670, ascr_nudge_1d_30),
+    f!(0xFF85_2E10, ascr_nudge_a5),
+    f!(0xFF88_9720, ascr_sound),
 ];
 
 const OBJ_XPOS: u32 = 0x80;
@@ -371,4 +375,54 @@ pub fn char_case_inline(c: &mut Ctx) {
     c.a[0] = c.add(c.a[0], c.a[1]);
     c.a[0] = c.ld(c.a[0], 1);
     super::jump_ptr(c, c.a[0]);
+}
+
+/// Animation script step: count 230h down; at 0: rate 3, the palette of
+/// FFC46E80, a frame back, and a new count 1..4.
+pub fn ascr_count_step(c: &mut Ctx) {
+    let a = c.a[13] + 0x230;
+    c.a[0] = c.ld(a, 0);
+    c.a[0] = c.dec(c.a[0], 1);
+    if c.z() {
+        c.a[1] = c.movk(3);
+        let a = c.a[13] + 0x1D0;
+        c.st_(a, 0, c.a[1]);
+        c.a[0] = c.movi(0xFFC4_6E80);
+        if super::call_ptr(c, 0xFFB0_4270, 0xFF8A_71D0) {
+            return;
+        }
+        c.a[9] = c.sub(c.a[9], 0x60);
+        c.a[0] = c.movk(4);
+        if super::call_ptr(c, 0xFF96_A630, 0xFF8A_7230) {
+            return;
+        }
+    }
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[0]);
+    c.a[9] = c.add(c.a[9], 0x60);
+}
+
+/// The attached object nudged 1Dh,30h.
+pub fn ascr_nudge_1d_30(c: &mut Ctx) {
+    c.push(c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x190, 1);
+    c.a[0] = c.movi(0x1D);
+    c.a[1] = c.movi(0x30);
+    if super::call_ptr(c, 0xFF9B_CBA0, 0xFF9B_9710) {
+        return;
+    }
+    c.a[8] = c.pop();
+}
+
+/// Object A10 nudged -1Ah,-25h.
+pub fn ascr_nudge_a5(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFE6);
+    c.a[1] = c.movi(0xFFFF_FFDB);
+    c.a[5] = c.mov(c.a[10]);
+    super::call_ptr(c, 0xFF9B_CB30, 0xFF85_2E90);
+}
+
+pub fn ascr_sound(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    super::jump_ptr(c, 0xFFB5_8650);
 }
