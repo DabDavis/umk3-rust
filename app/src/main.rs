@@ -2,7 +2,7 @@
 //! in a wgpu window, or headless.
 //!
 //!   umk3 [play] [--prog F] [--gfx F] [--cmos F]
-//!   umk3 run FRAMES [--ppm OUT] [--every N] [--cmos-init F] [...]
+//!   umk3 run FRAMES [--ppm OUT] [--every N] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
 //!
 //! The ROM images are the decomp's build/umk3_l12_prog.bin and
 //! build/umk3_l12_gfx.bin (tools/prep_rom.py, prep_gfx.py); defaults are
@@ -15,6 +15,7 @@
 //!   F2 test   F3 service coin   Tab fast-forward   Esc quit
 
 mod input;
+mod script;
 mod window;
 
 use std::process::ExitCode;
@@ -84,7 +85,21 @@ fn ppm(m: &Machine, path: &str) {
     std::fs::write(path, out).unwrap_or_else(|e| eprintln!("{path}: {e}"));
 }
 
-fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64) -> ExitCode {
+fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[String]) -> ExitCode {
+    let inputs = match arg(args, "--inputs").map(|p| script::Script::load(&p)).transpose() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut pokes = match script::parse_pokes(&arg(args, "--poke").unwrap_or_default()) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut m = match load(o) {
         Ok(m) => m,
         Err(e) => {
@@ -94,15 +109,36 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64) -> ExitC
     };
     let t = std::time::Instant::now();
     let mut code = ExitCode::SUCCESS;
-    for f in 0..frames {
+    // Inputs take effect once their frame has gone by, whether the frame
+    // ended between rewrites or inside one (on_inner_frame).
+    let inputs = std::rc::Rc::new(std::cell::RefCell::new(inputs));
+    let feed = {
+        let inputs = inputs.clone();
+        move |done: u64, ports: &mut [u16; 4]| {
+            if let Some([a, b, c]) = inputs.borrow_mut().as_mut().and_then(|s| s.at(done)) {
+                (ports[0], ports[1], ports[3]) = (a, b, c);
+            }
+        }
+    };
+    let mut feed2 = feed.clone();
+    m.board.on_inner_frame = Some(Box::new(move |n, ports| {
+        feed2(n - 1, ports);
+        n < frames
+    }));
+    while m.board.frames < frames {
+        let f = m.board.frames;
+        script::apply_pokes(&mut m.board, &mut pokes, f);
         if let Err(s) = m.run_frame() {
-            report(&s, f);
-            code = ExitCode::FAILURE;
+            if !matches!(&s, Stop::Panic { msg, .. } if msg == "stopped") {
+                report(&s, m.board.frames);
+                code = ExitCode::FAILURE;
+            }
             break;
         }
         if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0) {
             ppm(&m, &format!("{p}.{f:06}.ppm"));
         }
+        feed(m.board.frames - 1, &mut m.board.ports);
     }
     let b = &m.board;
     println!(
@@ -136,7 +172,7 @@ fn main() -> ExitCode {
             let o = Opts { cmos_init: Some(arg(&args, "--cmos-init").unwrap_or(build("play_cmos.bin"))), ..o };
             let frames = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(600);
             let every = arg(&args, "--every").and_then(|s| s.parse().ok()).unwrap_or(0);
-            headless(&o, frames, arg(&args, "--ppm"), every)
+            headless(&o, frames, arg(&args, "--ppm"), every, &args)
         }
         _ => window::play(o),
     }

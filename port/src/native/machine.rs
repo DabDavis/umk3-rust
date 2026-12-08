@@ -194,6 +194,18 @@ pub struct Board {
     /// Accesses since the frame began; past STUCK_ACCESSES the code is
     /// taken to be waiting for something that will not come.
     pub frame_accesses: u64,
+    /// Frames gone by: one per run_frame, and one more for every
+    /// INLINE_IRQ_ACCESSES accesses a run_frame takes past the first
+    /// (code that polls inside one rewrite, as the test menu does with
+    /// interrupts off).
+    pub frames: u64,
+    /// ST's interrupt enable as the code last set it (DINT / EINT /
+    /// POPST); the display interrupt runs inside a rewrite only while set.
+    ie: bool,
+    /// Called for each frame that goes by inside a run_frame, with the
+    /// frame count and the input ports: sets the inputs; false stops
+    /// the run (run_frame reports a Stop::Panic "stopped").
+    pub on_inner_frame: Option<Box<dyn FnMut(u64, &mut [u16; 4]) -> bool>>,
     /// frame_task reached code without a rewrite (address, times).
     pub frame_missing: Vec<(u32, u64)>,
     /// Blits drawn last frame.
@@ -234,6 +246,9 @@ impl Board {
             accesses: 0,
             since_irq: 0,
             frame_accesses: 0,
+            frames: 0,
+            ie: true,
+            on_inner_frame: None,
             frame_missing: Vec::new(),
             blits: 0,
             free_head_before: 0,
@@ -269,12 +284,21 @@ impl Board {
             return;
         }
         self.frame_accesses += 1;
-        if self.frame_accesses == STUCK_ACCESSES {
+        if self.frame_accesses == STUCK_ACCESSES && self.on_inner_frame.is_none() {
             // Unwinds to run_frame, which reports where.
             panic!("stuck: {STUCK_ACCESSES} memory accesses in one frame (a wait for input or hardware?)");
         }
+        if self.frame_accesses % INLINE_IRQ_ACCESSES == 0 {
+            self.frames += 1;
+            let n = self.frames;
+            if let Some(f) = self.on_inner_frame.as_mut() {
+                if !f(n, &mut self.ports) {
+                    panic!("stopped");
+                }
+            }
+        }
         self.since_irq += 1;
-        if self.since_irq >= INLINE_IRQ_ACCESSES && self.irq_enabled() {
+        if self.since_irq >= INLINE_IRQ_ACCESSES && self.ie && self.irq_enabled() {
             self.display_irq();
         }
     }
@@ -529,6 +553,9 @@ impl Board {
 }
 
 impl Mem for Board {
+    fn set_ie(&mut self, on: bool) {
+        self.ie = on;
+    }
     fn rd(&mut self, a: u32) -> u16 {
         self.tick();
         match a {
@@ -668,6 +695,10 @@ impl Machine {
             self.board.display_irq();
         }
         self.board.frame_accesses = 0;
+        self.board.frames += 1;
+        // The main loop runs with interrupts on.
+        self.board.ie = true;
+        self.st |= crate::ctx::ST_IE;
         let counter = self.board.irqs.clone();
         let irqs = counter.get();
         let mut c = Ctx::new(self.a, self.b, self.sp, self.st, &mut self.board);

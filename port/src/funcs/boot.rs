@@ -822,7 +822,7 @@ pub fn video_init_regs(c: &mut Ctx) {
 }
 
 pub fn reset(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.setf(16, true, 0);
     c.setf(32, true, 1);
     c.sp = c.movi(0x010F_FFF0);
@@ -867,7 +867,7 @@ fn reset_7b70(c: &mut Ctx) {
 }
 
 pub fn warm_start(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.setf(16, true, 0);
     c.setf(32, false, 1);
     c.sp = c.movi(0x010F_FFF0);
@@ -1006,7 +1006,7 @@ fn warm_start_8560(c: &mut Ctx) {
     c.a[0] = c.movi(0x1880);
     c.st_(0x01B0_0000, 0, c.a[0]);
     c.st_(0x0105_BB10, 0, c.a[0]);
-    // EINT
+    c.eint();
     if c.call(super::cmos::streak_table_verify, 0xFF81_8660) {
         return;
     }
@@ -1166,13 +1166,13 @@ fn warm_start_8f90(c: &mut Ctx) {
     c.a[0] = c.clr();
     c.st_(0x0106_3300, 0, c.a[0]);
     c.push(c.st);
-    // DINT
+    c.dint();
     c.a[0] = c.ld(0x0105_BB10, 0);
     c.a[0] = c.xor(c.a[0], 0x4);
     c.st_(0x0105_BB10, 0, c.a[0]);
     c.st_(0x01B0_0000, 0, c.a[0]);
     c.st_(0x0187_FFB0, 0, c.a[0]);
-    c.st = c.pop();
+    c.popst();
     warm_start_d(c);
 }
 
@@ -1354,7 +1354,7 @@ fn diag_video_init_5b30(c: &mut Ctx) {
 }
 
 pub fn diag_video_init_b(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.setf(16, false, 0);
     c.setf(32, false, 1);
     c.sp = c.movi(0x010F_FFF0);
@@ -1393,7 +1393,7 @@ pub fn diag_video_init_c(c: &mut Ctx) {
 }
 
 pub fn powerup_test_dip(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.a[14] = c.clr();
     c.st_(0x01A0_0010, 0, c.a[14]);
     c.st_(0x01A0_0010, 0, c.a[14]);
@@ -1441,7 +1441,7 @@ fn video_regs_init_d700(c: &mut Ctx) {
 }
 
 pub fn diag_boot_screen(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.a[14] = c.clr();
     c.st_(0x01A0_0010, 0, c.a[14]);
     c.st_(0x01A0_0010, 0, c.a[14]);
@@ -2416,7 +2416,7 @@ fn pic_read_serial_01f0(c: &mut Ctx) {
 }
 
 pub fn diag_boot_screen_rf0c0(c: &mut Ctx) {
-    // DINT
+    c.dint();
     c.a[14] = c.clr();
     c.st_(0x01A0_0010, 0, c.a[14]);
     c.st_(0x01A0_0010, 0, c.a[14]);
@@ -2758,11 +2758,11 @@ pub fn gsp_regs_init(c: &mut Ctx) {
 pub fn video_reset(c: &mut Ctx) {
     c.mmtm_sp(&[0, 1, 2, 3, 4, 5]);
     c.push(c.st);
-    // DINT
+    c.dint();
     c.a[0] = c.ld(0xC000_0110, 0);
     c.a[0] = c.and(c.a[0], 0xFFFF_FFFD);
     c.st_(0xC000_0110, 0, c.a[0]);
-    c.st = c.pop();
+    c.popst();
     c.a[1] = c.movi(0xFF80_68A0);
     if c.call(super::misc::zero_words_list, 0xFF80_6190) {
         return;
@@ -5913,7 +5913,7 @@ fn match_input_seq_rd4f0_d210(c: &mut Ctx) {
 }
 
 fn match_input_seq_rd4f0_d230(c: &mut Ctx) {
-    c.st = c.pop();
+    c.popst();
     if c.cc(Cc::Lo) {
         return match_input_seq_rd4f0_d270(c);
     }
@@ -6308,7 +6308,7 @@ pub fn anim_step_both_rc610_b(c: &mut Ctx) {
     }
     c.push(c.st);
     c.a[11] = c.mov(c.a[9]);
-    c.st = c.pop();
+    c.popst();
     c.mmfm_sp(&[8, 9, 13]);
 }
 
@@ -6329,7 +6329,7 @@ pub fn anim_step_both_rc690(c: &mut Ctx) {
 pub fn anim_step_both_rc690_b(c: &mut Ctx) {
     c.push(c.st);
     c.a[11] = c.mov(c.a[9]);
-    c.st = c.pop();
+    c.popst();
     c.mmfm_sp(&[8, 9, 13]);
 }
 
@@ -11382,7 +11382,7 @@ pub fn close_kick_r2320_b(c: &mut Ctx) {
 }
 
 fn close_kick_r2320_24e0(c: &mut Ctx) {
-    c.st = c.pop();
+    c.popst();
     c.a[0] = c.movi(0x601);
     c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
     if c.cc(Cc::Hs) {

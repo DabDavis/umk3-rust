@@ -499,11 +499,11 @@ pub fn close_kick_done(c: &mut Ctx) {
         return;
     }
     if !c.z() {
-        c.st = c.pop();
+        c.popst();
         c.a[11] = c.mov(c.a[0]);
         return super::jump_ptr(c, KOMBO_LOOP);
     }
-    c.st = c.pop();
+    c.popst();
     c.a[0] = c.movi(0x601);
     c.st_(c.a[13].wrapping_add(0x1F0), 0, c.a[0]);
     if !c.c() {

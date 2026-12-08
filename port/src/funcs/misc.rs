@@ -673,7 +673,7 @@ pub fn anim_step_both(c: &mut Ctx) {
     let st = c.st;
     c.push(st);
     c.a[11] = c.a[9];
-    c.st = c.pop();
+    c.popst();
     c.mmfm_sp(&[8, 9, 13]);
 }
 

@@ -568,6 +568,896 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB2_EF80, cpu_air_shang),
     f!(0xFFB3_82A0, cpu_vs_sweep_ans),
     f!(0xFF80_B050, team_round_draw),
+    f!(0xFFB9_6CF0, coin_sound_r6cf0_b),
+    f!(0xFFB9_6BB0, coin_in_attract_r6bb0_b),
+    f!(0xFFA6_15C0, mode_select_loop),
+    f!(0xFFA6_18C0, mode_select_loop_b),
+    f!(0xFFA6_18D0, mode_select_loop_c),
+    f!(0xFFA6_1920, mode_select_loop_d),
+    f!(0xFFA6_2CD0, mode_confirm_2on2_r2cd0_b),
+    f!(0xFFA6_B870, picker_stance_create_rb870_b),
+    f!(0xFFA6_B120, picker_fighter_proc_rb120_b),
+    f!(0xFFA6_B320, picker_fighter_proc_rb320_b),
+    f!(0xFFA6_B3A0, picker_fighter_proc_rb3a0_b),
+    f!(0xFFA6_ED80, picker_sound_red80_b),
+    f!(0xFFA6_D010, team_picker_rd010_b),
+    f!(0xFFB5_E460, victory_pose),
+    f!(0xFFB5_E530, victory_pose_b),
+    f!(0xFFB5_F8D0, victory_pose_default),
+    f!(0xFFB5_F8E0, victory_pose_default_b),
+    f!(0xFFB5_F9B0, victory_pose_default_c),
+    f!(0xFFA6_E860, pick_announce_re860_b),
+    f!(0xFFA8_1D90, tower_screen),
+    f!(0xFFA8_1FF0, tower_screen_b),
+    f!(0xFFA8_2210, tower_screen_c),
+    f!(0xFFA8_2280, tower_screen_d),
+    f!(0xFFA8_23B0, tower_screen_e),
+    f!(0xFFA8_2420, tower_screen_f),
+    f!(0xFFA8_2490, tower_screen_g),
+    f!(0xFFA8_2500, tower_screen_h),
+    f!(0xFFA8_25C0, tower_screen_i),
+    f!(0xFFA8_2670, tower_screen_j),
+    f!(0xFFA8_30C0, tower_title_r30c0_b),
+    f!(0xFFA8_3190, tower_screen_build),
+    f!(0xFFA8_4440, tower_picked_r4440_b),
+    f!(0xFFA8_4EB0, tower_zoom_r4eb0_b),
+    f!(0xFF9A_3800, vs_kode_dispatch),
+    f!(0xFF81_F160, human_fighter_proc),
+    f!(0xFF81_F200, human_fighter_proc_b),
+    f!(0xFF81_F390, human_fighter_proc_c),
+    f!(0xFF81_FB30, randper_morph_rfd60_b),
+    f!(0xFF81_FD60, randper_morph_rfd60_c),
+    f!(0xFF81_FF40, randper_morph_rfd60_d),
+    f!(0xFF82_03A0, randper_morph_rfd60_e),
+    f!(0xFF99_D0C0, round_result_rd0c0_b),
+    f!(0xFF99_DA80, round_result_rd0c0_c),
+    f!(0xFFB2_4DE0, cpu_stance_wait_r4de0_b),
+    f!(0xFFAA_2330, proj_cb_reptile_bb_r2330_b),
+    f!(0xFFAA_21E0, reptile_bb_hplp_proj_r21e0_b),
+    f!(0xFFAD_93F0, react_reptile_forceball_r93f0_b),
+    f!(0xFFB5_4CE0, danger_proc_r4ce0_b),
+    f!(0xFFB4_B0F0, banner_zoom_rb0f0_b),
+    f!(0xFFB2_29A0, cpu_walk_to_r29a0_b),
+    f!(0xFFAD_F330, stage_fatality_go),
+    f!(0xFFAE_3220, stage_fatality_lair),
+    f!(0xFFAE_4740, uppercut_fly_up_r4740_b),
+    f!(0xFFB4_0120, uppercut_level_fx_r0120_b),
+    f!(0xFFB4_0170, uppercut_level_fx_r0170_b),
+    f!(0xFFB4_FC40, piece_fall_rfc40_b),
+    f!(0xFFAE_4D20, uppercut_fly_up_r4d20_b),
+    f!(0xFFAE_32D0, level_fall_in),
+    f!(0xFFAE_3630, level_fall_in_b),
+    f!(0xFFAE_3870, level_fall_in_c),
+    f!(0xFFAE_3900, level_fall_in_d),
+    f!(0xFFAE_3A50, level_fall_in_e),
+    f!(0xFFAE_3BB0, level_fall_in_f),
+    f!(0xFFAE_3550, level_fall_in_r3550_b),
+    f!(0xFFAE_3730, level_fall_in_r3730_b),
+    f!(0xFFB4_4C60, misc_image_62_r4c60_b),
+    f!(0xFF80_A170, normal_match_ra170_b),
+    f!(0xFF80_A260, normal_match_ra170_c),
+    f!(0xFF9A_B7C0, continue_countdown_rb7c0_b),
+    f!(0xFF9A_BF30, continue_countdown_rb7c0_c),
+    f!(0xFF9A_B8A0, continue_countdown_rb8a0_b),
+    f!(0xFF80_A2D0, continue_done),
+    f!(0xFF81_37E0, game_over),
+    f!(0xFF81_3A10, game_over_b),
+    f!(0xFF81_3D80, game_over_c),
+    f!(0xFF81_3DD0, game_over_d),
+    f!(0xFF98_BA40, kombat_kode_entry),
+    f!(0xFF98_BC90, kombat_kode_entry_b),
+    f!(0xFF98_BD60, kombat_kode_entry_c),
+    f!(0xFF98_BEB0, kode_entry_rows),
+    f!(0xFF98_C100, kode_entry_rows_b),
+    f!(0xFF98_C1E0, kode_entry_loop),
+    f!(0xFF98_C370, kode_entry_loop_b),
+    f!(0xFF98_C800, kode_unlock),
+    f!(0xFF98_C9D0, kode_unlock_b),
+    f!(0xFF98_CB40, kode_unlock_c),
+    f!(0xFF98_CD00, kode_unlock_d),
+    f!(0xFF98_CD50, kode_unlock_e),
+    f!(0xFF98_CE20, kode_unlock_f),
+    f!(0xFF98_D120, kode_unlock_g),
+    f!(0xFF98_D1C0, kode_unlock_h),
+    f!(0xFF98_D1F0, kode_unlock_i),
+    f!(0xFF98_D3D0, kode_unlock_j),
+    f!(0xFF98_D420, kode_unlock_k),
+    f!(0xFF98_D4A0, kode_unlock_l),
+    f!(0xFF98_D520, kode_unlock_m),
+    f!(0xFF98_D550, kode_unlock_n),
+    f!(0xFF98_D300, kode_unlock_rd300_b),
+    f!(0xFF98_D450, kode_unlock_rd450_b),
+    f!(0xFF81_3E50, game_over_r3e50_b),
+    f!(0xFFB5_FB00, fighter_collapse),
+    f!(0xFFB5_FBD0, fighter_collapse_b),
+    f!(0xFFB5_FC70, fighter_collapse_c),
+    f!(0xFFB5_FDF0, fighter_collapse_rfdf0_b),
+    f!(0xFFAA_13E0, reptile_ff_hp_r13e0_b),
+    f!(0xFFAD_9260, react_reptile_ff_hp_r9260_b),
+    f!(0xFFAD_9310, react_reptile_ff_hp_r9310_b),
+    f!(0xFF9B_4BF0, fighter_fall_r4da0_b),
+    f!(0xFF9B_4DA0, fighter_fall_r4da0_c),
+    f!(0xFFB2_98F0, opp_attack_test_r98f0_b),
+    f!(0xFFA5_F140, kano_cannonball_rf140_b),
+    f!(0xFFA5_F570, kano_cannonball_rf570_b),
+    f!(0xFFAE_A610, react_kano_fdf_hklk_ra610_b),
+    f!(0xFFAE_A640, react_kano_fdf_hklk_ra640_b),
+    f!(0xFFA4_FEB0, mileena_ff_lkhp_rfeb0_b),
+    f!(0xFFA9_CD20, ermac_db_lp_rcd20_b),
+    f!(0xFFA5_1E30, scorpion_db_hp_r1e30_b),
+    f!(0xFFAA_70C0, stryker_db_hp_r71d0_b),
+    f!(0xFFAA_71D0, stryker_db_hp_r71d0_c),
+    f!(0xFFAA_7200, stryker_db_hp_r7200_b),
+    f!(0xFFAA_7750, stryker_db_hp_proj_r7750_b),
+    f!(0xFFAE_BDC0, react_knock_shake_rbdc0_b),
+    f!(0xFFAE_BDF0, react_knock_shake_rbdf0_b),
+    f!(0xFFAB_B5C0, stryker_throw_rb5c0_b),
+    f!(0xFFAB_B6B0, stryker_throw_rb6b0_b),
+    f!(0xFFA5_3510, stryker_ff_hkbl_r3510_b),
+    f!(0xFFA5_3960, stryker_ff_hkbl_r3960_b),
+    f!(0xFFAF_0F90, anim_step_sleep_r0f90_b),
+    f!(0xFFAF_1000, anim_step_sleep_r0f90_c),
+    f!(0xFFA5_3DF0, stryker_ff_hkbl_r3df0_b),
+    f!(0xFFA5_3E20, stryker_ff_hkbl_r3e20_b),
+    f!(0xFFA6_1460, move_begin_action_jmp2_r1460_b),
+    f!(0xFFA6_F330, picker_move),
+    f!(0xFFA6_FAD0, picker_move_to_rfbf0_b),
+    f!(0xFFA6_FBF0, picker_move_to_rfbf0_c),
+    f!(0xFFA6_F350, picker_move_rf350_b),
+    f!(0xFFB5_82A0, swing_sound_group_r82a0_b),
+    f!(0xFFA6_3910, mode_music_r3910_b),
+    f!(0xFFA7_3260, random_select_proc_r3260_b),
+    f!(0xFFAC_0770, reptile_ud_hk_r0770_b),
+    f!(0xFFB2_4E20, cpu_stance_wait_r4e20_b),
+    f!(0xFF81_D1E0, soft_reset),
+    f!(0xFFB7_DC60, menu_items_draw),
+    f!(0xFFB7_DD20, menu_items_draw_b),
+    f!(0xFFB7_DE00, menu_loop),
+    f!(0xFFB7_DE50, menu_loop_b),
+    f!(0xFFB7_DEC0, menu_loop_c),
+    f!(0xFFB7_E410, menu_loop_d),
+    f!(0xFFB7_E500, menu_loop_e),
+    f!(0xFFB7_E5C0, menu_loop_f),
+    f!(0xFFB7_E630, menu_loop_g),
+    f!(0xFFB7_E8A0, menu_loop_h),
+    f!(0xFFB7_CBC0, menu_run_rcbc0_b),
+    f!(0xFFBA_75A0, diag_lines_b),
+    f!(0xFFBA_76C0, diag_lines_b_b),
+    f!(0xFFB9_DC50, diag_line),
+    f!(0xFFBA_BC50, diag_text_list),
+    f!(0xFFBA_BCE0, diag_text_list_b),
+    f!(0xFFBA_7720, diag_lines_b_r7720_b),
+    f!(0xFFBA_9F10, diag_rects_c),
+    f!(0xFFBA_9FD0, diag_rects_c_b),
+    f!(0xFFBA_A090, diag_rects_c_c),
+    f!(0xFFBA_A350, diag_rects_c_d),
+    f!(0xFFB9_DB90, diag_fill_rect_at),
+    f!(0xFFBA_7740, diag_lines_b_r7740_b),
+    f!(0xFFBA_7CA0, diag_rects_b),
+    f!(0xFFBA_7D60, diag_rects_b_b),
+    f!(0xFFBA_7E20, diag_rects_b_c),
+    f!(0xFFBA_7FB0, diag_rects_b_d),
+    f!(0xFFBA_8120, diag_rects_b_e),
+    f!(0xFFBA_8290, diag_rects_b_f),
+    f!(0xFFBA_8400, diag_rects_b_g),
+    f!(0xFFBA_8540, diag_rects_b_h),
+    f!(0xFFBA_8680, diag_rects_b_i),
+    f!(0xFFBA_87C0, diag_rects_b_j),
+    f!(0xFFBA_8900, diag_rects_b_k),
+    f!(0xFFBA_8A40, diag_rects_b_l),
+    f!(0xFFBA_8B60, diag_rects_b_m),
+    f!(0xFFBA_8CF0, diag_rects_b_n),
+    f!(0xFFBA_8D90, diag_rects_b_o),
+    f!(0xFFBA_8E30, diag_rects_b_p),
+    f!(0xFFBA_8F80, diag_rects_b_q),
+    f!(0xFFBA_90D0, diag_rects_b_r),
+    f!(0xFFBA_91E0, diag_rects_b_s),
+    f!(0xFFBA_9320, diag_rects_b_t),
+    f!(0xFFBA_93C0, diag_rects_b_u),
+    f!(0xFFBA_9490, diag_rects_b_v),
+    f!(0xFFBA_9560, diag_rects_b_w),
+    f!(0xFFBA_9630, diag_rects_b_x),
+    f!(0xFFBA_9700, diag_rects_b_y),
+    f!(0xFFBA_7760, diag_lines_b_r7760_b),
+    f!(0xFFBA_7BC0, diag_lines_b_r7bc0_b),
+    f!(0xFFBA_7BE0, diag_lines_b_r7be0_b),
+    f!(0xFFBA_1DA0, diag_restart),
+    f!(0xFFBA_1DF0, diag_restart_b),
+    f!(0xFFBA_1E70, diag_restart_c),
+    f!(0xFFBA_22A0, diag_test_start),
+    f!(0xFFBA_2310, diag_test_start_b),
+    f!(0xFFBA_2350, diag_test_start_c),
+    f!(0xFFBA_2420, diag_test_start_d),
+    f!(0xFFBA_24E0, diag_test_start_e),
+    f!(0xFFBA_2580, diag_test_start_f),
+    f!(0xFFBA_25C0, diag_test_start_g),
+    f!(0xFFBA_2600, diag_test_start_h),
+    f!(0xFFBA_2690, diag_test_start_i),
+    f!(0xFFBA_2700, diag_test_start_j),
+    f!(0xFFBA_27F0, diag_test_start_k),
+    f!(0xFFBA_28E0, diag_test_start_l),
+    f!(0xFFBA_2960, diag_test_start_m),
+    f!(0xFFBA_2A30, diag_test_start_n),
+    f!(0xFFBA_2B20, diag_test_start_o),
+    f!(0xFFBA_2BF0, diag_test_start_p),
+    f!(0xFFBA_2CC0, diag_test_start_q),
+    f!(0xFFBA_2D40, diag_test_start_r),
+    f!(0xFFBA_2DC0, diag_test_start_s),
+    f!(0xFFBA_2E90, diag_test_start_t),
+    f!(0xFFBA_2F90, diag_test_start_u),
+    f!(0xFFBA_2FD0, diag_test_start_v),
+    f!(0xFFBA_3070, diag_test_start_w),
+    f!(0xFFBA_3130, diag_test_start_x),
+    f!(0xFFBA_3220, diag_test_start_y),
+    f!(0xFFBA_3300, diag_test_start_z),
+    f!(0xFFBA_3340, diag_test_start_at_3340),
+    f!(0xFFBA_3410, diag_test_start_at_3410),
+    f!(0xFFBA_3500, diag_test_start_at_3500),
+    f!(0xFFBA_35E0, diag_test_start_at_35e0),
+    f!(0xFFBA_3620, diag_test_start_at_3620),
+    f!(0xFFBA_36C0, diag_test_start_at_36c0),
+    f!(0xFFBA_3780, diag_test_start_at_3780),
+    f!(0xFFBA_3870, diag_test_start_at_3870),
+    f!(0xFFBA_3940, diag_test_start_at_3940),
+    f!(0xFFBA_3A10, diag_test_start_at_3a10),
+    f!(0xFFBA_3AE0, diag_test_start_at_3ae0),
+    f!(0xFFB7_C080, colour_screen),
+    f!(0xFFBA_1BD0, burn_in_start),
+    f!(0xFFBA_1C70, burn_in_start_b),
+    f!(0xFFB7_C8A0, menu_run_rc8a0_b),
+    f!(0xFFB7_DDB0, menu_items_draw_rddb0_b),
+    f!(0xFFBA_70F0, diag_colour_bars),
+    f!(0xFFBA_73E0, diag_colour_bars_b),
+    f!(0xFFB7_6470, color_bars_test_r6470_b),
+    f!(0xFFBA_6EB0, diag_rects_a),
+    f!(0xFFBA_6F60, diag_rects_a_b),
+    f!(0xFFBA_7020, diag_rects_a_c),
+    f!(0xFFBA_70D0, diag_rects_a_d),
+    f!(0xFFB9_DAC0, diag_pixel),
+    f!(0xFFB7_62A0, crosshatch_test_r62a0_b),
+    f!(0xFFB6_03B0, ejb_code_p1),
+    f!(0xFFB6_03D0, ejb_code_p2),
+    f!(0xFFB6_03E0, ejb_code_p2_b),
+    f!(0xFFB8_4340, ejb_menu),
+    f!(0xFFB8_4470, ejb_menu_b),
+    f!(0xFFAB_7E20, kano_throw_r7e20_b),
+    f!(0xFFAB_7F10, kano_throw_r7f10_b),
+    f!(0xFFB5_9210, sound_call_r9210_b),
+    f!(0xFF99_3210, cast_page),
+    f!(0xFF99_3550, cast_page_b),
+    f!(0xFF99_3630, cast_page_c),
+    f!(0xFF99_36F0, cast_page_d),
+    f!(0xFF99_3770, cast_page_e),
+    f!(0xFF99_37F0, cast_page_f),
+    f!(0xFF99_33E0, cast_page_r33e0_b),
+    f!(0xFF99_35C0, cast_page_r35c0_b),
+    f!(0xFFB5_E590, victory_pose_ending),
+    f!(0xFFB5_EA00, victory_pose_ending_b),
+    f!(0xFF99_5860, cast_walk_off_r5860_b),
+    f!(0xFF9B_A8D0, anim_cmd_char_sound_ra8d0_b),
+    f!(0xFFB5_ECD0, nightwolf_victory_recd0_b),
+    f!(0xFFB5_ED00, nightwolf_victory_red00_b),
+    f!(0xFFB5_F1A0, sindel_victory),
+    f!(0xFFB5_F2A0, sindel_victory_b),
+    f!(0xFFB5_F330, sindel_victory_c),
+    f!(0xFFB5_F3C0, sindel_victory_d),
+    f!(0xFFB5_F440, sindel_victory_e),
+    f!(0xFFB5_F4C0, sindel_victory_f),
+    f!(0xFFB5_F540, sindel_victory_g),
+    f!(0xFF99_5A80, cast_walk_off_r5a80_b),
+    f!(0xFF96_8B00, palette_get_r8b00_b),
+    f!(0xFF96_8E70, palette_get_bg_r8e70_b),
+    f!(0xFF96_8F70, palette_get_bg_r8e70_c),
+    f!(0xFF96_9020, palette_get_bg_r8e70_d),
+    f!(0xFF99_8740, design_team_r8740_b),
+    f!(0xFF99_8840, design_team_r8840_b),
+    f!(0xFFB6_5C30, enter_initials),
+    f!(0xFFB6_5DF0, enter_initials_b),
+    f!(0xFFB6_5F40, enter_initials_c),
+    f!(0xFFB6_6010, enter_initials_d),
+    f!(0xFFB6_6150, enter_initials_e),
+    f!(0xFFB6_6220, initials_grid),
+    f!(0xFFB6_6410, initials_grid_b),
+    f!(0xFFB6_6580, initials_grid_c),
+    f!(0xFFB6_62A0, initials_grid_r62a0_b),
+    f!(0xFFB6_63C0, initials_grid_r63c0_b),
+    f!(0xFFB6_87D0, initials_box_sound_r87d0_b),
+    f!(0xFFB6_8660, grid_cursor_loop_r8660_b),
+    f!(0xFFB6_83C0, grid_cursor_loop_r83c0_b),
+    f!(0xFFB6_05C0, ejb_code_p2_r05c0_b),
+    f!(0xFFA5_D6E0, nightwolf_charge_rd6e0_b),
+    f!(0xFFAE_A3B0, react_nightwolf_charge_ra3b0_b),
+    f!(0xFFAE_A3E0, react_nightwolf_charge_ra3e0_b),
+    f!(0xFFAC_9630, nightwolf_df_hp_r9630_b),
+    f!(0xFFAC_9880, nightwolf_df_hp_r9880_b),
+    f!(0xFFAD_C710, react_nightwolf_df_hp_rc710_b),
+    f!(0xFFAD_C7F0, react_nightwolf_df_hp_rc7f0_b),
+    f!(0xFFAB_AF50, nightwolf_throw_raf50_b),
+    f!(0xFFAB_B040, nightwolf_throw_rb040_b),
+    f!(0xFFB6_7E70, initials_rubout_r7e70_b),
+    f!(0xFFAC_D130, realm_game_start),
+    f!(0xFFAC_D830, realm_game_start_b),
+    f!(0xFFAC_F3A0, realm_shoot1_rf3a0_b),
+    f!(0xFFAC_EC30, realm_shots_update_rec30_b),
+    f!(0xFFAC_F4E0, realm_shoot2_rf4e0_b),
+    f!(0xFFAC_EE90, realm_shots_update_ree90_b),
+    f!(0xFFAC_D7C0, realm_game_start_rd7c0_b),
+    f!(0xFFAD_2CA0, realm_enemy_proc_r2ca0_b),
+    f!(0xFFAC_FB10, realm_ship_killed_rfb10_b),
+    f!(0xFFAD_12D0, realm_path_r12d0_b),
+    f!(0xFFAD_14E0, realm_path_r12d0_c),
+    f!(0xFFAD_0270, realm_ship_killed_sound_r0270_b),
+    f!(0xFFAC_F270, realm_bomb_fall_rf270_b),
+    f!(0xFFAC_FDD0, realm_ship_killed_rfdd0_b),
+    f!(0xFFAE_9D30, react_punch_air_r9d30_b),
+    f!(0xFFAE_9D60, react_punch_air_r9d60_b),
+    f!(0xFFAB_B230, subzero_throw_rb230_b),
+    f!(0xFFAB_B330, subzero_throw_rb330_b),
+    f!(0xFFAB_B3D0, subzero_throw_rb3d0_b),
+    f!(0xFFAA_98A0, shang_bbff_fire_r98a0_b),
+    f!(0xFFAA_9E50, shang_bbff_proj_r9e50_b),
+    f!(0xFFAB_AE20, shang_throw_rae20_b),
+    f!(0xFFAB_AF10, shang_throw_raf10_b),
+    f!(0xFFA2_2D80, kano_fatality_a_r2d80_b),
+    f!(0xFFA2_2E80, kano_fatality_a_r2e80_b),
+    f!(0xFFA2_32F0, kano_fat_a_victim_r32f0_b),
+    f!(0xFFB4_58F0, body_explode_flash_r58f0_b),
+    f!(0xFFB4_5940, body_explode_flash_r5940_b),
+    f!(0xFFB5_0C60, piece_land_slide_r0c60_b),
+    f!(0xFFA1_C690, sonya_fatality_a_rc690_b),
+    f!(0xFFA1_D050, anim_tick_loop_rd050_b),
+    f!(0xFFA1_D1D0, scorpion_fat_b_follow_rd1d0_b),
+    f!(0xFFA1_D460, scorpion_fat_b_copy_rd460_b),
+    f!(0xFFA1_D6C0, scorpion_fat_b_copy_rd6c0_b),
+    f!(0xFF9B_AEF0, anim_cmd_sound_raef0_b),
+    f!(0xFFA1_0E70, jax_fatality_a_r0e70_b),
+    f!(0xFFA1_12E0, jax_fat_a_anim_r12e0_b),
+    f!(0xFFA1_1590, jax_fat_a_anim_r1590_b),
+    f!(0xFFA1_15D0, jax_fat_a_anim_r15d0_b),
+    f!(0xFFA1_1AF0, jax_fat_a_part_r1af0_b),
+    f!(0xFFA1_1D20, jax_fat_a_part_r1d20_b),
+    f!(0xFFA1_ABC0, nightwolf_fatality_a_rabc0_b),
+    f!(0xFFA1_ACD0, nightwolf_fatality_a_racd0_b),
+    f!(0xFFA1_AD40, nightwolf_fatality_a_rad40_b),
+    f!(0xFFA1_ADA0, nightwolf_fatality_a_rada0_b),
+    f!(0xFFA1_AE30, nightwolf_fatality_a_rae30_b),
+    f!(0xFFA1_9A90, subzero_fatality_a_r9a90_b),
+    f!(0xFFA1_9D00, subzero_fat_a_victim_r9d00_b),
+    f!(0xFFA1_9D50, subzero_fat_a_victim_r9d50_b),
+    f!(0xFFA1_9FB0, subzero_fat_a_victim_r9fb0_b),
+    f!(0xFFA1_A000, subzero_fat_a_victim_ra000_b),
+    f!(0xFFA1_80B0, stryker_fatality_a_r80b0_b),
+    f!(0xFFA1_81C0, stryker_fatality_a_r81c0_b),
+    f!(0xFFA1_8450, stryker_fat_a_pieces_r8450_b),
+    f!(0xFFA1_8470, stryker_fat_a_pieces_r8470_b),
+    f!(0xFFB5_FB30, fighter_collapse_rfb30_b),
+    f!(0xFFA1_5E40, sindel_fatality_a_r5e40_b),
+    f!(0xFFA1_5E70, sindel_fatality_a_r5e70_b),
+    f!(0xFFA1_60F0, sindel_fat_a_sound_r60f0_b),
+    f!(0xFFA1_6190, sindel_fat_a_sound_r6190_b),
+    f!(0xFFB4_4500, misc_piece_random_r4500_b),
+    f!(0xFFA2_75A0, fatality_begin_r75a0_b),
+    f!(0xFFA2_7620, fatality_begin_r75a0_c),
+    f!(0xFFA2_3DD0, sektor_fatality_a_r3dd0_b),
+    f!(0xFFA2_3EC0, sektor_fatality_a_r3ec0_b),
+    f!(0xFFA2_42A0, sektor_fatality_a_r42a0_b),
+    f!(0xFFA2_4670, sektor_fatality_a_r4670_b),
+    f!(0xFFB4_9810, sektor_fat_fx_piece_r9810_b),
+    f!(0xFFA0_F350, cyrax_fatality_a_rf350_b),
+    f!(0xFFB4_2230, cyrax_fatality_a_fx_r2230_b),
+    f!(0xFFB4_2280, cyrax_fatality_a_fx_r2280_b),
+    f!(0xFFA0_D860, kunglao_fatality_a_rd860_b),
+    f!(0xFFA0_DF30, kunglao_fat_a_sounds_rdf30_b),
+    f!(0xFFA0_DF60, kunglao_fat_a_sounds_rdf60_b),
+    f!(0xFFB4_1920, kunglao_fat_a_fx_proc_r1920_b),
+    f!(0xFFB4_1970, kunglao_fat_a_fx_proc_r1970_b),
+    f!(0xFFB4_19C0, kunglao_fat_a_fx_proc_r19c0_b),
+    f!(0xFFB4_17D0, kunglao_fat_a_fx_r17d0_b),
+    f!(0xFFB4_1860, kunglao_fat_a_fx_r1860_b),
+    f!(0xFFA0_DB10, kunglao_fatality_a_rdb10_b),
+    f!(0xFFA0_B710, kabal_fatality_a_rb710_b),
+    f!(0xFFA0_BD20, kabal_fat_a_victim_rbd20_b),
+    f!(0xFFB4_0D80, kabal_fat_a_spray_r0d80_b),
+    f!(0xFFB4_0DD0, kabal_fat_a_spray_r0dd0_b),
+    f!(0xFFA5_B860, kunglao_du_rb860_b),
+    f!(0xFFA5_BEA0, kunglao_du_rb860_c),
+    f!(0xFFAC_A8C0, kunglao_du_attack_ra8c0_b),
+    f!(0xFFAC_A8F0, kunglao_du_attack_ra8f0_b),
+    f!(0xFFAA_CEB0, kunglao_hat_fly_rceb0_b),
+    f!(0xFFAA_D0D0, kunglao_hat_fly_rd0d0_b),
+    f!(0xFFAB_5BB0, projectile_hit_r5bb0_b),
+    f!(0xFFA5_A850, sektor_smoke_ff_lk_ra850_b),
+    f!(0xFFAD_DE80, react_sektor_ff_lk_rde80_b),
+    f!(0xFFAD_DEB0, react_sektor_ff_lk_rdeb0_b),
+    f!(0xFFA9_EDC0, spear_proc_redc0_b),
+    f!(0xFFA9_F0C0, spear_fly),
+    f!(0xFFB5_DAF0, unref_level_arrive_rdaf0_b),
+    f!(0xFFA6_34E0, mode_cursor_move_r34e0_b),
+    f!(0xFFA6_2960, mode_confirm_2on2_r2960_b),
+    f!(0xFFB0_1540, partners_intro),
+    f!(0xFFB0_15C0, partners_intro_b),
+    f!(0xFFB0_1990, fighter_obj_at_r1990_b),
+    f!(0xFFB0_1700, partner_out_left_r1700_b),
+    f!(0xFFB0_1590, partners_intro_r1590_b),
+    f!(0xFFB0_1600, partners_intro_r1600_b),
+    f!(0xFFB6_0150, partner_exit_right_r0150_b),
+    f!(0xFF9B_4AA0, fighter_fall_r4aa0_b),
+    f!(0xFFBB_C000, adj_difficulty_draw_rc000_b),
+    f!(0xFFBB_88D0, test_adjust_menu_r88d0_b),
+    f!(0xFFBB_D940, adj_text_centred_proc_rd940_b),
+    f!(0xFFBA_B680, diag_item_list),
+    f!(0xFFBA_B8C0, diag_item_list_b),
+    f!(0xFFBA_B920, diag_item_list_c),
+    f!(0xFFB9_E2F0, text_draw_proc_pick),
+    f!(0xFFB9_E480, text_draw_proc_pick_b),
+    f!(0xFFB9_E720, circle_fill),
+    f!(0xFFB9_E5A0, circle_plot),
+    f!(0xFFBA_A9D0, diag_screen_a_ra9d0_b),
+    f!(0xFFBA_B940, diag_text_procs),
+    f!(0xFFBA_BA10, diag_text_procs_b),
+    f!(0xFFBA_AA20, diag_screen_a_raa20_b),
+    f!(0xFFBA_AA70, diag_screen_a_raa70_b),
+    f!(0xFFBC_10F0, hw_info_copy),
+    f!(0xFFBC_0C70, input_wait_press),
+    f!(0xFFBC_0CC0, input_wait_press_b),
+    f!(0xFFBC_0DE0, input_wait_press_c),
+    f!(0xFFBC_0F80, input_wait_press_d),
+    f!(0xFFBC_10C0, input_wait_press_e),
+    f!(0xFFB7_46C0, volume_adjust_bar),
+    f!(0xFFB7_4850, volume_adjust_bar_b),
+    f!(0xFFB7_4950, volume_adjust_bar_c),
+    f!(0xFFB8_4FB0, hiddens_disable),
+    f!(0xFFAB_2100, subzero_df_hp_r2100_b),
+    f!(0xFFAB_91A0, liukang_throw_r91a0_b),
+    f!(0xFFAB_9290, liukang_throw_r9290_b),
+    f!(0xFFA5_73E0, liukang_lk_hold_r73e0_b),
+    f!(0xFFA5_7E70, liukang_lk_hold_air_r7e70_b),
+    f!(0xFFA5_7E00, liukang_lk_hold_air_r7e00_b),
+    f!(0xFF9B_C400, opp_anim_step_only_rc400_b),
+    f!(0xFFA5_7FD0, liukang_lk_hold_air_r7fd0_b),
+    f!(0xFFA6_5C00, bracket_screen_r5c00_b),
+    f!(0xFF80_B3A0, tournament_match),
+    f!(0xFF80_B5D0, tournament_round_setup),
+    f!(0xFF80_B6E0, tournament_round_setup_b),
+    f!(0xFF82_3D20, human_hp_r3d20_b),
+    f!(0xFF82_3F80, human_hp_r3d20_c),
+    f!(0xFF82_4100, human_hp_r3d20_d),
+    f!(0xFF82_4210, human_hp_r3d20_e),
+    f!(0xFF82_4380, human_hp_r3d20_f),
+    f!(0xFF82_4460, human_hp_r3d20_g),
+    f!(0xFF82_3D50, human_hp_r3d50_b),
+    f!(0xFF82_4330, human_hp_r4330_b),
+    f!(0xFF82_5510, human_close_hp_r5510_b),
+    f!(0xFF80_B750, tournament_round_result),
+    f!(0xFF80_B810, tournament_round_result_b),
+    f!(0xFF99_D560, round_result_rd560_b),
+    f!(0xFFAE_98B0, react_high_punch_r98b0_b),
+    f!(0xFF80_BB60, tournament_winner),
+    f!(0xFF80_BDA0, tournament_winner_b),
+    f!(0xFF80_BDF0, tournament_winner_c),
+    f!(0xFF99_1550, game_won),
+    f!(0xFF99_15C0, game_won_b),
+    f!(0xFF99_1660, game_won_c),
+    f!(0xFF99_16D0, game_won_d),
+    f!(0xFF99_1740, game_won_e),
+    f!(0xFF96_FEA0, treasures_portrait),
+    f!(0xFF97_0370, treasures_portrait_b),
+    f!(0xFF97_08D0, treasures_portrait_c),
+    f!(0xFF97_0930, treasures_portrait_d),
+    f!(0xFF97_0DD0, treasure_chosen),
+    f!(0xFF97_0E40, treasure_chosen_b),
+    f!(0xFF97_1220, treasure_chosen_c),
+    f!(0xFF97_12E0, treasure_chosen_r12e0_b),
+    f!(0xFF97_0C20, treasures_portrait_r0c20_b),
+    f!(0xFF97_29A0, treasure_done),
+    f!(0xFF82_1040, human_crouch_lk_r1580_b),
+    f!(0xFF82_1580, human_crouch_lk_r1580_c),
+    f!(0xFF82_1630, human_crouch_lk_r1580_d),
+    f!(0xFFAB_7AD0, smoke_throw_r7ad0_b),
+    f!(0xFFAB_7BC0, smoke_throw_r7bc0_b),
+    f!(0xFFAB_7D50, smoke_throw_r7d50_b),
+    f!(0xFF80_AB90, team_fighter_down),
+    f!(0xFF80_E980, partner_enter_re980_b),
+    f!(0xFF80_ADF0, team_next_p1_radf0_b),
+    f!(0xFFB5_C790, partner_entry_proc_rc790_b),
+    f!(0xFFB5_C900, partner_landed),
+    f!(0xFFB5_CA40, partner_landed_b),
+    f!(0xFFB5_CA70, partner_landed_rca70_b),
+    f!(0xFF80_AF50, team_round_over),
+    f!(0xFF82_1740, human_turn_if_needed_r1740_b),
+    f!(0xFF82_1770, human_turn_if_needed_r1740_c),
+    f!(0xFF82_17F0, human_turn_if_needed_r1740_d),
+    f!(0xFF81_FB70, randper_morph_rfb70_b),
+    f!(0xFF82_1490, human_crouch_lk_r1490_b),
+    f!(0xFFB5_DCA0, unref_level_arrive_rdca0_b),
+    f!(0xFF81_71D0, vs_kode_clear_r71d0_b),
+    f!(0xFF80_A390, continue_done_ra390_b),
+    f!(0xFF80_DB40, fight_start_rdb40_b),
+    f!(0xFF80_DE10, health_outcome_rde10_b),
+    f!(0xFFAB_19A0, nightwolf_db_lp_r19a0_b),
+    f!(0xFFAB_1D30, nightwolf_db_lp_proj_r1d30_b),
+    f!(0xFFAB_1E80, nightwolf_db_lp_proj_r1e80_b),
+    f!(0xFFAE_CD70, react_proj_push_rcd70_b),
+    f!(0xFFB2_FC10, cpu_air_nightwolf),
+    f!(0xFFB2_FCD0, cpu_air_nightwolf_b),
+    f!(0xFFB2_FD40, cpu_air_nightwolf_c),
+    f!(0xFFAC_9EE0, clear_proc_380_r9ee0_b),
+    f!(0xFFAB_3EE0, kano_db_hplk_r3ee0_b),
+    f!(0xFFAB_44D0, kano_db_hplk_proj_r44d0_b),
+    f!(0xFFAE_CA80, react_kano_db_hplk_rca80_b),
+    f!(0xFFA6_7AB0, mode_pick_tournament_r7ab0_b),
+    f!(0xFF82_4910, human_lp_r4910_b),
+    f!(0xFF82_4BB0, human_lp_r4910_c),
+    f!(0xFF82_4D30, human_lp_r4910_d),
+    f!(0xFF82_4E80, human_lp_r4910_e),
+    f!(0xFF82_4940, human_lp_r4940_b),
+    f!(0xFF82_4FB0, human_lp_r4fb0_b),
+    f!(0xFF82_6280, human_hk_r6280_b),
+    f!(0xFF82_6310, human_hk_r6280_c),
+    f!(0xFF82_6410, human_lk_r6410_b),
+    f!(0xFF82_64A0, human_lk_r6410_c),
+    f!(0xFFAC_3550, move_crouch_lp_r3550_b),
+    f!(0xFFAC_3580, move_crouch_lp_r3580_b),
+    f!(0xFFAC_3710, move_crouch_hk_r3710_b),
+    f!(0xFFAC_3740, move_crouch_hk_r3740_b),
+    f!(0xFF82_0C80, crouch_attack_end),
+    f!(0xFF82_0D20, crouch_attack_end_b),
+    f!(0xFF82_0DA0, crouch_attack_end_c),
+    f!(0xFFAC_3890, move_crouch_lk_r3890_b),
+    f!(0xFFAC_38C0, move_crouch_lk_r38c0_b),
+    f!(0xFFAC_2F10, move_roundhouse_r2f10_b),
+    f!(0xFFAC_2F50, move_roundhouse_r2f50_b),
+    f!(0xFF82_20C0, run_meter_ptrs_r20c0_b),
+    f!(0xFF82_21D0, run_meter_ptrs_r20c0_c),
+    f!(0xFF82_6600, human_jump_punch_r6600_b),
+    f!(0xFF82_6550, human_jump_kick_r6550_b),
+    f!(0xFF82_5EB0, human_close_kick_r5eb0_b),
+    f!(0xFF81_C760, button_gate_p1_rc890_b),
+    f!(0xFF81_C890, button_gate_p1_rc890_c),
+    f!(0xFF82_02A0, randper_morph_r02a0_b),
+    f!(0xFF9F_2060, check_pass),
+    f!(0xFF9F_2080, check_pass_b),
+    f!(0xFF9F_2090, check_pass_c),
+    f!(0xFFB4_2D50, mercy_fx_r2d50_b),
+    f!(0xFFB4_3090, mercy_fx_r3090_b),
+    f!(0xFF82_38C0, bl_held_r38c0_b),
+    f!(0xFF82_3980, bl_held_r38c0_c),
+    f!(0xFF82_39D0, bl_held_r38c0_d),
+    f!(0xFF82_3AD0, bl_held_r38c0_e),
+    f!(0xFF82_3B90, bl_held_r38c0_f),
+    f!(0xFF9D_86F0, finisher_input_go_r86f0_b),
+    f!(0xFF9F_1900, finisher_precheck),
+    f!(0xFF9F_19C0, finisher_precheck_b),
+    f!(0xFF9F_0D00, fatality_precheck),
+    f!(0xFFA2_C9F0, move_animality_rc9f0_b),
+    f!(0xFFA2_CEA0, animality_none_rcea0_b),
+    f!(0xFFB4_4750, misc_image_95_r4750_b),
+    f!(0xFFB4_4A00, misc_image_95_r4a00_b),
+    f!(0xFFAE_F770, block_uppercut_rf770_b),
+    f!(0xFFAD_D8A0, react_crouch_hk_rd8a0_b),
+    f!(0xFFAD_D8D0, react_crouch_hk_rd8d0_b),
+    f!(0xFFAD_DBD0, react_crouch_lk_rdbd0_b),
+    f!(0xFFAD_DC00, react_crouch_lk_rdc00_b),
+    f!(0xFFAD_D390, react_crouch_lp_rd390_b),
+    f!(0xFFAD_D3C0, react_crouch_lp_rd3c0_b),
+    f!(0xFFAE_5050, level_change_sounds_r50f0_b),
+    f!(0xFFAE_50F0, level_change_sounds_r50f0_c),
+    f!(0xFFAE_5190, level_change_sounds_r50f0_d),
+    f!(0xFFAE_54A0, level_change_sounds_r50f0_e),
+    f!(0xFFB4_EFC0, level_change_burst_refc0_b),
+    f!(0xFFB4_F010, level_change_burst_rf010_b),
+    f!(0xFFB5_0AA0, random_pick5_keep_r0aa0_b),
+    f!(0xFFAE_55F0, level_fall_land),
+    f!(0xFFAE_57A0, level_fall_land_b),
+    f!(0xFFAE_57F0, level_fall_land_c),
+    f!(0xFFAE_56D0, level_fall_land_r56d0_b),
+    f!(0xFFB5_0930, piece_land_bounce2_r0930_b),
+    f!(0xFFAC_5ED0, jax_ff_lplk_r5ed0_b),
+    f!(0xFFAC_62C0, jax_ff_lplk_r5ed0_c),
+    f!(0xFFAC_6340, jax_ff_lplk_r6340_b),
+    f!(0xFFAC_6A80, jax_ff_lplk_r6a80_b),
+    f!(0xFFAC_6AD0, jax_ff_lplk_r6ad0_b),
+    f!(0xFFAC_6B10, jax_ff_lplk_r6b10_b),
+    f!(0xFFAC_7450, jax_lp_mash_r7450_b),
+    f!(0xFFAE_9200, react_kunglao_ud_hk_r9200_b),
+    f!(0xFFAC_7F00, kano_df_lplk_r7f00_b),
+    f!(0xFFAC_8110, kano_df_lplk_r8110_b),
+    f!(0xFFAC_8190, kano_df_lplk_r8190_b),
+    f!(0xFFAC_8210, kano_df_lplk_r8210_b),
+    f!(0xFFAC_0E30, kitana_bbb_hp_r0e30_b),
+    f!(0xFFAC_1180, kitana_bbb_hp_r1180_b),
+    f!(0xFFAC_8980, kunglao_spin_tick_r8980_b),
+    f!(0xFFAC_8600, kunglao_fdf_rn_r8600_b),
+    f!(0xFFAD_EBA0, react_kunglao_fdf_rn_reba0_b),
+    f!(0xFFAD_EBE0, react_kunglao_fdf_rn_rebe0_b),
+    f!(0xFFAC_8930, kunglao_spin_tick_r8930_b),
+    f!(0xFFAC_88D0, kunglao_fdf_rn_r88d0_b),
+    f!(0xFFAE_A800, react_roundhouse_ra800_b),
+    f!(0xFFAE_A830, react_roundhouse_ra830_b),
+    f!(0xFF82_5920, throw_try_r5960_b),
+    f!(0xFF82_5960, throw_try_r5960_c),
+    f!(0xFF82_59D0, throw_try_r5960_d),
+    f!(0xFF82_5A00, throw_try_r5960_e),
+    f!(0xFFA5_DBC0, sonya_bbd_hk_rdbc0_b),
+    f!(0xFFA5_DC00, sonya_bbd_hk_rdc00_b),
+    f!(0xFFA5_EE90, sonya_bbd_hit_ree90_b),
+    f!(0xFFA5_E6A0, sonya_bbd_hk_re6a0_b),
+    f!(0xFF9A_EC30, opp_anim_step_a10_rec30_b),
+    f!(0xFFA5_F070, sonya_bbd_hit_rf070_b),
+    f!(0xFFA5_E8B0, sonya_bbd_hk_re8b0_b),
+    f!(0xFFA5_F020, sonya_bbd_hit_rf020_b),
+    f!(0xFFB2_B180, cpu_walk_till_facing_rb180_b),
+    f!(0xFFB2_B220, cpu_walk_till_facing_rb180_c),
+    f!(0xFFA0_1070, jade_fatality_b_r1070_b),
+    f!(0xFFA0_1510, jade_fat_b_launch_r1510_b),
+    f!(0xFFA0_1530, jade_fat_b_launch_r1530_b),
+    f!(0xFFA0_1290, jade_fatality_b_r1290_b),
+    f!(0xFFA0_1B20, air_cb_jade_fat_b_r1b20_b),
+    f!(0xFFA0_1B40, air_cb_jade_fat_b_r1b40_b),
+    f!(0xFFB0_EAF0, blood_4f_reaf0_b),
+    f!(0xFFA4_1760, jade_friendship_r1760_b),
+    f!(0xFFB3_F650, sound_68_69_6a_rf650_b),
+    f!(0xFFB3_F750, sound_68_69_6a_rf750_b),
+    f!(0xFFB3_F850, sound_68_69_6a_rf850_b),
+    f!(0xFFB1_6FE0, kahn_leap_r6fe0_b),
+    f!(0xFFB1_7020, kahn_leap_r7020_b),
+    f!(0xFFAA_8680, liukang_ff_hplk_r8680_b),
+    f!(0xFFAA_8D80, liukang_ff_hplk_r8680_c),
+    f!(0xFFAE_7B90, react_kahn_leap_r7b90_b),
+    f!(0xFFAE_7BC0, react_kahn_leap_r7bc0_b),
+    f!(0xFFAE_7D70, react_kahn_leap_r7d70_b),
+    f!(0xFFAB_8630, boss_grab_victim),
+    f!(0xFFAB_8730, boss_grab_victim_b),
+    f!(0xFFAB_87A0, boss_grab_victim_c),
+    f!(0xFFB1_8300, cpu_back_off),
+    f!(0xFFB1_84E0, cpu_back_off_b),
+    f!(0xFFB1_8590, cpu_back_off_c),
+    f!(0xFFB1_85C0, cpu_back_off_d),
+    f!(0xFFB1_86B0, cpu_back_off_e),
+    f!(0xFFB1_6240, boss_wait_r6240_b),
+    f!(0xFFAA_46F0, kahn_projectile_r46f0_b),
+    f!(0xFFAA_8FB0, liukang_bike_step_r8fb0_b),
+    f!(0xFFAA_90D0, liukang_bike_step_r8fb0_c),
+    f!(0xFFAE_D320, react_kahn_charge_rd320_b),
+    f!(0xFFAE_D360, react_kahn_charge_rd360_b),
+    f!(0xFFAA_91A0, liukang_bike_hit_r91a0_b),
+    f!(0xFFAA_9110, liukang_bike_step_r9110_b),
+    f!(0xFFAE_CA20, react_liukang_ff_hplk_rca20_b),
+    f!(0xFFAF_FEC0, opp_proc_restart_rfec0_b),
+    f!(0xFFB1_68D0, kahn_charge_r68d0_b),
+    f!(0xFFB1_6910, kahn_charge_r6910_b),
+    f!(0xFFAC_86A0, kunglao_fdf_rn_r86a0_b),
+    f!(0xFFAA_D5B0, sindel_df_lk_rd5b0_b),
+    f!(0xFFAA_E250, sindel_df_lk_window_re250_b),
+    f!(0xFFAF_1990, wait_opp_action_change_r1990_b),
+    f!(0xFFAE_6500, react_kombo_11_r6500_b),
+    f!(0xFFAE_65D0, react_kombo_11_r65d0_b),
+    f!(0xFFAE_6A40, react_kombo_10_r6a40_b),
+    f!(0xFFAE_6B10, react_kombo_10_r6b10_b),
+    f!(0xFFB4_86F0, toasty_popup),
+    f!(0xFFB4_8920, toasty_popup_b),
+    f!(0xFFB4_89F0, toasty_popup_c),
+    f!(0xFFB4_8A90, toasty_popup_d),
+    f!(0xFFB4_89A0, toasty_popup_r89a0_b),
+    f!(0xFFA5_85E0, sonya_kitana_207_r85e0_b),
+    f!(0xFFA5_87A0, sonya_kitana_207_r87a0_b),
+    f!(0xFFAE_AA90, react_sonya_kitana_207_raa90_b),
+    f!(0xFFAE_AAC0, react_sonya_kitana_207_raac0_b),
+    f!(0xFFB3_6810, cpu_vs_square_wave_ans_r6810_b),
+    f!(0xFFA5_A1E0, cyrax_bl_air_ra1e0_b),
+    f!(0xFFAB_8390, cyrax_air_throw_r8390_b),
+    f!(0xFFAA_C220, cyrax_bomb_bounce_rc220_b),
+    f!(0xFFAA_C070, cyrax_bomb_bounce_rc070_b),
+    f!(0xFFAA_C320, cyrax_bomb_bounce_rc320_b),
+    f!(0xFFAA_C440, cyrax_bomb_bounce_rc440_b),
+    f!(0xFFAD_E210, react_cyrax_bomb_re210_b),
+    f!(0xFFA4_1900, friendship_none_r1900_b),
+    f!(0xFF82_17A0, human_turn_if_needed_r17a0_b),
+    f!(0xFF82_1840, human_turn_if_needed_r1840_b),
+    f!(0xFF82_7910, human_smoke_morph_r7910_b),
+    f!(0xFF82_79B0, human_smoke_morph_r79b0_b),
+    f!(0xFF82_7B00, human_smoke_morph_r7b00_b),
+    f!(0xFF82_7BD0, human_smoke_morph_r7bd0_b),
+    f!(0xFFB2_0360, kahn_react_shadow_kick_r0360_b),
+    f!(0xFFB2_03A0, kahn_react_knock_up),
+    f!(0xFFB2_0500, kahn_react_knock_up_b),
+    f!(0xFFB2_03E0, kahn_react_knock_up_r03e0_b),
+    f!(0xFFAB_D810, jax_backbreaker_rd810_b),
+    f!(0xFFAB_DFA0, jax_backbreaker_rdfa0_b),
+    f!(0xFFAB_DFE0, jax_backbreaker_rdfe0_b),
+    f!(0xFFAC_5A60, jax_lk_hold_r5a60_b),
+    f!(0xFFAC_5AA0, jax_lk_hold_r5aa0_b),
+    f!(0xFFAC_5D00, jax_lk_hold_r5d00_b),
+    f!(0xFFAE_CF20, react_quake_rcf20_b),
+    f!(0xFFAA_AE50, kabal_bb_hp_rae50_b),
+    f!(0xFFB2_00F0, kahn_react_hit_r00f0_b),
+    f!(0xFFB2_0190, kahn_react_hit_r0190_b),
+    f!(0xFFB1_FBF0, kahn_collapse_rfbf0_b),
+    f!(0xFFA5_F790, jax_ff_hklk_rf790_b),
+    f!(0xFFB1_EE40, boss_react_dash_ree40_b),
+    f!(0xFFB1_EEA0, boss_react_dash_reea0_b),
+    f!(0xFFB1_FD60, kahn_react_tele_upper_rfd60_b),
+    f!(0xFFB1_FDA0, kahn_react_tele_upper_rfda0_b),
+    f!(0xFFB1_F820, motaro_react_knock),
+    f!(0xFFB1_F920, motaro_react_knock_b),
+    f!(0xFFB1_FA40, motaro_react_knock_c),
+    f!(0xFFB1_F4D0, boss_react_hit_rf4d0_b),
+    f!(0xFFB1_F530, boss_react_hit_rf530_b),
+    f!(0xFFB1_6360, kahn_attack_2_r6360_b),
+    f!(0xFFB1_9EB0, boss_attack_2),
+    f!(0xFFB1_A030, boss_attack_2_b),
+    f!(0xFFB1_A090, boss_attack_2_c),
+    f!(0xFFB1_A0E0, boss_attack_2_d),
+    f!(0xFFB1_A160, boss_attack_2_e),
+    f!(0xFFB1_60F0, boss_wait_r60f0_b),
+    f!(0xFFB1_6530, kahn_attack_1_r6530_b),
+    f!(0xFFB1_F720, motaro_react_kombo_10_rf720_b),
+    f!(0xFFB1_8570, cpu_back_off_r8570_b),
+    f!(0xFFB1_5830, kahn_think_r5830_b),
+    f!(0xFFB1_5E30, boss_taunt),
+    f!(0xFFB1_5FA0, boss_taunt_b),
+    f!(0xFFB1_5EC0, boss_taunt_r5ec0_b),
+    f!(0xFFB1_6700, kahn_attack_0_r6700_b),
+    f!(0xFFAB_8BD0, kano_air_throw_r8bd0_b),
+    f!(0xFFAB_8FC0, kano_air_throw_fly_r8fc0_b),
+    f!(0xFFAB_8FF0, kano_air_throw_fly_r8ff0_b),
+    f!(0xFFAE_6600, react_kombo_18_r6600_b),
+    f!(0xFFAE_66D0, react_kombo_18_r66d0_b),
+    f!(0xFFAE_3A00, level_fall_in_r3a00_b),
+    f!(0xFFAA_8390, liukang_air_fireball_r8390_b),
+    f!(0xFF9B_96E0, ascr_nudge_1d_30_r96e0_b),
+    f!(0xFFA5_68D0, liukang_ff_hklk_r68d0_b),
+    f!(0xFFA5_6910, liukang_ff_hklk_r6910_b),
+    f!(0xFFAD_B0B0, react_liukang_ff_hklk_rb0b0_b),
+    f!(0xFFAD_B0F0, react_liukang_ff_hklk_rb0f0_b),
+    f!(0xFFA9_DDC0, mileena_sais_rddc0_b),
+    f!(0xFFAD_8D90, react_mileena_ff_air_r8d90_b),
+    f!(0xFFAD_8E30, react_mileena_ff_air_r8e30_b),
+    f!(0xFFAE_CB20, react_6e_rcb20_b),
+    f!(0xFFAB_60A0, char_sound_stub_r60a0_b),
+    f!(0xFFB1_7CB0, boss_mid_attack),
+    f!(0xFFB1_7DB0, boss_mid_attack_b),
+    f!(0xFFB1_7E40, boss_mid_attack_c),
+    f!(0xFFB1_7EC0, boss_mid_attack_d),
+    f!(0xFFB1_7F30, boss_mid_attack_e),
+    f!(0xFFB1_7FB0, boss_mid_attack_f),
+    f!(0xFFB1_8000, boss_mid_attack_g),
+    f!(0xFFB1_7CE0, boss_mid_attack_r7ce0_b),
+    f!(0xFFB1_8080, boss_leap),
+    f!(0xFFB1_81F0, boss_leap_b),
+    f!(0xFFB1_8C20, boss_hop_back_r8c20_b),
+    f!(0xFFB1_8E50, boss_hop_back_r8e50_b),
+    f!(0xFFB1_E670, motaro_react_jump_kick_re670_b),
+    f!(0xFFB1_E6D0, motaro_react_jump_kick_re6d0_b),
+    f!(0xFFB1_8700, boss_leap_at_r8700_b),
+    f!(0xFFB1_8A40, boss_leap_at_r8a40_b),
+    f!(0xFFB2_5170, cpu_wait_until_2_r5170_b),
+    f!(0xFFB2_5250, cpu_wait_until_2_r5170_c),
+    f!(0xFFB1_9450, boss_attack_vs_air_r9450_b),
+    f!(0xFFB1_9580, boss_grab),
+    f!(0xFFB1_9720, boss_grab_b),
+    f!(0xFFB1_99A0, boss_grab_c),
+    f!(0xFFB1_9A00, boss_grab_d),
+    f!(0xFFB1_9A40, boss_grab_e),
+    f!(0xFFB1_9AE0, boss_grab_throw),
+    f!(0xFFB1_9B90, boss_grab_throw_b),
+    f!(0xFFB1_9CF0, boss_grab_throw_c),
+    f!(0xFFB1_9DB0, boss_grab_throw_d),
+    f!(0xFFB1_4FC0, boss_teleport_r4fc0_b),
+    f!(0xFFB1_50B0, boss_teleport_end),
+    f!(0xFFB1_52D0, boss_teleport_end_b),
+    f!(0xFFB1_53B0, boss_teleport_end_c),
+    f!(0xFFB1_4700, motaro_close),
+    f!(0xFFB1_49C0, motaro_close_b),
+    f!(0xFFB1_4B10, motaro_close_c),
+    f!(0xFFB1_4BC0, motaro_close_d),
+    f!(0xFFB1_4C30, motaro_close_e),
+    f!(0xFFB1_4C50, boss_close_attack),
+    f!(0xFFB1_4CF0, boss_close_attack_b),
+    f!(0xFFB1_4D80, boss_close_attack_c),
+    f!(0xFFB1_4F20, boss_close_attack_d),
+    f!(0xFFB1_8F60, boss_attack_1_r8f60_b),
+    f!(0xFFAE_7FC0, react_motaro_attack_1_r7fc0_b),
+    f!(0xFFAE_7FF0, react_motaro_attack_1_r7ff0_b),
+    f!(0xFFB1_9310, boss_attack_1_r9310_b),
+    f!(0xFFAE_81A0, react_motaro_attack_1_r81a0_b),
+    f!(0xFFAA_42D0, motaro_projectile_r42d0_b),
+    f!(0xFFB1_4910, motaro_close_r4910_b),
+    f!(0xFFB1_9EE0, boss_attack_2_r9ee0_b),
+    f!(0xFFA5_5620, sheeva_du_r5620_b),
+    f!(0xFFA5_5930, sheeva_du_r5620_c),
+    f!(0xFFA5_6270, sheeva_stomp_impact_r6270_b),
+    f!(0xFFB1_EB00, motaro_react_tele_upper_reb00_b),
+    f!(0xFFB1_EB60, motaro_react_tele_upper_reb60_b),
+    f!(0xFFAC_DB80, realm_win_proc_rdb80_b),
+    f!(0xFFB4_D090, robot_sparks_rd090_b),
+    f!(0xFF8A_72B0, ascr_palette_rate3_r72b0_b),
+    f!(0xFF8A_72E0, ascr_rate_6b_r72e0_b),
+    f!(0xFFAB_8830, scorpion_air_throw_r8830_b),
+    f!(0xFFB9_3D20, select_mode_price_r3d20_b),
+    f!(0xFFB9_3DA0, select_mode_price_r3da0_b),
+    f!(0xFFB9_3E20, select_mode_price_r3e20_b),
+    f!(0xFFB9_2DF0, select_mode_screen_r2df0_b),
+    f!(0xFFAD_E580, react_kombo_19_re580_b),
+    f!(0xFFAD_E5C0, react_kombo_19_re5c0_b),
+    f!(0xFFA5_C390, sindel_bbf_hk_rc390_b),
+    f!(0xFFA5_D2C0, sindel_bbf_hold_rd2c0_b),
+    f!(0xFFAB_7960, smoke_air_throw_r7960_b),
+    f!(0xFFA3_EC50, animality_morph_rec50_b),
+    f!(0xFFA3_48E0, smoke_animality_proc_r48e0_b),
+    f!(0xFFA3_4910, smoke_animality_proc_r4910_b),
+    f!(0xFFA3_EDD0, sound_3a_redd0_b),
+    f!(0xFFAA_6CD0, subzero_iceball_hit),
+    f!(0xFFAA_6FD0, subzero_iceball_hit_b),
+    f!(0xFFAA_6D30, subzero_iceball_hit_r6d30_b),
+    f!(0xFFAE_DE30, react_subzero_df_hp_rde30_b),
+    f!(0xFFAB_9B10, jax_throw_r9b10_b),
+    f!(0xFFAB_9D00, jax_throw_r9d00_b),
+    f!(0xFFAB_9D30, jax_throw_r9d30_b),
+    f!(0xFFAB_9E10, jax_throw_r9e10_b),
+    f!(0xFFAB_9E50, jax_throw_r9e50_b),
+    f!(0xFFB3_BF70, throw_praise_rbf70_b),
+    f!(0xFFB7_5D80, diag_menu_item),
+    f!(0xFFB7_5FD0, dip_switch_test_r5fd0_b),
+    f!(0xFFBA_5E80, diag_ram_test_a),
+    f!(0xFFBA_6510, diag_ram_test_a_b),
+    f!(0xFFBA_44E0, diag_lines_a),
+    f!(0xFFBA_4590, diag_lines_a_b),
+    f!(0xFFBA_45F0, diag_lines_a_c),
+    f!(0xFFBA_4770, diag_lines_a_d),
+    f!(0xFFBA_4810, diag_lines_a_e),
+    f!(0xFFBA_48B0, diag_lines_a_f),
+    f!(0xFFBA_4AD0, diag_boxes_a),
+    f!(0xFFBA_4B80, diag_boxes_a_b),
+    f!(0xFFBA_4BD0, diag_box),
+    f!(0xFFBA_4D30, diag_box_b),
+    f!(0xFFBA_4DE0, diag_box_c),
+    f!(0xFFBA_4E60, diag_box_d),
+    f!(0xFFBA_4EE0, diag_box_e),
+    f!(0xFFBA_5080, diag_box_f),
+    f!(0xFFBA_5120, diag_box_g),
+    f!(0xFFBA_5240, diag_box_h),
+    f!(0xFFBA_49D0, diag_switch_boxes),
+    f!(0xFFBA_4AA0, diag_switch_boxes_b),
+    f!(0xFFBA_1F10, diag_restart_r1f10_b),
+    f!(0xFFB7_B040, coin_bookkeeping_screen),
+    f!(0xFFB7_B730, coin_bookkeeping_screen_b),
+    f!(0xFFB7_AA30, audit_time_line),
+    f!(0xFFB7_AA60, audit_time_line_b),
+    f!(0xFFB7_B000, audit_time_line_c),
+    f!(0xFFBA_6600, diag_ram_test_b),
+    f!(0xFFBA_6BD0, diag_ram_test_b_b),
+    f!(0xFFBA_6DD0, diag_ram_test_b_c),
+    f!(0xFFBA_C080, diag_sound_test),
+    f!(0xFFBA_C2D0, diag_sound_test_b),
+    f!(0xFFBA_C430, diag_sound_test_c),
+    f!(0xFFBA_C5B0, diag_sound_test_d),
+    f!(0xFFBA_C670, diag_sound_test_e),
+    f!(0xFFBA_C9B0, diag_sound_test_f),
+    f!(0xFFBA_CB60, diag_sound_test_g),
+    f!(0xFF97_2670, treasure_fight),
+    f!(0xFF97_27E0, treasure_fight_b),
+    f!(0xFF98_D5A0, kode_unlock_rd5a0_b),
+    f!(0xFF98_D5F0, kode_unlock_rd5f0_b),
+    f!(0xFFAA_8510, liukang_ff_lplk_r8510_b),
+    f!(0xFFB2_2D20, cpu_run_until_r2d20_b),
+    f!(0xFFAB_B8C0, sindel_throw_rb8c0_b),
+    f!(0xFFAB_B8E0, sindel_throw_rb8e0_b),
+    f!(0xFFB2_F410, cpu_air_kabal),
+    f!(0xFFB2_F4B0, cpu_air_kabal_b),
+    f!(0xFFAD_E9C0, react_kombo_17_re9c0_b),
+    f!(0xFFAD_EA00, react_kombo_17_rea00_b),
+    f!(0xFFA0_8FC0, sheeva_fat_a_pound_r8fc0_b),
+    f!(0xFFA0_9000, sheeva_fat_a_pound_r9000_b),
+    f!(0xFF98_CAA0, kode_unlock_rcaa0_b),
+    f!(0xFFAD_9070, react_scorpion_db_hp_r9070_b),
+    f!(0xFF98_CAF0, kode_unlock_rcaf0_b),
+    f!(0xFFAD_91B0, react_scorpion_db_hp_r91b0_b),
+    f!(0xFF95_9730, bridge_sound_loop_r9730_b),
+    f!(0xFFB2_73B0, char_jump_inline_r73b0_b),
+    f!(0xFFB2_7440, char_jump_inline_r73b0_c),
+    f!(0xFFB2_74B0, char_jump_inline_r73b0_d),
+    f!(0xFF98_CFB0, kode_unlock_rcfb0_b),
 ];
 
 /// the per-frame air routine: after 6 frames attack_check 12h each frame; on a hit
@@ -9145,4 +10035,31252 @@ pub fn cpu_vs_sweep_ans(c: &mut Ctx) {
 /// team_fighter_down case 2: kode battle -> time_is_up, else health_outcome (a double KO: both healths 0, as in tools/inputs/two_on_two_double_ko: game over at once, no partners come in)
 pub fn team_round_draw(c: &mut Ctx) {
     super::jump_ptr(c, 0xFF81_37E0);  // game_over
+}
+
+pub fn coin_sound_r6cf0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    c.a[0] = c.movi(0x1A);
+    if c.call(super::sound::sound_call, 0xFFB9_6CF0) {
+        return;
+    }
+    coin_sound_r6cf0_b(c);
+}
+
+pub fn coin_sound_r6cf0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9A_2560);  // hud_idle_side
+}
+
+pub fn coin_in_attract_r6bb0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    if c.call(super::sound::sound_send_clear, 0xFFB9_6B40) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB9_6B90) {
+        return;
+    }
+    super::coin::coin_in_attract_slept(c);
+}
+
+pub fn coin_in_attract_r6bb0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    super::jump_ptr(c, 0xFFB9_2B00);  // coin_attract_start
+}
+
+pub fn mode_select_loop(c: &mut Ctx) {
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_3A90);
+    if c.call(super::process::process_create, 0xFFA6_1640) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_37D0);
+    if c.call(super::process::process_create, 0xFFA6_16C0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFA6_3D60);
+    c.a[1] = c.movi(0x11);
+    c.a[7] = c.movi(0xFF9B_77F0);
+    if c.call(super::process::process_create, 0xFFA6_1770) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA6_3C50);
+    c.a[1] = c.movi(0x808);
+    c.a[11] = c.movi(0x101);
+    if c.call(super::menu::mode_boxes_create, 0xFFA6_1810) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[10]);
+    c.a[11] = c.clr();
+    c.a[1] = c.movi(0xFFA6_53C0);
+    if c.call(super::menu::mode_set_palette, 0xFFA6_1880) {
+        return;
+    }
+    c.a[0] = c.movi(0x3C0);
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    mode_select_loop_b(c);
+}
+
+pub fn mode_select_loop_b(c: &mut Ctx) {
+    c.a[10] = c.movk(0xC);
+    mode_select_loop_c(c);
+}
+
+pub fn mode_select_loop_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA6_1920) {
+        return;
+    }
+    mode_select_loop_d(c);
+}
+
+pub fn mode_select_loop_d(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFA6_3130);
+    }
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Eq) {
+        return mode_select_loop_19c0(c);
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return mode_select_loop_c(c);
+    }
+    mode_select_loop_19c0(c);
+}
+
+fn mode_select_loop_19c0(c: &mut Ctx) {
+    c.a[14] = c.ld(0x0187_FF80, 1);
+    c.a[14] = c.not(c.a[14]);
+    c.a[1] = c.movi(0x4);
+    c.a[2] = c.movi(0x400);
+    c.a[3] = c.movi(0x8);
+    c.a[4] = c.movi(0x800);
+    c.a[5] = c.movi(0x0004_0000);
+    c.a[6] = c.movi(0x0020_0000);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[7] = c.ld(0x0106_1550, 0);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return mode_select_loop_1dc0(c);
+    }
+    c.a[1] = c.clr();
+    c.a[2] = c.clr();
+    c.a[3] = c.clr();
+    c.a[4] = c.clr();
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[7] = c.ld(0x0106_1550, 0);
+    if c.call(mode_side_controls, 0xFFA6_1C40) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return mode_select_loop_1cc0(c);
+    }
+    c.a[1] = c.movi(0x4);
+    c.a[3] = c.movi(0x8);
+    c.a[5] = c.movi(0x0004_0000);
+    mode_select_loop_1cc0(c);
+}
+
+fn mode_select_loop_1cc0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_1550, 0);
+    c.a[7] = c.ld(0x0106_09A0, 0);
+    if c.call(mode_side_controls, 0xFFA6_1D40) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return mode_select_loop_1dc0(c);
+    }
+    c.a[2] = c.movi(0x400);
+    c.a[4] = c.movi(0x800);
+    c.a[6] = c.movi(0x0020_0000);
+    mode_select_loop_1dc0(c);
+}
+
+fn mode_select_loop_1dc0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return mode_select_loop_1f50(c);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[2]);
+    if c.cc(Cc::Ne) {
+        return mode_select_loop_1f50(c);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[3]);
+    if c.cc(Cc::Ne) {
+        return mode_select_loop_2070(c);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[4]);
+    if c.cc(Cc::Ne) {
+        return mode_select_loop_2070(c);
+    }
+    c.a[14] = c.ld(0x0187_FFA0, 1);
+    c.a[14] = c.not(c.a[14]);
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[5]);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFA6_29A0);
+    }
+    c.a[0] = c.mov(c.a[14]);
+    c.a[0] = c.and(c.a[0], c.a[6]);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFA6_2980);
+    }
+    mode_select_loop_c(c);
+}
+
+fn mode_select_loop_1f50(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return mode_select_loop_c(c);
+    }
+    c.a[1] = c.movi(0xFFDD_7450);
+    if c.call(super::menu::mode_set_palette, 0xFFA6_1FC0) {
+        return;
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+    c.a[1] = c.movi(0xFFA6_53C0);
+    if c.call(super::menu::mode_set_palette, 0xFFA6_2020) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FF7E);
+    if c.call(super::finish::mode_cursor_move, 0xFFA6_2060) {
+        return;
+    }
+    mode_select_loop_b(c);
+}
+
+fn mode_select_loop_2070(c: &mut Ctx) {
+    c.cmp(c.a[11], 0x2);
+    if c.cc(Cc::Eq) {
+        return mode_select_loop_c(c);
+    }
+    c.a[0] = c.movi(0x12);
+    if c.call(super::cmos::adj_get, 0xFFA6_20F0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFA6_2870);
+    }
+    c.cmp(c.a[11], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFA6_2600);
+    }
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(0x2);
+    c.push(0xFFA6_21B0);
+    super::misc::switch_inline(c);
+}
+
+pub fn mode_confirm_2on2_r2cd0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    c.a[2] = c.movi(0x1);
+    if c.call(super::obj::eq_either, 0xFFA6_2850) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFA6_2480);
+    }
+    super::jump_ptr(c, 0xFFA6_23B0);  // mode_cost_x8
+}
+
+fn mode_confirm_2on2_r2cd0_29b0(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFB9_86F0);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return mode_confirm_2on2_r2cd0_2a60(c);
+    }
+    c.a[0] = c.ld(0x0106_1550, 0);
+    mode_confirm_2on2_r2cd0_2a60(c);
+}
+
+fn mode_confirm_2on2_r2cd0_2a60(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Ne) {
+        return mode_confirm_2on2_r2cd0_2ac0(c);
+    }
+    c.a[7] = c.movi(0xFFB9_8870);
+    mode_confirm_2on2_r2cd0_2ac0(c);
+}
+
+fn mode_confirm_2on2_r2cd0_2ac0(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[7], 0xFFA6_2AD0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFA6_18D0);
+    }
+    mode_confirm_2on2_r2cd0_2af0(c);
+}
+
+fn mode_confirm_2on2_r2cd0_2af0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[10] = c.ld(0x0106_2FF0, 0);
+    c.st_(0x0106_2FF0, 0, c.a[11]);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.add(c.a[0], 0x31);
+    if c.call(super::stats::cmos_stat_inc, 0xFFA6_2BC0) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFFA6_2BF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x808);
+    if c.call(super::misc::obj_kill_id, 0xFFA6_2C40) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    c.a[0] = c.movi(0x6F);
+    if c.call(super::sound::sound_call, 0xFFA6_2CD0) {
+        return;
+    }
+    mode_confirm_2on2_r2cd0_b(c);
+}
+
+pub fn mode_confirm_2on2_r2cd0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[9]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFA6_7240);
+    c.a[0] = c.ld(c.a[0], 1);
+    if super::call_ptr(c, c.a[0], 0xFFA6_2D70) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_3B70);
+    if c.call(super::process::process_create, 0xFFA6_2DF0) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_3740);
+    if c.call(super::process::process_create, 0xFFA6_2E70) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[0] = c.movi(0x0106_09A0);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return mode_confirm_2on2_r2cd0_2f10(c);
+    }
+    c.a[0] = c.movi(0x0106_1550);
+    mode_confirm_2on2_r2cd0_2f10(c);
+}
+
+fn mode_confirm_2on2_r2cd0_2f10(c: &mut Ctx) {
+    c.a[1] = c.movi(0x3);
+    c.st_(c.a[0], 0, c.a[1]);
+    c.a[10] = c.movk(0x8);
+    mode_confirm_2on2_r2cd0_2f50(c);
+}
+
+fn mode_confirm_2on2_r2cd0_2f50(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFFF_FFFA);
+    if c.call(super::menu::mode_slide, 0xFFA6_2F90) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFA6_2FE0) {
+        return;
+    }
+    mode_confirm_2on2_e(c);
+}
+
+pub fn picker_stance_create_rb870(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    c.a[11] = c.mov(c.a[9]);
+    if c.call(super::fighter::char_parts_list, 0xFFA6_B6A0) {
+        return;
+    }
+    if c.call(super::create::proc_obj_create, 0xFFA6_B6D0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    c.st_(c.a[8] + 0x20, 1, c.a[10]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[11]);
+    if c.call(super::fighter::stand_on_floor, 0xFFA6_B750) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.a[0] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.or(c.a[0], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFFA6_B870) {
+        return;
+    }
+    picker_stance_create_rb870_b(c);
+}
+
+pub fn picker_stance_create_rb870_b(c: &mut Ctx) {
+    if c.call(super::objlist::obj_insert_a8, 0xFFA6_B8A0) {
+        return;
+    }
+}
+
+pub fn picker_fighter_proc_rb120(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x130, 0);
+    c.st_(c.a[13] + 0x20, 0, c.a[11]);
+    c.a[10] = c.ld(c.a[0] + 0x140, 0);
+    c.a[9] = c.ld(c.a[0] + 0x150, 0);
+    c.mmtm_sp(&[0, 1, 2, 9, 10]);
+    c.a[9] = c.ld(c.a[13] + 0x310, 1);
+    c.a[9] = c.ld(c.a[9] + 0x60, 1);
+    c.a[9] = c.ld(c.a[9], 0);
+    c.a[1] = c.movi(0x15F);
+    if c.call(super::fighter::picker_stance_create, 0xFFA6_B120) {
+        return;
+    }
+    picker_fighter_proc_rb120_b(c);
+}
+
+pub fn picker_fighter_proc_rb120_b(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 1, 2, 9, 10]);
+    c.a[0] = c.mov(c.a[9]);
+    c.a[0] = c.add(c.a[0], 0x1000);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    c.st_(c.a[8] + 0x90, 0, c.a[10]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    c.cmp(c.a[0], 0x0187_FF80);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb120_b260(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA6_B260) {
+        return;
+    }
+    picker_fighter_proc_rb120_b260(c);
+}
+
+fn picker_fighter_proc_rb120_b260(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x190, 1, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFFA6_B2C0) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    if c.call(super::anim::anim_tick, 0xFFA6_B320) {
+        return;
+    }
+    picker_fighter_proc_rb120_b320(c);
+}
+
+fn picker_fighter_proc_rb120_b320(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA6_B370) {
+        return;
+    }
+    super::menu::picker_fighter_tick(c);
+}
+
+fn picker_fighter_proc_rb120_b500(c: &mut Ctx) {
+    c.cmp(c.a[7], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb120_b320(c);
+    }
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFBF);
+    c.st_(c.a[8] + 0x160, 0, c.a[4]);
+    c.a[0] = c.movi(0xFFB0_48E0);
+    picker_fighter_proc_rb120_b5e0(c);
+}
+
+fn picker_fighter_proc_rb120_b5b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB0_4C20);
+    picker_fighter_proc_rb120_b5e0(c);
+}
+
+fn picker_fighter_proc_rb120_b5e0(c: &mut Ctx) {
+    if c.call(super::obj::char_long, 0xFFA6_B610) {
+        return;
+    }
+    if c.call(super::animcmd::palette_temp, 0xFFA6_B640) {
+        return;
+    }
+    picker_fighter_proc_rb120_b320(c);
+}
+
+pub fn picker_fighter_proc_rb320(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x130, 0);
+    c.st_(c.a[13] + 0x20, 0, c.a[11]);
+    c.a[10] = c.ld(c.a[0] + 0x140, 0);
+    c.a[9] = c.ld(c.a[0] + 0x150, 0);
+    c.mmtm_sp(&[0, 1, 2, 9, 10]);
+    c.a[9] = c.ld(c.a[13] + 0x310, 1);
+    c.a[9] = c.ld(c.a[9] + 0x60, 1);
+    c.a[9] = c.ld(c.a[9], 0);
+    c.a[1] = c.movi(0x15F);
+    if c.call(super::fighter::picker_stance_create, 0xFFA6_B120) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 9, 10]);
+    c.a[0] = c.mov(c.a[9]);
+    c.a[0] = c.add(c.a[0], 0x1000);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    c.st_(c.a[8] + 0x90, 0, c.a[10]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    c.cmp(c.a[0], 0x0187_FF80);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb320_b260(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA6_B260) {
+        return;
+    }
+    picker_fighter_proc_rb320_b260(c);
+}
+
+fn picker_fighter_proc_rb320_b260(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x190, 1, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFFA6_B2C0) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    if c.call(super::anim::anim_tick, 0xFFA6_B320) {
+        return;
+    }
+    picker_fighter_proc_rb320_b(c);
+}
+
+pub fn picker_fighter_proc_rb320_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA6_B370) {
+        return;
+    }
+    super::menu::picker_fighter_tick(c);
+}
+
+fn picker_fighter_proc_rb320_b500(c: &mut Ctx) {
+    c.cmp(c.a[7], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb320_b(c);
+    }
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFBF);
+    c.st_(c.a[8] + 0x160, 0, c.a[4]);
+    c.a[0] = c.movi(0xFFB0_48E0);
+    picker_fighter_proc_rb320_b5e0(c);
+}
+
+fn picker_fighter_proc_rb320_b5b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB0_4C20);
+    picker_fighter_proc_rb320_b5e0(c);
+}
+
+fn picker_fighter_proc_rb320_b5e0(c: &mut Ctx) {
+    if c.call(super::obj::char_long, 0xFFA6_B610) {
+        return;
+    }
+    if c.call(super::animcmd::palette_temp, 0xFFA6_B640) {
+        return;
+    }
+    picker_fighter_proc_rb320_b(c);
+}
+
+pub fn picker_fighter_proc_rb3a0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x130, 0);
+    c.st_(c.a[13] + 0x20, 0, c.a[11]);
+    c.a[10] = c.ld(c.a[0] + 0x140, 0);
+    c.a[9] = c.ld(c.a[0] + 0x150, 0);
+    c.mmtm_sp(&[0, 1, 2, 9, 10]);
+    c.a[9] = c.ld(c.a[13] + 0x310, 1);
+    c.a[9] = c.ld(c.a[9] + 0x60, 1);
+    c.a[9] = c.ld(c.a[9], 0);
+    c.a[1] = c.movi(0x15F);
+    if c.call(super::fighter::picker_stance_create, 0xFFA6_B120) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 9, 10]);
+    c.a[0] = c.mov(c.a[9]);
+    c.a[0] = c.add(c.a[0], 0x1000);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    c.st_(c.a[8] + 0x90, 0, c.a[10]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    c.cmp(c.a[0], 0x0187_FF80);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb3a0_b260(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA6_B260) {
+        return;
+    }
+    picker_fighter_proc_rb3a0_b260(c);
+}
+
+fn picker_fighter_proc_rb3a0_b260(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x190, 1, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFFA6_B2C0) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    if c.call(super::anim::anim_tick, 0xFFA6_B320) {
+        return;
+    }
+    picker_fighter_proc_rb320_b(c);
+}
+
+pub fn picker_fighter_proc_rb3a0_b(c: &mut Ctx) {
+    c.a[7] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[7], 0x2);
+    if c.cc(Cc::Ne) {
+        return picker_fighter_proc_rb320_b(c);
+    }
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[7] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[4] = c.ld(c.a[8] + 0x160, 0);
+    c.btst(c.a[4], 0x6);
+    if c.cc(Cc::Ne) {
+        return picker_fighter_proc_rb3a0_b500(c);
+    }
+    c.cmp(c.a[7], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return picker_fighter_proc_rb320_b(c);
+    }
+    c.a[4] = c.or(c.a[4], 0x40);
+    c.st_(c.a[8] + 0x160, 0, c.a[4]);
+    picker_fighter_proc_rb3a0_b5b0(c);
+}
+
+fn picker_fighter_proc_rb3a0_b500(c: &mut Ctx) {
+    c.cmp(c.a[7], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return picker_fighter_proc_rb320_b(c);
+    }
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFBF);
+    c.st_(c.a[8] + 0x160, 0, c.a[4]);
+    c.a[0] = c.movi(0xFFB0_48E0);
+    picker_fighter_proc_rb3a0_b5e0(c);
+}
+
+fn picker_fighter_proc_rb3a0_b5b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB0_4C20);
+    picker_fighter_proc_rb3a0_b5e0(c);
+}
+
+fn picker_fighter_proc_rb3a0_b5e0(c: &mut Ctx) {
+    if c.call(super::obj::char_long, 0xFFA6_B610) {
+        return;
+    }
+    if c.call(super::animcmd::palette_temp, 0xFFA6_B640) {
+        return;
+    }
+    picker_fighter_proc_rb320_b(c);
+}
+
+pub fn picker_sound_red80(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 3, 4]);
+    c.a[0] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[0], 0xB);
+    if c.cc(Cc::Eq) {
+        return picker_sound_red80_ed40(c);
+    }
+    c.b[1] = c.mov(c.b[2]);
+    picker_sound_red80_ed40(c);
+}
+
+fn picker_sound_red80_ed40(c: &mut Ctx) {
+    c.a[0] = c.mov(c.b[1]);
+    if c.call(super::sound::sound_call, 0xFFA6_ED80) {
+        return;
+    }
+    picker_sound_red80_b(c);
+}
+
+pub fn picker_sound_red80_b(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 3, 4]);
+}
+
+pub fn team_picker_rd010(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[1] = c.ld(c.a[0] + 0x130, 0);
+    c.a[7] = c.ld(c.a[0] + 0xA0, 1);
+    if c.call(super::process::process_create, 0xFFA6_BA90) {
+        return;
+    }
+    c.st_(c.a[13] + 0x2F0, 1, c.a[0]);
+    let src = c.a[13] + 0x310;
+    let dst = c.a[0] + 0x310;
+    c.mvm(src, dst, 1);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    c.st_(c.a[13] + 0x100, 1, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x60, 1);
+    c.st_(c.a[13] + 0x2D0, 1, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.ld(c.a[0] + 0x80, 1);
+    c.st_(c.a[13] + 0x170, 1, c.a[0]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x20, 1);
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF9B_77F0);
+    if c.call(super::process::process_create, 0xFFA6_BCD0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x250, 1, c.a[0]);
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.ldb(c.a[13] + 0x390);
+    if c.call(super::menu::picker_box_image, 0xFFA6_BD50) {
+        return;
+    }
+    super::menu::team_picker_boxes(c);
+}
+
+fn team_picker_rd010_bf50(c: &mut Ctx) {
+    loop {
+        c.mmtm_sp(&[0, 5, 6]);
+        c.a[0] = c.mov(c.a[11]);
+        if c.call(super::create::box_obj_create, 0xFFA6_BFB0) {
+            return;
+        }
+        if c.call(super::obj::flags_set_1, 0xFFA6_BFE0) {
+            return;
+        }
+        c.mmfm_sp(&[0, 5, 6]);
+        c.a[2] = c.ld(c.a[13] + 0x290, 0);
+        c.st_(c.a[8] + 0x1C0, 0, c.a[2]);
+        let a = c.a[0];
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[3] = c.ld(a, 0);
+        c.st_(c.a[8] + 0x120, 0, c.a[3]);
+        let a = c.a[0];
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[2] = c.ld(a, 0);
+        c.st_(c.a[8] + 0x130, 0, c.a[2]);
+        c.a[2] = c.sll(c.a[2], 0x10);
+        c.a[3] = c.or(c.a[3], c.a[2]);
+        c.st_(c.a[9] + 0x20, 1, c.a[8]);
+        c.st_(c.a[8] + 0x150, 0, c.a[11]);
+        let a = c.a[0];
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[1] = c.ld(a, 0);
+        c.a[1] = c.add(c.a[1], c.a[5]);
+        c.st_(c.a[8] + 0x90, 0, c.a[1]);
+        let a = c.a[0];
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[1] = c.ld(a, 0);
+        c.a[1] = c.add(c.a[1], c.a[6]);
+        c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+        c.sp = c.sp.wrapping_sub(c.fsize(1));
+        c.st_(c.sp, 1, c.a[0]);
+        if c.call(super::objlist::obj_insert_a8_list1, 0xFFA6_C1C0) {
+            return;
+        }
+        c.mmfm_sp(&[0]);
+        c.a[9] = c.mov(c.a[8]);
+        c.cmp(c.a[0], 0xFFA7_0060);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[5] = c.movi(0xFFD7_C370);
+        if c.call(super::create::obj_create, 0xFFA6_C290) {
+            return;
+        }
+        c.a[0] = c.movi(0xFFDD_7450);
+        if c.call(super::objfx::obj_set_palette, 0xFFA6_C2F0) {
+            return;
+        }
+        c.a[2] = c.ld(c.a[13] + 0x290, 0);
+        c.st_(c.a[8] + 0x1C0, 0, c.a[2]);
+        c.a[0] = c.ld(c.a[13] + 0x310, 1);
+        c.a[5] = c.ld(c.a[0] + 0x120, 0);
+        c.a[1] = c.ld(c.a[13] + 0x140, 1);
+        if c.call(super::image::obj_set_image_keep, 0xFFA6_C3C0) {
+            return;
+        }
+        c.st_(c.a[9] + 0x20, 1, c.a[8]);
+        let src = c.a[9] + 0x150;
+        let dst = c.a[8] + 0x150;
+        c.mvm(src, dst, 0);
+        c.a[0] = c.ld(c.a[9] + 0xB0, 0);
+        c.a[0] = c.add(c.a[0], c.a[5]);
+        c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+        c.a[0] = c.ld(c.a[9] + 0x90, 0);
+        c.a[0] = c.sub(c.a[0], 0x1D);
+        c.st_(c.a[8] + 0x90, 0, c.a[0]);
+        if c.call(super::objlist::obj_insert_a8, 0xFFA6_C4F0) {
+            return;
+        }
+        c.a[0] = c.clr();
+        c.st_(c.a[8] + 0x20, 1, c.a[0]);
+        c.a[8] = c.mov(c.a[10]);
+        c.a[0] = c.ld(0x0106_2FF0, 0);
+        c.cmp(c.a[0], 0x1);
+        if c.cc(Cc::Ne) {
+            return team_picker_rd010_c710(c);
+        }
+        c.a[10] = c.movi(0xB);
+        c.a[0] = c.ld(c.a[13] + 0x20, 0);
+        c.cmp(c.a[0], 0xC);
+        if c.cc(Cc::Eq) {
+            return team_picker_rd010_c650(c);
+        }
+        c.a[10] = c.movi(0xD);
+        c.cmp(c.a[0], 0xE);
+        if c.cc(Cc::Ne) {
+            return team_picker_rd010_c710(c);
+        }
+        return team_picker_rd010_c650(c);
+    }
+}
+
+fn team_picker_rd010_c650(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA6_C6A0) {
+        return;
+    }
+    super::menu::team_picker_wait(c);
+}
+
+fn team_picker_rd010_c710(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFA6_C760) {
+        return;
+    }
+    super::menu::team_picker_ready(c);
+}
+
+fn team_picker_rd010_c7f0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[2] = c.ld(c.a[13] + 0x310, 1);
+    c.a[2] = c.ld(c.a[2] + 0xE0, 1);
+    c.a[0] = c.and(c.a[0], c.a[2]);
+    if c.cc(Cc::Ne) {
+        return super::menu::team_picker_chosen(c);
+    }
+    if c.call(super::input::stick_held, 0xFFA6_C8C0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return super::menu::team_picker_input(c);
+    }
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Ne) {
+        return super::menu::team_picker_input(c);
+    }
+    c.a[10] = c.movk(0xC);
+    c.a[1] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.btst(c.a[0], 0x0);
+    if c.cc(Cc::Eq) {
+        return team_picker_rd010_ca30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EAF0);
+    if c.call(super::menu::team_slot_taken, 0xFFA6_C9A0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return team_picker_rd010_ca30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EDB0);
+    c.a[3] = c.clr();
+    c.a[4] = c.movi(0xFFFF_FFC9);
+    super::jump_ptr(c, 0xFFA6_F330);  // picker_move
+}
+
+fn team_picker_rd010_ca30(c: &mut Ctx) {
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return team_picker_rd010_cb30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EB60);
+    if c.call(super::menu::team_slot_taken, 0xFFA6_CAA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return team_picker_rd010_cb30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EF10);
+    c.a[3] = c.clr();
+    c.a[4] = c.movi(0x37);
+    super::jump_ptr(c, 0xFFA6_F330);  // picker_move
+}
+
+fn team_picker_rd010_cb30(c: &mut Ctx) {
+    c.btst(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return team_picker_rd010_cc30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EBE0);
+    if c.call(super::menu::team_slot_taken, 0xFFA6_CBA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return team_picker_rd010_cc30(c);
+    }
+    c.a[2] = c.movi(0xFFA6_F070);
+    c.a[3] = c.movi(0xFFFF_FFCF);
+    c.a[4] = c.clr();
+    super::jump_ptr(c, 0xFFA6_F330);  // picker_move
+}
+
+fn team_picker_rd010_cc30(c: &mut Ctx) {
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return super::menu::team_picker_input(c);
+    }
+    c.a[2] = c.movi(0xFFA6_EC50);
+    if c.call(super::menu::team_slot_taken, 0xFFA6_CCA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::menu::team_picker_input(c);
+    }
+    c.a[2] = c.movi(0xFFA6_F1D0);
+    c.a[3] = c.movi(0x31);
+    c.a[4] = c.clr();
+    super::jump_ptr(c, 0xFFA6_F330);  // picker_move
+}
+
+fn team_picker_rd010_cef0(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[2]);
+        c.a[4] = c.ld(c.a[1] + 0x1D0, 0);
+        c.a[2] = c.ld(c.a[1] + 0x20, 1);
+        c.cmp(c.a[4], c.a[0]);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[8] = c.mov(c.a[1]);
+        c.a[0] = c.movi(0xE0E);
+        c.st_(c.a[8] + 0x150, 0, c.a[0]);
+        c.b[1] = c.movi(0xE);
+        c.b[2] = c.movi(0xF);
+        if c.call(super::menu::picker_sound, 0xFFA6_D010) {
+            return;
+        }
+        return team_picker_rd010_b(c);
+    }
+}
+
+pub fn team_picker_rd010_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[3] = c.ld(c.a[0] + 0x130, 0);
+    c.a[6] = c.ld(c.a[0] + 0x60, 1);
+    c.a[6] = c.ld(c.a[6], 0);
+    c.a[0] = c.mov(c.a[3]);
+    if c.call(super::obj::process_must_exist, 0xFFA6_D0C0) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFB5_E310);
+    if c.call(super::process::process_set_entry, 0xFFA6_D120) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[6]);
+    c.a[0] = c.add(c.a[0], 0x8);
+    if c.call(super::stats::cmos_stat_inc, 0xFFA6_D180) {
+        return;
+    }
+    c.a[11] = c.movk(0x6);
+    c.a[10] = c.movi(0xF04C);
+    c.a[9] = c.movi(0xF042);
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 0xE);
+    if c.cc(Cc::Ne) {
+        return team_picker_rd010_d270(c);
+    }
+    c.a[9] = c.movi(0x8042);
+    team_picker_rd010_d270(c);
+}
+
+fn team_picker_rd010_d270(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDD_6A90);
+    c.st_(c.a[8] + 0xF0, 0, c.a[10]);
+    super::pstk_call(c, 0xFFA6_D2C0, 0xFFA6_DDA0);  // team_pal_step
+}
+
+fn team_picker_rd010_d4c0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x290, 0);
+    if c.call(super::misc::obj_kill_id, 0xFFA6_D510) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(0x2);
+    c.push(0xFFA6_D580);
+    super::misc::switch_inline(c);
+}
+
+pub fn victory_pose(c: &mut Ctx) {
+    if c.call(super::obj::flags_clr_20, 0xFFB5_E490) {
+        return;
+    }
+    if c.call(super::obj::flags_set_shadow, 0xFFB5_E4C0) {
+        return;
+    }
+    if c.call(super::misc::move_begin, 0xFFB5_E4F0) {
+        return;
+    }
+    if c.call(super::human::is_shang, 0xFFB5_E520) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB5_EA00);
+    }
+    victory_pose_b(c);
+}
+
+pub fn victory_pose_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFB5_E6C0);
+    super::jump_ptr(c, 0xFF9B_3F20);  // char_jump
+}
+
+pub fn victory_pose_default(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    victory_pose_default_b(c);
+}
+
+pub fn victory_pose_default_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if c.call(super::obj::char_anim, 0xFFB5_F930) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    super::pstk_call(c, 0xFFB5_F940, 0xFF9B_B540);  // anim_play
+}
+
+pub fn victory_pose_default_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_FE30);
+}
+
+pub fn pick_announce_re860(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFA6_E6C0) {
+        return;
+    }
+    super::menu::pick_announce_wait(c);
+}
+
+fn pick_announce_re860_e800(c: &mut Ctx) {
+    c.a[10] = c.add(c.a[10], 0x28);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::sound::sound_call, 0xFFA6_E860) {
+        return;
+    }
+    pick_announce_re860_b(c);
+}
+
+pub fn pick_announce_re860_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x30);
+    if c.call(super::process::process_sleep, 0xFFA6_E8B0) {
+        return;
+    }
+    super::menu::pick_announce_done(c);
+}
+
+pub fn tower_screen(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFFA8_1DC0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_7BF0);
+    if c.call(super::bg::stage_bg_setup, 0xFFA8_1E20) {
+        return;
+    }
+    if c.call(super::bg::bg_stream, 0xFFA8_1E50) {
+        return;
+    }
+    c.a[3] = c.movi(0x3C);
+    if c.call(super::boot::sound_send, 0xFFA8_1EA0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0106_2170, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_22B0, 1);
+    if c.cc(Cc::Eq) {
+        return tower_screen_2000(c);
+    }
+    c.a[0] = c.movi(0xFFA8_6E30);
+    c.st_(0x0106_2F70, 1, c.a[0]);
+    super::pstk_call(c, 0xFFA8_1F80, 0xFFA8_26A0);  // tower_climb
+}
+
+pub fn tower_screen_b(c: &mut Ctx) {
+    tower_screen_2520(c);
+}
+
+fn tower_screen_2000(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    c.a[1] = c.ld(0x0106_21E0, 0);
+    if c.cc(Cc::Eq) {
+        return tower_screen_20e0(c);
+    }
+    c.a[1] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Eq) {
+        return tower_screen_20e0(c);
+    }
+    c.a[1] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Eq) {
+        return tower_screen_20e0(c);
+    }
+    c.a[0] = c.movk(0x6);
+    tower_screen_20e0(c);
+}
+
+fn tower_screen_20e0(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF96_A630, 0xFFA8_2110) {  // random
+        return;
+    }
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFA8_78E0);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.st_(0x0106_2F90, 1, c.a[0]);
+    super::pstk_call(c, 0xFFA8_21A0, 0xFFA8_3070);  // tower_title
+}
+
+pub fn tower_screen_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA8_2210, 0xFFA8_3C10);  // tower_pick_wait
+}
+
+pub fn tower_screen_d(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_22D0, 0, c.a[0]);
+    c.st_(0x0106_2280, 0, c.a[0]);
+    c.st_(0x0106_2FB0, 0, c.a[11]);
+    if c.call(super::tower::tower_list_set, 0xFFA8_2340) {
+        return;
+    }
+    super::pstk_call(c, 0xFFA8_2340, 0xFFA8_4110);  // tower_picked
+}
+
+pub fn tower_screen_e(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA8_23B0, 0xFFA8_4910);  // tower_centre
+}
+
+pub fn tower_screen_f(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA8_2420, 0xFFA8_4D80);  // tower_zoom
+}
+
+pub fn tower_screen_g(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA8_2490, 0xFFA8_5170);  // tower_climb_anim
+}
+
+pub fn tower_screen_h(c: &mut Ctx) {
+    if c.call(super::tower::tower_skill_set, 0xFFA8_2520) {
+        return;
+    }
+    tower_screen_2520(c);
+}
+
+fn tower_screen_2520(c: &mut Ctx) {
+    c.a[3] = c.movi(0x3D);
+    if c.call(super::boot::sound_send, 0xFFA8_2570) {
+        return;
+    }
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::process::process_sleep, 0xFFA8_25C0) {
+        return;
+    }
+    tower_screen_i(c);
+}
+
+pub fn tower_screen_i(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFFA8_25F0) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFFA8_2620) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFA8_2670) {
+        return;
+    }
+    tower_screen_j(c);
+}
+
+pub fn tower_screen_j(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFA8_2690);
+}
+
+pub fn tower_title_r30c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x91);
+    if c.call(super::sound::sound_call, 0xFFA8_30C0) {
+        return;
+    }
+    tower_title_r30c0_b(c);
+}
+
+pub fn tower_title_r30c0_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFA8_7570);
+    c.a[9] = c.movi(0x0008_00C8);
+    super::pstk_call(c, 0xFFA8_3120, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn tower_screen_build(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0400_0400);
+    c.st_(0x0106_2EB0, 1, c.a[0]);
+    c.a[0] = c.movi(0x004A_0000);
+    c.a[1] = c.movi(0x0065_0000);
+    c.st_(0x0106_2F10, 1, c.a[0]);
+    c.st_(0x0106_2ED0, 1, c.a[1]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2F30, 1, c.a[0]);
+    c.st_(0x0106_2F50, 0, c.a[0]);
+    c.st_(0x0106_2F60, 0, c.a[0]);
+    c.a[14] = c.movi(0x70);
+    c.a[1] = c.movi(0x0105_DBF0);
+    c.a[10] = c.movk(0x8);
+    if c.call(super::tower::tower_column, 0xFFA8_33D0) {
+        return;
+    }
+    c.a[14] = c.movi(0x110);
+    c.a[1] = c.movi(0x0105_DBD0);
+    c.a[10] = c.movk(0x9);
+    if c.call(super::tower::tower_column, 0xFFA8_3450) {
+        return;
+    }
+    c.a[14] = c.movi(0x1C0);
+    c.a[1] = c.movi(0x0105_DBB0);
+    c.a[10] = c.movk(0xA);
+    if c.call(super::tower::tower_column, 0xFFA8_34D0) {
+        return;
+    }
+    c.a[14] = c.movi(0x280);
+    c.a[1] = c.movi(0x0105_DB90);
+    c.a[10] = c.movk(0xB);
+    if c.call(super::tower::tower_column, 0xFFA8_3550) {
+        return;
+    }
+    c.a[6] = c.movi(0xFFA8_68B0);
+    c.st_(0x0106_2F70, 1, c.a[6]);
+    c.a[0] = c.movi(0xFFA8_6040);
+    c.st_(0x0105_D850, 1, c.a[0]);
+    c.a[5] = c.movi(0xFFD5_C5F0);
+    c.a[4] = c.movi(0x00D0_011B);
+    c.a[4] = c.movi(0x35);
+    c.a[4] = c.add(c.a[4], 0x00D0_0000);
+    if c.call(super::create::obj_create_at, 0xFFA8_36F0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8_list1, 0xFFA8_3720) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[5] = c.movi(0xFFD5_CA00);
+    if c.call(super::create::obj_create_flag1, 0xFFA8_3790) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[9] + 0xB0, 0);
+    c.a[1] = c.add(c.a[1], 0x10);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[1] = c.ld(c.a[9] + 0xD0, 0);
+    c.a[1] = c.add(c.a[1], 0x1);
+    c.st_(c.a[8] + 0xD0, 0, c.a[1]);
+    c.a[0] = c.ld(c.a[9] + 0x90, 0);
+    c.a[1] = c.ld(c.a[9] + 0x120, 0);
+    c.a[1] = c.sra(c.a[1], 0x1);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.a[0] = c.ld(c.a[8] + 0x120, 0);
+    c.a[0] = c.sra(c.a[0], 0x1);
+    c.a[1] = c.sub(c.a[1], c.a[0]);
+    c.st_(c.a[8] + 0x90, 0, c.a[1]);
+    if c.call(super::objlist::obj_insert_a8_list1, 0xFFA8_3930) {
+        return;
+    }
+    c.a[9] = c.xor(c.a[9], c.a[8]);
+    c.a[8] = c.xor(c.a[8], c.a[9]);
+    c.a[9] = c.xor(c.a[9], c.a[8]);
+    c.a[1] = c.movi(0x8);
+    c.a[7] = c.movi(0xFFA7_4BE0);
+    if c.call(super::process::process_create, 0xFFA8_39E0) {
+        return;
+    }
+    super::tower::tower_pstk_ret(c);
+}
+
+pub fn tower_picked_r4440(c: &mut Ctx) {
+    c.a[3] = c.movi(0x447);
+    if c.call(super::boot::sound_send, 0xFFA8_4160) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA8_44F0);
+    if c.call(super::process::process_create, 0xFFA8_41E0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[9]);
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_kill_id, 0xFFA8_4240) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFA7_4CC0);
+    c.a[10] = c.movi(0x40);
+    tower_picked_r4440_4290(c);
+}
+
+fn tower_picked_r4440_4290(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA8_42E0) {
+        return;
+    }
+    super::tower::tower_picked_slept(c);
+}
+
+pub fn tower_picked_r4440_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFA8_4490) {
+        return;
+    }
+    super::tower::tower_picked_done(c);
+}
+
+pub fn tower_zoom_r4eb0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA8_4DD0) {
+        return;
+    }
+    super::tower::tower_zoom_start(c);
+}
+
+pub fn tower_zoom_r4eb0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0400_0400);
+    tower_zoom_r4eb0_4ee0(c);
+}
+
+fn tower_zoom_r4eb0_4ee0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA8_4F30) {
+        return;
+    }
+    super::tower::tower_zoom_step(c);
+}
+
+pub fn vs_kode_dispatch(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2AF0, 0);
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFF9A_5EE0);
+    }
+    c.a[1] = c.movi(0x64);
+    c.push(0xFF9A_38B0);
+    super::misc::switch_inline(c);
+}
+
+pub fn human_fighter_proc(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[13] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x1);
+    c.st_(c.a[13] + 0x210, 0, c.a[4]);
+    if c.call(super::cpu::char_round_hook, 0xFF81_F1F0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF81_F7A0);
+}
+
+pub fn human_fighter_proc_b(c: &mut Ctx) {
+    if c.call(super::combo::combo_end, 0xFF81_F230) {
+        return;
+    }
+    if c.call(super::obj::set_handler_p, 0xFF81_F260) {
+        return;
+    }
+    human_fighter_proc_f260(c);
+}
+
+fn human_fighter_proc_f260(c: &mut Ctx) {
+    if c.call(super::input::fighter_stance, 0xFF81_F290) {
+        return;
+    }
+    human_fighter_proc_f290(c);
+}
+
+fn human_fighter_proc_f290(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF81_F2E0) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFF81_F310) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return human_fighter_proc_f3a0(c);
+    }
+    super::pstk_call(c, 0xFF81_F320, 0xFFAC_A240);  // turn_around
+}
+
+pub fn human_fighter_proc_c(c: &mut Ctx) {
+    human_fighter_proc_f260(c);
+}
+
+fn human_fighter_proc_f3a0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFF81_F3D0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2150, 0);
+    if c.cc(Cc::Eq) {
+        return human_fighter_proc_f290(c);
+    }
+    super::jump_ptr(c, 0xFF81_F7A0);
+}
+
+pub fn randper_morph_rfd60(c: &mut Ctx) {
+    c.a[5] = c.movi(0x0106_0A30);
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return randper_morph_rfd60_f4d0(c);
+    }
+    c.a[5] = c.movi(0x0106_15E0);
+    randper_morph_rfd60_f4d0(c);
+}
+
+fn randper_morph_rfd60_f4d0(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.movk(0x15);
+        if super::call_ptr(c, 0xFF96_A630, 0xFF81_F510) {  // random
+            return;
+        }
+        c.a[0] = c.sub(c.a[0], 0x1);
+        c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Eq) {
+            continue;
+        }
+        c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+        c.st_(c.a[5], 0, c.a[0]);
+        if c.call(super::hud::hud_redraw, 0xFF81_F5C0) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+        c.a[0] = c.add(c.a[0], 0x28);
+        if c.call(super::sound::sound_call, 0xFF81_F630) {
+            return;
+        }
+        if c.call(super::obj::flags_clr_20, 0xFF81_F660) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[13] + 0x210, 0);
+        c.a[0] = c.or(c.a[0], 0x20);
+        c.st_(c.a[13] + 0x210, 0, c.a[0]);
+        if c.call(super::combo::fighter_palette, 0xFF81_F700) {
+            return;
+        }
+        c.a[9] = c.clr();
+        if c.call(super::fighter::char_anim_at, 0xFF81_F740) {
+            return;
+        }
+        if c.call(super::fighter::stand_on_floor, 0xFF81_F770) {
+            return;
+        }
+        let src = c.a[8] + 0xB0;
+        let dst = c.a[13] + 0x200;
+        c.mvm(src, dst, 0);
+        return super::human::human_round_begin(c);
+    }
+}
+
+fn randper_morph_rfd60_fa20(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFF81_FA80) {
+        return;
+    }
+    super::human::human_stand_loop(c);
+}
+
+pub fn randper_morph_rfd60_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn randper_morph_rfd60_fb50(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFF81_FB70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2150, 0);
+    if c.cc(Cc::Eq) {
+        return super::human::human_wait_fight(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF81_FC00) {
+        return;
+    }
+    super::human::human_stand_frame(c);
+}
+
+pub fn randper_morph_rfd60_c(c: &mut Ctx) {
+    super::human::human_stand_loop(c);
+}
+
+pub fn randper_morph_rfd60_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn randper_morph_rfd60_ff60(c: &mut Ctx) {
+    c.a[9] = c.movk(0x4);
+    if c.call(super::obj::char_anim, 0xFF81_FFA0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x40);
+    if c.call(super::anim::anim_step, 0xFF81_FFF0) {
+        return;
+    }
+    super::human::crouch_hold(c);
+}
+
+fn randper_morph_rfd60_0230(c: &mut Ctx) {
+    if c.call(super::input::crouch_time_inc, 0xFF82_0250) {
+        return;
+    }
+    if c.call(super::hit::bl_held, 0xFF82_0270) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_0820);
+    }
+    if c.call(super::human::round_end_jump, 0xFF82_02A0) {
+        return;
+    }
+    if c.call(super::input::stick_held, 0xFF82_02C0) {
+        return;
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::human::crouch_wait(c);
+    }
+    super::human::crouch_release(c);
+}
+
+pub fn randper_morph_rfd60_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn round_result_rd0c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x5);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::round::round_result_clear, 0xFF99_CC70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return super::round::round_result_draw(c);
+    }
+    if c.call(super::round::winner_text, 0xFF99_CD20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0038_00C8);
+    super::pstk_call(c, 0xFF99_CD50, 0xFFB6_2D70);  // text_style_a
+}
+
+fn round_result_rd0c0_cf80(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], 0x3F);
+    if super::call_ptr(c, c.a[5], 0xFF99_CFB0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.a[2] = c.movi(0xA6);
+    if c.call(super::obj::eq_either, 0xFF99_D060) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return round_result_rd0c0_b(c);
+    }
+    c.a[0] = c.movi(0x72);
+    if c.call(super::sound::sound_call, 0xFF99_D0C0) {
+        return;
+    }
+    round_result_rd0c0_b(c);
+}
+
+pub fn round_result_rd0c0_b(c: &mut Ctx) {
+    if c.call(super::hud::winner_hud_wait, 0xFF99_D0E0) {
+        return;
+    }
+    super::round::round_result_flawless(c);
+}
+
+fn round_result_rd0c0_d1a0(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::round::round_result_finisher(c);
+    }
+    c.a[3] = c.ld(0x0106_0A60, 0);
+    c.a[4] = c.movi(0x0106_0A80);
+    c.a[5] = c.movi(0x0106_1630);
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return round_result_rd0c0_d350(c);
+    }
+    c.a[3] = c.ld(0x0106_1610, 0);
+    c.a[4] = c.movi(0x0106_1630);
+    c.a[5] = c.movi(0x0106_0A80);
+    round_result_rd0c0_d350(c);
+}
+
+fn round_result_rd0c0_d350(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[0] = c.not(c.a[0]);
+    c.st_(c.a[5], 0, c.a[0]);
+    c.cmp(c.a[3], 0xA6);
+    if c.cc(Cc::Ne) {
+        return super::round::round_result_finisher(c);
+    }
+    round_result_rd0c0_d420(c);
+}
+
+fn round_result_rd0c0_d420(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[4], 0, c.a[0]);
+    c.a[8] = c.movi(0xFF99_F680);
+    c.a[9] = c.movi(0x0060_00C8);
+    super::pstk_call(c, 0xFF99_D4A0, 0xFFB6_2FE0);  // text_style_c
+}
+
+fn round_result_rd0c0_d660(c: &mut Ctx) {
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[0] = c.add(c.a[0], 0xFF99_E330);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::combo::spawn_misc_proc, 0xFF99_D6F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFF99_D740) {
+        return;
+    }
+    super::round::round_result_finisher_slept(c);
+}
+
+pub fn round_result_rd0c0_c(c: &mut Ctx) {
+    super::round::round_result_ret(c);
+}
+
+pub fn cpu_stance_wait_r4de0(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_stance, 0xFFB2_4DC0) {
+        return;
+    }
+    super::cpu::cpu_stance_loop(c);
+}
+
+pub fn cpu_stance_wait_r4de0_b(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_react, 0xFFB2_4E00) {
+        return;
+    }
+    super::cpu::cpu_stance_reacted(c);
+}
+
+pub fn proj_cb_reptile_bb_r2330(c: &mut Ctx) {
+    c.a[10] = c.sub(c.a[10], 0x1);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    c.a[10] = c.movk(0x3);
+    c.a[0] = c.movk(0x12);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_2330) {
+        return;
+    }
+}
+
+pub fn proj_cb_reptile_bb_r2330_b(_c: &mut Ctx) {
+}
+
+pub fn reptile_bb_hplp_proj_r21e0(c: &mut Ctx) {
+    c.a[9] = c.movk(0x5);
+    c.a[14] = c.movk(0x3);
+    if c.call(super::throw::char_anim_alt_segment, 0xFFAA_2070) {
+        return;
+    }
+    c.a[1] = c.movk(0x3);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_20B0) {
+        return;
+    }
+    c.a[11] = c.movi(0x11);
+    c.a[10] = c.movk(0x3);
+    c.a[6] = c.movi(0xFFAA_22D0);
+    super::pstk_call(c, 0xFFAA_2110, 0xFFAB_4A30);  // projectile_fly_with
+}
+
+pub fn reptile_bb_hplp_proj_r21e0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x5);
+    c.a[14] = c.movk(0x4);
+    if c.call(super::throw::char_anim_alt_segment, 0xFFAA_2230) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAA_2240, 0xFF9B_B540);  // anim_play
+}
+
+pub fn react_reptile_forceball_r93f0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x625);
+    c.st_(c.a[13] + 0x360, 0, c.a[1]);
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_93C0) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_93F0) {
+        return;
+    }
+    react_reptile_forceball_r93f0_b(c);
+}
+
+pub fn react_reptile_forceball_r93f0_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_9420) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFC_8000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.clr();
+    c.a[9] = c.movi(0x43);
+    super::pstk_call(c, 0xFFAD_94E0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn danger_proc_r4ce0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFB5_4100);
+    }
+    c.a[5] = c.movi(0xFFD3_AB80);
+    if c.call(super::create::obj_create_flag1, 0xFFB5_4B30) {
+        return;
+    }
+    c.a[7] = c.movi(0x16);
+    c.a[4] = c.movi(0x0027_0092);
+    c.a[11] = c.sub(c.a[11], 0x1);
+    if c.cc(Cc::Eq) {
+        return danger_proc_r4ce0_4bf0(c);
+    }
+    c.a[7] = c.movi(0x17);
+    c.a[4] = c.movi(0x0027_00D7);
+    danger_proc_r4ce0_4bf0(c);
+}
+
+fn danger_proc_r4ce0_4bf0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x20, 0, c.a[7]);
+    c.st_(c.a[8] + 0x1C0, 0, c.a[7]);
+    if c.call(super::obj::obj_set_xy, 0xFFB5_4C60) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFB5_4C90) {
+        return;
+    }
+    c.a[0] = c.movi(0x71);
+    if c.call(super::sound::sound_call, 0xFFB5_4CE0) {
+        return;
+    }
+    danger_proc_r4ce0_b(c);
+}
+
+pub fn danger_proc_r4ce0_b(c: &mut Ctx) {
+    c.a[10] = c.movk(0xC);
+    danger_proc_r4ce0_4cf0(c);
+}
+
+fn danger_proc_r4ce0_4cf0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFFF_FF80);
+    super::pstk_call(c, 0xFFB5_4D10, 0xFFB5_4E90);  // danger_step
+}
+
+pub fn banner_zoom_rb0f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[9]);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x102);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[11] = c.ld(c.a[5], 0);
+    c.a[11] = c.sll(c.a[11], 0x8);
+    c.a[10] = c.ld(c.a[5] + 0x10, 0);
+    c.a[10] = c.sll(c.a[10], 0x8);
+    if c.call(super::create::obj_create_flag1, 0xFFB4_AFA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x48);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::objfx::obj_center_x, 0xFFB4_B010) {
+        return;
+    }
+    c.a[9] = c.movi(0x0300_0300);
+    c.st_(c.a[8] + 0x180, 1, c.a[9]);
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_B090) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    if c.cc(Cc::Eq) {
+        return banner_zoom_rb0f0_b(c);
+    }
+    if c.call(super::sound::sound_call, 0xFFB4_B0F0) {
+        return;
+    }
+    banner_zoom_rb0f0_b(c);
+}
+
+pub fn banner_zoom_rb0f0_b(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x180, 1, c.a[9]);
+    if c.call(super::attack::banner_scale_pos, 0xFFB4_B130) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_B180) {
+        return;
+    }
+    super::attack::banner_zoom_step(c);
+}
+
+fn banner_zoom_rb0f0_b250(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDC_80E0);
+    if c.call(super::objfx::obj_set_palette, 0xFFB4_B2B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFFB4_B300) {
+        return;
+    }
+    super::attack::banner_flash_dark(c);
+}
+
+pub fn cpu_walk_to_r29a0(c: &mut Ctx) {
+    if c.call(super::obj::face_opponent, 0xFFB2_28C0) {
+        return;
+    }
+    if c.call(super::cpu::cpu_walk_fwd_start, 0xFFB2_28E0) {
+        return;
+    }
+    super::cpu::cpu_walk_loop(c);
+}
+
+pub fn cpu_walk_to_r29a0_b(c: &mut Ctx) {
+    if c.call(super::cpu::anim_tick_stub, 0xFFB2_29C0) {
+        return;
+    }
+    if c.call(super::cpu::cpu_react, 0xFFB2_29E0) {
+        return;
+    }
+    super::cpu::cpu_walk_reacted(c);
+}
+
+pub fn stage_fatality_go(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_2260, 0);
+    c.cmp(c.a[0], 0xA);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAE_2440);  // stage_fatality_pit3
+    }
+    c.cmp(c.a[0], 0x7);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAD_F4B0);  // stage_fatality_belltower
+    }
+    c.cmp(c.a[0], 0x0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAE_3C10);  // stage_fatality_subway
+    }
+    c.cmp(c.a[0], 0xC);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAE_3220);  // stage_fatality_lair
+    }
+    super::jump_ptr(c, 0xFFAD_EEF0);
+}
+
+pub fn stage_fatality_lair(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0105_F350, 0, c.a[0]);
+    super::pstk_call(c, 0xFFAE_3260, 0xFFAE_46D0);  // uppercut_fly_up
+}
+
+pub fn uppercut_fly_up_r4740(c: &mut Ctx) {
+    let src = c.a[8] + 0x90;
+    let dst = c.a[13] + 0x2D0;
+    c.mvm(src, dst, 0);
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_4740) {
+        return;
+    }
+    uppercut_fly_up_r4740_b(c);
+}
+
+pub fn uppercut_fly_up_r4740_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_kill_id, 0xFFAE_4790) {
+        return;
+    }
+    c.a[0] = c.movi(0x9);
+    if c.call(super::process::process_kill_id, 0xFFAE_47E0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF0_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim, 0xFFAE_4880) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::anim::anim_set_rate, 0xFFAE_48C0) {
+        return;
+    }
+    uppercut_fly_up_r4740_48c0(c);
+}
+
+fn uppercut_fly_up_r4740_48c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_4910) {
+        return;
+    }
+    super::react::uppercut_fly_up_slept(c);
+}
+
+fn uppercut_fly_up_r4740_4cb0(c: &mut Ctx) {
+    c.st_(c.a[4], 1, c.a[8]);
+    if c.call(super::fighter::char_palette_set, 0xFFAE_4CF0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFFAE_4D20) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFAE_4D40);
+}
+
+pub fn uppercut_level_fx_r0120(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_0120) {
+        return;
+    }
+    uppercut_level_fx_r0120_b(c);
+}
+
+pub fn uppercut_level_fx_r0120_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_0170) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_0010);
+    if c.call(super::attack::shake_screen, 0xFFB4_01D0) {
+        return;
+    }
+    c.a[0] = c.movk(0xA);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_12D0);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_0240) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_1490);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_02B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_1650);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_0320) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn uppercut_level_fx_r0170(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_0120) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_0170) {
+        return;
+    }
+    uppercut_level_fx_r0170_b(c);
+}
+
+pub fn uppercut_level_fx_r0170_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x000A_0010);
+    if c.call(super::attack::shake_screen, 0xFFB4_01D0) {
+        return;
+    }
+    c.a[0] = c.movk(0xA);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_12D0);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_0240) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_1490);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_02B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    c.a[6] = c.movk(0x5);
+    c.a[11] = c.movi(0xFFB5_1650);
+    if c.call(super::fx::uppercut_piece, 0xFFB4_0320) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn piece_fall_rfc40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_FC10) {
+        return;
+    }
+    super::fx::piece_fall_slept(c);
+}
+
+pub fn piece_fall_rfc40_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[11]);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return piece_fall_rfc40(c);
+    }
+    if c.call(super::obj::at_ground, 0xFFB4_FCD0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return piece_fall_rfc40(c);
+    }
+    super::pstk_ret(c, 0xFFB4_FD00);
+}
+
+pub fn uppercut_fly_up_r4d20(c: &mut Ctx) {
+    let src = c.a[8] + 0x90;
+    let dst = c.a[13] + 0x2D0;
+    c.mvm(src, dst, 0);
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_4740) {
+        return;
+    }
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_kill_id, 0xFFAE_4790) {
+        return;
+    }
+    c.a[0] = c.movi(0x9);
+    if c.call(super::process::process_kill_id, 0xFFAE_47E0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF0_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim, 0xFFAE_4880) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::anim::anim_set_rate, 0xFFAE_48C0) {
+        return;
+    }
+    uppercut_fly_up_r4d20_48c0(c);
+}
+
+fn uppercut_fly_up_r4d20_48c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_4910) {
+        return;
+    }
+    super::react::uppercut_fly_up_slept(c);
+}
+
+fn uppercut_fly_up_r4d20_4cb0(c: &mut Ctx) {
+    c.st_(c.a[4], 1, c.a[8]);
+    if c.call(super::fighter::char_palette_set, 0xFFAE_4CF0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFFAE_4D20) {
+        return;
+    }
+    uppercut_fly_up_r4d20_b(c);
+}
+
+pub fn uppercut_fly_up_r4d20_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAE_4D40);
+}
+
+pub fn level_fall_in(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    c.b[4] = c.movi(0x0105_DB30);
+    if c.call(super::objlist::obj_insert_list, 0xFFAE_3340) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::obj::flags_set_1, 0xFFAE_33B0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[5] = c.movi(0x80);
+    c.cmp(c.a[0], 0xC7);
+    if c.cc(Cc::Lo) {
+        return level_fall_in_3490(c);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    level_fall_in_3490(c);
+}
+
+fn level_fall_in_3490(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[5]);
+    c.cmp(c.a[0], 0x80);
+    if c.cc(Cc::Gt) {
+        return level_fall_in_34f0(c);
+    }
+    c.a[0] = c.movi(0x80);
+    level_fall_in_34f0(c);
+}
+
+fn level_fall_in_34f0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_3550) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x6000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    level_fall_in_35e0(c);
+}
+
+fn level_fall_in_35e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_3630) {
+        return;
+    }
+    level_fall_in_b(c);
+}
+
+pub fn level_fall_in_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.cmp(c.a[0], 0xB2);
+    if c.cc(Cc::Lt) {
+        return level_fall_in_35e0(c);
+    }
+    c.a[11] = c.movi(0x0004_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_36E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x5F);
+    if c.call(super::sound::sound_call, 0xFFAE_3730) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAE_3760) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFA8_1C70);
+    c.a[5] = c.ld(c.a[9], 1);
+    c.a[0] = c.ld(c.a[5] + 0x70, 1);
+    if c.call(super::objfx::obj_set_palette, 0xFFAE_37F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAE_3800, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn level_fall_in_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0xF00);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFAE_3900) {
+        return;
+    }
+    level_fall_in_d(c);
+}
+
+pub fn level_fall_in_d(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0044_0000);
+    c.cmp(c.a[0], 0x0044_0000);
+    if c.cc(Cc::Ne) {
+        return level_fall_in_e(c);
+    }
+    c.a[0] = c.movi(0x66);
+    if c.call(super::sound::sound_call, 0xFFAE_3A00) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFAE_3A50) {
+        return;
+    }
+    level_fall_in_e(c);
+}
+
+pub fn level_fall_in_e(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x1010);
+    c.cmp(c.a[0], 0x1010);
+    if c.cc(Cc::Ne) {
+        return level_fall_in_f(c);
+    }
+    c.a[11] = c.movi(0x1D);
+    c.a[0] = c.movi(0x34);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAE_3B60) {
+        return;
+    }
+    c.a[0] = c.movi(0x48);
+    if c.call(super::process::process_sleep, 0xFFAE_3BB0) {
+        return;
+    }
+    level_fall_in_f(c);
+}
+
+pub fn level_fall_in_f(c: &mut Ctx) {
+    if c.call(super::misc::finisher_end, 0xFFAE_3BE0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9B_8550);  // process_idle
+}
+
+pub fn level_fall_in_r3550(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    c.b[4] = c.movi(0x0105_DB30);
+    if c.call(super::objlist::obj_insert_list, 0xFFAE_3340) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::obj::flags_set_1, 0xFFAE_33B0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[5] = c.movi(0x80);
+    c.cmp(c.a[0], 0xC7);
+    if c.cc(Cc::Lo) {
+        return level_fall_in_r3550_3490(c);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    level_fall_in_r3550_3490(c);
+}
+
+fn level_fall_in_r3550_3490(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[5]);
+    c.cmp(c.a[0], 0x80);
+    if c.cc(Cc::Gt) {
+        return level_fall_in_r3550_34f0(c);
+    }
+    c.a[0] = c.movi(0x80);
+    level_fall_in_r3550_34f0(c);
+}
+
+fn level_fall_in_r3550_34f0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_3550) {
+        return;
+    }
+    level_fall_in_r3550_b(c);
+}
+
+pub fn level_fall_in_r3550_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x6000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    level_fall_in_r3550_35e0(c);
+}
+
+fn level_fall_in_r3550_35e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_3630) {
+        return;
+    }
+    level_fall_in_b(c);
+}
+
+pub fn level_fall_in_r3730(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    c.b[4] = c.movi(0x0105_DB30);
+    if c.call(super::objlist::obj_insert_list, 0xFFAE_3340) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::obj::flags_set_1, 0xFFAE_33B0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[5] = c.movi(0x80);
+    c.cmp(c.a[0], 0xC7);
+    if c.cc(Cc::Lo) {
+        return level_fall_in_r3730_3490(c);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    level_fall_in_r3730_3490(c);
+}
+
+fn level_fall_in_r3730_3490(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[5]);
+    c.cmp(c.a[0], 0x80);
+    if c.cc(Cc::Gt) {
+        return level_fall_in_r3730_34f0(c);
+    }
+    c.a[0] = c.movi(0x80);
+    level_fall_in_r3730_34f0(c);
+}
+
+fn level_fall_in_r3730_34f0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_3550) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x6000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    level_fall_in_r3730_35e0(c);
+}
+
+fn level_fall_in_r3730_35e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_3630) {
+        return;
+    }
+    level_fall_in_b(c);
+}
+
+pub fn level_fall_in_r3730_b(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFAE_3760) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFA8_1C70);
+    c.a[5] = c.ld(c.a[9], 1);
+    c.a[0] = c.ld(c.a[5] + 0x70, 1);
+    if c.call(super::objfx::obj_set_palette, 0xFFAE_37F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAE_3800, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn misc_image_62_r4c60(c: &mut Ctx) {
+    c.a[0] = c.movi(0x62);
+    if c.call(super::sound::sound_call, 0xFFB4_4C60) {
+        return;
+    }
+    misc_image_62_r4c60_b(c);
+}
+
+pub fn misc_image_62_r4c60_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFD7_0A90);
+    c.a[4] = c.movi(0x0050_0000);
+    if c.call(super::create::obj_create_at, 0xFFB4_4CF0) {
+        return;
+    }
+    if c.call(super::objfx::obj_center_x, 0xFFB4_4D20) {
+        return;
+    }
+    c.a[0] = c.movi(0x3E8);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_4D90) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_4E70);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB4_4DD0, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn normal_match_ra170(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_9A30, 0xFF80_C0B0);  // vs_screen_first
+}
+
+fn normal_match_ra170_9c30(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_9C30, 0xFF80_D0A0);  // round_setup
+}
+
+pub fn normal_match_ra170_b(c: &mut Ctx) {
+    if c.call(super::round::match_next, 0xFF80_A190) {
+        return;
+    }
+    if c.call(super::round::humans_playing, 0xFF80_A1B0) {
+        return;
+    }
+    c.a[14] = c.mov(c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    if c.call(super::round::loser_out, 0xFF80_A1F0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF80_A1F0, 0xFF80_FD90);  // both_playing_check
+}
+
+pub fn normal_match_ra170_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_A260, 0xFF9A_A6F0);  // credits_screen
+}
+
+pub fn continue_countdown_rb7c0(c: &mut Ctx) {
+    if c.call(super::menu::obj_list1_merge, 0xFF9A_B280) {
+        return;
+    }
+    super::menu::continue_slide_in(c);
+}
+
+fn continue_countdown_rb7c0_b360(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        c.a[14] = c.ld(c.a[0] + 0xC0, 1);
+        c.cmp(c.a[14], 0x64);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[14] = c.clr();
+        c.st_(c.a[1], 1, c.a[14]);
+        c.st_(0x0105_DBB0, 1, c.a[0]);
+        c.a[0] = c.movi(0x0105_DBD0);
+        return continue_countdown_rb7c0_b450(c);
+    }
+}
+
+fn continue_countdown_rb7c0_b450(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        c.a[14] = c.ld(c.a[0] + 0xC0, 1);
+        c.cmp(c.a[14], 0x64);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[14] = c.clr();
+        c.st_(c.a[1], 1, c.a[14]);
+        c.st_(0x0105_DB90, 1, c.a[0]);
+        c.a[0] = c.ld(0x0105_DBF0, 1);
+        if c.call(super::menu::continue_slide_down, 0xFF9A_B560) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DBB0, 1);
+        if c.call(super::menu::continue_slide_down, 0xFF9A_B5B0) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DBD0, 1);
+        if c.call(super::menu::continue_slide_up, 0xFF9A_B600) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DB90, 1);
+        if c.call(super::menu::continue_slide_up, 0xFF9A_B650) {
+            return;
+        }
+        c.a[0] = c.movi(0x41);
+        c.st_(0x0106_2450, 0, c.a[0]);
+        c.a[0] = c.movi(0xFF9A_D020);
+        c.st_(0x0105_D850, 1, c.a[0]);
+        c.a[0] = c.clr();
+        c.st_(0x0106_2170, 0, c.a[0]);
+        if c.call(super::obj::frame_task_on, 0xFF9A_B770) {
+            return;
+        }
+        c.a[0] = c.movi(0x3);
+        if c.call(super::sound::sound_call, 0xFF9A_B7C0) {
+            return;
+        }
+        return continue_countdown_rb7c0_b(c);
+    }
+}
+
+pub fn continue_countdown_rb7c0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF9A_B810) {
+        return;
+    }
+    super::menu::continue_slide_wait(c);
+}
+
+fn continue_countdown_rb7c0_bb50(c: &mut Ctx) {
+    c.a[8] = c.ld(c.a[13] + 0x230, 1);
+    if c.call(super::misc::credits_get, 0xFF9A_BBA0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x1D0, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_21A0, 0, c.a[0]);
+    c.a[11] = c.movk(0x9);
+    continue_countdown_rb7c0_bc10(c);
+}
+
+fn continue_countdown_rb7c0_bc10(c: &mut Ctx) {
+    if c.call(super::menu::countdown_digit, 0xFF9A_BC30) {
+        return;
+    }
+    c.a[10] = c.movi(0x30);
+    continue_countdown_rb7c0_bc50(c);
+}
+
+fn continue_countdown_rb7c0_bc50(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFF9A_BCA0) {
+        return;
+    }
+    super::menu::continue_count_tick(c);
+}
+
+fn continue_countdown_rb7c0_be00(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0077_7070);
+    if c.cc(Cc::Ne) {
+        return continue_countdown_rb7c0_be90(c);
+    }
+    continue_countdown_rb7c0_bed0(c);
+}
+
+fn continue_countdown_rb7c0_be90(c: &mut Ctx) {
+    c.cmp(c.a[10], 0x5);
+    if c.cc(Cc::Ls) {
+        return continue_countdown_rb7c0_bed0(c);
+    }
+    c.a[10] = c.movk(0x5);
+    continue_countdown_rb7c0_bed0(c);
+}
+
+fn continue_countdown_rb7c0_bed0(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return continue_countdown_rb7c0_bc50(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+    if c.cc(Cc::Pl) {
+        return continue_countdown_rb7c0_bc10(c);
+    }
+    if c.call(super::attract::credits_sides_drop, 0xFF9A_BF30) {
+        return;
+    }
+    continue_countdown_rb7c0_c(c);
+}
+
+pub fn continue_countdown_rb7c0_c(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF9A_BF50);
+}
+
+pub fn continue_countdown_rb8a0(c: &mut Ctx) {
+    if c.call(super::menu::obj_list1_merge, 0xFF9A_B280) {
+        return;
+    }
+    super::menu::continue_slide_in(c);
+}
+
+fn continue_countdown_rb8a0_b360(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        c.a[14] = c.ld(c.a[0] + 0xC0, 1);
+        c.cmp(c.a[14], 0x64);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[14] = c.clr();
+        c.st_(c.a[1], 1, c.a[14]);
+        c.st_(0x0105_DBB0, 1, c.a[0]);
+        c.a[0] = c.movi(0x0105_DBD0);
+        return continue_countdown_rb8a0_b450(c);
+    }
+}
+
+fn continue_countdown_rb8a0_b450(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[0] = c.ld(c.a[0], 1);
+        c.a[14] = c.ld(c.a[0] + 0xC0, 1);
+        c.cmp(c.a[14], 0x64);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[14] = c.clr();
+        c.st_(c.a[1], 1, c.a[14]);
+        c.st_(0x0105_DB90, 1, c.a[0]);
+        c.a[0] = c.ld(0x0105_DBF0, 1);
+        if c.call(super::menu::continue_slide_down, 0xFF9A_B560) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DBB0, 1);
+        if c.call(super::menu::continue_slide_down, 0xFF9A_B5B0) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DBD0, 1);
+        if c.call(super::menu::continue_slide_up, 0xFF9A_B600) {
+            return;
+        }
+        c.a[0] = c.ld(0x0105_DB90, 1);
+        if c.call(super::menu::continue_slide_up, 0xFF9A_B650) {
+            return;
+        }
+        c.a[0] = c.movi(0x41);
+        c.st_(0x0106_2450, 0, c.a[0]);
+        c.a[0] = c.movi(0xFF9A_D020);
+        c.st_(0x0105_D850, 1, c.a[0]);
+        c.a[0] = c.clr();
+        c.st_(0x0106_2170, 0, c.a[0]);
+        if c.call(super::obj::frame_task_on, 0xFF9A_B770) {
+            return;
+        }
+        c.a[0] = c.movi(0x3);
+        if c.call(super::sound::sound_call, 0xFF9A_B7C0) {
+            return;
+        }
+        return continue_countdown_rb7c0_b(c);
+    }
+}
+
+pub fn continue_countdown_rb8a0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    c.a[2] = c.movi(0x0105_DBB0);
+    if c.call(super::objlist::obj_list_free, 0xFF9A_B940) {
+        return;
+    }
+    c.a[2] = c.movi(0x0105_DB90);
+    if c.call(super::objlist::obj_list_free, 0xFF9A_B9A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0003_0005);
+    if c.call(super::attack::shake_screen, 0xFF9A_BA00) {
+        return;
+    }
+    c.a[1] = c.movi(0xF);
+    c.a[7] = c.movi(0xFF9A_C410);
+    if c.call(super::process::process_create, 0xFF9A_BA80) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFF9A_BAD0) {
+        return;
+    }
+    super::menu::continue_count_start(c);
+}
+
+fn continue_countdown_rb8a0_bb50(c: &mut Ctx) {
+    c.a[8] = c.ld(c.a[13] + 0x230, 1);
+    if c.call(super::misc::credits_get, 0xFF9A_BBA0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x1D0, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_21A0, 0, c.a[0]);
+    c.a[11] = c.movk(0x9);
+    continue_countdown_rb8a0_bc10(c);
+}
+
+fn continue_countdown_rb8a0_bc10(c: &mut Ctx) {
+    if c.call(super::menu::countdown_digit, 0xFF9A_BC30) {
+        return;
+    }
+    c.a[10] = c.movi(0x30);
+    continue_countdown_rb8a0_bc50(c);
+}
+
+fn continue_countdown_rb8a0_bc50(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFF9A_BCA0) {
+        return;
+    }
+    super::menu::continue_count_tick(c);
+}
+
+fn continue_countdown_rb8a0_be00(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0077_7070);
+    if c.cc(Cc::Ne) {
+        return continue_countdown_rb8a0_be90(c);
+    }
+    continue_countdown_rb8a0_bed0(c);
+}
+
+fn continue_countdown_rb8a0_be90(c: &mut Ctx) {
+    c.cmp(c.a[10], 0x5);
+    if c.cc(Cc::Ls) {
+        return continue_countdown_rb8a0_bed0(c);
+    }
+    c.a[10] = c.movk(0x5);
+    continue_countdown_rb8a0_bed0(c);
+}
+
+fn continue_countdown_rb8a0_bed0(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return continue_countdown_rb8a0_bc50(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+    if c.cc(Cc::Pl) {
+        return continue_countdown_rb8a0_bc10(c);
+    }
+    if c.call(super::attract::credits_sides_drop, 0xFF9A_BF30) {
+        return;
+    }
+    continue_countdown_rb7c0_c(c);
+}
+
+pub fn continue_done(c: &mut Ctx) {
+    c.a[14] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.cmp(c.a[14], 0x1);
+    if c.cc(Cc::Eq) {
+        return continue_done_a390(c);
+    }
+    super::pstk_call(c, 0xFF80_A320, 0xFF80_FE10);  // streak_initials_check
+}
+
+fn continue_done_a390(c: &mut Ctx) {
+    if c.call(super::round::game_vars_reset_quiet, 0xFF80_A3B0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xFFFF_FFFF);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF81_37E0);  // game_over
+    }
+    c.a[1] = c.ld(0x0106_2FF0, 0);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2FF0, 0, c.a[0]);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return continue_done_a4b0(c);
+    }
+    super::jump_ptr(c, 0xFF80_9920);
+}
+
+fn continue_done_a4b0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_22F0, 0, c.a[0]);
+    c.st_(0x0106_2300, 0, c.a[0]);
+    c.st_(0x0106_2310, 0, c.a[0]);
+    c.st_(0x0106_2320, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    c.a[2] = c.movi(0x0106_09A0);
+    c.a[4] = c.clr();
+    super::jump_ptr(c, 0xFF80_9800);
+}
+
+pub fn game_over(c: &mut Ctx) {
+    c.a[0] = c.movi(0xB);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::hud::hud_hide, 0xFF81_3860) {
+        return;
+    }
+    if c.call(endurance_clear, 0xFF81_3880) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2270, 0, c.a[0]);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    if c.call(super::obj::procs_109_hold, 0xFF81_3950) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFF81_3980) {
+        return;
+    }
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFF81_39A0, 0xFF96_BB30);  // fade_out_wait
+}
+
+pub fn game_over_b(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF81_3A40) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF81_3A70) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF81_3AA0) {
+        return;
+    }
+    if c.call(super::obj::procs_109_resume, 0xFF81_3AD0) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFF81_3B00) {
+        return;
+    }
+    c.a[3] = c.movi(0x21);
+    if c.call(super::boot::sound_send, 0xFF81_3B50) {
+        return;
+    }
+    if c.call(coin_units_clear, 0xFF81_3B80) {
+        return;
+    }
+    if c.call(super::coin::coin_cmos_checksum_write, 0xFF81_3BB0) {
+        return;
+    }
+    if c.call(super::moves::mileena_check, 0xFF81_3BE0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return game_over_3de0(c);
+    }
+    if c.call(super::moves::ermac_check, 0xFF81_3C20) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return game_over_3de0(c);
+    }
+    if c.call(super::moves::classic_subzero_check, 0xFF81_3C60) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return game_over_3de0(c);
+    }
+    c.a[11] = c.movk(0x10);
+    if c.call(super::bg::stage_bg_load, 0xFF81_3CB0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF81_3EB0);
+    c.a[9] = c.movi(0x0050_00C8);
+    super::pstk_call(c, 0xFF81_3D10, 0xFFB6_2D70);  // text_style_a
+}
+
+pub fn game_over_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x140);
+    if c.call(super::process::process_sleep, 0xFF81_3DD0) {
+        return;
+    }
+    game_over_d(c);
+}
+
+pub fn game_over_d(c: &mut Ctx) {
+    game_over_3e50(c);
+}
+
+fn game_over_3de0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF81_3DE0, 0xFF98_B970);  // game_over_kode
+}
+
+fn game_over_3e50(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF81_3E80) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9C_11C0);
+}
+
+pub fn kombat_kode_entry(c: &mut Ctx) {
+    c.a[0] = c.movi(0xF482_AEE2);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[0]);
+    c.a[0] = c.movi(0x13);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::boot::vram_clear, 0xFF98_BB00) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_BB30) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    if c.call(super::boot::display_restart_effc, 0xFF98_BBC0) {
+        return;
+    }
+    if c.call(super::obj::frame_task_on, 0xFF98_BBF0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF98_ED40);
+    super::pstk_call(c, 0xFF98_BC20, 0xFF98_E940);  // gradient_backdrop
+}
+
+pub fn kombat_kode_entry_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF98_E660);
+    c.a[9] = c.movi(0x0034_00C0);
+    super::pstk_call(c, 0xFF98_BCF0, 0xFFB6_2D70);  // text_style_a
+}
+
+pub fn kombat_kode_entry_c(c: &mut Ctx) {
+    c.a[1] = c.movi(0x23);
+    c.a[7] = c.movi(0xFF98_DD30);
+    if c.call(super::process::process_create, 0xFF98_BDE0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF98_E610);
+    c.a[9] = c.movi(0x0010_00C8);
+    super::pstk_call(c, 0xFF98_BE40, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn kode_entry_rows(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    c.a[10] = c.clr();
+    c.a[11] = c.clr();
+    c.a[7] = c.movi(0x5D);
+    c.a[0] = c.ld(0x0106_21E0, 0);
+    if c.cc(Cc::Ne) {
+        return kode_entry_rows_bf70(c);
+    }
+    if c.call(super::kode::kode_digits_row, 0xFF98_BF60) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    kode_entry_rows_bf70(c);
+}
+
+fn kode_entry_rows_bf70(c: &mut Ctx) {
+    c.a[7] = c.add(c.a[7], 0x20);
+    c.a[0] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Ne) {
+        return kode_entry_rows_c000(c);
+    }
+    if c.call(super::kode::kode_digits_row, 0xFF98_BFF0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[8]);
+    kode_entry_rows_c000(c);
+}
+
+fn kode_entry_rows_c000(c: &mut Ctx) {
+    c.a[7] = c.add(c.a[7], 0x20);
+    c.a[0] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Ne) {
+        return kode_entry_rows_c090(c);
+    }
+    if c.call(super::kode::kode_digits_row, 0xFF98_C080) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[8]);
+    kode_entry_rows_c090(c);
+}
+
+fn kode_entry_rows_c090(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[10]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFF98_C100) {
+        return;
+    }
+    kode_entry_rows_b(c);
+}
+
+pub fn kode_entry_rows_b(c: &mut Ctx) {
+    if c.call(super::obj::frame_task_on, 0xFF98_C130) {
+        return;
+    }
+    if c.call(super::boot::display_start_fffc, 0xFF98_C160) {
+        return;
+    }
+    c.a[10] = c.movk(0x3);
+    super::pstk_call(c, 0xFF98_C170, 0xFF96_C630);  // fade_in_screen
+}
+
+pub fn kode_entry_loop(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[10] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[9] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0106_2590);
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    kode_entry_loop_c290(c);
+}
+
+fn kode_entry_loop_c290(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0106_2450);
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.st_(c.a[1], 1, c.a[0]);
+    c.a[1] = c.a[1].wrapping_add(c.fsize(1));
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF98_C370) {
+        return;
+    }
+    kode_entry_loop_b(c);
+}
+
+pub fn kode_entry_loop_b(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[9]);
+    if c.call(super::kode::kode_digits_input, 0xFF98_C3A0) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[10]);
+    if c.call(super::kode::kode_digits_input, 0xFF98_C3D0) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[11]);
+    if c.call(super::kode::kode_digits_input, 0xFF98_C400) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.movi(0x23);
+    if c.call(super::process::process_find, 0xFF98_C470) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return kode_entry_loop_c290(c);
+    }
+    c.a[0] = c.ld(c.a[12], 1);
+    c.a[8] = c.mov(c.a[9]);
+    c.a[7] = c.movi(0x0B00_BDEE);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    if c.call(super::kode::kode_digits_match, 0xFF98_C500) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kode_entry_loop_c780(c);
+    }
+    c.a[0] = c.ld(c.a[12], 1);
+    c.a[8] = c.mov(c.a[10]);
+    c.a[7] = c.movi(0x0B00_BE8E);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    if c.call(super::kode::kode_digits_match, 0xFF98_C590) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kode_entry_loop_c6f0(c);
+    }
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[7] = c.movi(0x0B00_BF2E);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    if c.call(super::kode::kode_digits_match, 0xFF98_C630) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kode_entry_loop_c660(c);
+    }
+    super::jump_ptr(c, 0xFF98_D1F0);
+}
+
+fn kode_entry_loop_c660(c: &mut Ctx) {
+    c.a[3] = c.movk(0x1);
+    c.st_(0x0106_2200, 0, c.a[3]);
+    c.a[0] = c.movi(0x21);
+    c.a[14] = c.movi(0x15);
+    super::jump_ptr(c, 0xFF98_C800);  // kode_unlock
+}
+
+fn kode_entry_loop_c6f0(c: &mut Ctx) {
+    c.a[3] = c.movk(0x1);
+    c.st_(0x0106_21F0, 0, c.a[3]);
+    c.a[0] = c.movi(0x20);
+    c.a[14] = c.movi(0x14);
+    super::jump_ptr(c, 0xFF98_C800);  // kode_unlock
+}
+
+fn kode_entry_loop_c780(c: &mut Ctx) {
+    c.a[3] = c.movk(0x1);
+    c.st_(0x0106_21E0, 0, c.a[3]);
+    c.a[0] = c.movi(0x1F);
+    c.a[14] = c.movi(0x11);
+    super::jump_ptr(c, 0xFF98_C800);  // kode_unlock
+}
+
+pub fn kode_unlock(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+pub fn kode_unlock_b(c: &mut Ctx) {
+    c.a[10] = c.movk(0x2);
+    kode_unlock_c9e0(c);
+}
+
+fn kode_unlock_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_c9f0(c);
+}
+
+fn kode_unlock_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_c(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF98_CB70) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kode_unlock_c9f0(c);
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kode_unlock_c9e0(c);
+    }
+    c.a[11] = c.movi(0x10);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CBE0) {
+        return;
+    }
+    c.a[3] = c.movi(0x45);
+    if c.call(super::boot::sound_send, 0xFF98_CC30) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF98_DB20);
+    c.a[9] = c.movi(0x0030_00C8);
+    super::pstk_call(c, 0xFF98_CC90, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn kode_unlock_d(c: &mut Ctx) {
+    c.a[0] = c.movi(0x70);
+    if c.call(super::process::process_sleep, 0xFF98_CD50) {
+        return;
+    }
+    kode_unlock_e(c);
+}
+
+pub fn kode_unlock_e(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF98_DBE0);
+    c.a[9] = c.movi(0x0040_00C8);
+    super::pstk_call(c, 0xFF98_CDB0, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn kode_unlock_f(c: &mut Ctx) {
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFF9B_99B0);
+    c.a[9] = c.ld(c.a[0], 1);
+    if c.call(super::create::proc_obj_create, 0xFF98_CED0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.or(c.a[0], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFF98_CFB0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFF98_CFE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1F);
+    if c.call(super::combo::spawn_misc_proc, 0xFF98_D030) {
+        return;
+    }
+    c.a[11] = c.movi(0xC7);
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF99_4EA0);
+    if c.call(super::process::process_create, 0xFF98_D0D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_D120) {
+        return;
+    }
+    kode_unlock_g(c);
+}
+
+pub fn kode_unlock_g(c: &mut Ctx) {
+    c.a[0] = c.movi(0x100);
+    if c.call(super::process::process_kill_id, 0xFF98_D170) {
+        return;
+    }
+    c.a[0] = c.movi(0x200);
+    if c.call(super::process::process_sleep, 0xFF98_D1C0) {
+        return;
+    }
+    kode_unlock_h(c);
+}
+
+pub fn kode_unlock_h(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9B_D800);
+}
+
+pub fn kode_unlock_i(c: &mut Ctx) {
+    c.a[0] = c.movi(0x32);
+    if super::call_ptr(c, 0xFF96_A770, 0xFF98_D240) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kode_unlock_n(c);
+    }
+    c.a[0] = c.movk(0xE);
+    if super::call_ptr(c, 0xFF96_A630, 0xFF98_D290) {  // random
+        return;
+    }
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::sound_group_pick, 0xFF98_D300) {
+        return;
+    }
+    c.a[8] = c.movi(0xFF98_E760);
+    c.a[9] = c.movi(0x00E0_00C8);
+    super::pstk_call(c, 0xFF98_D360, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn kode_unlock_j(c: &mut Ctx) {
+    c.a[0] = c.movi(0x60);
+    if c.call(super::process::process_sleep, 0xFF98_D420) {
+        return;
+    }
+    kode_unlock_k(c);
+}
+
+pub fn kode_unlock_k(c: &mut Ctx) {
+    if c.call(super::sound::sound_pick_5, 0xFF98_D450) {
+        return;
+    }
+    c.a[0] = c.movi(0x60);
+    if c.call(super::process::process_sleep, 0xFF98_D4A0) {
+        return;
+    }
+    kode_unlock_l(c);
+}
+
+pub fn kode_unlock_l(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF98_D4D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFF98_D520) {
+        return;
+    }
+    kode_unlock_m(c);
+}
+
+pub fn kode_unlock_m(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF98_D540);
+}
+
+pub fn kode_unlock_n(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8F);
+    if c.call(super::sound::sound_call, 0xFF98_D5A0) {
+        return;
+    }
+    c.a[0] = c.movi(0xA0);
+    if c.call(super::process::process_sleep, 0xFF98_D5F0) {
+        return;
+    }
+    kode_unlock_l(c);
+}
+
+pub fn kode_unlock_rd300(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rd300_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rd300_c9f0(c);
+}
+
+fn kode_unlock_rd300_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_rd300_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF98_E760);
+    c.a[9] = c.movi(0x00E0_00C8);
+    super::pstk_call(c, 0xFF98_D360, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn kode_unlock_rd450(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rd450_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rd450_c9f0(c);
+}
+
+fn kode_unlock_rd450_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_rd450_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x60);
+    if c.call(super::process::process_sleep, 0xFF98_D4A0) {
+        return;
+    }
+    kode_unlock_l(c);
+}
+
+pub fn game_over_r3e50(c: &mut Ctx) {
+    c.a[0] = c.movi(0xB);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::hud::hud_hide, 0xFF81_3860) {
+        return;
+    }
+    if c.call(endurance_clear, 0xFF81_3880) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2270, 0, c.a[0]);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    if c.call(super::obj::procs_109_hold, 0xFF81_3950) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFF81_3980) {
+        return;
+    }
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFF81_39A0, 0xFF96_BB30);  // fade_out_wait
+}
+
+fn game_over_r3e50_3de0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF81_3DE0, 0xFF98_B970);  // game_over_kode
+}
+
+pub fn game_over_r3e50_b(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF81_3E80) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9C_11C0);
+}
+
+pub fn fighter_collapse(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFFB5_FB30) {
+        return;
+    }
+    if c.call(super::obj::flags_set_free_x, 0xFFB5_FB60) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFB5_FB90) {
+        return;
+    }
+    if c.call(super::animcmd::char_case_inline, 0xFFB5_FBC0) {
+        return;
+    }
+    fighter_collapse_b(c);
+}
+
+pub fn fighter_collapse_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0004_0047);
+    super::pstk_call(c, 0xFFB5_FC00, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn fighter_collapse_c(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFB5_FCC0) {
+        return;
+    }
+    if c.call(super::misc::anim_last_frame, 0xFFB5_FCF0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFB5_FD20) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB5_FE60);
+    if c.call(super::input::char_word, 0xFFB5_FD80) {
+        return;
+    }
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFB5_FDC0) {
+        return;
+    }
+    if c.call(super::react::shake_6_6, 0xFFB5_FDF0) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_shadow, 0xFFB5_FE20) {
+        return;
+    }
+    super::fighter::victory_idle(c);
+}
+
+pub fn fighter_collapse_rfdf0(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFFB5_FB30) {
+        return;
+    }
+    if c.call(super::obj::flags_set_free_x, 0xFFB5_FB60) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFB5_FB90) {
+        return;
+    }
+    if c.call(super::animcmd::char_case_inline, 0xFFB5_FBC0) {
+        return;
+    }
+    fighter_collapse_b(c);
+}
+
+pub fn fighter_collapse_rfdf0_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_clr_shadow, 0xFFB5_FE20) {
+        return;
+    }
+    super::fighter::victory_idle(c);
+}
+
+pub fn reptile_ff_hp_r13e0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x23);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_13B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_13E0) {
+        return;
+    }
+    reptile_ff_hp_r13e0_b(c);
+}
+
+pub fn reptile_ff_hp_r13e0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0003_0006);
+    super::pstk_call(c, 0xFFAA_1410, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn react_reptile_ff_hp_r9260(c: &mut Ctx) {
+    c.a[0] = c.movi(0x626);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_9260) {
+        return;
+    }
+    react_reptile_ff_hp_r9260_b(c);
+}
+
+pub fn react_reptile_ff_hp_r9260_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_92D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_9310) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn react_reptile_ff_hp_r9310(c: &mut Ctx) {
+    c.a[0] = c.movi(0x626);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_9260) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_92D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_9310) {
+        return;
+    }
+    react_reptile_ff_hp_r9310_b(c);
+}
+
+pub fn react_reptile_ff_hp_r9310_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn fighter_fall_r4da0(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[8] + 0x160, 0);
+    c.btst(c.a[4], 0x1);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_b(c);
+    }
+    c.st_(c.a[13] + 0x290, 1, c.a[6]);
+    c.a[1] = c.mov(c.a[1]);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_4980(c);
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    fighter_fall_r4da0_4980(c);
+}
+
+fn fighter_fall_r4da0_4980(c: &mut Ctx) {
+    if c.call(super::anim::anim_set_rate, 0xFF9B_49B0) {
+        return;
+    }
+    fighter_fall_r4da0_49b0(c);
+}
+
+fn fighter_fall_r4da0_49b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF9B_4A00) {
+        return;
+    }
+    super::obj::fighter_fall_slept(c);
+}
+
+fn fighter_fall_r4da0_4a70(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFF9B_4AA0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[10]);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return fighter_fall_r4da0_49b0(c);
+    }
+    if c.call(super::obj::at_ground, 0xFF9B_4B20) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return fighter_fall_r4da0_49b0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFF9B_4B60) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFF9B_4B90) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.stb(c.a[13] + 0x390, c.a[0]);
+    super::pstk_ret(c, 0xFF9B_4BE0);
+}
+
+pub fn fighter_fall_r4da0_b(c: &mut Ctx) {
+    c.cmp(c.a[1], 0x16);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_4c40(c);
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    fighter_fall_r4da0_4c40(c);
+}
+
+fn fighter_fall_r4da0_4c40(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x16);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_4ca0(c);
+    }
+    if c.call(super::anim::anim_set_rate, 0xFF9B_4CA0) {
+        return;
+    }
+    fighter_fall_r4da0_4ca0(c);
+}
+
+fn fighter_fall_r4da0_4ca0(c: &mut Ctx) {
+    c.cmp(c.a[6], 0x16);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_4cf0(c);
+    }
+    c.st_(c.a[13] + 0x290, 1, c.a[6]);
+    fighter_fall_r4da0_4cf0(c);
+}
+
+fn fighter_fall_r4da0_4cf0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF9B_4D40) {
+        return;
+    }
+    super::obj::fighter_fall_obj_slept(c);
+}
+
+pub fn fighter_fall_r4da0_c(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[10]);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return fighter_fall_r4da0_4cf0(c);
+    }
+    if c.call(super::obj::at_ground, 0xFF9B_4E20) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return fighter_fall_r4da0_4cf0(c);
+    }
+    if c.call(super::obj::obj_stop, 0xFF9B_4E60) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF9B_4E80);
+}
+
+pub fn opp_attack_test_r98f0(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[13] + 0x350, 0);
+    if c.call(super::cpu::attack_test_jmp, 0xFFB2_98F0) {
+        return;
+    }
+    opp_attack_test_r98f0_b(c);
+}
+
+pub fn opp_attack_test_r98f0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[8, 13]);
+}
+
+pub fn kano_cannonball_rf140(c: &mut Ctx) {
+    if c.call(move_begin_jmp2, 0xFFA5_F110) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_F140) {
+        return;
+    }
+    kano_cannonball_rf140_b(c);
+}
+
+pub fn kano_cannonball_rf140_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_8, 0xFFA5_F170) {
+        return;
+    }
+    c.a[0] = c.movi(0x20B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x000A_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_F210) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x10);
+    if c.call(super::obj::obj_nudge, 0xFFA5_F270) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_F2B0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_F310) {
+        return;
+    }
+    c.a[11] = c.movi(0x1A);
+    kano_cannonball_rf140_f330(c);
+}
+
+fn kano_cannonball_rf140_f330(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_F380) {
+        return;
+    }
+    kano_cannonball_b(c);
+}
+
+fn kano_cannonball_rf140_f410(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_F440) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kano_cannonball_rf140_f330(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_F480) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_F4B0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_13D0);
+}
+
+fn kano_cannonball_rf140_f4d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x602);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x0007_0008);
+    if c.call(super::sound::sound_call_half, 0xFFA5_F570) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kano_cannonball_rf140_f650(c);
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    kano_cannonball_rf140_f650(c);
+}
+
+fn kano_cannonball_rf140_f650(c: &mut Ctx) {
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_F680, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kano_cannonball_rf570(c: &mut Ctx) {
+    if c.call(move_begin_jmp2, 0xFFA5_F110) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_F140) {
+        return;
+    }
+    if c.call(super::obj::flags_set_8, 0xFFA5_F170) {
+        return;
+    }
+    c.a[0] = c.movi(0x20B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x000A_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_F210) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x10);
+    if c.call(super::obj::obj_nudge, 0xFFA5_F270) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_F2B0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_F310) {
+        return;
+    }
+    c.a[11] = c.movi(0x1A);
+    kano_cannonball_rf570_f330(c);
+}
+
+fn kano_cannonball_rf570_f330(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_F380) {
+        return;
+    }
+    kano_cannonball_b(c);
+}
+
+fn kano_cannonball_rf570_f410(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_F440) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kano_cannonball_rf570_f330(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_F480) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_F4B0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_13D0);
+}
+
+fn kano_cannonball_rf570_f4d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x602);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x0007_0008);
+    if c.call(super::sound::sound_call_half, 0xFFA5_F570) {
+        return;
+    }
+    kano_cannonball_rf570_b(c);
+}
+
+pub fn kano_cannonball_rf570_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kano_cannonball_rf570_f650(c);
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    kano_cannonball_rf570_f650(c);
+}
+
+fn kano_cannonball_rf570_f650(c: &mut Ctx) {
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_F680, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kano_fdf_hklk_ra610(c: &mut Ctx) {
+    c.a[6] = c.movk(0x3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_A570) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A5D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A610) {
+        return;
+    }
+    react_kano_fdf_hklk_ra610_b(c);
+}
+
+pub fn react_kano_fdf_hklk_ra610_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A640) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFC_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A6F0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kano_fdf_hklk_ra640(c: &mut Ctx) {
+    c.a[6] = c.movk(0x3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_A570) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A5D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A610) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A640) {
+        return;
+    }
+    react_kano_fdf_hklk_ra640_b(c);
+}
+
+pub fn react_kano_fdf_hklk_ra640_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFC_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A6F0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn mileena_ff_lkhp_rfeb0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x218);
+    if c.call(super::misc::move_begin_action, 0xFFA4_FE80) {
+        return;
+    }
+    c.a[0] = c.movk(0x7);
+    if c.call(super::sound::char_sound_jmp, 0xFFA4_FEB0) {
+        return;
+    }
+    mileena_ff_lkhp_rfeb0_b(c);
+}
+
+pub fn mileena_ff_lkhp_rfeb0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x12);
+    if c.call(super::obj::char_anim, 0xFFA4_FF00) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA4_FF30) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    mileena_ff_lkhp_rfeb0_ff80(c);
+}
+
+fn mileena_ff_lkhp_rfeb0_ff80(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA4_FFD0) {
+        return;
+    }
+    super::special::mileena_ff_lkhp_b(c);
+}
+
+fn mileena_ff_lkhp_rfeb0_00d0(c: &mut Ctx) {
+    if c.call(super::obj::move_to_opponent, 0xFFA5_0100) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA5_0130) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FFB0);
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA5_0190) {
+        return;
+    }
+    c.a[1] = c.ld(0x0105_D8A0, 0);
+    c.a[1] = c.sub(c.a[1], 0x20);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[9] = c.movi(0x19);
+    if c.call(super::fighter::char_anim_last, 0xFFA5_0250) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_0280) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_02E0) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movi(0xFFF);
+    c.a[6] = c.movi(0xFFA5_0540);
+    c.a[9] = c.movi(0x19);
+    super::pstk_call(c, 0xFFA5_03B0, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn ermac_db_lp_rcd20(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x27);
+    if c.call(super::proj::move_begin_action_flip, 0xFFA9_CB90) {
+        return;
+    }
+    c.a[9] = c.movi(0x11);
+    if c.call(super::obj::char_anim_alt, 0xFFA9_CBE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0003);
+    if c.call(super::obj::opp_jump_kicked, 0xFFA9_CC30) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return ermac_db_lp_rcd20_cc70(c);
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    ermac_db_lp_rcd20_cc70(c);
+}
+
+fn ermac_db_lp_rcd20_cc70(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA9_CC70, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn ermac_db_lp_rcd20_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x19);
+    c.a[9] = c.movi(0x17);
+    if c.call(super::anim::char_anim_as, 0xFFA9_CD90) {
+        return;
+    }
+    if c.call(super::spear::attached_obj_create, 0xFFA9_CDB0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objlist::obj_insert, 0xFFA9_CDF0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FFD8);
+    c.a[1] = c.movi(0xFFFF_FFF0);
+    c.a[5] = c.mov(c.a[10]);
+    if c.call(super::spear::obj_nudge_a5, 0xFFA9_CE70) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA9_CFB0);
+    if c.call(super::fighter::spawn_side_proc, 0xFFA9_CEC0) {
+        return;
+    }
+    c.a[1] = c.movi(0x23);
+    super::jump_ptr(c, 0xFFAB_5490);  // action_604_sleep
+}
+
+pub fn scorpion_db_hp_r1e30(c: &mut Ctx) {
+    c.a[1] = c.movi(0x215);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::misc::move_begin_air, 0xFFA5_1D80) {
+        return;
+    }
+    c.a[0] = c.movi(0x0106_2C50);
+    if c.call(super::obj::stamp_frame, 0xFFA5_1DE0) {
+        return;
+    }
+    c.a[0] = c.movi(0xC);
+    if c.call(super::sound::char_sound, 0xFFA5_1E30) {
+        return;
+    }
+    scorpion_db_hp_r1e30_b(c);
+}
+
+pub fn scorpion_db_hp_r1e30_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFF94_BA50);
+    if c.call(super::special::camera_proc_retarget, 0xFFA5_1E80) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_1EB0) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA5_1EE0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_free_x, 0xFFA5_1F10) {
+        return;
+    }
+    c.a[0] = c.movi(0x000A_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x5000);
+    c.a[3] = c.movk(0x3);
+    c.a[9] = c.movi(0x0001_0008);
+    c.a[6] = c.movi(0xFFA5_20D0);
+    super::pstk_call(c, 0xFFA5_2000, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn stryker_db_hp_r71d0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x18);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_70B0) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    stryker_db_hp_r71d0_b(c);
+}
+
+pub fn stryker_db_hp_r71d0_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_70F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0003);
+    super::pstk_call(c, 0xFFAA_7120, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn stryker_db_hp_r71d0_c(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_7200) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt_skip, 0xFFAA_7250) {
+        return;
+    }
+    if c.call(super::spear::attached_obj_create, 0xFFAA_7270) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0x20);
+    c.a[5] = c.mov(c.a[10]);
+    if c.call(super::spear::obj_nudge_a5, 0xFFAA_72F0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objlist::obj_insert, 0xFFAA_7330) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[7] = c.movi(0xFFAA_74E0);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_73A0) {
+        return;
+    }
+    if c.call(super::fighter::action_604, 0xFFAA_73C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAA_73D0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn stryker_db_hp_r7200(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x18);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_70B0) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    stryker_db_hp_r71d0_b(c);
+}
+
+pub fn stryker_db_hp_r7200_b(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt_skip, 0xFFAA_7250) {
+        return;
+    }
+    if c.call(super::spear::attached_obj_create, 0xFFAA_7270) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0x20);
+    c.a[5] = c.mov(c.a[10]);
+    if c.call(super::spear::obj_nudge_a5, 0xFFAA_72F0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objlist::obj_insert, 0xFFAA_7330) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[7] = c.movi(0xFFAA_74E0);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_73A0) {
+        return;
+    }
+    if c.call(super::fighter::action_604, 0xFFAA_73C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAA_73D0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn stryker_db_hp_proj_r7750(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt_skip, 0xFFAA_7520) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return stryker_db_hp_proj_r7750_75a0(c);
+    }
+    c.a[0] = c.movi(0xFFFA_0000);
+    stryker_db_hp_proj_r7750_75a0(c);
+}
+
+fn stryker_db_hp_proj_r7750_75a0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movk(0x4);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_7620) {
+        return;
+    }
+    c.a[11] = c.movi(0x10);
+    c.a[6] = c.movi(0xFFAA_7770);
+    super::pstk_call(c, 0xFFAA_7670, 0xFFAB_4A30);  // projectile_fly_with
+}
+
+pub fn stryker_db_hp_proj_r7750_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);  // projectile_end
+}
+
+pub fn react_knock_shake_rbdc0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_BDC0) {
+        return;
+    }
+    react_knock_shake_rbdc0_b(c);
+}
+
+pub fn react_knock_shake_rbdc0_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_BDF0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_BE50) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_BF10, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_knock_shake_rbdf0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_BDC0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_BDF0) {
+        return;
+    }
+    react_knock_shake_rbdf0_b(c);
+}
+
+pub fn react_knock_shake_rbdf0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_BE50) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_BF10, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn stryker_throw_rb5c0(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B5C0) {
+        return;
+    }
+    stryker_throw_rb5c0_b(c);
+}
+
+pub fn stryker_throw_rb5c0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_B5D0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn stryker_throw_rb6b0(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B5C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_B5D0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn stryker_throw_rb6b0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_B6C0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn stryker_ff_hkbl_r3510(c: &mut Ctx) {
+    c.a[1] = c.movi(0x211);
+    if c.call(super::misc::move_begin_action, 0xFFA5_3480) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_34B0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_34E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3510) {
+        return;
+    }
+    stryker_ff_hkbl_r3510_b(c);
+}
+
+pub fn stryker_ff_hkbl_r3510_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x000C_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_3570) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x2400);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::throw::push_off_3, 0xFFA5_3630) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    stryker_ff_hkbl_r3510_3660(c);
+}
+
+fn stryker_ff_hkbl_r3510_3660(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_36B0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_b(c);
+}
+
+fn stryker_ff_hkbl_r3510_37a0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[0] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Lt) {
+        return stryker_ff_hkbl_r3510_3660(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3830) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3860) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_1460);
+}
+
+fn stryker_ff_hkbl_r3510_3880(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return super::special::scorpion_tele_blocked(c);
+    }
+    if c.call(super::misc::room_ahead, 0xFFA5_38D0) {
+        return;
+    }
+    c.cmp(c.a[5], 0xE0);
+    if c.cc(Cc::Hi) {
+        return stryker_ff_hkbl_r3510_3930(c);
+    }
+    if c.call(super::finish::opp_set_free_x, 0xFFA5_3930) {
+        return;
+    }
+    stryker_ff_hkbl_r3510_3930(c);
+}
+
+fn stryker_ff_hkbl_r3510_3930(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3960) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3990) {
+        return;
+    }
+    stryker_ff_hkbl_r3510_3990(c);
+}
+
+fn stryker_ff_hkbl_r3510_3990(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_39E0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_c(c);
+}
+
+fn stryker_ff_hkbl_r3510_3af0(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_3B20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0001_001E);
+    if c.call(super::fighter::opp_char_anim_at, 0xFFA5_3B80) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA5_4370);
+    if c.call(super::obj::opp_char_long, 0xFFA5_3BE0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sext(c.a[0], 0);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFA5_3C40) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3C70) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3CA0) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3CD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x42);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_3D20) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_3D80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_3DB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::sound_group_pick, 0xFFA5_3DF0) {
+        return;
+    }
+    if c.call(super::misc::swing_sound_big, 0xFFA5_3E20) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFA5_3E30, 0xFF9B_C550);  // anim_play_c
+}
+
+fn stryker_ff_hkbl_r3510_4170(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA5_41B0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_41E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_4220) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_42D0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn stryker_ff_hkbl_r3960(c: &mut Ctx) {
+    c.a[1] = c.movi(0x211);
+    if c.call(super::misc::move_begin_action, 0xFFA5_3480) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_34B0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_34E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3510) {
+        return;
+    }
+    c.a[0] = c.movi(0x000C_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_3570) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x2400);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::throw::push_off_3, 0xFFA5_3630) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    stryker_ff_hkbl_r3960_3660(c);
+}
+
+fn stryker_ff_hkbl_r3960_3660(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_36B0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_b(c);
+}
+
+fn stryker_ff_hkbl_r3960_37a0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[0] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Lt) {
+        return stryker_ff_hkbl_r3960_3660(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3830) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3860) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_1460);
+}
+
+fn stryker_ff_hkbl_r3960_3880(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return super::special::scorpion_tele_blocked(c);
+    }
+    if c.call(super::misc::room_ahead, 0xFFA5_38D0) {
+        return;
+    }
+    c.cmp(c.a[5], 0xE0);
+    if c.cc(Cc::Hi) {
+        return stryker_ff_hkbl_r3960_3930(c);
+    }
+    if c.call(super::finish::opp_set_free_x, 0xFFA5_3930) {
+        return;
+    }
+    stryker_ff_hkbl_r3960_3930(c);
+}
+
+fn stryker_ff_hkbl_r3960_3930(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3960) {
+        return;
+    }
+    stryker_ff_hkbl_r3960_b(c);
+}
+
+pub fn stryker_ff_hkbl_r3960_b(c: &mut Ctx) {
+    if c.call(super::obj::opp_stop, 0xFFA5_3990) {
+        return;
+    }
+    stryker_ff_hkbl_r3960_3990(c);
+}
+
+fn stryker_ff_hkbl_r3960_3990(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_39E0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_c(c);
+}
+
+fn stryker_ff_hkbl_r3960_3af0(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_3B20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0001_001E);
+    if c.call(super::fighter::opp_char_anim_at, 0xFFA5_3B80) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA5_4370);
+    if c.call(super::obj::opp_char_long, 0xFFA5_3BE0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sext(c.a[0], 0);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFA5_3C40) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3C70) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3CA0) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3CD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x42);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_3D20) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_3D80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_3DB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::sound_group_pick, 0xFFA5_3DF0) {
+        return;
+    }
+    if c.call(super::misc::swing_sound_big, 0xFFA5_3E20) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFA5_3E30, 0xFF9B_C550);  // anim_play_c
+}
+
+fn stryker_ff_hkbl_r3960_4170(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA5_41B0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_41E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_4220) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_42D0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn anim_step_sleep_r0f90(c: &mut Ctx) {
+    if c.call(super::anim::anim_step, 0xFFAF_0F20) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::process::process_sleep, 0xFFAF_0F60) {
+        return;
+    }
+    super::misc::anim_step_slept(c);
+}
+
+pub fn anim_step_sleep_r0f90_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAF_0F90, 0xFFAF_1020);  // wait_opp_action_change
+}
+
+pub fn anim_step_sleep_r0f90_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+pub fn stryker_ff_hkbl_r3df0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x211);
+    if c.call(super::misc::move_begin_action, 0xFFA5_3480) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_34B0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_34E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3510) {
+        return;
+    }
+    c.a[0] = c.movi(0x000C_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_3570) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x2400);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::throw::push_off_3, 0xFFA5_3630) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    stryker_ff_hkbl_r3df0_3660(c);
+}
+
+fn stryker_ff_hkbl_r3df0_3660(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_36B0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_b(c);
+}
+
+fn stryker_ff_hkbl_r3df0_37a0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[0] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Lt) {
+        return stryker_ff_hkbl_r3df0_3660(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3830) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3860) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_1460);
+}
+
+fn stryker_ff_hkbl_r3df0_3880(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return super::special::scorpion_tele_blocked(c);
+    }
+    if c.call(super::misc::room_ahead, 0xFFA5_38D0) {
+        return;
+    }
+    c.cmp(c.a[5], 0xE0);
+    if c.cc(Cc::Hi) {
+        return stryker_ff_hkbl_r3df0_3930(c);
+    }
+    if c.call(super::finish::opp_set_free_x, 0xFFA5_3930) {
+        return;
+    }
+    stryker_ff_hkbl_r3df0_3930(c);
+}
+
+fn stryker_ff_hkbl_r3df0_3930(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3960) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3990) {
+        return;
+    }
+    stryker_ff_hkbl_r3df0_3990(c);
+}
+
+fn stryker_ff_hkbl_r3df0_3990(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_39E0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_c(c);
+}
+
+fn stryker_ff_hkbl_r3df0_3af0(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_3B20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0001_001E);
+    if c.call(super::fighter::opp_char_anim_at, 0xFFA5_3B80) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA5_4370);
+    if c.call(super::obj::opp_char_long, 0xFFA5_3BE0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sext(c.a[0], 0);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFA5_3C40) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3C70) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3CA0) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3CD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x42);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_3D20) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_3D80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_3DB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::sound_group_pick, 0xFFA5_3DF0) {
+        return;
+    }
+    stryker_ff_hkbl_r3df0_b(c);
+}
+
+pub fn stryker_ff_hkbl_r3df0_b(c: &mut Ctx) {
+    if c.call(super::misc::swing_sound_big, 0xFFA5_3E20) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFA5_3E30, 0xFF9B_C550);  // anim_play_c
+}
+
+fn stryker_ff_hkbl_r3df0_4170(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA5_41B0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_41E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_4220) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_42D0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn stryker_ff_hkbl_r3e20(c: &mut Ctx) {
+    c.a[1] = c.movi(0x211);
+    if c.call(super::misc::move_begin_action, 0xFFA5_3480) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_34B0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_34E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3510) {
+        return;
+    }
+    c.a[0] = c.movi(0x000C_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_3570) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x2400);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::throw::push_off_3, 0xFFA5_3630) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    stryker_ff_hkbl_r3e20_3660(c);
+}
+
+fn stryker_ff_hkbl_r3e20_3660(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_36B0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_b(c);
+}
+
+fn stryker_ff_hkbl_r3e20_37a0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[0] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Lt) {
+        return stryker_ff_hkbl_r3e20_3660(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3830) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3860) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_1460);
+}
+
+fn stryker_ff_hkbl_r3e20_3880(c: &mut Ctx) {
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return super::special::scorpion_tele_blocked(c);
+    }
+    if c.call(super::misc::room_ahead, 0xFFA5_38D0) {
+        return;
+    }
+    c.cmp(c.a[5], 0xE0);
+    if c.cc(Cc::Hi) {
+        return stryker_ff_hkbl_r3e20_3930(c);
+    }
+    if c.call(super::finish::opp_set_free_x, 0xFFA5_3930) {
+        return;
+    }
+    stryker_ff_hkbl_r3e20_3930(c);
+}
+
+fn stryker_ff_hkbl_r3e20_3930(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_3960) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3990) {
+        return;
+    }
+    stryker_ff_hkbl_r3e20_3990(c);
+}
+
+fn stryker_ff_hkbl_r3e20_3990(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_39E0) {
+        return;
+    }
+    super::special::stryker_ff_hkbl_c(c);
+}
+
+fn stryker_ff_hkbl_r3e20_3af0(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_3B20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0001_001E);
+    if c.call(super::fighter::opp_char_anim_at, 0xFFA5_3B80) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA5_4370);
+    if c.call(super::obj::opp_char_long, 0xFFA5_3BE0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sext(c.a[0], 0);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFA5_3C40) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_3C70) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA5_3CA0) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_3CD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x42);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_3D20) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_3D80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_3DB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::sound_group_pick, 0xFFA5_3DF0) {
+        return;
+    }
+    if c.call(super::misc::swing_sound_big, 0xFFA5_3E20) {
+        return;
+    }
+    stryker_ff_hkbl_r3e20_b(c);
+}
+
+pub fn stryker_ff_hkbl_r3e20_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFA5_3E30, 0xFF9B_C550);  // anim_play_c
+}
+
+fn stryker_ff_hkbl_r3e20_4170(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA5_41B0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_41E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_4220) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFA5_42D0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn move_begin_action_jmp2_r1460(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9D_9280);  // move_begin_action
+}
+
+pub fn move_begin_action_jmp2_r1460_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFA6_1480);
+}
+
+pub fn picker_move(c: &mut Ctx) {
+    if c.call(super::menu::picker_move_to, 0xFFA6_F350) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA6_C770);
+}
+
+pub fn picker_move_to_rfbf0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::menu::picker_slot_of, 0xFFA6_F3B0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.b[1] = c.ld(0x0106_21E0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f460(c);
+    }
+    c.a[6] = c.movk(0x8);
+    c.cmp(c.a[1], c.a[6]);
+    if c.cc(Cc::Eq) {
+        return picker_move_to_rfbf0_f550(c);
+    }
+    picker_move_to_rfbf0_f460(c);
+}
+
+fn picker_move_to_rfbf0_f460(c: &mut Ctx) {
+    c.b[1] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f4d0(c);
+    }
+    c.a[6] = c.movk(0x9);
+    c.cmp(c.a[1], c.a[6]);
+    if c.cc(Cc::Eq) {
+        return picker_move_to_rfbf0_f550(c);
+    }
+    picker_move_to_rfbf0_f4d0(c);
+}
+
+fn picker_move_to_rfbf0_f4d0(c: &mut Ctx) {
+    c.b[1] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[6] = c.movk(0xA);
+    c.cmp(c.a[1], c.a[6]);
+    if c.cc(Cc::Eq) {
+        return picker_move_to_rfbf0_f550(c);
+    }
+    picker_move_to_rfbf0_b(c);
+}
+
+fn picker_move_to_rfbf0_f550(c: &mut Ctx) {
+    c.cmp(c.a[2], 0xFFA6_EDB0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f5c0(c);
+    }
+    c.a[4] = c.sll(c.a[4], 0x1);
+    c.a[1] = c.sub(c.a[1], 0x6);
+    picker_move_to_rfbf0_b(c);
+}
+
+fn picker_move_to_rfbf0_f5c0(c: &mut Ctx) {
+    c.cmp(c.a[2], 0xFFA6_EF10);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f630(c);
+    }
+    c.a[4] = c.sll(c.a[4], 0x1);
+    c.a[1] = c.add(c.a[1], 0x5);
+    picker_move_to_rfbf0_b(c);
+}
+
+fn picker_move_to_rfbf0_f630(c: &mut Ctx) {
+    c.cmp(c.a[2], 0xFFA6_F070);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f880(c);
+    }
+    c.a[14] = c.mov(c.a[3]);
+    c.cmp(c.a[6], 0xA);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f730(c);
+    }
+    c.b[1] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.sub(c.a[1], 0x1);
+    c.a[6] = c.sub(c.a[6], 0x1);
+    picker_move_to_rfbf0_f730(c);
+}
+
+fn picker_move_to_rfbf0_f730(c: &mut Ctx) {
+    c.cmp(c.a[6], 0x9);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f7e0(c);
+    }
+    c.b[1] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.sub(c.a[1], 0x1);
+    c.a[6] = c.sub(c.a[6], 0x1);
+    picker_move_to_rfbf0_f7e0(c);
+}
+
+fn picker_move_to_rfbf0_f7e0(c: &mut Ctx) {
+    c.cmp(c.a[6], 0x8);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.b[1] = c.ld(0x0106_21E0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.sub(c.a[1], 0x1);
+    picker_move_to_rfbf0_f880(c);
+}
+
+fn picker_move_to_rfbf0_f880(c: &mut Ctx) {
+    c.cmp(c.a[2], 0xFFA6_F1D0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[14] = c.mov(c.a[3]);
+    c.cmp(c.a[6], 0x8);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_f980(c);
+    }
+    c.b[1] = c.ld(0x0106_21E0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.add(c.a[1], 0x1);
+    c.a[6] = c.add(c.a[6], 0x1);
+    picker_move_to_rfbf0_f980(c);
+}
+
+fn picker_move_to_rfbf0_f980(c: &mut Ctx) {
+    c.cmp(c.a[6], 0x9);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_fa30(c);
+    }
+    c.b[1] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.add(c.a[1], 0x1);
+    c.a[6] = c.add(c.a[6], 0x1);
+    picker_move_to_rfbf0_fa30(c);
+}
+
+fn picker_move_to_rfbf0_fa30(c: &mut Ctx) {
+    c.cmp(c.a[6], 0xA);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.b[1] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Ne) {
+        return picker_move_to_rfbf0_b(c);
+    }
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[1] = c.add(c.a[1], 0x1);
+    picker_move_to_rfbf0_b(c);
+}
+
+pub fn picker_move_to_rfbf0_b(c: &mut Ctx) {
+    c.a[1] = c.sll(c.a[1], 0x5);
+    c.a[5] = c.mov(c.a[1]);
+    c.a[1] = c.sll(c.a[1], 0x1);
+    c.a[1] = c.add(c.a[1], c.a[5]);
+    c.a[1] = c.add(c.a[1], 0xFFA6_9E80);
+    c.a[1] = c.ld(c.a[1] + 0x40, 0);
+    c.a[5] = c.ld(c.a[13] + 0x2D0, 1);
+    c.st_(c.a[5], 0, c.a[1]);
+    c.b[1] = c.movi(0xC);
+    c.b[2] = c.movi(0xD);
+    if c.call(super::menu::picker_sound, 0xFFA6_FBF0) {
+        return;
+    }
+    picker_move_to_rfbf0_c(c);
+}
+
+pub fn picker_move_to_rfbf0_c(c: &mut Ctx) {
+    c.a[7] = c.mov(c.a[8]);
+    picker_move_to_rfbf0_fc00(c);
+}
+
+fn picker_move_to_rfbf0_fc00(c: &mut Ctx) {
+    loop {
+        c.a[5] = c.ld(c.a[7] + 0x90, 0);
+        c.a[5] = c.add(c.a[5], c.a[3]);
+        c.st_(c.a[7] + 0x90, 0, c.a[5]);
+        c.a[5] = c.ld(c.a[7] + 0xB0, 0);
+        c.a[5] = c.add(c.a[5], c.a[4]);
+        c.st_(c.a[7] + 0xB0, 0, c.a[5]);
+        c.a[7] = c.ld(c.a[7] + 0x20, 1);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        return super::jump_ptr(c, 0xFFA6_FCD0);  // picker_fighter_swap
+    }
+}
+
+pub fn picker_move_rf350(c: &mut Ctx) {
+    if c.call(super::menu::picker_move_to, 0xFFA6_F350) {
+        return;
+    }
+    picker_move_rf350_b(c);
+}
+
+pub fn picker_move_rf350_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA6_C770);
+}
+
+pub fn swing_sound_group_r82a0(c: &mut Ctx) {
+    if c.call(super::misc::swing_sound_big, 0xFFB5_82A0) {
+        return;
+    }
+    swing_sound_group_r82a0_b(c);
+}
+
+pub fn swing_sound_group_r82a0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    super::jump_ptr(c, 0xFFB5_6560);  // sound_group_pick
+}
+
+pub fn mode_music_r3910(c: &mut Ctx) {
+    c.a[3] = c.movi(0x38);
+    if c.call(super::boot::sound_send, 0xFFA6_3820) {
+        return;
+    }
+    mode_music_r3910_3820(c);
+}
+
+fn mode_music_r3910_3820(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    mode_music_r3910_3830(c);
+}
+
+fn mode_music_r3910_3830(c: &mut Ctx) {
+    c.a[0] = c.movi(0x100);
+    if c.call(super::process::process_sleep, 0xFFA6_3880) {
+        return;
+    }
+    super::menu::mode_music_next(c);
+}
+
+pub fn mode_music_r3910_b(c: &mut Ctx) {
+    c.a[10] = c.add(c.a[10], 0x1);
+    c.cmp(c.a[10], 0x9);
+    if c.cc(Cc::Ne) {
+        return mode_music_r3910_3830(c);
+    }
+    mode_music_r3910_3820(c);
+}
+
+pub fn random_select_proc_r3260(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.movi(0x5);
+    if c.call(super::process::process_find, 0xFFA7_2900) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_29b0(c);
+    }
+    c.a[1] = c.ld(c.a[0] + 0xE0, 1);
+    c.cmp(c.a[1], 0xFFA6_8710);
+    if c.cc(Cc::Ne) {
+        return random_select_proc_r3260_29b0(c);
+    }
+    c.a[1] = c.movi(0x140);
+    c.st_(c.a[0] + 0x60, 1, c.a[1]);
+    random_select_proc_r3260_29b0(c);
+}
+
+fn random_select_proc_r3260_29b0(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.movi(0x1C);
+    if c.call(super::process::process_find, 0xFFA7_2A20) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return random_select_proc_r3260_2ae0(c);
+    }
+    c.a[11] = c.movi(0xFFA6_AF80);
+    c.a[1] = c.movi(0x1C);
+    c.a[7] = c.movi(0xFF9B_77F0);
+    if c.call(super::process::process_create, 0xFFA7_2AE0) {
+        return;
+    }
+    random_select_proc_r3260_2ae0(c);
+}
+
+fn random_select_proc_r3260_2ae0(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[8]);
+    c.a[8] = c.movi(0xFFA7_32C0);
+    c.a[1] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.cmp(c.a[1], 0xF);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_2bb0(c);
+    }
+    c.a[8] = c.movi(0xFFA7_3400);
+    random_select_proc_r3260_2bb0(c);
+}
+
+fn random_select_proc_r3260_2bb0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA7_2BB0, 0xFFB7_1690);  // text_block_print
+}
+
+fn random_select_proc_r3260_2d50(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x14);
+    if c.cc(Cc::Ne) {
+        return random_select_proc_r3260_2dc0(c);
+    }
+    c.a[1] = c.ld(0x0106_21F0, 0);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_c(c);
+    }
+    random_select_proc_r3260_2dc0(c);
+}
+
+fn random_select_proc_r3260_2dc0(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x15);
+    if c.cc(Cc::Ne) {
+        return random_select_proc_r3260_2e30(c);
+    }
+    c.a[1] = c.ld(0x0106_2200, 0);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_c(c);
+    }
+    random_select_proc_r3260_2e30(c);
+}
+
+fn random_select_proc_r3260_2e30(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[2] = c.movi(0xFFA7_3540);
+    c.a[1] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.cmp(c.a[1], 0xF);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_2f00(c);
+    }
+    c.a[2] = c.movi(0xFFA7_3800);
+    random_select_proc_r3260_2f00(c);
+}
+
+fn random_select_proc_r3260_2f00(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[2]);
+    c.a[11] = c.ld(c.a[0], 1);
+    random_select_proc_r3260_2f20(c);
+}
+
+fn random_select_proc_r3260_2f20(c: &mut Ctx) {
+    c.a[0] = c.ldb(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_2ff0(c);
+    }
+    c.a[11] = c.add(c.a[11], 0x8);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_30d0(c);
+    }
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_3060(c);
+    }
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return random_select_proc_r3260_3140(c);
+    }
+    random_select_proc_r3260_31b0(c);
+}
+
+fn random_select_proc_r3260_2ff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFA7_3040) {
+        return;
+    }
+    random_select_proc_d(c);
+}
+
+fn random_select_proc_r3260_3060(c: &mut Ctx) {
+    c.a[2] = c.movi(0xFFA6_EF10);
+    c.a[3] = c.clr();
+    c.a[4] = c.movi(0x37);
+    random_select_proc_r3260_3210(c);
+}
+
+fn random_select_proc_r3260_30d0(c: &mut Ctx) {
+    c.a[2] = c.movi(0xFFA6_EDB0);
+    c.a[3] = c.clr();
+    c.a[4] = c.movi(0xFFFF_FFC9);
+    random_select_proc_r3260_3210(c);
+}
+
+fn random_select_proc_r3260_3140(c: &mut Ctx) {
+    c.a[2] = c.movi(0xFFA6_F070);
+    c.a[3] = c.movi(0xFFFF_FFCF);
+    c.a[4] = c.clr();
+    random_select_proc_r3260_3210(c);
+}
+
+fn random_select_proc_r3260_31b0(c: &mut Ctx) {
+    c.a[2] = c.movi(0xFFA6_F1D0);
+    c.a[3] = c.movi(0x31);
+    c.a[4] = c.clr();
+    random_select_proc_r3260_3210(c);
+}
+
+fn random_select_proc_r3260_3210(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[1] = c.ld(c.a[1], 0);
+    if c.call(super::menu::picker_move_to, 0xFFA7_3260) {
+        return;
+    }
+    random_select_proc_r3260_b(c);
+}
+
+pub fn random_select_proc_r3260_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFA7_32B0) {
+        return;
+    }
+    random_select_proc_e(c);
+}
+
+pub fn reptile_ud_hk_r0770(c: &mut Ctx) {
+    c.a[1] = c.movi(0x30C);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_0640) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0001);
+    super::pstk_call(c, 0xFFAC_0670, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn reptile_ud_hk_r0770_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAC_07C0) {
+        return;
+    }
+    super::special::reptile_ud_hk_c(c);
+}
+
+pub fn cpu_stance_wait_r4e20(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_stance, 0xFFB2_4DC0) {
+        return;
+    }
+    super::cpu::cpu_stance_loop(c);
+}
+
+pub fn cpu_stance_wait_r4e20_b(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB2_4E50) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB2_4EC0) {
+        return;
+    }
+    super::cpu::cpu_stance_slept(c);
+}
+
+pub fn soft_reset(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[0] = c.clr();
+    c.st_(0x010B_A8D0, 0, c.a[0]);
+    c.st_(0x010B_A7D0, 0, c.a[0]);
+    c.a[1] = c.movi(0x8000);
+    c.a[0] = c.clr();
+    if c.call(super::process::process_kill_class, 0xFF81_D2E0) {
+        return;
+    }
+    c.push(c.st);
+    c.dint();
+    if c.call(super::boot::video_reset, 0xFF81_D330) {
+        return;
+    }
+    if c.call(super::test::video_control_init, 0xFF81_D350) {
+        return;
+    }
+    c.popst();
+    c.a[0] = c.ld(0x0105_D800, 0);
+    soft_reset_d390(c);
+}
+
+fn soft_reset_d390(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.ld(0x0105_D800, 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Eq) {
+            continue;
+        }
+        if c.call(super::boot::vram_clear, 0xFF81_D410) {
+            return;
+        }
+        c.a[0] = c.clr();
+        c.st_(0x0105_D7E0, 0, c.a[0]);
+        c.a[0] = c.movk(0x1);
+        c.st_(0x0105_D820, 0, c.a[0]);
+        c.mmfm_sp(&[0, 1]);
+        return;
+    }
+}
+
+pub fn menu_items_draw(c: &mut Ctx) {
+    if c.call(super::test::menu_cursor_place, 0xFFB7_DC80) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    menu_items_draw_dc90(c);
+}
+
+fn menu_items_draw_dc90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    super::pstk_call(c, 0xFFB7_DCB0, 0xFFB7_F1D0);  // menu_item_draw
+}
+
+pub fn menu_items_draw_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x220, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.a[1] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Ls) {
+        return menu_items_draw_dc90(c);
+    }
+    if c.call(super::test::menu_item_select, 0xFFB7_DDB0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x280, 0, c.a[0]);
+    c.st_(c.a[13] + 0x270, 1, c.a[0]);
+    super::jump_ptr(c, 0xFFB7_DE00);  // menu_loop
+}
+
+pub fn menu_loop(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB7_DE50) {
+        return;
+    }
+    menu_loop_b(c);
+}
+
+pub fn menu_loop_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB7_DE50, 0xFFB7_FE50);  // menu_input
+}
+
+pub fn menu_loop_c(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return menu_loop_df30(c);
+    }
+    c.st_(c.a[13] + 0x280, 0, c.a[0]);
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    menu_loop(c);
+}
+
+fn menu_loop_df30(c: &mut Ctx) {
+    c.a[3] = c.movi(0x3E1);
+    if c.call(super::boot::sound_send, 0xFFB7_DF80) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[13] + 0x280, 0);
+    c.a[1] = c.and(c.a[1], 0x7);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return menu_loop_e050(c);
+    }
+    c.st_(c.a[13] + 0x280, 0, c.a[0]);
+    c.a[1] = c.clr();
+    c.st_(c.a[13] + 0x270, 0, c.a[1]);
+    menu_loop_e2f0(c);
+}
+
+fn menu_loop_e050(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[13] + 0x280, 0);
+    c.a[1] = c.and(c.a[1], 0x80);
+    if c.cc(Cc::Ne) {
+        return menu_loop_e1f0(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.cmp(c.a[0], 0xF);
+    if c.cc(Cc::Lo) {
+        return menu_loop(c);
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x280, 0);
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.or(c.a[1], 0x80);
+    c.st_(c.a[13] + 0x280, 0, c.a[1]);
+    menu_loop_e2f0(c);
+}
+
+fn menu_loop_e1f0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.cmp(c.a[0], 0x5);
+    if c.cc(Cc::Lo) {
+        return menu_loop(c);
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x280, 0);
+    c.a[0] = c.and(c.a[0], 0x7);
+    menu_loop_e2f0(c);
+}
+
+fn menu_loop_e2f0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[13] + 0x210, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return menu_loop_e670(c);
+    }
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return menu_loop_e450(c);
+    }
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Ls) {
+        return menu_loop(c);
+    }
+    super::pstk_call(c, 0xFFB7_E3A0, 0xFFB7_F3F0);  // menu_item_undraw
+}
+
+pub fn menu_loop_d(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    menu_loop_e530(c);
+}
+
+fn menu_loop_e450(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[2]);
+    if c.cc(Cc::Hs) {
+        return menu_loop(c);
+    }
+    super::pstk_call(c, 0xFFB7_E490, 0xFFB7_F3F0);  // menu_item_undraw
+}
+
+pub fn menu_loop_e(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    menu_loop_e530(c);
+}
+
+fn menu_loop_e530(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x210, 0, c.a[0]);
+    super::pstk_call(c, 0xFFB7_E550, 0xFFB7_F1D0);  // menu_item_draw
+}
+
+pub fn menu_loop_f(c: &mut Ctx) {
+    if c.call(super::test::menu_item_select, 0xFFB7_E5E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB7_E630) {
+        return;
+    }
+    menu_loop_g(c);
+}
+
+pub fn menu_loop_g(c: &mut Ctx) {
+    if c.call(super::test::menu_sound_move, 0xFFB7_E650) {
+        return;
+    }
+    menu_loop(c);
+}
+
+fn menu_loop_e670(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x130, 1);
+    c.cmp(c.a[0], 0xFFDE_18A0);
+    if c.cc(Cc::Ne) {
+        return menu_loop_e800(c);
+    }
+    if c.call(super::test::dip_test_mode, 0xFFB7_E700) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return menu_loop_e800(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return menu_loop_e7c0(c);
+    }
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return menu_loop_e7c0(c);
+    }
+    c.cmp(c.a[0], 0x4);
+    if c.cc(Cc::Ne) {
+        return menu_loop_e800(c);
+    }
+    menu_loop_e7c0(c);
+}
+
+fn menu_loop_e7c0(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB7_EA10, 0xFFB7_E7E0) {  // menu_sound_pick
+        return;
+    }
+    menu_loop(c);
+}
+
+fn menu_loop_e800(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x290, 0, c.a[0]);
+    super::pstk_call(c, 0xFFB7_E830, 0xFFB7_EAB0);  // menu_item_enter
+}
+
+pub fn menu_loop_h(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    if c.call(super::test::menu_item_xy, 0xFFB7_E8E0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x100, 0, c.a[0]);
+    c.st_(c.a[13] + 0x110, 1, c.a[3]);
+    c.a[0] = c.movi(0xAC2);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    menu_loop_e960(c);
+}
+
+fn menu_loop_e960(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.movi(0x14);
+        if c.call(super::process::process_sleep, 0xFFB7_E9B0) {
+            return;
+        }
+        continue;
+    }
+}
+
+pub fn menu_run_rcbc0(c: &mut Ctx) {
+    if c.call(super::test::dip_check_nop, 0xFFB7_C7F0) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.st_(0x010B_A430, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[8]);
+    c.a[8] = c.movi(0x1);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(0));
+    c.st_(c.a[12], 0, c.a[8]);
+    c.a[0] = c.ld(0x010B_A420, 0);
+    if c.cc(Cc::Eq) {
+        return menu_run_rcbc0_c990(c);
+    }
+    if c.cc(Cc::Mi) {
+        return super::test::menu_run_d(c);
+    }
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return menu_run_rcbc0_cc70(c);
+    }
+    menu_run_rcbc0_c950(c);
+}
+
+fn menu_run_rcbc0_c950(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A420, 0, c.a[0]);
+    menu_run_rcbc0_c990(c);
+}
+
+fn menu_run_rcbc0_c990(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_A450, 0);
+    if c.cc(Cc::Ne) {
+        return menu_run_rcbc0_ca00(c);
+    }
+    if c.call(super::boot::vram_clear, 0xFFB7_CA00) {
+        return;
+    }
+    menu_run_rcbc0_ca00(c);
+}
+
+fn menu_run_rcbc0_ca00(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A450, 0, c.a[0]);
+    c.a[8] = c.ld(c.a[12] + 0x10, 1);
+    super::pstk_call(c, 0xFFB7_CA60, 0xFFB7_CE80);  // menu_title_xy
+}
+
+pub fn menu_run_rcbc0_b(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Eq) {
+        return menu_run_rcbc0_cbf0(c);
+    }
+    c.a[8] = c.add(c.a[8], 0x1);
+    menu_run_rcbc0_cbf0(c);
+}
+
+fn menu_run_rcbc0_cbf0(c: &mut Ctx) {
+    c.st_(c.a[12], 0, c.a[8]);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return menu_run_rcbc0_cc70(c);
+    }
+    c.a[7] = c.movi(0xFFB7_C8A0);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[7]);
+    c.jump = Some(c.a[9]);
+}
+
+fn menu_run_rcbc0_cc70(c: &mut Ctx) {
+    c.a[12] = c.add(c.a[12], 0x30);
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_A430, 0, c.a[0]);
+    super::pstk_ret(c, 0xFFB7_CD20);
+}
+
+fn menu_run_rcbc0_cdf0(c: &mut Ctx) {
+    c.a[8] = c.ld(0x010B_A420, 0);
+    c.a[8] = c.neg(c.a[8]);
+    c.a[8] = c.movi(0x4);
+    c.st_(c.a[12], 0, c.a[8]);
+    menu_run_rcbc0_c950(c);
+}
+
+pub fn diag_lines_b(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_7640(c);
+}
+
+fn diag_lines_b_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_b_b(c: &mut Ctx) {
+    diag_lines_b_7640(c);
+}
+
+fn diag_lines_b_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if super::call_ptr(c, 0xFFBA_BC50, 0xFFBA_7720) {  // diag_text_list
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_9F10, 0xFFBA_7740) {  // diag_rects_c
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7760) {  // diag_rects_b
+        return;
+    }
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_7780(c);
+}
+
+fn diag_lines_b_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_78c0(c);
+    }
+}
+
+fn diag_lines_b_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_79e0(c);
+    }
+}
+
+fn diag_lines_b_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_7aa0(c);
+    }
+}
+
+fn diag_lines_b_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_7ba0(c);
+}
+
+fn diag_lines_b_7ba0(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFBA_9F10, 0xFFBA_7BC0) {  // diag_rects_c
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7BE0) {  // diag_rects_b
+        return;
+    }
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_7c50(c);
+}
+
+fn diag_lines_b_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_78c0(c);
+}
+
+pub fn diag_line(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], 0x38);
+    c.a[1] = c.add(c.a[1], 0x38);
+    c.b[3] = c.movi(0x1000);
+    c.b[4] = c.clr();
+    c.b[10] = c.lmo(c.b[3]);
+    c.st_(0xC000_0140, 0, c.b[10]);
+    c.b[9] = c.mov(c.a[2]);
+    c.a[2] = c.movk(0x1);
+    c.a[3] = c.mov(c.a[0]);
+    c.a[3] = c.cvxyl(c.a[3]);
+    c.a[4] = c.mov(c.a[1]);
+    c.a[4] = c.cvxyl(c.a[4]);
+    c.cmp(c.a[4], c.a[3]);
+    if c.cc(Cc::P) {
+        return diag_line_dda0(c);
+    }
+    c.a[2] = c.neg(c.a[2]);
+    c.a[2] = c.zext(c.a[2], 0);
+    diag_line_dda0(c);
+}
+
+fn diag_line_dda0(c: &mut Ctx) {
+    c.cmpxy(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_line_ddd0(c);
+    }
+    c.a[2] = c.sll(c.a[2], 0x10);
+    diag_line_ddd0(c);
+}
+
+fn diag_line_ddd0(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.drav(c.a[2], c.a[0]);
+        c.cmpxy(c.a[1], c.a[0]);
+        if c.cc(Cc::Pl) {
+            continue;
+        }
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        let r = c.b[6];
+        c.b[6] = 0xFFB9_DE20;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn diag_text_list(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[3] = c.ld(a, 0);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_BCE0;
+    c.jump = Some(r);
+}
+
+pub fn diag_text_list_b(c: &mut Ctx) {
+    diag_text_list(c);
+}
+
+pub fn diag_lines_b_r7720(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_r7720_7640(c);
+}
+
+fn diag_lines_b_r7720_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7720_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+fn diag_lines_b_r7720_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if c.call(diag_text_list, 0xFFBA_7720) {
+        return;
+    }
+    diag_lines_b_r7720_b(c);
+}
+
+pub fn diag_lines_b_r7720_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFBA_9F10, 0xFFBA_7740) {  // diag_rects_c
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7760) {  // diag_rects_b
+        return;
+    }
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_r7720_7780(c);
+}
+
+fn diag_lines_b_r7720_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_r7720_78c0(c);
+    }
+}
+
+fn diag_lines_b_r7720_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7720_79e0(c);
+    }
+}
+
+fn diag_lines_b_r7720_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7720_7aa0(c);
+    }
+}
+
+fn diag_lines_b_r7720_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7720_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_r7720_7ba0(c);
+}
+
+fn diag_lines_b_r7720_7ba0(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFBA_9F10, 0xFFBA_7BC0) {  // diag_rects_c
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7BE0) {  // diag_rects_b
+        return;
+    }
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7720_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_r7720_7c50(c);
+}
+
+fn diag_lines_b_r7720_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_r7720_78c0(c);
+}
+
+pub fn diag_rects_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0021_0015);
+    c.a[1] = c.movi(0x0066_0026);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9FD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_c_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0021_00E7);
+    c.a[1] = c.movi(0x0066_0026);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_A090;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_c_c(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_A0B0) {
+        return;
+    }
+    c.a[2] = c.clr();
+    diag_rects_c_a0c0(c);
+}
+
+fn diag_rects_c_a0c0(c: &mut Ctx) {
+    c.a[3] = c.mov(c.a[2]);
+    c.a[3] = c.sll(c.a[3], 0x5);
+    c.a[3] = c.add(c.a[3], 0xFFBA_A3C0);
+    c.a[3] = c.ld(c.a[3], 1);
+    c.a[3] = c.sll(c.a[3], 0x10);
+    c.a[5] = c.clr();
+    c.cmp(c.a[2], 0x8);
+    if c.cc(Cc::Lo) {
+        return diag_rects_c_a190(c);
+    }
+    c.a[5] = c.movi(0xD2);
+    diag_rects_c_a190(c);
+}
+
+fn diag_rects_c_a190(c: &mut Ctx) {
+    c.a[3] = c.movx(c.a[5], c.a[3]);
+    c.btst(c.a[0], c.a[2] & 31);
+    if c.cc(Cc::Ne) {
+        return diag_rects_c_a240(c);
+    }
+    c.a[1] = c.movi(0xFFBB_0BC0);
+    c.a[3] = c.add(c.a[3], 0x1D);
+    c.a[4] = c.movi(0x404);
+    diag_rects_c_a2b0(c);
+}
+
+fn diag_rects_c_a240(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBB_0BA0);
+    c.a[3] = c.add(c.a[3], 0x20);
+    c.a[4] = c.movi(0x202);
+    diag_rects_c_a2b0(c);
+}
+
+fn diag_rects_c_a2b0(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 2]);
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.mov(c.a[3]);
+    c.a[3] = c.mov(c.a[4]);
+    c.a[2] = c.clr();
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_A350;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_c_d(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 2]);
+    c.a[2] = c.add(c.a[2], 0x1);
+    c.cmp(c.a[2], 0x10);
+    if c.cc(Cc::Lo) {
+        return diag_rects_c_a0c0(c);
+    }
+}
+
+pub fn diag_fill_rect_at(c: &mut Ctx) {
+    c.b[3] = c.movi(0x1000);
+    c.b[4] = c.clr();
+    c.b[10] = c.lmo(c.b[3]);
+    c.st_(0xC000_0140, 0, c.b[10]);
+    c.b[9] = c.mov(c.a[2]);
+    c.b[2] = c.mov(c.a[0]);
+    c.b[7] = c.mov(c.a[1]);
+    c.fill_xy();
+    let r = c.b[6];
+    c.b[6] = 0xFFB9_DC50;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_b_r7740(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_r7740_7640(c);
+}
+
+fn diag_lines_b_r7740_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7740_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+fn diag_lines_b_r7740_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if c.call(diag_text_list, 0xFFBA_7720) {
+        return;
+    }
+    if c.call(diag_rects_c, 0xFFBA_7740) {
+        return;
+    }
+    diag_lines_b_r7740_b(c);
+}
+
+pub fn diag_lines_b_r7740_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7760) {  // diag_rects_b
+        return;
+    }
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_r7740_7780(c);
+}
+
+fn diag_lines_b_r7740_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_r7740_78c0(c);
+    }
+}
+
+fn diag_lines_b_r7740_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7740_79e0(c);
+    }
+}
+
+fn diag_lines_b_r7740_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7740_7aa0(c);
+    }
+}
+
+fn diag_lines_b_r7740_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7740_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_r7740_7ba0(c);
+}
+
+fn diag_lines_b_r7740_7ba0(c: &mut Ctx) {
+    if c.call(diag_rects_c, 0xFFBA_7BC0) {
+        return;
+    }
+    if super::call_ptr(c, 0xFFBA_7CA0, 0xFFBA_7BE0) {  // diag_rects_b
+        return;
+    }
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7740_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_r7740_7c50(c);
+}
+
+fn diag_lines_b_r7740_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_r7740_78c0(c);
+}
+
+pub fn diag_rects_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0020_004A);
+    c.a[1] = c.movi(0x0068_008C);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_7D60;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0020_011C);
+    c.a[1] = c.movi(0x0068_006F);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_7E20;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_c(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7E40) {
+        return;
+    }
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x202);
+    c.a[1] = c.movi(0xFFBB_1100);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7EC0) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_7f30(c);
+    }
+    c.a[1] = c.movi(0xFFBB_1160);
+    diag_rects_b_7f30(c);
+}
+
+fn diag_rects_b_7f30(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x0027_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_7FB0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_d(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x202);
+    c.a[1] = c.movi(0xFFBB_11D0);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8030) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_80a0(c);
+    }
+    c.a[1] = c.movi(0xFFBB_1240);
+    diag_rects_b_80a0(c);
+}
+
+fn diag_rects_b_80a0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x0033_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8120;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_e(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x202);
+    c.a[1] = c.movi(0xFFBB_12D0);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_81A0) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x4);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_8210(c);
+    }
+    c.a[1] = c.movi(0xFFBB_12D0);
+    diag_rects_b_8210(c);
+}
+
+fn diag_rects_b_8210(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x003F_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8290;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_f(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x202);
+    c.a[1] = c.movi(0xFFBB_1320);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8310) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x8);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_8380(c);
+    }
+    c.a[1] = c.movi(0xFFBB_13B0);
+    diag_rects_b_8380(c);
+}
+
+fn diag_rects_b_8380(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x004B_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8400;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_g(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBA_9840);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8450) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x10);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_84c0(c);
+    }
+    c.a[1] = c.movi(0xFFBA_9840);
+    diag_rects_b_84c0(c);
+}
+
+fn diag_rects_b_84c0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x0057_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8540;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_h(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBA_97A0);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8590) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x20);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_8600(c);
+    }
+    c.a[1] = c.movi(0xFFBA_9710);
+    diag_rects_b_8600(c);
+}
+
+fn diag_rects_b_8600(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x0063_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8680;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_i(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBA_9968);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_86D0) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x40);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_8740(c);
+    }
+    c.a[1] = c.movi(0xFFBA_98D8);
+    diag_rects_b_8740(c);
+}
+
+fn diag_rects_b_8740(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x006F_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_87C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_j(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBA_9890);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8810) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x80);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_8880(c);
+    }
+    c.a[1] = c.movi(0xFFBA_9890);
+    diag_rects_b_8880(c);
+}
+
+fn diag_rects_b_8880(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x007B_004B);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8900;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_k(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBB_0C50);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8950) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x100);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_89c0(c);
+    }
+    c.a[1] = c.movi(0xFFBB_0BE0);
+    diag_rects_b_89c0(c);
+}
+
+fn diag_rects_b_89c0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x0027_011D);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8A40;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_l(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8A60) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x100);
+    if c.cc(Cc::Ne) {
+        return diag_rects_b_r(c);
+    }
+    c.a[3] = c.movi(0x202);
+    c.a[1] = c.movi(0x0033_011D);
+    c.a[0] = c.movi(0xFFBB_0DB0);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8B60;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_m(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_8B80) {
+        return;
+    }
+    c.a[2] = c.mov(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x3000);
+    c.a[0] = c.srl(c.a[0], 0x7);
+    c.a[0] = c.add(c.a[0], 0xFFBB_1740);
+    c.a[1] = c.ld(c.a[0], 1);
+    c.a[2] = c.and(c.a[2], 0xE00);
+    c.a[2] = c.srl(c.a[2], 0x4);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.a[0] = c.ld(c.a[1], 1);
+    c.a[2] = c.clr();
+    c.a[1] = c.movi(0x0033_0149);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8CF0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_n(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBB_0F60);
+    c.a[1] = c.movi(0x003F_012C);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8D90;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_o(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBB_0FB0);
+    c.a[1] = c.movi(0x004B_012C);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8E30;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_p(c: &mut Ctx) {
+    c.a[0] = c.movi(0xB);
+    if c.call(super::cmos::adj_get, 0xFFBA_8E80) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[0]);
+    c.cmp(c.a[8], 0x9);
+    if c.cc(Cc::Ls) {
+        return diag_rects_b_8ed0(c);
+    }
+    c.a[8] = c.movk(0x9);
+    diag_rects_b_8ed0(c);
+}
+
+fn diag_rects_b_8ed0(c: &mut Ctx) {
+    if c.call(super::text::num_to_str, 0xFFBA_8F00) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.movi(0x003F_0122);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_8F80;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_q(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC);
+    if c.call(super::cmos::adj_get, 0xFFBA_8FD0) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[0]);
+    c.cmp(c.a[8], 0x9);
+    if c.cc(Cc::Ls) {
+        return diag_rects_b_9020(c);
+    }
+    c.a[8] = c.movk(0x9);
+    diag_rects_b_9020(c);
+}
+
+fn diag_rects_b_9020(c: &mut Ctx) {
+    if c.call(super::text::num_to_str, 0xFFBA_9050) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.movi(0x004B_0122);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_90D0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_r(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_90F0) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x3000);
+    c.a[0] = c.srl(c.a[0], 0x7);
+    c.a[0] = c.add(c.a[0], 0xFFBB_0DF0);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[1] = c.movi(0x005C_011D);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_91E0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_s(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFBB_0D50);
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_9230) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x4000);
+    if c.cc(Cc::Eq) {
+        return diag_rects_b_92a0(c);
+    }
+    c.a[1] = c.movi(0xFFBB_0CE0);
+    diag_rects_b_92a0(c);
+}
+
+fn diag_rects_b_92a0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.movi(0x006F_011D);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9320;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_t(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_99E8);
+    c.a[1] = c.movi(0x007B_011D);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_93C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_u(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_9A50);
+    c.a[1] = c.movi(0x00A0_0080);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x707);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9490;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_v(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_9B00);
+    c.a[1] = c.movi(0x00B0_0050);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x707);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9560;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_w(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_9C20);
+    c.a[1] = c.movi(0x00C0_0050);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x707);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9630;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_x(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_9D40);
+    c.a[1] = c.movi(0x00D0_0050);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x707);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_9700;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_b_y(_c: &mut Ctx) {
+}
+
+pub fn diag_lines_b_r7760(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_r7760_7640(c);
+}
+
+fn diag_lines_b_r7760_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7760_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+fn diag_lines_b_r7760_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if c.call(diag_text_list, 0xFFBA_7720) {
+        return;
+    }
+    if c.call(diag_rects_c, 0xFFBA_7740) {
+        return;
+    }
+    if c.call(diag_rects_b, 0xFFBA_7760) {
+        return;
+    }
+    diag_lines_b_r7760_b(c);
+}
+
+pub fn diag_lines_b_r7760_b(c: &mut Ctx) {
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_r7760_7780(c);
+}
+
+fn diag_lines_b_r7760_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_r7760_78c0(c);
+    }
+}
+
+fn diag_lines_b_r7760_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7760_79e0(c);
+    }
+}
+
+fn diag_lines_b_r7760_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7760_7aa0(c);
+    }
+}
+
+fn diag_lines_b_r7760_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7760_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_r7760_7ba0(c);
+}
+
+fn diag_lines_b_r7760_7ba0(c: &mut Ctx) {
+    if c.call(diag_rects_c, 0xFFBA_7BC0) {
+        return;
+    }
+    if c.call(diag_rects_b, 0xFFBA_7BE0) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7760_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_r7760_7c50(c);
+}
+
+fn diag_lines_b_r7760_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_r7760_78c0(c);
+}
+
+pub fn diag_lines_b_r7bc0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_r7bc0_7640(c);
+}
+
+fn diag_lines_b_r7bc0_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7bc0_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+fn diag_lines_b_r7bc0_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if c.call(diag_text_list, 0xFFBA_7720) {
+        return;
+    }
+    if c.call(diag_rects_c, 0xFFBA_7740) {
+        return;
+    }
+    if c.call(diag_rects_b, 0xFFBA_7760) {
+        return;
+    }
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_r7bc0_7780(c);
+}
+
+fn diag_lines_b_r7bc0_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_r7bc0_78c0(c);
+    }
+}
+
+fn diag_lines_b_r7bc0_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7bc0_79e0(c);
+    }
+}
+
+fn diag_lines_b_r7bc0_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7bc0_7aa0(c);
+    }
+}
+
+fn diag_lines_b_r7bc0_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7bc0_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_r7bc0_7ba0(c);
+}
+
+fn diag_lines_b_r7bc0_7ba0(c: &mut Ctx) {
+    if c.call(diag_rects_c, 0xFFBA_7BC0) {
+        return;
+    }
+    diag_lines_b_r7bc0_b(c);
+}
+
+pub fn diag_lines_b_r7bc0_b(c: &mut Ctx) {
+    if c.call(diag_rects_b, 0xFFBA_7BE0) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7bc0_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_r7bc0_7c50(c);
+}
+
+fn diag_lines_b_r7bc0_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_r7bc0_78c0(c);
+}
+
+pub fn diag_lines_b_r7be0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[9] = c.clr();
+    c.st_(0x010B_AB90, 0, c.a[9]);
+    c.a[9] = c.movi(0xFFBA_F8E0);
+    diag_lines_b_r7be0_7640(c);
+}
+
+fn diag_lines_b_r7be0_7640(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7be0_76d0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_76C0;
+    c.jump = Some(r);
+}
+
+fn diag_lines_b_r7be0_76d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_0170);
+    if c.call(diag_text_list, 0xFFBA_7720) {
+        return;
+    }
+    if c.call(diag_rects_c, 0xFFBA_7740) {
+        return;
+    }
+    if c.call(diag_rects_b, 0xFFBA_7760) {
+        return;
+    }
+    c.b[6] = c.movi(0x2710);
+    diag_lines_b_r7be0_7780(c);
+}
+
+fn diag_lines_b_r7be0_7780(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x1E74_0000);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        return diag_lines_b_r7be0_78c0(c);
+    }
+}
+
+fn diag_lines_b_r7be0_78c0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    if c.call(super::test::dip_check_nop, 0xFFBA_7920) {
+        return;
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7be0_79e0(c);
+    }
+}
+
+fn diag_lines_b_r7be0_79e0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x1E74_0000);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7be0_7aa0(c);
+    }
+}
+
+fn diag_lines_b_r7be0_7aa0(c: &mut Ctx) {
+    if c.call(super::cmos::dsw_read_bits, 0xFFBA_7AC0) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AB30, 0);
+    c.a[1] = c.and(c.a[1], 0xFFFF);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7be0_78c0(c);
+    }
+    c.st_(0x010B_AB30, 0, c.a[0]);
+    diag_lines_b_r7be0_7ba0(c);
+}
+
+fn diag_lines_b_r7be0_7ba0(c: &mut Ctx) {
+    if c.call(diag_rects_c, 0xFFBA_7BC0) {
+        return;
+    }
+    if c.call(diag_rects_b, 0xFFBA_7BE0) {
+        return;
+    }
+    diag_lines_b_r7be0_b(c);
+}
+
+pub fn diag_lines_b_r7be0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_AB90, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_b_r7be0_7c50(c);
+    }
+    if c.call(super::test::menu_sound_move, 0xFFBA_7C50) {
+        return;
+    }
+    diag_lines_b_r7be0_7c50(c);
+}
+
+fn diag_lines_b_r7be0_7c50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_AB90, 0, c.a[0]);
+    diag_lines_b_r7be0_78c0(c);
+}
+
+pub fn diag_restart(c: &mut Ctx) {
+    c.dint();
+    c.sp = c.movi(0xFFBA_22A0);
+    let r = c.sp;
+    c.sp = 0xFFBA_1DF0;
+    c.jump = Some(r);
+}
+
+pub fn diag_restart_b(c: &mut Ctx) {
+    c.setf(16, true, 0);
+    c.setf(32, true, 1);
+    c.sp = c.movi(0x010F_FFF0);
+    if c.call(super::boot::ram_clear, 0xFFBA_1E70) {
+        return;
+    }
+    diag_restart_c(c);
+}
+
+pub fn diag_restart_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1880);
+    c.st_(0x0105_BB10, 0, c.a[0]);
+    c.st_(0x01B0_0000, 0, c.a[0]);
+    if c.call(super::boot::pic_read_serial, 0xFFBA_1F10) {
+        return;
+    }
+    if c.call(super::boot::reset_hw_init, 0xFFBA_1F40) {
+        return;
+    }
+    if c.call(super::diag::diag_screen_init, 0xFFBA_1F70) {
+        return;
+    }
+    c.a[3] = c.clr();
+    if c.call(super::boot::sound_send, 0xFFBA_1FB0) {
+        return;
+    }
+    c.eint();
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0105_D820, 0, c.a[0]);
+    c.a[1] = c.movi(0x800D);
+    c.a[7] = c.movi(0xFFB7_6140);
+    if c.call(super::process::process_create, 0xFFBA_2090) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF81_8890);
+}
+
+pub fn diag_test_start(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.b[5] = c.movi(0xFFBA_1090);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2310;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_b(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFB9_EC00);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2350;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_c(c: &mut Ctx) {
+    c.b[0] = c.clr();
+    c.a[13] = c.movi(0x1880);
+    c.st_(0x01B0_0000, 0, c.a[13]);
+    c.a[14] = c.movi(0xFFBB_6630);
+    c.b[5] = c.movi(0xFFBA_5E80);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2420;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_d(c: &mut Ctx) {
+    c.a[13] = c.movi(0x5C);
+    c.st_(0x01B0_0000, 0, c.a[13]);
+    c.a[14] = c.movi(0xFFBB_69B0);
+    c.b[5] = c.movi(0xFFBA_5E80);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_24E0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_e(c: &mut Ctx) {
+    c.a[12] = c.mov(c.b[0]);
+    c.a[13] = c.movi(0x1880);
+    c.st_(0x01B0_0000, 0, c.a[13]);
+    c.b[5] = c.movi(0xFFBA_1090);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2580;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_f(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFB9_EC00);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_25C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_g(c: &mut Ctx) {
+    c.b[5] = c.movi(0xFFBA_44E0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2600;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_h(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFBB_2BE0);
+    c.a[11] = c.movi(0x1);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2690;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_i(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_54C0);
+    c.b[5] = c.movi(0xFFBA_49D0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2700;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_j(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Eq) {
+        return diag_test_start_2810(c);
+    }
+    diag_test_start_2720(c);
+}
+
+fn diag_test_start_2720(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4290);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_27F0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_k(c: &mut Ctx) {
+    diag_test_start_at_3a10(c);
+}
+
+fn diag_test_start_2810(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBB_6C10);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_28E0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_l(c: &mut Ctx) {
+    c.b[0] = c.clr();
+    c.a[14] = c.movi(0xFFBB_6CC0);
+    c.b[5] = c.movi(0xFFBA_5E80);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2960;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_m(c: &mut Ctx) {
+    c.a[12] = c.mov(c.b[0]);
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2A30;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_n(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Ne) {
+        return diag_test_start_2720(c);
+    }
+    c.a[0] = c.movi(0xFFBA_4100);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2B20;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_o(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4400);
+    c.a[1] = c.movi(0x0082_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2BF0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_p(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4490);
+    c.a[1] = c.movi(0x008E_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2CC0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_q(c: &mut Ctx) {
+    c.b[0] = c.clr();
+    c.a[14] = c.movi(0xFFBB_6D70);
+    c.b[5] = c.movi(0xFFBA_6600);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2D40;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_r(c: &mut Ctx) {
+    if c.cc(Cc::Ne) {
+        return diag_test_start_s(c);
+    }
+    c.a[14] = c.movi(0xFFBB_6F10);
+    c.b[5] = c.movi(0xFFBA_6600);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2DC0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_s(c: &mut Ctx) {
+    c.a[12] = c.mov(c.b[0]);
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2E90;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_t(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Ne) {
+        return diag_test_start_3880(c);
+    }
+    c.a[0] = c.movi(0xFFBA_3FD0);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_2F90;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_u(c: &mut Ctx) {
+    c.b[5] = c.movi(0xFFBA_5290);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_2FD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_v(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFBB_2CB0);
+    c.a[11] = c.mov(c.a[0]);
+    c.a[12] = c.mov(c.a[0]);
+    c.a[11] = c.add(c.a[11], 0x1);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_3070;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_w(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3130;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_x(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Eq) {
+        return diag_test_start_3230(c);
+    }
+    c.a[0] = c.movi(0xFFBA_4050);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3220;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_y(c: &mut Ctx) {
+    diag_test_start_at_3a10(c);
+}
+
+fn diag_test_start_3230(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBB_64E0);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3300;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_z(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFBA_C080);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3340;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3340(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3410;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3410(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Eq) {
+        return diag_test_start_3510(c);
+    }
+    c.a[0] = c.movi(0xFFBB_65A0);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3500;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3500(c: &mut Ctx) {
+    diag_test_start_at_3a10(c);
+}
+
+fn diag_test_start_3510(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBB_63E0);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x505);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_35E0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_35e0(c: &mut Ctx) {
+    c.b[5] = c.movi(0xFFBA_BD00);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_3620;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3620(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFBB_49F0);
+    c.a[11] = c.mov(c.a[0]);
+    c.a[12] = c.mov(c.a[0]);
+    c.a[11] = c.add(c.a[11], 0x1);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_36C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_36c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3780;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3780(c: &mut Ctx) {
+    c.a[12] = c.mov(c.a[12]);
+    if c.cc(Cc::Eq) {
+        return diag_test_start_3f80(c);
+    }
+    c.a[0] = c.movi(0xFFBB_6470);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3870;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3870(c: &mut Ctx) {
+    diag_test_start_at_3a10(c);
+}
+
+fn diag_test_start_3880(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0076_00B4);
+    c.a[1] = c.movi(0x0022_00D1);
+    c.a[2] = c.movi(0x808);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3940;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3940(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4220);
+    c.a[1] = c.movi(0x0076_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3A10;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3a10(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4370);
+    c.a[1] = c.movi(0x0082_00B4);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x101);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_3AE0;
+    c.jump = Some(r);
+}
+
+pub fn diag_test_start_at_3ae0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[0] = c.movi(0x8);
+    c.st_(0x0168_0000, 0, c.a[0]);
+    c.b[5] = c.mov(c.a[13]);
+    c.b[6] = c.movi(0x2710);
+    diag_test_start_3b90(c);
+}
+
+fn diag_test_start_3b90(c: &mut Ctx) {
+    loop {
+        c.b[6] = c.b[6].wrapping_sub(1);
+        if c.b[6] != 0 {
+            continue;
+        }
+        c.a[0] = c.ld(0x0187_FF80, 1);
+        c.a[0] = c.and(c.a[0], 0x0024_7070);
+        c.st_(0x010B_AAB0, 1, c.a[0]);
+        c.a[0] = c.ld(0x0187_FFA0, 1);
+        c.a[0] = c.and(c.a[0], 0x10);
+        c.st_(0x010B_AAD0, 1, c.a[0]);
+        c.b[0] = c.movi(0xFFFF_FFFF);
+        c.cmp(c.sp, 0xFFBA_1DF0);
+        if c.cc(Cc::Eq) {
+            return diag_test_start_3da0(c);
+        }
+        c.cmp(c.sp, 0xFFBA_1C70);
+        if c.cc(Cc::Eq) {
+            return diag_test_start_3da0(c);
+        }
+        c.b[0] = c.movi(0x0020_0000);
+        return diag_test_start_3da0(c);
+    }
+}
+
+fn diag_test_start_3da0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.b[0] = c.mov(c.b[0]);
+    if c.cc(Cc::Mi) {
+        return diag_test_start_3e10(c);
+    }
+    c.b[0] = c.sub(c.b[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return diag_test_start_3fa0(c);
+    }
+    diag_test_start_3e10(c);
+}
+
+fn diag_test_start_3e10(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[1] = c.ld(0x010B_AAB0, 1);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return diag_test_start_3fa0(c);
+    }
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.and(c.a[0], 0x10);
+    c.a[1] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return diag_test_start_3fa0(c);
+    }
+    diag_test_start_3da0(c);
+}
+
+fn diag_test_start_3f80(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    diag_test_start_3fb0(c);
+}
+
+fn diag_test_start_3fa0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    diag_test_start_3fb0(c);
+}
+
+fn diag_test_start_3fb0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[0]);
+    let r = c.sp;
+    c.sp = 0xFFBA_3FD0;
+    c.jump = Some(r);
+}
+
+pub fn colour_screen(c: &mut Ctx) {
+    c.a[1] = c.sll(c.a[1], 0x10);
+    c.a[3] = c.clr();
+    c.a[4] = c.movi(0x00FF_0190);
+    if c.call(super::test::fill_rect_queue, 0xFFB7_C100) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB7_C1B0);  // test_inputs_latch
+}
+
+pub fn burn_in_start(c: &mut Ctx) {
+    c.a[0] = c.movi(0x29);
+    if c.call(super::stats::cmos_stat_set_plain, 0xFFBA_1C20) {
+        return;
+    }
+    burn_in_start_1c20(c);
+}
+
+fn burn_in_start_1c20(c: &mut Ctx) {
+    c.dint();
+    c.sp = c.movi(0xFFBA_22A0);
+    let r = c.sp;
+    c.sp = 0xFFBA_1C70;
+    c.jump = Some(r);
+}
+
+pub fn burn_in_start_b(c: &mut Ctx) {
+    c.setf(16, true, 0);
+    c.setf(32, true, 1);
+    c.sp = c.movi(0x010F_FFF0);
+    c.a[0] = c.movi(0x1880);
+    c.st_(0x01B0_0000, 0, c.a[0]);
+    c.st_(0x0105_BB10, 0, c.a[0]);
+    c.a[0] = c.movi(0x29);
+    if c.call(super::stats::cmos_stat_inc, 0xFFBA_1D90) {
+        return;
+    }
+    burn_in_start_1c20(c);
+}
+
+pub fn menu_run_rc8a0(c: &mut Ctx) {
+    if c.call(super::test::dip_check_nop, 0xFFB7_C7F0) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.st_(0x010B_A430, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[8]);
+    c.a[8] = c.movi(0x1);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(0));
+    c.st_(c.a[12], 0, c.a[8]);
+    menu_run_rc8a0_b(c);
+}
+
+pub fn menu_run_rc8a0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_A420, 0);
+    if c.cc(Cc::Eq) {
+        return menu_run_rc8a0_c990(c);
+    }
+    if c.cc(Cc::Mi) {
+        return super::test::menu_run_d(c);
+    }
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return menu_run_rc8a0_cc70(c);
+    }
+    menu_run_rc8a0_c950(c);
+}
+
+fn menu_run_rc8a0_c950(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A420, 0, c.a[0]);
+    menu_run_rc8a0_c990(c);
+}
+
+fn menu_run_rc8a0_c990(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_A450, 0);
+    if c.cc(Cc::Ne) {
+        return menu_run_rc8a0_ca00(c);
+    }
+    if c.call(super::boot::vram_clear, 0xFFB7_CA00) {
+        return;
+    }
+    menu_run_rc8a0_ca00(c);
+}
+
+fn menu_run_rc8a0_ca00(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A450, 0, c.a[0]);
+    c.a[8] = c.ld(c.a[12] + 0x10, 1);
+    super::pstk_call(c, 0xFFB7_CA60, 0xFFB7_CE80);  // menu_title_xy
+}
+
+fn menu_run_rc8a0_cbf0(c: &mut Ctx) {
+    c.st_(c.a[12], 0, c.a[8]);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return menu_run_rc8a0_cc70(c);
+    }
+    c.a[7] = c.movi(0xFFB7_C8A0);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[7]);
+    c.jump = Some(c.a[9]);
+}
+
+fn menu_run_rc8a0_cc70(c: &mut Ctx) {
+    c.a[12] = c.add(c.a[12], 0x30);
+    c.a[0] = c.ld(0x010B_A430, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_A430, 0, c.a[0]);
+    super::pstk_ret(c, 0xFFB7_CD20);
+}
+
+fn menu_run_rc8a0_cdf0(c: &mut Ctx) {
+    c.a[8] = c.ld(0x010B_A420, 0);
+    c.a[8] = c.neg(c.a[8]);
+    c.a[8] = c.movi(0x4);
+    c.st_(c.a[12], 0, c.a[8]);
+    menu_run_rc8a0_c950(c);
+}
+
+pub fn menu_items_draw_rddb0(c: &mut Ctx) {
+    if c.call(super::test::menu_cursor_place, 0xFFB7_DC80) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    menu_items_draw_rddb0_dc90(c);
+}
+
+fn menu_items_draw_rddb0_dc90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    super::pstk_call(c, 0xFFB7_DCB0, 0xFFB7_F1D0);  // menu_item_draw
+}
+
+pub fn menu_items_draw_rddb0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x280, 0, c.a[0]);
+    c.st_(c.a[13] + 0x270, 1, c.a[0]);
+    super::jump_ptr(c, 0xFFB7_DE00);  // menu_loop
+}
+
+pub fn diag_colour_bars(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_7480);
+    c.a[1] = c.movi(0x0188_0100);
+    c.a[2] = c.movk(0x10);
+    c.a[6] = c.movk(0x8);
+    diag_colour_bars_7170(c);
+}
+
+fn diag_colour_bars_7170(c: &mut Ctx) {
+    c.a[1] = c.add(c.a[1], 0xF00);
+    let a = c.a[0];
+    c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+    c.a[3] = c.ld(a, 0);
+    let a = c.a[0];
+    c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+    c.a[4] = c.ld(a, 0);
+    c.a[5] = c.mov(c.a[2]);
+    diag_colour_bars_71c0(c);
+}
+
+fn diag_colour_bars_71c0(c: &mut Ctx) {
+    loop {
+        c.st_(c.a[1], 0, c.a[3]);
+        c.a[1] = c.a[1].wrapping_add(c.fsize(0));
+        c.a[3] = c.sub(c.a[3], c.a[4]);
+        c.a[5] = c.a[5].wrapping_sub(1);
+        if c.a[5] != 0 {
+            continue;
+        }
+        c.a[6] = c.a[6].wrapping_sub(1);
+        if c.a[6] != 0 {
+            return diag_colour_bars_7170(c);
+        }
+        c.a[14] = c.clr();
+        c.st_(0x8000, 0, c.a[14]);
+        c.a[14] = c.movi(0x101);
+        c.a[8] = c.mov(c.a[14]);
+        c.a[3] = c.movi(0xFFBA_F640);
+        c.a[13] = c.movi(0x0010_0000);
+        c.a[12] = c.movi(0x101);
+        c.a[11] = c.movk(0x10);
+        c.a[6] = c.movk(0x8);
+        return diag_colour_bars_7310(c);
+    }
+}
+
+fn diag_colour_bars_7310(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    let a = c.a[3];
+    c.a[3] = c.a[3].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return diag_colour_bars_7430(c);
+    }
+    c.st_(0x01A0_0080, 0, c.a[8]);
+    let a = c.a[3];
+    c.a[3] = c.a[3].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    c.a[3] = c.add(c.a[3], 0x10);
+    c.a[10] = c.mov(c.a[11]);
+    diag_colour_bars_73a0(c);
+}
+
+fn diag_colour_bars_73a0(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFB9_DB90);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_73E0;
+    c.jump = Some(r);
+}
+
+pub fn diag_colour_bars_b(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[13]);
+    c.a[2] = c.add(c.a[2], c.a[12]);
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return diag_colour_bars_73a0(c);
+    }
+    c.a[8] = c.add(c.a[8], c.a[14]);
+    c.a[6] = c.a[6].wrapping_sub(1);
+    if c.a[6] != 0 {
+        return diag_colour_bars_7310(c);
+    }
+    diag_colour_bars_7430(c);
+}
+
+fn diag_colour_bars_7430(c: &mut Ctx) {
+    c.a[14] = c.clr();
+    c.st_(0x01A0_0080, 0, c.a[14]);
+}
+
+pub fn color_bars_test_r6470(c: &mut Ctx) {
+    c.mmtm_sp(&[12, 13]);
+    if c.call(super::obj::frame_task_off, 0xFFB7_6410) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFFB7_6440) {
+        return;
+    }
+    if c.call(diag_colour_bars, 0xFFB7_6470) {
+        return;
+    }
+    color_bars_test_r6470_b(c);
+}
+
+pub fn color_bars_test_r6470_b(c: &mut Ctx) {
+    c.mmfm_sp(&[12, 13]);
+    super::pstk_call(c, 0xFFB7_6490, 0xFFB7_C1B0);  // test_inputs_latch
+}
+
+pub fn diag_rects_a(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_EBE0);
+    diag_rects_a_6ee0(c);
+}
+
+fn diag_rects_a_6ee0(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_rects_a_6f70(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_6F60;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_a_b(c: &mut Ctx) {
+    diag_rects_a_6ee0(c);
+}
+
+fn diag_rects_a_6f70(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_E760);
+    diag_rects_a_6fa0(c);
+}
+
+fn diag_rects_a_6fa0(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_rects_a_7030(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_7020;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_a_c(c: &mut Ctx) {
+    diag_rects_a_6fa0(c);
+}
+
+fn diag_rects_a_7030(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_EE80);
+    diag_rects_a_7060(c);
+}
+
+fn diag_rects_a_7060(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[1] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DAC0);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_70D0;
+    c.jump = Some(r);
+}
+
+pub fn diag_rects_a_d(c: &mut Ctx) {
+    diag_rects_a_7060(c);
+}
+
+pub fn diag_pixel(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], 0x38);
+    c.b[3] = c.movi(0x1000);
+    c.b[4] = c.clr();
+    c.b[10] = c.lmo(c.b[3]);
+    c.st_(0xC000_0140, 0, c.b[10]);
+    c.pixt_xy(c.a[0], c.a[1]);
+    let r = c.b[6];
+    c.b[6] = 0xFFB9_DB70;
+    c.jump = Some(r);
+}
+
+pub fn crosshatch_test_r62a0(c: &mut Ctx) {
+    c.mmtm_sp(&[12, 13]);
+    if c.call(super::boot::vram_clear, 0xFFB7_6270) {
+        return;
+    }
+    if c.call(diag_rects_a, 0xFFB7_62A0) {
+        return;
+    }
+    crosshatch_test_r62a0_b(c);
+}
+
+pub fn crosshatch_test_r62a0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[12, 13]);
+    super::pstk_call(c, 0xFFB7_62C0, 0xFFB7_C1B0);  // test_inputs_latch
+}
+
+pub fn ejb_code_p1(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    super::jump_ptr(c, 0xFFB6_03E0);
+}
+
+pub fn ejb_code_p2(c: &mut Ctx) {
+    c.a[5] = c.movk(0x1);
+    ejb_code_p2_b(c);
+}
+
+pub fn ejb_code_p2_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFB6_0930);
+    c.a[11] = c.movi(0xFFB6_07F0);
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.movi(0x13);
+    if c.call(super::process::process_find, 0xFFB6_04B0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return ejb_code_p2_0500(c);
+    }
+    c.a[10] = c.ld(c.a[0] + 0x80, 1);
+    c.a[11] = c.ld(c.a[0] + 0x60, 1);
+    ejb_code_p2_0500(c);
+}
+
+fn ejb_code_p2_0500(c: &mut Ctx) {
+    c.a[1] = c.ldb(c.a[10]);
+    c.cmp(c.a[5], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return ejb_code_p2_05c0(c);
+    }
+    if c.call(super::test::ejb_code_last, 0xFFB6_0550) {
+        return;
+    }
+    if c.call(super::test::ejb_proc_claim, 0xFFB6_0570) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFB6_05C0) {
+        return;
+    }
+    ejb_code_p2_05c0(c);
+}
+
+fn ejb_code_p2_05c0(c: &mut Ctx) {
+    c.cmp(c.a[11], 0xFFB6_07F0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF96_9950);  // process_die
+    }
+    c.a[0] = c.movi(0x13);
+    if c.call(super::process::process_kill_id, 0xFFB6_0670) {
+        return;
+    }
+    c.a[10] = c.clr();
+    c.a[11] = c.clr();
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn ejb_menu(c: &mut Ctx) {
+    if c.call(super::diag::diag_screen_init, 0xFFB8_4360) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2120, 0, c.a[0]);
+    c.st_(0x0106_2100, 0, c.a[0]);
+    c.a[8] = c.movi(0xFFB8_44A0);
+    super::pstk_call(c, 0xFFB8_4400, 0xFFB7_C7D0);  // menu_run
+}
+
+pub fn ejb_menu_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF81_7C00);  // warm_start
+}
+
+pub fn kano_throw_r7e20(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_7E20) {
+        return;
+    }
+    kano_throw_r7e20_b(c);
+}
+
+pub fn kano_throw_r7e20_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_7E30, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn kano_throw_r7f10(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_7E20) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_7E30, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn kano_throw_r7f10_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_7F20, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn sound_call_r9210(c: &mut Ctx) {
+    c.b[3] = c.ld(0x0106_2100, 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB5_A2A0);
+    }
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFB5_4F60);
+    c.cmp(c.a[0], 0xFFB5_6560);
+    if c.cc(Cc::Hs) {
+        return super::boot::sound_call_r9290_c(c);
+    }
+    super::boot::sound_call_r9290_b(c);
+}
+
+fn sound_call_r9210_8860(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.ld(c.a[5], 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Eq) {
+            return sound_call_r9210_91d0(c);
+        }
+        c.a[5] = c.add(c.a[5], 0x40);
+        c.cmp(c.a[5], 0x010B_91F0);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        return sound_call_r9210_8b90(c);
+    }
+}
+
+fn sound_call_r9210_8910(c: &mut Ctx) {
+    c.cmp(c.a[5], 0x4000);
+    if c.cc(Cc::Ne) {
+        return sound_call_r9210_8b90(c);
+    }
+    c.a[5] = c.mov(c.a[1]);
+    c.a[5] = c.sll(c.a[5], 0x8);
+    c.cmp(c.a[5], 0x4100);
+    if c.cc(Cc::Ne) {
+        return sound_call_r9210_8a00(c);
+    }
+    c.a[2] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[2], 0x1);
+    if c.cc(Cc::Eq) {
+        return sound_call_r9210_8a00(c);
+    }
+    c.a[1] = c.movi(0x42);
+    sound_call_r9210_8a00(c);
+}
+
+fn sound_call_r9210_8a00(c: &mut Ctx) {
+    c.b[0] = c.clr();
+    c.b[0] = c.not(c.b[0]);
+    c.a[2] = c.movi(0x010B_9080);
+    c.a[5] = c.movi(0x010B_9070);
+    sound_call_r9210_8a80(c);
+}
+
+fn sound_call_r9210_8a80(c: &mut Ctx) {
+    loop {
+        c.b[0] = c.add(c.b[0], 0x1);
+        c.cmp(c.b[0], 0x5);
+        if c.cc(Cc::Eq) {
+            return sound_call_r9210_8b90(c);
+        }
+        c.a[2] = c.add(c.a[2], 0x40);
+        c.a[5] = c.add(c.a[5], 0x40);
+        c.a[0] = c.ld(c.a[5], 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.b[0] = c.sll(c.b[0], 0x5);
+        c.b[0] = c.add(c.b[0], 0xFFB5_92D0);
+        c.b[0] = c.ld(c.b[0], 1);
+        c.jump = Some(c.b[0]);
+        return;
+    }
+}
+
+fn sound_call_r9210_8b90(c: &mut Ctx) {
+    c.a[5] = c.movi(0x010B_90B0);
+    c.a[2] = c.movi(0x010B_90C0);
+    c.a[0] = c.ld(0x010B_90B0, 0);
+    if c.cc(Cc::Eq) {
+        return super::boot::sound_call_r9250_b(c);
+    }
+    c.a[5] = c.movi(0x010B_90F0);
+    c.a[2] = c.movi(0x010B_9100);
+    c.a[0] = c.ld(0x010B_90F0, 0);
+    if c.cc(Cc::Eq) {
+        return super::boot::sound_call_r9240_b(c);
+    }
+    c.a[5] = c.movi(0x010B_9130);
+    c.a[2] = c.movi(0x010B_9140);
+    c.a[0] = c.ld(0x010B_9130, 0);
+    if c.cc(Cc::Eq) {
+        return super::boot::sound_call_r9230_b(c);
+    }
+    c.a[5] = c.movi(0x010B_9170);
+    c.a[2] = c.movi(0x010B_9180);
+    c.a[0] = c.ld(0x010B_9170, 0);
+    if c.cc(Cc::Eq) {
+        return super::boot::sound_call_r9220_b(c);
+    }
+    c.a[5] = c.movi(0x010B_91B0);
+    c.a[2] = c.movi(0x010B_91C0);
+    c.a[0] = c.ld(0x010B_91B0, 0);
+    if c.cc(Cc::Eq) {
+        return sound_call_r9210_b(c);
+    }
+    c.a[14] = c.clr();
+    c.a[5] = c.movi(0x010B_90B0);
+    c.a[0] = c.ld(c.a[5], 0);
+    c.a[2] = c.ld(0x010B_90F0, 0);
+    c.cmp(c.a[2], c.a[0]);
+    if c.cc(Cc::Hs) {
+        return sound_call_r9210_8f90(c);
+    }
+    c.a[5] = c.movi(0x010B_90F0);
+    c.a[14] = c.movk(0x1);
+    sound_call_r9210_8f90(c);
+}
+
+fn sound_call_r9210_8f90(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[5], 0);
+    c.a[2] = c.ld(0x010B_9130, 0);
+    c.cmp(c.a[2], c.a[0]);
+    if c.cc(Cc::Hs) {
+        return sound_call_r9210_9030(c);
+    }
+    c.a[5] = c.movi(0x010B_9130);
+    c.a[14] = c.movk(0x2);
+    sound_call_r9210_9030(c);
+}
+
+fn sound_call_r9210_9030(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[5], 0);
+    c.a[2] = c.ld(0x010B_9170, 0);
+    c.cmp(c.a[2], c.a[0]);
+    if c.cc(Cc::Hs) {
+        return sound_call_r9210_90d0(c);
+    }
+    c.a[5] = c.movi(0x010B_9170);
+    c.a[14] = c.movk(0x3);
+    sound_call_r9210_90d0(c);
+}
+
+fn sound_call_r9210_90d0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[5], 0);
+    c.a[2] = c.ld(0x010B_91B0, 0);
+    c.cmp(c.a[2], c.a[0]);
+    if c.cc(Cc::Hs) {
+        return sound_call_r9210_9170(c);
+    }
+    c.a[5] = c.movi(0x010B_91B0);
+    c.a[14] = c.movk(0x4);
+    sound_call_r9210_9170(c);
+}
+
+fn sound_call_r9210_9170(c: &mut Ctx) {
+    c.a[3] = c.add(c.a[3], c.a[14]);
+    c.a[2] = c.mov(c.a[5]);
+    c.a[2] = c.add(c.a[2], 0x10);
+    c.a[0] = c.ld(c.a[5], 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Hs) {
+        return super::boot::sound_call_r9250_b(c);
+    }
+    sound_call_r9210_91d0(c);
+}
+
+fn sound_call_r9210_91d0(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 1, 2, 3, 4, 5]);
+    c.setc(false);
+}
+
+pub fn sound_call_r9210_b(c: &mut Ctx) {
+    c.a[3] = c.add(c.a[3], 0x1);
+    super::boot::sound_call_r9220_b(c);
+}
+
+pub fn cast_page(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[8] = c.ld(a, 1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF99_3180);
+    }
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    cast_page_3260(c);
+}
+
+fn cast_page_3260(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFF9B_99B0);
+    c.a[9] = c.ld(c.a[0], 1);
+    if c.call(super::create::proc_obj_create, 0xFF99_32F0) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[1]);
+    c.a[1] = c.ld(c.a[13] + 0x210, 0);
+    c.a[1] = c.or(c.a[1], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[1]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFF99_33E0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFF99_3410) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF99_4EA0);
+    if c.call(super::process::process_create, 0xFF99_3490) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[0] + 0x170, 1, c.a[1]);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[1] = c.ld(a, 0);
+    c.st_(c.a[0] + 0x60, 1, c.a[1]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF99_3550) {
+        return;
+    }
+    cast_page_b(c);
+}
+
+pub fn cast_page_b(c: &mut Ctx) {
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    if c.cc(Cc::Ne) {
+        return cast_page_3260(c);
+    }
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return cast_page_35c0(c);
+    }
+    if c.call(super::sound::sound_call, 0xFF99_35C0) {
+        return;
+    }
+    cast_page_35c0(c);
+}
+
+fn cast_page_35c0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[11], 1);
+    if c.cc(Cc::Eq) {
+        return cast_page_36a0(c);
+    }
+    c.a[0] = c.movi(0x100);
+    if c.call(super::process::process_sleep, 0xFF99_3630) {
+        return;
+    }
+    cast_page_c(c);
+}
+
+pub fn cast_page_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x801);
+    if c.call(super::misc::obj_kill_id, 0xFF99_3680) {
+        return;
+    }
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[8] = c.ld(a, 1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF99_3180);
+    }
+    cast_page_36a0(c);
+}
+
+fn cast_page_36a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x140);
+    if c.call(super::process::process_sleep, 0xFF99_36F0) {
+        return;
+    }
+    cast_page_d(c);
+}
+
+pub fn cast_page_d(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF99_3720) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFF99_3770) {
+        return;
+    }
+    cast_page_e(c);
+}
+
+pub fn cast_page_e(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF99_37A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF99_37F0) {
+        return;
+    }
+    cast_page_f(c);
+}
+
+pub fn cast_page_f(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF99_3810);
+}
+
+pub fn cast_page_r33e0(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[8] = c.ld(a, 1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF99_3180);
+    }
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    cast_page_r33e0_3260(c);
+}
+
+fn cast_page_r33e0_3260(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFF9B_99B0);
+    c.a[9] = c.ld(c.a[0], 1);
+    if c.call(super::create::proc_obj_create, 0xFF99_32F0) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[1]);
+    c.a[1] = c.ld(c.a[13] + 0x210, 0);
+    c.a[1] = c.or(c.a[1], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[1]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFF99_33E0) {
+        return;
+    }
+    cast_page_r33e0_b(c);
+}
+
+pub fn cast_page_r33e0_b(c: &mut Ctx) {
+    if c.call(super::objlist::obj_insert_a8, 0xFF99_3410) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF99_4EA0);
+    if c.call(super::process::process_create, 0xFF99_3490) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[0] + 0x170, 1, c.a[1]);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[1] = c.ld(a, 0);
+    c.st_(c.a[0] + 0x60, 1, c.a[1]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF99_3550) {
+        return;
+    }
+    cast_page_b(c);
+}
+
+fn cast_page_r33e0_35c0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[11], 1);
+    if c.cc(Cc::Eq) {
+        return cast_page_r33e0_36a0(c);
+    }
+    c.a[0] = c.movi(0x100);
+    if c.call(super::process::process_sleep, 0xFF99_3630) {
+        return;
+    }
+    cast_page_c(c);
+}
+
+fn cast_page_r33e0_36a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x140);
+    if c.call(super::process::process_sleep, 0xFF99_36F0) {
+        return;
+    }
+    cast_page_d(c);
+}
+
+pub fn cast_page_r35c0(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[8] = c.ld(a, 1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF99_3180);
+    }
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    cast_page_r35c0_3260(c);
+}
+
+fn cast_page_r35c0_3260(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFF9B_99B0);
+    c.a[9] = c.ld(c.a[0], 1);
+    if c.call(super::create::proc_obj_create, 0xFF99_32F0) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[1]);
+    c.a[1] = c.ld(c.a[13] + 0x210, 0);
+    c.a[1] = c.or(c.a[1], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[1]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFF99_33E0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFF99_3410) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF99_4EA0);
+    if c.call(super::process::process_create, 0xFF99_3490) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[0] + 0x170, 1, c.a[1]);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(0));
+    c.a[1] = c.ld(a, 0);
+    c.st_(c.a[0] + 0x60, 1, c.a[1]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF99_3550) {
+        return;
+    }
+    cast_page_b(c);
+}
+
+pub fn cast_page_r35c0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[11], 1);
+    if c.cc(Cc::Eq) {
+        return cast_page_r35c0_36a0(c);
+    }
+    c.a[0] = c.movi(0x100);
+    if c.call(super::process::process_sleep, 0xFF99_3630) {
+        return;
+    }
+    cast_page_c(c);
+}
+
+fn cast_page_r35c0_36a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x140);
+    if c.call(super::process::process_sleep, 0xFF99_36F0) {
+        return;
+    }
+    cast_page_d(c);
+}
+
+pub fn victory_pose_ending(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFB5_E5C0) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFB5_E5F0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[13] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x10);
+    c.st_(c.a[13] + 0x210, 0, c.a[4]);
+    c.a[0] = c.movi(0xFFB5_E6C0);
+    super::jump_ptr(c, 0xFF9B_3F20);  // char_jump
+}
+
+pub fn victory_pose_ending_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xC);
+    if c.cc(Cc::Eq) {
+        return victory_pose_ending_eac0(c);
+    }
+    super::pstk_call(c, 0xFFB5_EA50, 0xFF9B_57D0);  // morph_back
+}
+
+fn victory_pose_ending_eac0(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_F8D0);  // victory_pose_default
+}
+
+pub fn cast_walk_off_r5860(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x19);
+    if c.cc(Cc::Eq) {
+        return cast_walk_off_r5860_5950(c);
+    }
+    if c.call(super::obj::delete_attached_obj, 0xFF99_55A0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.btst(c.a[4], 0x4);
+    if c.cc(Cc::Ne) {
+        return cast_walk_off_r5860_5610(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFF99_5610) {
+        return;
+    }
+    cast_walk_off_r5860_5610(c);
+}
+
+fn cast_walk_off_r5860_5610(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFF8_0000);
+    c.a[0] = c.ld(c.a[8] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[1] = c.add(c.a[1], 0xC7);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lo) {
+        return cast_walk_off_r5860_5710(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFF99_5700) {
+        return;
+    }
+    c.a[11] = c.neg(c.a[11]);
+    cast_walk_off_r5860_5710(c);
+}
+
+fn cast_walk_off_r5860_5710(c: &mut Ctx) {
+    c.a[9] = c.movi(0x46);
+    if c.call(super::obj::char_anim, 0xFF99_5760) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFF99_57A0) {
+        return;
+    }
+    c.a[10] = c.movi(0x40);
+    cast_walk_off_r5860_57c0(c);
+}
+
+fn cast_walk_off_r5860_57c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF99_5810) {
+        return;
+    }
+    super::finish::cast_walk_off_b(c);
+}
+
+pub fn cast_walk_off_r5860_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return cast_walk_off_r5860_57c0(c);
+    }
+    if c.call(super::obj::obj_stop, 0xFF99_58A0) {
+        return;
+    }
+    cast_walk_off_r5860_58a0(c);
+}
+
+fn cast_walk_off_r5860_58a0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    if c.call(super::process::process_kill, 0xFF99_58F0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFF99_5920) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+fn cast_walk_off_r5860_5950(c: &mut Ctx) {
+    if c.call(super::obj::flags_no_shadow, 0xFF99_5980) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x20);
+    if c.call(super::obj::obj_nudge, 0xFF99_59E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF99_5A30) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF99_5A80) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF99_5AD0) {
+        return;
+    }
+    super::finish::cast_walk_off_c(c);
+}
+
+pub fn anim_cmd_char_sound_ra8d0(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    if c.call(super::sound::char_sound, 0xFF9B_A8D0) {
+        return;
+    }
+    anim_cmd_char_sound_ra8d0_b(c);
+}
+
+pub fn anim_cmd_char_sound_ra8d0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9B_A590);  // anim_step
+}
+
+pub fn nightwolf_victory_recd0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0005_000D);
+    super::pstk_call(c, 0xFFB5_EBD0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn nightwolf_victory_recd0_b(c: &mut Ctx) {
+    if c.call(super::anim::anim_step, 0xFFB5_ED00) {
+        return;
+    }
+    c.a[0] = c.movi(0x9);
+    if c.call(super::process::process_sleep, 0xFFB5_ED50) {
+        return;
+    }
+    super::fighter::nightwolf_victory_4(c);
+}
+
+pub fn nightwolf_victory_red00(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0005_000D);
+    super::pstk_call(c, 0xFFB5_EBD0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn nightwolf_victory_red00_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x9);
+    if c.call(super::process::process_sleep, 0xFFB5_ED50) {
+        return;
+    }
+    super::fighter::nightwolf_victory_4(c);
+}
+
+pub fn sindel_victory(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_cam_ground, 0xFFB5_F1D0) {
+        return;
+    }
+    c.a[9] = c.movi(0xD);
+    if c.call(super::obj::char_anim, 0xFFB5_F220) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB5_F230, 0xFF9B_B540);  // anim_play
+}
+
+pub fn sindel_victory_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_C000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    c.a[0] = c.movi(0xC);
+    if c.call(super::process::process_sleep, 0xFFB5_F330) {
+        return;
+    }
+    sindel_victory_c(c);
+}
+
+pub fn sindel_victory_c(c: &mut Ctx) {
+    c.a[10] = c.movi(0x2000);
+    c.st_(c.a[8] + 0x20, 1, c.a[10]);
+    sindel_victory_f370(c);
+}
+
+fn sindel_victory_f370(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_F3C0) {
+        return;
+    }
+    sindel_victory_d(c);
+}
+
+pub fn sindel_victory_d(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    if c.cc(Cc::Mi) {
+        return sindel_victory_f370(c);
+    }
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFB5_F440) {
+        return;
+    }
+    sindel_victory_e(c);
+}
+
+pub fn sindel_victory_e(c: &mut Ctx) {
+    c.a[10] = c.neg(c.a[10]);
+    c.st_(c.a[8] + 0x20, 1, c.a[10]);
+    sindel_victory_f470(c);
+}
+
+fn sindel_victory_f470(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_F4C0) {
+        return;
+    }
+    sindel_victory_f(c);
+}
+
+pub fn sindel_victory_f(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    if c.cc(Cc::Pl) {
+        return sindel_victory_f470(c);
+    }
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFB5_F540) {
+        return;
+    }
+    sindel_victory_g(c);
+}
+
+pub fn sindel_victory_g(c: &mut Ctx) {
+    sindel_victory_c(c);
+}
+
+pub fn cast_walk_off_r5a80(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x19);
+    if c.cc(Cc::Eq) {
+        return cast_walk_off_r5a80_5950(c);
+    }
+    if c.call(super::obj::delete_attached_obj, 0xFF99_55A0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.btst(c.a[4], 0x4);
+    if c.cc(Cc::Ne) {
+        return cast_walk_off_r5a80_5610(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFF99_5610) {
+        return;
+    }
+    cast_walk_off_r5a80_5610(c);
+}
+
+fn cast_walk_off_r5a80_5610(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFF8_0000);
+    c.a[0] = c.ld(c.a[8] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[1] = c.add(c.a[1], 0xC7);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lo) {
+        return cast_walk_off_r5a80_5710(c);
+    }
+    if c.call(super::obj::obj_flip_x, 0xFF99_5700) {
+        return;
+    }
+    c.a[11] = c.neg(c.a[11]);
+    cast_walk_off_r5a80_5710(c);
+}
+
+fn cast_walk_off_r5a80_5710(c: &mut Ctx) {
+    c.a[9] = c.movi(0x46);
+    if c.call(super::obj::char_anim, 0xFF99_5760) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFF99_57A0) {
+        return;
+    }
+    c.a[10] = c.movi(0x40);
+    cast_walk_off_r5a80_57c0(c);
+}
+
+fn cast_walk_off_r5a80_57c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF99_5810) {
+        return;
+    }
+    super::finish::cast_walk_off_b(c);
+}
+
+fn cast_walk_off_r5a80_58a0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    if c.call(super::process::process_kill, 0xFF99_58F0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFF99_5920) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+fn cast_walk_off_r5a80_5950(c: &mut Ctx) {
+    if c.call(super::obj::flags_no_shadow, 0xFF99_5980) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x20);
+    if c.call(super::obj::obj_nudge, 0xFF99_59E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF99_5A30) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF99_5A80) {
+        return;
+    }
+    cast_walk_off_r5a80_b(c);
+}
+
+pub fn cast_walk_off_r5a80_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF99_5AD0) {
+        return;
+    }
+    super::finish::cast_walk_off_c(c);
+}
+
+pub fn palette_get_r8b00(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3, 4]);
+    c.a[3] = c.movi(0x5A);
+    c.a[1] = c.movi(0x0105_BB30);
+    palette_get_r8b00_8aa0(c);
+}
+
+fn palette_get_r8b00_8aa0(c: &mut Ctx) {
+    loop {
+        c.a[2] = c.ld(c.a[1], 1);
+        c.cmp(c.a[2], c.a[0]);
+        if c.cc(Cc::Eq) {
+            return super::jump_ptr(c, 0xFF96_8F70);
+        }
+        c.a[1] = c.add(c.a[1], 0x40);
+        c.a[3] = c.a[3].wrapping_sub(1);
+        if c.a[3] != 0 {
+            continue;
+        }
+        return palette_get_r8b00_b(c);
+    }
+}
+
+pub fn palette_get_r8b00_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x0105_BB30);
+    c.a[3] = c.movi(0x23);
+    palette_get_r8b00_8b50(c);
+}
+
+fn palette_get_r8b00_8b50(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[1] + 0x20, 0);
+    if c.cc(Cc::Ne) {
+        return palette_get_r8b00_8c00(c);
+    }
+    c.a[2] = c.ld(c.a[1] + 0x30, 0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF96_8E70);
+    }
+    c.a[4] = c.ld(0x0105_D800, 0);
+    c.cmp(c.a[4], c.a[2]);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF96_8E70);
+    }
+    palette_get_r8b00_8c00(c);
+}
+
+fn palette_get_r8b00_8c00(c: &mut Ctx) {
+    c.a[1] = c.add(c.a[1], 0x40);
+    c.a[3] = c.a[3].wrapping_sub(1);
+    if c.a[3] != 0 {
+        return palette_get_r8b00_8b50(c);
+    }
+    c.a[3] = c.mov(c.a[3]);
+    super::jump_ptr(c, 0xFF96_9020);
+}
+
+pub fn palette_get_bg_r8e70(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 2, 3, 4]);
+    c.a[3] = c.movi(0x5A);
+    c.a[1] = c.movi(0x0105_BB30);
+    palette_get_bg_r8e70_8cc0(c);
+}
+
+fn palette_get_bg_r8e70_8cc0(c: &mut Ctx) {
+    loop {
+        c.a[2] = c.ld(c.a[1], 1);
+        c.cmp(c.a[2], c.a[0]);
+        if c.cc(Cc::Eq) {
+            return palette_get_bg_r8e70_c(c);
+        }
+        c.a[1] = c.add(c.a[1], 0x40);
+        c.a[3] = c.a[3].wrapping_sub(1);
+        if c.a[3] != 0 {
+            continue;
+        }
+        c.a[1] = c.movi(0x0105_C3F0);
+        c.a[3] = c.movi(0x37);
+        return palette_get_bg_r8e70_8d70(c);
+    }
+}
+
+fn palette_get_bg_r8e70_8d70(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[1] + 0x20, 0);
+    if c.cc(Cc::Ne) {
+        return palette_get_bg_r8e70_8e20(c);
+    }
+    c.a[2] = c.ld(c.a[1] + 0x30, 0);
+    if c.cc(Cc::Eq) {
+        return palette_get_bg_r8e70_8e90(c);
+    }
+    c.a[4] = c.ld(0x0105_D800, 0);
+    c.cmp(c.a[4], c.a[2]);
+    if c.cc(Cc::Ne) {
+        return palette_get_bg_r8e70_8e90(c);
+    }
+    palette_get_bg_r8e70_8e20(c);
+}
+
+fn palette_get_bg_r8e70_8e20(c: &mut Ctx) {
+    c.a[1] = c.add(c.a[1], 0x40);
+    c.a[3] = c.a[3].wrapping_sub(1);
+    if c.a[3] != 0 {
+        return palette_get_bg_r8e70_8d70(c);
+    }
+    c.a[3] = c.mov(c.a[3]);
+    palette_get_bg_r8e70_d(c);
+}
+
+pub fn palette_get_bg_r8e70_b(c: &mut Ctx) {
+    c.a[3] = c.add(c.a[3], 0x37);
+    palette_get_bg_r8e70_8e90(c);
+}
+
+fn palette_get_bg_r8e70_8e90(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 2]);
+    c.a[1] = c.mov(c.a[3]);
+    c.a[1] = c.sub(c.a[1], 0x5A);
+    c.a[1] = c.neg(c.a[1]);
+    c.a[1] = c.sll(c.a[1], 0x8);
+    let a = c.a[0];
+    c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.call(super::palette::pal_queue_add, 0xFF96_8F30) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2]);
+    if c.cc(Cc::Eq) {
+        return palette_get_bg_r8e70_d(c);
+    }
+    c.st_(c.a[1], 1, c.a[0]);
+    palette_get_bg_r8e70_c(c);
+}
+
+pub fn palette_get_bg_r8e70_c(c: &mut Ctx) {
+    c.a[3] = c.sub(c.a[3], 0x5A);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[0] = c.mov(c.a[3]);
+    c.a[3] = c.sll(c.a[3], 0x8);
+    c.a[0] = c.add(c.a[0], c.a[3]);
+    c.a[2] = c.ld(c.a[1] + 0x20, 0);
+    c.a[2] = c.add(c.a[2], 0x1);
+    c.st_(c.a[1] + 0x20, 0, c.a[2]);
+    palette_get_bg_r8e70_d(c);
+}
+
+pub fn palette_get_bg_r8e70_d(c: &mut Ctx) {
+    c.mmfm_sp(&[1, 2, 3, 4]);
+}
+
+pub fn design_team_r8740(c: &mut Ctx) {
+    if c.call(super::boot::vram_clear, 0xFF99_7EF0) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF99_7F20) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFF99_7F70) {
+        return;
+    }
+    super::finish::design_team_b(c);
+}
+
+fn design_team_r8740_80f0(c: &mut Ctx) {
+    loop {
+        c.st_(c.a[0] + 0x1C0, 0, c.a[1]);
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[0] = c.movi(0x30);
+        if c.call(super::process::process_sleep, 0xFF99_8180) {
+            return;
+        }
+        return super::finish::design_team_d(c);
+    }
+}
+
+fn design_team_r8740_81c0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF99_81C0, 0xFF99_8B40);  // design_team_text
+}
+
+fn design_team_r8740_8710(c: &mut Ctx) {
+    if c.call(super::sound::sound_call, 0xFF99_8740) {
+        return;
+    }
+    design_team_r8740_b(c);
+}
+
+pub fn design_team_r8740_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC0);
+    if c.call(super::process::process_sleep, 0xFF99_8790) {
+        return;
+    }
+    super::finish::design_team_g(c);
+}
+
+fn design_team_r8740_87f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8E);
+    if c.call(super::sound::sound_call, 0xFF99_8840) {
+        return;
+    }
+    c.a[0] = c.movi(0xC0);
+    if c.call(super::process::process_sleep, 0xFF99_8890) {
+        return;
+    }
+    super::finish::design_team_h(c);
+}
+
+pub fn design_team_r8840(c: &mut Ctx) {
+    if c.call(super::boot::vram_clear, 0xFF99_7EF0) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF99_7F20) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFF99_7F70) {
+        return;
+    }
+    super::finish::design_team_b(c);
+}
+
+fn design_team_r8840_80f0(c: &mut Ctx) {
+    loop {
+        c.st_(c.a[0] + 0x1C0, 0, c.a[1]);
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[0] = c.movi(0x30);
+        if c.call(super::process::process_sleep, 0xFF99_8180) {
+            return;
+        }
+        return super::finish::design_team_d(c);
+    }
+}
+
+fn design_team_r8840_81c0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF99_81C0, 0xFF99_8B40);  // design_team_text
+}
+
+fn design_team_r8840_8710(c: &mut Ctx) {
+    if c.call(super::sound::sound_call, 0xFF99_8740) {
+        return;
+    }
+    c.a[0] = c.movi(0xC0);
+    if c.call(super::process::process_sleep, 0xFF99_8790) {
+        return;
+    }
+    super::finish::design_team_g(c);
+}
+
+fn design_team_r8840_87f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8E);
+    if c.call(super::sound::sound_call, 0xFF99_8840) {
+        return;
+    }
+    design_team_r8840_b(c);
+}
+
+pub fn design_team_r8840_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC0);
+    if c.call(super::process::process_sleep, 0xFF99_8890) {
+        return;
+    }
+    super::finish::design_team_h(c);
+}
+
+pub fn enter_initials(c: &mut Ctx) {
+    c.a[3] = c.movi(0x45);
+    if c.call(super::boot::sound_send, 0xFFB6_5C80) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::hud::hud_hide, 0xFFB6_5D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    if c.call(super::boot::vram_clear, 0xFFB6_5D70) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFB6_5DA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFB6_5DF0) {
+        return;
+    }
+    enter_initials_b(c);
+}
+
+pub fn enter_initials_b(c: &mut Ctx) {
+    if c.call(super::boot::display_restart, 0xFFB6_5E20) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    if c.call(super::obj::frame_task_on, 0xFFB6_5EB0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB6_5F40) {
+        return;
+    }
+    enter_initials_c(c);
+}
+
+pub fn enter_initials_c(c: &mut Ctx) {
+    if c.call(super::boot::display_start_fffc, 0xFFB6_5F70) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF98_ED40);
+    super::pstk_call(c, 0xFFB6_5FA0, 0xFF98_E940);  // gradient_backdrop
+}
+
+pub fn enter_initials_d(c: &mut Ctx) {
+    c.b[0] = c.movi(0xFFB6_6D10);
+    c.b[1] = c.movi(0xFFB6_6E30);
+    if c.call(super::test::initials_side_regs, 0xFFB6_60A0) {
+        return;
+    }
+    c.a[8] = c.mov(c.b[0]);
+    c.a[9] = c.movi(0x0010_00C8);
+    super::pstk_call(c, 0xFFB6_60E0, 0xFFB6_6A50);  // initials_prompt
+}
+
+pub fn enter_initials_e(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFB6_6F50);
+    c.a[9] = c.movi(0x00D9_00C8);
+    super::pstk_call(c, 0xFFB6_61B0, 0xFFB6_6A50);  // initials_prompt
+}
+
+pub fn initials_grid(c: &mut Ctx) {
+    c.a[0] = c.movi(0x41);
+    c.a[2] = c.movi(0x0050_005D);
+    c.a[4] = c.movk(0x9);
+    initials_grid_6280(c);
+}
+
+fn initials_grid_6280(c: &mut Ctx) {
+    if c.call(super::test::initials_letter, 0xFFB6_62A0) {
+        return;
+    }
+    c.a[4] = c.sub(c.a[4], 0x1);
+    if c.cc(Cc::Ne) {
+        return initials_grid_6320(c);
+    }
+    c.a[4] = c.movk(0x9);
+    c.a[2] = c.add(c.a[2], 0x001B_0000);
+    c.a[2] = c.sub(c.a[2], 0xEA);
+    initials_grid_6320(c);
+}
+
+fn initials_grid_6320(c: &mut Ctx) {
+    c.a[2] = c.add(c.a[2], 0x1A);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.cmp(c.a[0], 0x5B);
+    if c.cc(Cc::Ne) {
+        return initials_grid_6280(c);
+    }
+    c.a[0] = c.movi(0x3C);
+    if c.call(super::test::initials_letter, 0xFFB6_63C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB6_6410) {
+        return;
+    }
+    initials_grid_b(c);
+}
+
+pub fn initials_grid_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[1] = c.movi(0x10);
+    c.a[7] = c.movi(0xFFB6_7100);
+    if c.call(super::process::process_create, 0xFFB6_64D0) {
+        return;
+    }
+    let src = c.a[13] + 0x210;
+    let dst = c.a[0] + 0x210;
+    c.mvm(src, dst, 0);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[11] = c.movi(0x280);
+    initials_grid_6530(c);
+}
+
+fn initials_grid_6530(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFB6_6580) {
+        return;
+    }
+    initials_grid_c(c);
+}
+
+pub fn initials_grid_c(c: &mut Ctx) {
+    c.a[7] = c.ld(c.a[10] + 0xE0, 1);
+    c.cmp(c.a[7], 0xFFB6_7660);
+    if c.cc(Cc::Eq) {
+        return initials_grid_6670(c);
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return initials_grid_6530(c);
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::process::process_kill, 0xFFB6_6630) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    c.a[1] = c.movk(0x11);
+    c.a[2] = c.movk(0xB);
+    initials_grid_66d0(c);
+}
+
+fn initials_grid_6670(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[10] + 0x290, 0);
+    c.a[1] = c.ld(c.a[10] + 0x2A0, 0);
+    c.a[2] = c.ld(c.a[10] + 0x1F0, 0);
+    initials_grid_66d0(c);
+}
+
+fn initials_grid_66d0(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[13] + 0x1B0, 1);
+    if c.call(super::cmos::cmos_page_c0, 0xFFB6_6710) {
+        return;
+    }
+    if c.call(super::test::streak_insert, 0xFFB6_6740) {
+        return;
+    }
+    if c.call(super::test::streak_sum_update, 0xFFB6_6760) {
+        return;
+    }
+    if c.call(super::cmos::cmos_page_0_ret, 0xFFB6_6780) {
+        return;
+    }
+    c.a[1] = c.movi(0x0106_22F0);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    if c.cc(Cc::Eq) {
+        return initials_grid_6810(c);
+    }
+    c.a[1] = c.movi(0x0106_2300);
+    initials_grid_6810(c);
+}
+
+fn initials_grid_6810(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[1], 0, c.a[0]);
+    c.st_(0x0105_D810, 0, c.a[0]);
+    if c.call(super::boot::vram_clear, 0xFFB6_6890) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFB6_68C0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB6_68E0);
+}
+
+pub fn initials_grid_r62a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x41);
+    c.a[2] = c.movi(0x0050_005D);
+    c.a[4] = c.movk(0x9);
+    initials_grid_r62a0_6280(c);
+}
+
+fn initials_grid_r62a0_6280(c: &mut Ctx) {
+    if c.call(super::test::initials_letter, 0xFFB6_62A0) {
+        return;
+    }
+    initials_grid_r62a0_b(c);
+}
+
+pub fn initials_grid_r62a0_b(c: &mut Ctx) {
+    c.a[4] = c.sub(c.a[4], 0x1);
+    if c.cc(Cc::Ne) {
+        return initials_grid_r62a0_6320(c);
+    }
+    c.a[4] = c.movk(0x9);
+    c.a[2] = c.add(c.a[2], 0x001B_0000);
+    c.a[2] = c.sub(c.a[2], 0xEA);
+    initials_grid_r62a0_6320(c);
+}
+
+fn initials_grid_r62a0_6320(c: &mut Ctx) {
+    c.a[2] = c.add(c.a[2], 0x1A);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.cmp(c.a[0], 0x5B);
+    if c.cc(Cc::Ne) {
+        return initials_grid_r62a0_6280(c);
+    }
+    c.a[0] = c.movi(0x3C);
+    if c.call(super::test::initials_letter, 0xFFB6_63C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB6_6410) {
+        return;
+    }
+    initials_grid_b(c);
+}
+
+fn initials_grid_r62a0_6530(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFB6_6580) {
+        return;
+    }
+    initials_grid_c(c);
+}
+
+fn initials_grid_r62a0_6670(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[10] + 0x290, 0);
+    c.a[1] = c.ld(c.a[10] + 0x2A0, 0);
+    c.a[2] = c.ld(c.a[10] + 0x1F0, 0);
+    initials_grid_r62a0_66d0(c);
+}
+
+fn initials_grid_r62a0_66d0(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[13] + 0x1B0, 1);
+    if c.call(super::cmos::cmos_page_c0, 0xFFB6_6710) {
+        return;
+    }
+    if c.call(super::test::streak_insert, 0xFFB6_6740) {
+        return;
+    }
+    if c.call(super::test::streak_sum_update, 0xFFB6_6760) {
+        return;
+    }
+    if c.call(super::cmos::cmos_page_0_ret, 0xFFB6_6780) {
+        return;
+    }
+    c.a[1] = c.movi(0x0106_22F0);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    if c.cc(Cc::Eq) {
+        return initials_grid_r62a0_6810(c);
+    }
+    c.a[1] = c.movi(0x0106_2300);
+    initials_grid_r62a0_6810(c);
+}
+
+fn initials_grid_r62a0_6810(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[1], 0, c.a[0]);
+    c.st_(0x0105_D810, 0, c.a[0]);
+    if c.call(super::boot::vram_clear, 0xFFB6_6890) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFB6_68C0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB6_68E0);
+}
+
+pub fn initials_grid_r63c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x41);
+    c.a[2] = c.movi(0x0050_005D);
+    c.a[4] = c.movk(0x9);
+    initials_grid_r63c0_6280(c);
+}
+
+fn initials_grid_r63c0_6280(c: &mut Ctx) {
+    if c.call(super::test::initials_letter, 0xFFB6_62A0) {
+        return;
+    }
+    c.a[4] = c.sub(c.a[4], 0x1);
+    if c.cc(Cc::Ne) {
+        return initials_grid_r63c0_6320(c);
+    }
+    c.a[4] = c.movk(0x9);
+    c.a[2] = c.add(c.a[2], 0x001B_0000);
+    c.a[2] = c.sub(c.a[2], 0xEA);
+    initials_grid_r63c0_6320(c);
+}
+
+fn initials_grid_r63c0_6320(c: &mut Ctx) {
+    c.a[2] = c.add(c.a[2], 0x1A);
+    c.a[0] = c.add(c.a[0], 0x1);
+    c.cmp(c.a[0], 0x5B);
+    if c.cc(Cc::Ne) {
+        return initials_grid_r63c0_6280(c);
+    }
+    c.a[0] = c.movi(0x3C);
+    if c.call(super::test::initials_letter, 0xFFB6_63C0) {
+        return;
+    }
+    initials_grid_r63c0_b(c);
+}
+
+pub fn initials_grid_r63c0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB6_6410) {
+        return;
+    }
+    initials_grid_b(c);
+}
+
+fn initials_grid_r63c0_6530(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFB6_6580) {
+        return;
+    }
+    initials_grid_c(c);
+}
+
+fn initials_grid_r63c0_6670(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[10] + 0x290, 0);
+    c.a[1] = c.ld(c.a[10] + 0x2A0, 0);
+    c.a[2] = c.ld(c.a[10] + 0x1F0, 0);
+    initials_grid_r63c0_66d0(c);
+}
+
+fn initials_grid_r63c0_66d0(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[13] + 0x1B0, 1);
+    if c.call(super::cmos::cmos_page_c0, 0xFFB6_6710) {
+        return;
+    }
+    if c.call(super::test::streak_insert, 0xFFB6_6740) {
+        return;
+    }
+    if c.call(super::test::streak_sum_update, 0xFFB6_6760) {
+        return;
+    }
+    if c.call(super::cmos::cmos_page_0_ret, 0xFFB6_6780) {
+        return;
+    }
+    c.a[1] = c.movi(0x0106_22F0);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    if c.cc(Cc::Eq) {
+        return initials_grid_r63c0_6810(c);
+    }
+    c.a[1] = c.movi(0x0106_2300);
+    initials_grid_r63c0_6810(c);
+}
+
+fn initials_grid_r63c0_6810(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[1], 0, c.a[0]);
+    c.st_(0x0105_D810, 0, c.a[0]);
+    if c.call(super::boot::vram_clear, 0xFFB6_6890) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFB6_68C0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB6_68E0);
+}
+
+pub fn initials_box_sound_r87d0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.movi(0xC);
+    if c.call(super::sound::sound_call, 0xFFB6_87D0) {
+        return;
+    }
+    initials_box_sound_r87d0_b(c);
+}
+
+pub fn initials_box_sound_r87d0_b(c: &mut Ctx) {
+    c.a[4] = c.movk(0x1);
+    if c.call(super::test::initials_box, 0xFFB6_8800) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+}
+
+pub fn grid_cursor_loop_r8660(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 1, c.a[0]);
+    c.st_(c.a[13] + 0x1B0, 0, c.a[2]);
+    c.st_(c.a[13] + 0x100, 1, c.a[3]);
+    c.st_(c.a[13] + 0x250, 0, c.a[4]);
+    c.st_(c.a[13] + 0x230, 0, c.a[5]);
+    c.st_(c.a[13] + 0x2B0, 1, c.a[6]);
+    grid_cursor_loop_r8660_7f50(c);
+}
+
+fn grid_cursor_loop_r8660_7f50(c: &mut Ctx) {
+    c.a[8] = c.clr();
+    c.a[10] = c.clr();
+    grid_cursor_loop_r8660_7f70(c);
+}
+
+fn grid_cursor_loop_r8660_7f70(c: &mut Ctx) {
+    c.a[4] = c.clr();
+    if c.call(super::test::initials_box, 0xFFB6_7FA0) {
+        return;
+    }
+    grid_cursor_loop_r8660_7fa0(c);
+}
+
+fn grid_cursor_loop_r8660_7fa0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB6_7FF0) {
+        return;
+    }
+    super::test::grid_cursor_loop_b(c);
+}
+
+fn grid_cursor_loop_r8660_8020(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[8]);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_8050(c);
+    }
+    c.a[8] = c.sub(c.a[8], 0x1);
+    grid_cursor_loop_r8660_8050(c);
+}
+
+fn grid_cursor_loop_r8660_8050(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r8660_86d0(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0xF);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_7f50(c);
+    }
+    c.a[8] = c.mov(c.a[8]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r8660_7fa0(c);
+    }
+    c.a[8] = c.movk(0x8);
+    c.a[7] = c.ld(c.a[13] + 0x2B0, 1);
+    c.btst(c.a[0], 0x0);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_82c0(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r8660_82c0(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8250) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x110, 0);
+    c.a[11] = c.sub(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x250, 0);
+    c.a[2] = c.sll(c.a[2], 0x10);
+    c.a[9] = c.subxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r8660_82c0(c);
+}
+
+fn grid_cursor_loop_r8660_82c0(c: &mut Ctx) {
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_8430(c);
+    }
+    c.cmp(c.a[11], 0x1F);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_8430(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x20);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r8660_8430(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_83C0) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x110, 0);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x250, 0);
+    c.a[2] = c.sll(c.a[2], 0x10);
+    c.a[9] = c.addxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r8660_8430(c);
+}
+
+fn grid_cursor_loop_r8660_8430(c: &mut Ctx) {
+    c.btst(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_8560(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x40);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r8660_8560(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8500) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x100, 0);
+    c.a[11] = c.sub(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x230, 0);
+    c.a[9] = c.subxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r8660_8560(c);
+}
+
+fn grid_cursor_loop_r8660_8560(c: &mut Ctx) {
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_7f70(c);
+    }
+    c.cmp(c.a[11], 0x1F);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r8660_7f70(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x60);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r8660_7f70(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8660) {
+        return;
+    }
+    grid_cursor_loop_r8660_b(c);
+}
+
+pub fn grid_cursor_loop_r8660_b(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[13] + 0x100, 0);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x230, 0);
+    c.a[9] = c.addxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r8660_7f70(c);
+}
+
+fn grid_cursor_loop_r8660_86d0(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r8660_7fa0(c);
+    }
+    c.a[10] = c.movi(0x78);
+    c.a[4] = c.clr();
+    if c.call(super::test::initials_box, 0xFFB6_8740) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB6_8760);
+}
+
+pub fn grid_cursor_loop_r83c0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 1, c.a[0]);
+    c.st_(c.a[13] + 0x1B0, 0, c.a[2]);
+    c.st_(c.a[13] + 0x100, 1, c.a[3]);
+    c.st_(c.a[13] + 0x250, 0, c.a[4]);
+    c.st_(c.a[13] + 0x230, 0, c.a[5]);
+    c.st_(c.a[13] + 0x2B0, 1, c.a[6]);
+    grid_cursor_loop_r83c0_7f50(c);
+}
+
+fn grid_cursor_loop_r83c0_7f50(c: &mut Ctx) {
+    c.a[8] = c.clr();
+    c.a[10] = c.clr();
+    grid_cursor_loop_r83c0_7f70(c);
+}
+
+fn grid_cursor_loop_r83c0_7f70(c: &mut Ctx) {
+    c.a[4] = c.clr();
+    if c.call(super::test::initials_box, 0xFFB6_7FA0) {
+        return;
+    }
+    grid_cursor_loop_r83c0_7fa0(c);
+}
+
+fn grid_cursor_loop_r83c0_7fa0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB6_7FF0) {
+        return;
+    }
+    super::test::grid_cursor_loop_b(c);
+}
+
+fn grid_cursor_loop_r83c0_8020(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[8]);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_8050(c);
+    }
+    c.a[8] = c.sub(c.a[8], 0x1);
+    grid_cursor_loop_r83c0_8050(c);
+}
+
+fn grid_cursor_loop_r83c0_8050(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x310, 1);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r83c0_86d0(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0xF);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_7f50(c);
+    }
+    c.a[8] = c.mov(c.a[8]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r83c0_7fa0(c);
+    }
+    c.a[8] = c.movk(0x8);
+    c.a[7] = c.ld(c.a[13] + 0x2B0, 1);
+    c.btst(c.a[0], 0x0);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_82c0(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r83c0_82c0(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8250) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x110, 0);
+    c.a[11] = c.sub(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x250, 0);
+    c.a[2] = c.sll(c.a[2], 0x10);
+    c.a[9] = c.subxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r83c0_82c0(c);
+}
+
+fn grid_cursor_loop_r83c0_82c0(c: &mut Ctx) {
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_8430(c);
+    }
+    c.cmp(c.a[11], 0x1F);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_8430(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x20);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r83c0_8430(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_83C0) {
+        return;
+    }
+    grid_cursor_loop_r83c0_b(c);
+}
+
+pub fn grid_cursor_loop_r83c0_b(c: &mut Ctx) {
+    c.a[3] = c.ld(c.a[13] + 0x110, 0);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x250, 0);
+    c.a[2] = c.sll(c.a[2], 0x10);
+    c.a[9] = c.addxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r83c0_8430(c);
+}
+
+fn grid_cursor_loop_r83c0_8430(c: &mut Ctx) {
+    c.btst(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_8560(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x40);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r83c0_8560(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8500) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x100, 0);
+    c.a[11] = c.sub(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x230, 0);
+    c.a[9] = c.subxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r83c0_8560(c);
+}
+
+fn grid_cursor_loop_r83c0_8560(c: &mut Ctx) {
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_7f70(c);
+    }
+    c.cmp(c.a[11], 0x1F);
+    if c.cc(Cc::Eq) {
+        return grid_cursor_loop_r83c0_7f70(c);
+    }
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.add(c.a[6], 0x60);
+    c.a[6] = c.ld(c.a[6], 1);
+    c.a[3] = c.mov(c.a[11]);
+    c.a[3] = c.add(c.a[3], 0x1);
+    c.a[3] = c.neg(c.a[3]);
+    c.a[6] = c.srl(c.a[6], c.a[3].wrapping_neg() & 31);
+    if c.cc(Cc::Lo) {
+        return grid_cursor_loop_r83c0_7f70(c);
+    }
+    if c.call(super::test::initials_box_sound, 0xFFB6_8660) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[13] + 0x100, 0);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    c.a[2] = c.ld(c.a[13] + 0x230, 0);
+    c.a[9] = c.addxy(c.a[9], c.a[2]);
+    grid_cursor_loop_r83c0_7f70(c);
+}
+
+fn grid_cursor_loop_r83c0_86d0(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Ne) {
+        return grid_cursor_loop_r83c0_7fa0(c);
+    }
+    c.a[10] = c.movi(0x78);
+    c.a[4] = c.clr();
+    if c.call(super::test::initials_box, 0xFFB6_8740) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB6_8760);
+}
+
+pub fn ejb_code_p2_r05c0(c: &mut Ctx) {
+    c.a[5] = c.movk(0x1);
+    ejb_code_p2_b(c);
+}
+
+fn ejb_code_p2_r05c0_0500(c: &mut Ctx) {
+    c.a[1] = c.ldb(c.a[10]);
+    c.cmp(c.a[5], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return ejb_code_p2_r05c0_b(c);
+    }
+    if c.call(super::test::ejb_code_last, 0xFFB6_0550) {
+        return;
+    }
+    if c.call(super::test::ejb_proc_claim, 0xFFB6_0570) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFB6_05C0) {
+        return;
+    }
+    ejb_code_p2_r05c0_b(c);
+}
+
+pub fn ejb_code_p2_r05c0_b(c: &mut Ctx) {
+    c.cmp(c.a[11], 0xFFB6_07F0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF96_9950);  // process_die
+    }
+    c.a[0] = c.movi(0x13);
+    if c.call(super::process::process_kill_id, 0xFFB6_0670) {
+        return;
+    }
+    c.a[10] = c.clr();
+    c.a[11] = c.clr();
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn nightwolf_charge_rd6e0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x214);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_D680) {
+        return;
+    }
+    c.a[9] = c.movk(0x4);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_D6B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_D6E0) {
+        return;
+    }
+    nightwolf_charge_rd6e0_b(c);
+}
+
+pub fn nightwolf_charge_rd6e0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::combo::spawn_misc_proc, 0xFFA5_D720) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_shadow, 0xFFA5_D750) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_D790) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_D7C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFA5_D810) {
+        return;
+    }
+    super::special::nightwolf_charge_b(c);
+}
+
+fn nightwolf_charge_rd6e0_d940(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_D990) {
+        return;
+    }
+    super::special::nightwolf_charge_d(c);
+}
+
+fn nightwolf_charge_rd6e0_da00(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFA5_DA30) {
+        return;
+    }
+    c.a[0] = c.movi(0x605);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA5_DAC0) {
+        return;
+    }
+    super::special::nightwolf_charge_e(c);
+}
+
+pub fn react_nightwolf_charge_ra3b0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_A310) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A370) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A3B0) {
+        return;
+    }
+    react_nightwolf_charge_ra3b0_b(c);
+}
+
+pub fn react_nightwolf_charge_ra3b0_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A3E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A490, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_nightwolf_charge_ra3e0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_A310) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A370) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A3B0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A3E0) {
+        return;
+    }
+    react_nightwolf_charge_ra3e0_b(c);
+}
+
+pub fn react_nightwolf_charge_ra3e0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A490, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn nightwolf_df_hp_r9630(c: &mut Ctx) {
+    c.a[11] = c.movk(0xA);
+    c.a[9] = c.movi(0x0003_0002);
+    super::special::swing_attack(c);
+}
+
+pub fn nightwolf_df_hp_r9630_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    c.stb(c.a[13] + 0x380, c.a[0]);
+    super::pstk_call(c, 0xFFAC_9660, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn nightwolf_df_hp_r9630_9740(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_9790) {
+        return;
+    }
+    super::special::swing_attack_c(c);
+}
+
+fn nightwolf_df_hp_r9630_9850(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_9880) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[9], 1);
+    if c.cc(Cc::Ne) {
+        return nightwolf_df_hp_r9630_9740(c);
+    }
+    c.a[1] = c.movi(0x61C);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::moves::clear_proc_380, 0xFFAC_9900) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::process::process_sleep, 0xFFAC_9940) {
+        return;
+    }
+    super::special::swing_attack_d(c);
+}
+
+pub fn nightwolf_df_hp_r9880(c: &mut Ctx) {
+    c.a[11] = c.movk(0xA);
+    c.a[9] = c.movi(0x0003_0002);
+    super::special::swing_attack(c);
+}
+
+fn nightwolf_df_hp_r9880_9740(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_9790) {
+        return;
+    }
+    super::special::swing_attack_c(c);
+}
+
+fn nightwolf_df_hp_r9880_9850(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_9880) {
+        return;
+    }
+    nightwolf_df_hp_r9880_b(c);
+}
+
+pub fn nightwolf_df_hp_r9880_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[9], 1);
+    if c.cc(Cc::Ne) {
+        return nightwolf_df_hp_r9880_9740(c);
+    }
+    c.a[1] = c.movi(0x61C);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::moves::clear_proc_380, 0xFFAC_9900) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::process::process_sleep, 0xFFAC_9940) {
+        return;
+    }
+    super::special::swing_attack_d(c);
+}
+
+pub fn react_nightwolf_df_hp_rc710(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_C6D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_C710) {
+        return;
+    }
+    react_nightwolf_df_hp_rc710_b(c);
+}
+
+pub fn react_nightwolf_df_hp_rc710_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_C740) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_C7B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_C7F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_C8A0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_nightwolf_df_hp_rc7f0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_C6D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::opp_char_sound, 0xFFAD_C710) {
+        return;
+    }
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_C740) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_C7B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_C7F0) {
+        return;
+    }
+    react_nightwolf_df_hp_rc7f0_b(c);
+}
+
+pub fn react_nightwolf_df_hp_rc7f0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_C8A0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn nightwolf_throw_raf50(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_AF50) {
+        return;
+    }
+    nightwolf_throw_raf50_b(c);
+}
+
+pub fn nightwolf_throw_raf50_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_AF60, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn nightwolf_throw_rb040(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_AF50) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_AF60, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn nightwolf_throw_rb040_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::throw::nightwolf_throw_play(c);
+}
+
+pub fn initials_rubout_r7e70(c: &mut Ctx) {
+    c.cmp(c.a[11], 0x1A);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.movi(0x1C);
+    if c.call(super::sound::sound_call, 0xFFB6_7E70) {
+        return;
+    }
+    initials_rubout_r7e70_b(c);
+}
+
+pub fn initials_rubout_r7e70_b(c: &mut Ctx) {
+    c.jump = Some(c.a[1]);
+}
+
+pub fn realm_game_start(c: &mut Ctx) {
+    c.a[3] = c.movi(0x25);
+    if c.call(super::boot::sound_send, 0xFFAC_D180) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFAC_D1B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[1] = c.movi(0x1A);
+    c.a[7] = c.movi(0xFFAD_4E70);
+    if c.call(super::process::process_create, 0xFFAC_D290) {
+        return;
+    }
+    c.a[0] = c.movi(0x2C);
+    c.st_(0x010B_9070, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.st_(0x0106_09F0, 1, c.a[0]);
+    c.st_(0x0106_15A0, 1, c.a[0]);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    c.st_(0x010B_90A0, 0, c.a[0]);
+    c.st_(0x010B_8EC0, 1, c.a[0]);
+    c.st_(0x010B_8EE0, 1, c.a[0]);
+    c.st_(0x010B_8F00, 1, c.a[0]);
+    c.st_(0x010B_8F20, 1, c.a[0]);
+    c.st_(0x010B_8F80, 1, c.a[0]);
+    c.st_(0x010B_8FA0, 1, c.a[0]);
+    c.st_(0x010B_8FC0, 1, c.a[0]);
+    c.st_(0x010B_8FE0, 1, c.a[0]);
+    c.st_(0x010B_8F40, 1, c.a[0]);
+    c.st_(0x010B_9000, 1, c.a[0]);
+    c.st_(0x010B_9010, 0, c.a[0]);
+    c.a[0] = c.movi(0x28);
+    c.st_(0x010B_9020, 0, c.a[0]);
+    c.a[0] = c.movi(0x6);
+    c.st_(0x010B_9050, 0, c.a[0]);
+    c.st_(0x010B_9060, 0, c.a[0]);
+    if c.call(super::realm::realm_ships_create, 0xFFAC_D710) {
+        return;
+    }
+    if c.call(super::realm::realm_enemies_create, 0xFFAC_D730) {
+        return;
+    }
+    c.a[10] = c.movi(0x708);
+    realm_game_start_d750(c);
+}
+
+fn realm_game_start_d750(c: &mut Ctx) {
+    c.a[11] = c.movk(0x3);
+    realm_game_start_d760(c);
+}
+
+fn realm_game_start_d760(c: &mut Ctx) {
+    c.mmtm_sp(&[10, 11]);
+    if c.call(super::realm::realm_ships_move, 0xFFAC_D7A0) {
+        return;
+    }
+    if c.call(super::realm::realm_shots_update, 0xFFAC_D7C0) {
+        return;
+    }
+    c.mmfm_sp(&[10, 11]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_D830) {
+        return;
+    }
+    realm_game_start_b(c);
+}
+
+pub fn realm_game_start_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_90A0, 0);
+    if c.cc(Cc::Ne) {
+        return realm_game_start_d920(c);
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return realm_game_start_d760(c);
+    }
+    if c.call(super::realm::realm_ship_anim, 0xFFAC_D8A0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return realm_game_start_d750(c);
+    }
+    if c.call(super::realm::realm_lose, 0xFFAC_D8D0) {
+        return;
+    }
+    c.a[0] = c.movi(0xC0);
+    if c.call(super::process::process_sleep, 0xFFAC_D920) {
+        return;
+    }
+    realm_game_start_d920(c);
+}
+
+fn realm_game_start_d920(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFFAC_D950) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    super::pstk_ret(c, 0xFFAC_DA10);
+}
+
+pub fn realm_shoot1_rf3a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x80);
+    if c.call(super::sound::sound_call, 0xFFAC_F3A0) {
+        return;
+    }
+    realm_shoot1_rf3a0_b(c);
+}
+
+pub fn realm_shoot1_rf3a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC0C);
+    c.a[3] = c.movi(0x0006_0002);
+    if c.call(super::create::box_obj_create, 0xFFAC_F420) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_8EA0, 1);
+    if c.call(super::realm::realm_shot_place, 0xFFAC_F470) {
+        return;
+    }
+    c.st_(c.a[2], 1, c.a[8]);
+}
+
+pub fn realm_shots_update_rec30(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8EC0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e620(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E5F0) {
+        return;
+    }
+    c.st_(0x010B_8EC0, 1, c.a[0]);
+    realm_shots_update_rec30_e620(c);
+}
+
+fn realm_shots_update_rec30_e620(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8EE0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e6b0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E680) {
+        return;
+    }
+    c.st_(0x010B_8EE0, 1, c.a[0]);
+    realm_shots_update_rec30_e6b0(c);
+}
+
+fn realm_shots_update_rec30_e6b0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F80, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e740(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E710) {
+        return;
+    }
+    c.st_(0x010B_8F80, 1, c.a[0]);
+    realm_shots_update_rec30_e740(c);
+}
+
+fn realm_shots_update_rec30_e740(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e7d0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E7A0) {
+        return;
+    }
+    c.st_(0x010B_8FA0, 1, c.a[0]);
+    realm_shots_update_rec30_e7d0(c);
+}
+
+fn realm_shots_update_rec30_e7d0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F00, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e860(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E830) {
+        return;
+    }
+    c.st_(0x010B_8F00, 1, c.a[0]);
+    realm_shots_update_rec30_e860(c);
+}
+
+fn realm_shots_update_rec30_e860(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F20, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e8f0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E8C0) {
+        return;
+    }
+    c.st_(0x010B_8F20, 1, c.a[0]);
+    realm_shots_update_rec30_e8f0(c);
+}
+
+fn realm_shots_update_rec30_e8f0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FC0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_e980(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E950) {
+        return;
+    }
+    c.st_(0x010B_8FC0, 1, c.a[0]);
+    realm_shots_update_rec30_e980(c);
+}
+
+fn realm_shots_update_rec30_e980(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FE0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_ea10(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E9E0) {
+        return;
+    }
+    c.st_(0x010B_8FE0, 1, c.a[0]);
+    realm_shots_update_rec30_ea10(c);
+}
+
+fn realm_shots_update_rec30_ea10(c: &mut Ctx) {
+    c.a[2] = c.movi(0x010B_8EC0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8EE0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8F00);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8F20);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_rec30_ec70(c);
+    }
+    realm_shots_update_rec30_eb50(c);
+}
+
+fn realm_shots_update_rec30_eb50(c: &mut Ctx) {
+    c.a[14] = c.ld(0x010B_8EA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_ec70(c);
+    }
+    if c.call(super::realm::realm_fire1, 0xFFAC_EBB0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_ec40(c);
+    }
+    c.a[14] = c.ld(0x010B_8F40, 0);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_rec30_ec40(c);
+    }
+    if c.call(super::realm::realm_shoot1, 0xFFAC_EC30) {
+        return;
+    }
+    realm_shots_update_rec30_b(c);
+}
+
+pub fn realm_shots_update_rec30_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    realm_shots_update_rec30_ec40(c);
+}
+
+fn realm_shots_update_rec30_ec40(c: &mut Ctx) {
+    c.st_(0x010B_8F40, 0, c.a[0]);
+    realm_shots_update_rec30_ec70(c);
+}
+
+fn realm_shots_update_rec30_ec70(c: &mut Ctx) {
+    c.a[14] = c.ld(0x010B_8F60, 1);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[2] = c.movi(0x010B_8F80);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FA0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FC0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FE0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    realm_shots_update_rec30_edf0(c);
+}
+
+fn realm_shots_update_rec30_edf0(c: &mut Ctx) {
+    if c.call(super::realm::realm_fire2, 0xFFAC_EE10) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_rec30_eea0(c);
+    }
+    c.a[14] = c.ld(0x010B_9000, 0);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_rec30_eea0(c);
+    }
+    if c.call(super::realm::realm_shoot2, 0xFFAC_EE90) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    realm_shots_update_rec30_eea0(c);
+}
+
+fn realm_shots_update_rec30_eea0(c: &mut Ctx) {
+    c.st_(0x010B_9000, 0, c.a[0]);
+}
+
+pub fn realm_shoot2_rf4e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x80);
+    if c.call(super::sound::sound_call, 0xFFAC_F4E0) {
+        return;
+    }
+    realm_shoot2_rf4e0_b(c);
+}
+
+pub fn realm_shoot2_rf4e0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC0C);
+    c.a[3] = c.movi(0x0006_0002);
+    if c.call(super::create::box_obj_create, 0xFFAC_F560) {
+        return;
+    }
+    c.a[0] = c.ld(0x010B_8F60, 1);
+    if c.call(super::realm::realm_shot_place, 0xFFAC_F5B0) {
+        return;
+    }
+    c.st_(c.a[2], 1, c.a[8]);
+}
+
+pub fn realm_shots_update_ree90(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8EC0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e620(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E5F0) {
+        return;
+    }
+    c.st_(0x010B_8EC0, 1, c.a[0]);
+    realm_shots_update_ree90_e620(c);
+}
+
+fn realm_shots_update_ree90_e620(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8EE0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e6b0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E680) {
+        return;
+    }
+    c.st_(0x010B_8EE0, 1, c.a[0]);
+    realm_shots_update_ree90_e6b0(c);
+}
+
+fn realm_shots_update_ree90_e6b0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F80, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e740(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E710) {
+        return;
+    }
+    c.st_(0x010B_8F80, 1, c.a[0]);
+    realm_shots_update_ree90_e740(c);
+}
+
+fn realm_shots_update_ree90_e740(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e7d0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E7A0) {
+        return;
+    }
+    c.st_(0x010B_8FA0, 1, c.a[0]);
+    realm_shots_update_ree90_e7d0(c);
+}
+
+fn realm_shots_update_ree90_e7d0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F00, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e860(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E830) {
+        return;
+    }
+    c.st_(0x010B_8F00, 1, c.a[0]);
+    realm_shots_update_ree90_e860(c);
+}
+
+fn realm_shots_update_ree90_e860(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8F20, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e8f0(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E8C0) {
+        return;
+    }
+    c.st_(0x010B_8F20, 1, c.a[0]);
+    realm_shots_update_ree90_e8f0(c);
+}
+
+fn realm_shots_update_ree90_e8f0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FC0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_e980(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E950) {
+        return;
+    }
+    c.st_(0x010B_8FC0, 1, c.a[0]);
+    realm_shots_update_ree90_e980(c);
+}
+
+fn realm_shots_update_ree90_e980(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8FE0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_ea10(c);
+    }
+    if c.call(super::realm::realm_obj_off_top, 0xFFAC_E9E0) {
+        return;
+    }
+    c.st_(0x010B_8FE0, 1, c.a[0]);
+    realm_shots_update_ree90_ea10(c);
+}
+
+fn realm_shots_update_ree90_ea10(c: &mut Ctx) {
+    c.a[2] = c.movi(0x010B_8EC0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8EE0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8F00);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_eb50(c);
+    }
+    c.a[2] = c.movi(0x010B_8F20);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_ree90_ec70(c);
+    }
+    realm_shots_update_ree90_eb50(c);
+}
+
+fn realm_shots_update_ree90_eb50(c: &mut Ctx) {
+    c.a[14] = c.ld(0x010B_8EA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_ec70(c);
+    }
+    if c.call(super::realm::realm_fire1, 0xFFAC_EBB0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_ec40(c);
+    }
+    c.a[14] = c.ld(0x010B_8F40, 0);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_ree90_ec40(c);
+    }
+    if c.call(super::realm::realm_shoot1, 0xFFAC_EC30) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    realm_shots_update_ree90_ec40(c);
+}
+
+fn realm_shots_update_ree90_ec40(c: &mut Ctx) {
+    c.st_(0x010B_8F40, 0, c.a[0]);
+    realm_shots_update_ree90_ec70(c);
+}
+
+fn realm_shots_update_ree90_ec70(c: &mut Ctx) {
+    c.a[14] = c.ld(0x010B_8F60, 1);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[2] = c.movi(0x010B_8F80);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FA0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FC0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_edf0(c);
+    }
+    c.a[2] = c.movi(0x010B_8FE0);
+    c.a[0] = c.ld(c.a[2], 1);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    realm_shots_update_ree90_edf0(c);
+}
+
+fn realm_shots_update_ree90_edf0(c: &mut Ctx) {
+    if c.call(super::realm::realm_fire2, 0xFFAC_EE10) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_shots_update_ree90_eea0(c);
+    }
+    c.a[14] = c.ld(0x010B_9000, 0);
+    if c.cc(Cc::Ne) {
+        return realm_shots_update_ree90_eea0(c);
+    }
+    if c.call(super::realm::realm_shoot2, 0xFFAC_EE90) {
+        return;
+    }
+    realm_shots_update_ree90_b(c);
+}
+
+pub fn realm_shots_update_ree90_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    realm_shots_update_ree90_eea0(c);
+}
+
+fn realm_shots_update_ree90_eea0(c: &mut Ctx) {
+    c.st_(0x010B_9000, 0, c.a[0]);
+}
+
+pub fn realm_game_start_rd7c0(c: &mut Ctx) {
+    c.a[3] = c.movi(0x25);
+    if c.call(super::boot::sound_send, 0xFFAC_D180) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFFAC_D1B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[1] = c.movi(0x1A);
+    c.a[7] = c.movi(0xFFAD_4E70);
+    if c.call(super::process::process_create, 0xFFAC_D290) {
+        return;
+    }
+    c.a[0] = c.movi(0x2C);
+    c.st_(0x010B_9070, 0, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.st_(0x0106_09F0, 1, c.a[0]);
+    c.st_(0x0106_15A0, 1, c.a[0]);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    c.st_(0x010B_90A0, 0, c.a[0]);
+    c.st_(0x010B_8EC0, 1, c.a[0]);
+    c.st_(0x010B_8EE0, 1, c.a[0]);
+    c.st_(0x010B_8F00, 1, c.a[0]);
+    c.st_(0x010B_8F20, 1, c.a[0]);
+    c.st_(0x010B_8F80, 1, c.a[0]);
+    c.st_(0x010B_8FA0, 1, c.a[0]);
+    c.st_(0x010B_8FC0, 1, c.a[0]);
+    c.st_(0x010B_8FE0, 1, c.a[0]);
+    c.st_(0x010B_8F40, 1, c.a[0]);
+    c.st_(0x010B_9000, 1, c.a[0]);
+    c.st_(0x010B_9010, 0, c.a[0]);
+    c.a[0] = c.movi(0x28);
+    c.st_(0x010B_9020, 0, c.a[0]);
+    c.a[0] = c.movi(0x6);
+    c.st_(0x010B_9050, 0, c.a[0]);
+    c.st_(0x010B_9060, 0, c.a[0]);
+    if c.call(super::realm::realm_ships_create, 0xFFAC_D710) {
+        return;
+    }
+    if c.call(super::realm::realm_enemies_create, 0xFFAC_D730) {
+        return;
+    }
+    c.a[10] = c.movi(0x708);
+    realm_game_start_rd7c0_d750(c);
+}
+
+fn realm_game_start_rd7c0_d750(c: &mut Ctx) {
+    c.a[11] = c.movk(0x3);
+    realm_game_start_rd7c0_d760(c);
+}
+
+fn realm_game_start_rd7c0_d760(c: &mut Ctx) {
+    c.mmtm_sp(&[10, 11]);
+    if c.call(super::realm::realm_ships_move, 0xFFAC_D7A0) {
+        return;
+    }
+    if c.call(super::realm::realm_shots_update, 0xFFAC_D7C0) {
+        return;
+    }
+    realm_game_start_rd7c0_b(c);
+}
+
+pub fn realm_game_start_rd7c0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[10, 11]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_D830) {
+        return;
+    }
+    realm_game_start_b(c);
+}
+
+fn realm_game_start_rd7c0_d920(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFFAC_D950) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    super::pstk_ret(c, 0xFFAC_DA10);
+}
+
+pub fn realm_enemy_proc_r2ca0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[14] = c.ld(0x010B_9010, 0);
+    c.a[0] = c.add(c.a[0], c.a[14]);
+    c.a[1] = c.ld(c.a[8] + 0x200, 0);
+    c.a[14] = c.ld(0x010B_9020, 0);
+    c.a[1] = c.add(c.a[1], c.a[14]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[1] = c.sll(c.a[1], 0x10);
+    c.a[4] = c.mov(c.a[1]);
+    c.a[4] = c.movx(c.a[0], c.a[4]);
+    if c.call(super::obj::obj_set_xy, 0xFFAD_2660) {
+        return;
+    }
+    c.a[14] = c.ld(0x010B_9030, 0);
+    c.st_(c.a[8] + 0x50, 0, c.a[14]);
+    c.a[14] = c.ld(0x010B_9040, 0);
+    c.st_(c.a[8] + 0x70, 0, c.a[14]);
+    if c.call(super::realm::realm_shots_hit, 0xFFAD_2720) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return realm_enemy_proc_r2ca0_2c70(c);
+    }
+    if c.call(super::realm::realm_ships_hit, 0xFFAD_2750) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_enemy_proc_r2ca0_27a0(c);
+    }
+    if c.call(super::realm::realm_ship_killed, 0xFFAD_2790) {
+        return;
+    }
+    realm_enemy_proc_r2ca0_2c70(c);
+}
+
+fn realm_enemy_proc_r2ca0_27a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAD_27F0) {
+        return;
+    }
+    super::realm::realm_enemy_proc_b(c);
+}
+
+fn realm_enemy_proc_r2ca0_2a40(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[14] = c.ld(0x010B_9010, 0);
+    c.a[0] = c.add(c.a[0], c.a[14]);
+    c.a[1] = c.ld(c.a[8] + 0x200, 0);
+    c.a[14] = c.ld(0x010B_9020, 0);
+    c.a[1] = c.add(c.a[1], c.a[14]);
+    c.a[2] = c.movi(0x2);
+    if c.call(super::realm::realm_steer, 0xFFAD_2B40) {
+        return;
+    }
+    c.cmp(c.a[4], 0x2);
+    if c.cc(Cc::Lt) {
+        return realm_enemy_proc_r2ca0(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAD_2BC0) {
+        return;
+    }
+    super::realm::realm_enemy_proc_d(c);
+}
+
+fn realm_enemy_proc_r2ca0_2c60(c: &mut Ctx) {
+    realm_enemy_proc_r2ca0_2a40(c);
+}
+
+fn realm_enemy_proc_r2ca0_2c70(c: &mut Ctx) {
+    if c.call(super::sound::sound_pick_3b, 0xFFAD_2CA0) {
+        return;
+    }
+    realm_enemy_proc_r2ca0_b(c);
+}
+
+pub fn realm_enemy_proc_r2ca0_b(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objlist::obj_remove, 0xFFAD_2CE0) {
+        return;
+    }
+    realm_enemy_proc_r2ca0_2ce0(c);
+}
+
+fn realm_enemy_proc_r2ca0_2ce0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_9070, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_9070, 0, c.a[0]);
+    if c.cc(Cc::P) {
+        return realm_enemy_proc_r2ca0_2d80(c);
+    }
+    if c.call(super::realm::realm_win, 0xFFAD_2D80) {
+        return;
+    }
+    realm_enemy_proc_r2ca0_2d80(c);
+}
+
+fn realm_enemy_proc_r2ca0_2d80(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn realm_ship_killed_rfb10(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[0]);
+    c.btst(c.a[11], 0x0);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfb10_fd50(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFFAC_FB10) {
+        return;
+    }
+    realm_ship_killed_rfb10_b(c);
+}
+
+pub fn realm_ship_killed_rfb10_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAD_01D0);
+    if c.call(super::process::process_create, 0xFFAC_FB90) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.ld(0x010B_8EA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfb10_fd50(c);
+    }
+    if c.call(super::realm::realm_ship_explode, 0xFFAC_FC10) {
+        return;
+    }
+    c.st_(0x010B_8EA0, 1, c.a[0]);
+    c.a[0] = c.ld(0x010B_8E90, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_8E90, 0, c.a[0]);
+    if c.cc(Cc::P) {
+        return realm_ship_killed_rfb10_fcd0(c);
+    }
+    realm_ship_killed_rfb10_fd50(c);
+}
+
+fn realm_ship_killed_rfb10_fcd0(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAD_02A0);
+    c.a[1] = c.movi(0x1A);
+    if c.call(super::process::process_create, 0xFFAC_FD50) {
+        return;
+    }
+    realm_ship_killed_rfb10_fd50(c);
+}
+
+fn realm_ship_killed_rfb10_fd50(c: &mut Ctx) {
+    c.btst(c.a[11], 0x1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfb10_0010(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFFAC_FDD0) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAD_01D0);
+    if c.call(super::process::process_create, 0xFFAC_FE50) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.ld(0x010B_8F60, 1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfb10_0010(c);
+    }
+    if c.call(super::realm::realm_ship_explode, 0xFFAC_FED0) {
+        return;
+    }
+    c.st_(0x010B_8F60, 1, c.a[0]);
+    c.a[0] = c.ld(0x010B_8F50, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_8F50, 0, c.a[0]);
+    if c.cc(Cc::P) {
+        return realm_ship_killed_rfb10_ff90(c);
+    }
+    realm_ship_killed_rfb10_0010(c);
+}
+
+fn realm_ship_killed_rfb10_ff90(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAD_0340);
+    c.a[1] = c.movi(0x1A);
+    if c.call(super::process::process_create, 0xFFAD_0010) {
+        return;
+    }
+    realm_ship_killed_rfb10_0010(c);
+}
+
+fn realm_ship_killed_rfb10_0010(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8E90, 0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    c.a[0] = c.ld(0x010B_8F50, 0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+}
+
+pub fn realm_path_r12d0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[0]);
+    c.st_(c.a[13] + 0x250, 1, c.a[1]);
+    realm_path_r12d0_0fb0(c);
+}
+
+fn realm_path_r12d0_0fb0(c: &mut Ctx) {
+    let a = c.a[10];
+    c.a[10] = c.a[10].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    c.cmp(c.a[0], 0x0EAC_0EAC);
+    if c.cc(Cc::Eq) {
+        return realm_path_r12d0_c(c);
+    }
+    c.a[1] = c.ld(c.a[13] + 0x230, 1);
+    if c.call(super::realm::realm_fix_mul, 0xFFAD_1040) {
+        return;
+    }
+    c.st_(c.a[8] + 0x40, 1, c.a[1]);
+    let a = c.a[10];
+    c.a[10] = c.a[10].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    c.a[1] = c.ld(c.a[13] + 0x250, 1);
+    if c.call(super::realm::realm_fix_mul, 0xFFAD_10B0) {
+        return;
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    let a = c.a[10];
+    c.a[10] = c.a[10].wrapping_add(c.fsize(0));
+    c.a[11] = c.ld(a, 0);
+    let a = c.a[10];
+    c.a[10] = c.a[10].wrapping_add(c.fsize(0));
+    c.a[9] = c.ld(a, 0);
+    realm_path_r12d0_10f0(c);
+}
+
+fn realm_path_r12d0_10f0(c: &mut Ctx) {
+    c.a[14] = c.ld(c.a[8] + 0x90, 0);
+    c.cmp(c.a[14], 0xFFFF_FFD8);
+    if c.cc(Cc::Ge) {
+        return realm_path_r12d0_1160(c);
+    }
+    c.a[14] = c.movi(0xFFFF_FFD8);
+    realm_path_r12d0_1160(c);
+}
+
+fn realm_path_r12d0_1160(c: &mut Ctx) {
+    c.cmp(c.a[14], 0x1B8);
+    if c.cc(Cc::Le) {
+        return realm_path_r12d0_11b0(c);
+    }
+    c.a[14] = c.movi(0x1B8);
+    realm_path_r12d0_11b0(c);
+}
+
+fn realm_path_r12d0_11b0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[14]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAD_1220) {
+        return;
+    }
+    super::realm::realm_path_b(c);
+}
+
+pub fn realm_path_r12d0_b(c: &mut Ctx) {
+    realm_path_r12d0_1440(c);
+}
+
+fn realm_path_r12d0_12e0(c: &mut Ctx) {
+    c.mmfm_sp(&[9, 10, 11]);
+    c.a[0] = c.mov(c.a[9]);
+    c.a[14] = c.ld(0x010B_9060, 0);
+    c.a[0] = c.add(c.a[0], c.a[14]);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFAD_1380) {  // random_permille
+        return;
+    }
+    c.mmtm_sp(&[9, 10, 11]);
+    if c.cc(Cc::Hs) {
+        return realm_path_r12d0_13f0(c);
+    }
+    if c.call(super::realm::realm_bomb_drop, 0xFFAD_13D0) {
+        return;
+    }
+    if c.call(super::realm::realm_bomb_drop, 0xFFAD_13F0) {
+        return;
+    }
+    realm_path_r12d0_13f0(c);
+}
+
+fn realm_path_r12d0_13f0(c: &mut Ctx) {
+    c.mmfm_sp(&[9, 10, 11]);
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return realm_path_r12d0_10f0(c);
+    }
+    realm_path_r12d0_0fb0(c);
+}
+
+fn realm_path_r12d0_1440(c: &mut Ctx) {
+    c.mmfm_sp(&[9, 10, 11]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objlist::obj_remove, 0xFFAD_14A0) {
+        return;
+    }
+    c.setc(true);
+    super::pstk_ret(c, 0xFFAD_14D0);
+}
+
+pub fn realm_path_r12d0_c(c: &mut Ctx) {
+    c.setc(false);
+    super::pstk_ret(c, 0xFFAD_1510);
+}
+
+pub fn realm_ship_killed_sound_r0270(c: &mut Ctx) {
+    c.a[0] = c.movi(0x30);
+    if c.call(super::process::process_sleep, 0xFFAD_0220) {
+        return;
+    }
+    super::realm::realm_ship_killed_sound_b(c);
+}
+
+pub fn realm_ship_killed_sound_r0270_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn realm_bomb_fall_rf270(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.cmp(c.a[0], 0x104);
+    if c.cc(Cc::Gt) {
+        return realm_bomb_fall_rf270_f2e0(c);
+    }
+    if c.call(super::realm::realm_ships_hit, 0xFFAC_F230) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return realm_bomb_fall_rf270_f280(c);
+    }
+    if c.call(super::realm::realm_ship_killed, 0xFFAC_F270) {
+        return;
+    }
+    realm_bomb_fall_rf270_b(c);
+}
+
+pub fn realm_bomb_fall_rf270_b(c: &mut Ctx) {
+    realm_bomb_fall_rf270_f2e0(c);
+}
+
+fn realm_bomb_fall_rf270_f280(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_F2D0) {
+        return;
+    }
+    super::realm::realm_bomb_fall_b(c);
+}
+
+fn realm_bomb_fall_rf270_f2e0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objlist::obj_remove, 0xFFAC_F320) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn realm_ship_killed_rfdd0(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[0]);
+    c.btst(c.a[11], 0x0);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfdd0_fd50(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFFAC_FB10) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAD_01D0);
+    if c.call(super::process::process_create, 0xFFAC_FB90) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.ld(0x010B_8EA0, 1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfdd0_fd50(c);
+    }
+    if c.call(super::realm::realm_ship_explode, 0xFFAC_FC10) {
+        return;
+    }
+    c.st_(0x010B_8EA0, 1, c.a[0]);
+    c.a[0] = c.ld(0x010B_8E90, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_8E90, 0, c.a[0]);
+    if c.cc(Cc::P) {
+        return realm_ship_killed_rfdd0_fcd0(c);
+    }
+    realm_ship_killed_rfdd0_fd50(c);
+}
+
+fn realm_ship_killed_rfdd0_fcd0(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAD_02A0);
+    c.a[1] = c.movi(0x1A);
+    if c.call(super::process::process_create, 0xFFAC_FD50) {
+        return;
+    }
+    realm_ship_killed_rfdd0_fd50(c);
+}
+
+fn realm_ship_killed_rfdd0_fd50(c: &mut Ctx) {
+    c.btst(c.a[11], 0x1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfdd0_0010(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFFAC_FDD0) {
+        return;
+    }
+    realm_ship_killed_rfdd0_b(c);
+}
+
+pub fn realm_ship_killed_rfdd0_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAD_01D0);
+    if c.call(super::process::process_create, 0xFFAC_FE50) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.ld(0x010B_8F60, 1);
+    if c.cc(Cc::Eq) {
+        return realm_ship_killed_rfdd0_0010(c);
+    }
+    if c.call(super::realm::realm_ship_explode, 0xFFAC_FED0) {
+        return;
+    }
+    c.st_(0x010B_8F60, 1, c.a[0]);
+    c.a[0] = c.ld(0x010B_8F50, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.st_(0x010B_8F50, 0, c.a[0]);
+    if c.cc(Cc::P) {
+        return realm_ship_killed_rfdd0_ff90(c);
+    }
+    realm_ship_killed_rfdd0_0010(c);
+}
+
+fn realm_ship_killed_rfdd0_ff90(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAD_0340);
+    c.a[1] = c.movi(0x1A);
+    if c.call(super::process::process_create, 0xFFAD_0010) {
+        return;
+    }
+    realm_ship_killed_rfdd0_0010(c);
+}
+
+fn realm_ship_killed_rfdd0_0010(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_8E90, 0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    c.a[0] = c.ld(0x010B_8F50, 0);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFFAC_DB90);  // realm_lose
+    }
+}
+
+pub fn react_punch_air_r9d30(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_9D30) {
+        return;
+    }
+    react_punch_air_r9d30_b(c);
+}
+
+pub fn react_punch_air_r9d30_b(c: &mut Ctx) {
+    if c.call(super::react::sound_group_6, 0xFFAE_9D60) {
+        return;
+    }
+    c.a[0] = c.movi(0x619);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAE_9E00) {
+        return;
+    }
+    c.a[1] = c.movk(0x2);
+    if c.call(super::misc::corner_pushback, 0xFFAE_9E30) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x7000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_9EE0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_punch_air_r9d60(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_9D30) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAE_9D60) {
+        return;
+    }
+    react_punch_air_r9d60_b(c);
+}
+
+pub fn react_punch_air_r9d60_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x619);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAE_9E00) {
+        return;
+    }
+    c.a[1] = c.movk(0x2);
+    if c.call(super::misc::corner_pushback, 0xFFAE_9E30) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x7000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_9EE0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn subzero_throw_rb230(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B230) {
+        return;
+    }
+    subzero_throw_rb230_b(c);
+}
+
+pub fn subzero_throw_rb230_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_B240, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn subzero_throw_rb330(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B230) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_B240, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn subzero_throw_rb330_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFAB_B380) {
+        return;
+    }
+    subzero_throw_d(c);
+}
+
+pub fn subzero_throw_rb3d0(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B230) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_B240, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn subzero_throw_rb3d0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_B3E0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn shang_bbff_fire_r98a0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_98A0) {
+        return;
+    }
+    shang_bbff_fire_r98a0_b(c);
+}
+
+pub fn shang_bbff_fire_r98a0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    if c.call(super::obj::char_anim, 0xFFAA_98F0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], c.a[10]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAA_9910, 0xFF9B_B540);  // anim_play
+}
+
+pub fn shang_bbff_proj_r9e50(c: &mut Ctx) {
+    c.a[9] = c.movi(0x3F);
+    if c.call(super::obj::char_anim, 0xFFAA_9AB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x11);
+    if c.call(super::throw::attack_desc_save, 0xFFAA_9AF0) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[13] + 0x140, 1);
+    c.a[1] = c.ld(c.a[1] + 0x1F0, 0);
+    c.cmp(c.a[1], 0x18);
+    if c.cc(Cc::Eq) {
+        return shang_bbff_proj_r9e50_9c70(c);
+    }
+    if c.call(super::obj::opp_action, 0xFFAA_9B90) {
+        return;
+    }
+    c.cmp(c.a[1], 0x402);
+    if c.cc(Cc::Eq) {
+        return shang_bbff_proj_r9e50_9c70(c);
+    }
+    c.a[1] = c.movi(0x0015_0057);
+    c.a[2] = c.movi(0x0016_0052);
+    c.a[0] = c.movi(0x11);
+    if c.call(super::proj::projectile_hit_box, 0xFFAA_9C60) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return shang_bbff_proj_r9e50_9da0(c);
+    }
+    shang_bbff_proj_r9e50_9c70(c);
+}
+
+fn shang_bbff_proj_r9e50_9c70(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movk(0x4);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_9CD0) {
+        return;
+    }
+    c.a[11] = c.movi(0x11);
+    super::pstk_call(c, 0xFFAA_9CF0, 0xFFAB_4A20);  // projectile_fly
+}
+
+fn shang_bbff_proj_r9e50_9da0(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0023_0042);
+    shang_bbff_proj_r9e50_9dd0(c);
+}
+
+fn shang_bbff_proj_r9e50_9dd0(c: &mut Ctx) {
+    if c.call(super::proj::proj_dir_flip, 0xFFAA_9DF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0006);
+    if c.call(super::sound::char_sound_half, 0xFFAA_9E50) {
+        return;
+    }
+    shang_bbff_proj_r9e50_b(c);
+}
+
+pub fn shang_bbff_proj_r9e50_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);  // projectile_end
+}
+
+pub fn shang_throw_rae20(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_AE20) {
+        return;
+    }
+    shang_throw_rae20_b(c);
+}
+
+pub fn shang_throw_rae20_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_AE30, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn shang_throw_raf10(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_AE20) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_AE30, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn shang_throw_raf10_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::jump_ptr(c, 0xFFAB_B050);
+}
+
+pub fn kano_fatality_a_r2d80(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_2CD0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn kano_fatality_a_r2d80_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x3);
+    if c.call(super::obj::char_anim_alt, 0xFFA2_2DC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA2_2DD0, 0xFF9B_B540);  // anim_play
+}
+
+fn kano_fatality_a_r2d80_2ef0(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[10]);
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA2_2F20, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kano_fatality_a_r2e80(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_2CD0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn kano_fatality_a_r2e80_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFA2_32B0);
+    if c.call(super::moves::opp_set_entry_stub, 0xFFA2_2ED0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.movk(0x4);
+    kano_fatality_a_r2e80_2ef0(c);
+}
+
+fn kano_fatality_a_r2e80_2ef0(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[10]);
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA2_2F20, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kano_fat_a_victim_r32f0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::sound_group_pick, 0xFFA2_32F0) {
+        return;
+    }
+    kano_fat_a_victim_r32f0_b(c);
+}
+
+pub fn kano_fat_a_victim_r32f0_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_free_x, 0xFFA2_3320) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x140, 0);
+    c.a[10] = c.movk(0x1);
+    c.a[5] = c.movk(0x6);
+    c.a[11] = c.movi(0xFFA2_31F0);
+    if c.call(super::finish::brighten_start, 0xFFA2_33C0) {
+        return;
+    }
+    c.a[9] = c.movi(0x48);
+    if c.call(super::obj::char_anim, 0xFFA2_3410) {
+        return;
+    }
+    if c.call(super::obj::move_to_opponent, 0xFFA2_3440) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA2_3470) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA2_3960);
+    if c.call(super::obj::char_long, 0xFFA2_34D0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    c.a[0] = c.sext(c.a[0], 0);
+    if c.call(super::obj::obj_nudge, 0xFFA2_3530) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA2_3540, 0xFF9B_B540);  // anim_play
+}
+
+fn kano_fat_a_victim_r32f0_3880(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movi(0x28);
+    super::pstk_call(c, 0xFFA2_38E0, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn body_explode_flash_r58f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_58F0) {
+        return;
+    }
+    body_explode_flash_r58f0_b(c);
+}
+
+pub fn body_explode_flash_r58f0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_5940) {
+        return;
+    }
+    c.a[11] = c.movi(0x000C_0012);
+    if c.call(super::attack::shake_screen, 0xFFB4_59A0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_59E0, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn body_explode_flash_r5940(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_58F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_5940) {
+        return;
+    }
+    body_explode_flash_r5940_b(c);
+}
+
+pub fn body_explode_flash_r5940_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x000C_0012);
+    if c.call(super::attack::shake_screen, 0xFFB4_59A0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_59E0, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn piece_land_slide_r0c60(c: &mut Ctx) {
+    if c.call(super::sound::sound_pick_3c, 0xFFB5_0C60) {
+        return;
+    }
+    piece_land_slide_r0c60_b(c);
+}
+
+pub fn piece_land_slide_r0c60_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0x0004_0000);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB5_0CF0) {  // random_range
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.movi(0xD);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB5_0D60, 0xFFB5_1040);  // obj_move_set
+}
+
+pub fn sonya_fatality_a_rc690(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_C340, 0xFFA2_74C0);  // fatality_begin
+}
+
+fn sonya_fatality_a_rc690_c620(c: &mut Ctx) {
+    if c.call(super::finish::sonya_fat_a_step2, 0xFFA1_C640) {
+        return;
+    }
+    super::finish::sonya_fatality_a_e(c);
+}
+
+pub fn sonya_fatality_a_rc690_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA1_C800);
+    if c.call(super::process::process_create, 0xFFA1_C710) {
+        return;
+    }
+    let src = c.a[13] + 0x140;
+    let dst = c.a[0] + 0x140;
+    c.mvm(src, dst, 1);
+    let src = c.a[13] + 0x170;
+    let dst = c.a[0] + 0x170;
+    c.mvm(src, dst, 1);
+    c.a[0] = c.movi(0x90);
+    if c.call(super::process::process_sleep, 0xFFA1_C7C0) {
+        return;
+    }
+    super::finish::sonya_fatality_a_f(c);
+}
+
+pub fn anim_tick_loop_rd050(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    if c.call(super::anim::anim_tick, 0xFFA1_D050) {
+        return;
+    }
+    anim_tick_loop_rd050_b(c);
+}
+
+pub fn anim_tick_loop_rd050_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA1_D0A0) {
+        return;
+    }
+    super::finish::anim_tick_loop_b(c);
+}
+
+pub fn scorpion_fat_b_follow_rd1d0(c: &mut Ctx) {
+    if c.call(super::finish::camera_follow, 0xFFA1_D180) {
+        return;
+    }
+    super::finish::scorpion_fat_b_follow_b(c);
+}
+
+pub fn scorpion_fat_b_follow_rd1d0_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x8);
+    c.a[7] = c.movi(0xFFA1_D2F0);
+    if c.call(super::process::process_create, 0xFFA1_D250) {
+        return;
+    }
+    c.a[0] = c.movi(0x12);
+    if c.call(super::process::process_sleep, 0xFFA1_D2A0) {
+        return;
+    }
+    super::finish::scorpion_fat_b_follow_d(c);
+}
+
+pub fn scorpion_fat_b_copy_rd460(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    if c.call(super::create::proc_obj_create, 0xFFA1_D330) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_copy_pos_a1, 0xFFA1_D380) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA1_D3B0) {
+        return;
+    }
+    if c.call(super::obj::z_set_51, 0xFFA1_D3E0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA1_D410) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::sound::sound_call, 0xFFA1_D460) {
+        return;
+    }
+    scorpion_fat_b_copy_rd460_b(c);
+}
+
+pub fn scorpion_fat_b_copy_rd460_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_D470, 0xFF9B_B540);  // anim_play
+}
+
+fn scorpion_fat_b_copy_rd460_d500(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_D520, 0xFF9B_B540);  // anim_play
+}
+
+pub fn scorpion_fat_b_copy_rd6c0(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[8]);
+    if c.call(super::create::proc_obj_create, 0xFFA1_D330) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_copy_pos_a1, 0xFFA1_D380) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA1_D3B0) {
+        return;
+    }
+    if c.call(super::obj::z_set_51, 0xFFA1_D3E0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA1_D410) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::sound::sound_call, 0xFFA1_D460) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_D470, 0xFF9B_B540);  // anim_play
+}
+
+fn scorpion_fat_b_copy_rd6c0_d500(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_D520, 0xFF9B_B540);  // anim_play
+}
+
+pub fn scorpion_fat_b_copy_rd6c0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA1_D6D0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn anim_cmd_sound_raef0(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    if c.call(super::sound::sound_call, 0xFF9B_AEF0) {
+        return;
+    }
+    anim_cmd_sound_raef0_b(c);
+}
+
+pub fn anim_cmd_sound_raef0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9B_A590);  // anim_step
+}
+
+pub fn jax_fatality_a_r0e70(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_0DC0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn jax_fatality_a_r0e70_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0005_0003);
+    super::pstk_call(c, 0xFFA1_0EA0, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn jax_fat_a_anim_r12e0(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA1_12E0) {
+        return;
+    }
+    jax_fat_a_anim_r12e0_b(c);
+}
+
+pub fn jax_fat_a_anim_r12e0_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_cam_ground, 0xFFA1_1310) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_000E);
+    if c.call(super::attack::shake_screen, 0xFFA1_1370) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.mov(c.a[11]);
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim_skip, 0xFFA1_13E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA1_1430) {
+        return;
+    }
+    jax_fat_a_anim_r12e0_1430(c);
+}
+
+fn jax_fat_a_anim_r12e0_1430(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFE_0000);
+    jax_fat_a_anim_r12e0_1460(c);
+}
+
+fn jax_fat_a_anim_r12e0_1460(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA1_14D0) {
+        return;
+    }
+    super::finish::jax_fat_a_anim_b(c);
+}
+
+fn jax_fat_a_anim_r12e0_1550(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return jax_fat_a_anim_r12e0_15a0(c);
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFA1_1590) {
+        return;
+    }
+    c.a[10] = c.movk(0x9);
+    jax_fat_a_anim_r12e0_15a0(c);
+}
+
+fn jax_fat_a_anim_r12e0_15a0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA1_15D0) {
+        return;
+    }
+    if c.call(super::obj::height_above_ground, 0xFFA1_1600) {
+        return;
+    }
+    c.cmp(c.a[0], 0x40);
+    if c.cc(Cc::Lo) {
+        return jax_fat_a_anim_r12e0_1430(c);
+    }
+    c.a[0] = c.clr();
+    jax_fat_a_anim_r12e0_1460(c);
+}
+
+pub fn jax_fat_a_anim_r1590(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA1_12E0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_cam_ground, 0xFFA1_1310) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_000E);
+    if c.call(super::attack::shake_screen, 0xFFA1_1370) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.mov(c.a[11]);
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim_skip, 0xFFA1_13E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA1_1430) {
+        return;
+    }
+    jax_fat_a_anim_r1590_1430(c);
+}
+
+fn jax_fat_a_anim_r1590_1430(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFE_0000);
+    jax_fat_a_anim_r1590_1460(c);
+}
+
+fn jax_fat_a_anim_r1590_1460(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA1_14D0) {
+        return;
+    }
+    super::finish::jax_fat_a_anim_b(c);
+}
+
+fn jax_fat_a_anim_r1590_1550(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return jax_fat_a_anim_r1590_15a0(c);
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFA1_1590) {
+        return;
+    }
+    jax_fat_a_anim_r1590_b(c);
+}
+
+pub fn jax_fat_a_anim_r1590_b(c: &mut Ctx) {
+    c.a[10] = c.movk(0x9);
+    jax_fat_a_anim_r1590_15a0(c);
+}
+
+fn jax_fat_a_anim_r1590_15a0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA1_15D0) {
+        return;
+    }
+    if c.call(super::obj::height_above_ground, 0xFFA1_1600) {
+        return;
+    }
+    c.cmp(c.a[0], 0x40);
+    if c.cc(Cc::Lo) {
+        return jax_fat_a_anim_r1590_1430(c);
+    }
+    c.a[0] = c.clr();
+    jax_fat_a_anim_r1590_1460(c);
+}
+
+pub fn jax_fat_a_anim_r15d0(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA1_12E0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_cam_ground, 0xFFA1_1310) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_000E);
+    if c.call(super::attack::shake_screen, 0xFFA1_1370) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.mov(c.a[11]);
+    c.a[9] = c.movi(0x20);
+    if c.call(super::obj::char_anim_skip, 0xFFA1_13E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA1_1430) {
+        return;
+    }
+    jax_fat_a_anim_r15d0_1430(c);
+}
+
+fn jax_fat_a_anim_r15d0_1430(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFE_0000);
+    jax_fat_a_anim_r15d0_1460(c);
+}
+
+fn jax_fat_a_anim_r15d0_1460(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA1_14D0) {
+        return;
+    }
+    super::finish::jax_fat_a_anim_b(c);
+}
+
+fn jax_fat_a_anim_r15d0_1550(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return jax_fat_a_anim_r15d0_15a0(c);
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFA1_1590) {
+        return;
+    }
+    c.a[10] = c.movk(0x9);
+    jax_fat_a_anim_r15d0_15a0(c);
+}
+
+fn jax_fat_a_anim_r15d0_15a0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA1_15D0) {
+        return;
+    }
+    jax_fat_a_anim_r15d0_b(c);
+}
+
+pub fn jax_fat_a_anim_r15d0_b(c: &mut Ctx) {
+    if c.call(super::obj::height_above_ground, 0xFFA1_1600) {
+        return;
+    }
+    c.cmp(c.a[0], 0x40);
+    if c.cc(Cc::Lo) {
+        return jax_fat_a_anim_r15d0_1430(c);
+    }
+    c.a[0] = c.clr();
+    jax_fat_a_anim_r15d0_1460(c);
+}
+
+pub fn jax_fat_a_part_r1af0(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objfx::obj_align_to, 0xFFA1_18C0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA1_18F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFA1_1960) {  // random_range
+        return;
+    }
+    if c.call(super::process::process_sleep, 0xFFA1_1990) {
+        return;
+    }
+    super::finish::jax_fat_a_part_b(c);
+}
+
+pub fn jax_fat_a_part_r1af0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0x0001_0000);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFA1_1B80) {  // random_range
+        return;
+    }
+    c.a[2] = c.ld(0x0105_B950, 1);
+    if c.cc(Cc::Mi) {
+        return jax_fat_a_part_r1af0_1bd0(c);
+    }
+    c.a[0] = c.neg(c.a[0]);
+    jax_fat_a_part_r1af0_1bd0(c);
+}
+
+fn jax_fat_a_part_r1af0_1bd0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFF);
+    c.a[1] = c.movi(0xFFFC_0000);
+    c.a[6] = c.clr();
+    c.a[9] = c.clr();
+    c.a[10] = c.movi(0x6000);
+    super::pstk_call(c, 0xFFA1_1C80, 0xFF9B_48E0);  // fighter_fall
+}
+
+pub fn jax_fat_a_part_r1d20(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[10]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objfx::obj_align_to, 0xFFA1_18C0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA1_18F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFA1_1960) {  // random_range
+        return;
+    }
+    if c.call(super::process::process_sleep, 0xFFA1_1990) {
+        return;
+    }
+    super::finish::jax_fat_a_part_b(c);
+}
+
+fn jax_fat_a_part_r1d20_1bd0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFF);
+    c.a[1] = c.movi(0xFFFC_0000);
+    c.a[6] = c.clr();
+    c.a[9] = c.clr();
+    c.a[10] = c.movi(0x6000);
+    super::pstk_call(c, 0xFFA1_1C80, 0xFF9B_48E0);  // fighter_fall
+}
+
+pub fn jax_fat_a_part_r1d20_b(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFA1_1D50) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9B_8550);  // process_idle
+}
+
+pub fn nightwolf_fatality_a_rabc0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_A750, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn nightwolf_fatality_a_rabc0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_ABD0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn nightwolf_fatality_a_racd0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_A750, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn nightwolf_fatality_a_racd0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFA1_AD20) {
+        return;
+    }
+    super::finish::nightwolf_fatality_a_g(c);
+}
+
+pub fn nightwolf_fatality_a_rad40(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_A750, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn nightwolf_fatality_a_rad40_b(c: &mut Ctx) {
+    if c.call(super::finish::opp_no_shadow, 0xFFA1_AD60) {
+        return;
+    }
+    c.a[0] = c.movk(0xC);
+    if c.call(char_sound_stub2, 0xFFA1_ADA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA1_ADF0) {
+        return;
+    }
+    super::finish::nightwolf_fatality_a_h(c);
+}
+
+pub fn nightwolf_fatality_a_rada0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_A750, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn nightwolf_fatality_a_rada0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA1_ADF0) {
+        return;
+    }
+    super::finish::nightwolf_fatality_a_h(c);
+}
+
+pub fn nightwolf_fatality_a_rae30(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_A750, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn nightwolf_fatality_a_rae30_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFA1_AE80) {
+        return;
+    }
+    super::finish::nightwolf_fatality_a_i(c);
+}
+
+pub fn subzero_fatality_a_r9a90(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_99B0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn subzero_fatality_a_r9a90_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_9AA0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn subzero_fat_a_victim_r9d00(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::opp_char_sound, 0xFFA1_9D00) {
+        return;
+    }
+    subzero_fat_a_victim_r9d00_b(c);
+}
+
+pub fn subzero_fat_a_victim_r9d00_b(c: &mut Ctx) {
+    if c.call(super::obj::face_opponent, 0xFFA1_9D30) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA1_9D50) {
+        return;
+    }
+    if c.call(super::fighter::char_palette_set, 0xFFA1_9D80) {
+        return;
+    }
+    c.a[9] = c.movi(0x47);
+    if c.call(super::fighter::char_anim_at, 0xFFA1_9DD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0xA);
+    super::pstk_call(c, 0xFFA1_9E10, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn subzero_fat_a_victim_r9d50(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::opp_char_sound, 0xFFA1_9D00) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA1_9D30) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA1_9D50) {
+        return;
+    }
+    subzero_fat_a_victim_r9d50_b(c);
+}
+
+pub fn subzero_fat_a_victim_r9d50_b(c: &mut Ctx) {
+    if c.call(super::fighter::char_palette_set, 0xFFA1_9D80) {
+        return;
+    }
+    c.a[9] = c.movi(0x47);
+    if c.call(super::fighter::char_anim_at, 0xFFA1_9DD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0xA);
+    super::pstk_call(c, 0xFFA1_9E10, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn subzero_fat_a_victim_r9fb0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::opp_char_sound, 0xFFA1_9D00) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA1_9D30) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA1_9D50) {
+        return;
+    }
+    if c.call(super::fighter::char_palette_set, 0xFFA1_9D80) {
+        return;
+    }
+    c.a[9] = c.movi(0x47);
+    if c.call(super::fighter::char_anim_at, 0xFFA1_9DD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0xA);
+    super::pstk_call(c, 0xFFA1_9E10, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn subzero_fat_a_victim_r9fb0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFA1_A000) {
+        return;
+    }
+    c.a[9] = c.movk(0x4);
+    if c.call(super::finish::opp_char_anim_alt, 0xFFA1_A040) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA1_A070) {
+        return;
+    }
+    if c.call(super::obj::obj_to_floor, 0xFFA1_A0A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_8000);
+    if c.call(super::obj::set_xvel_back, 0xFFA1_A100) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_A110, 0xFF9B_B540);  // anim_play
+}
+
+pub fn subzero_fat_a_victim_ra000(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::opp_char_sound, 0xFFA1_9D00) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA1_9D30) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA1_9D50) {
+        return;
+    }
+    if c.call(super::fighter::char_palette_set, 0xFFA1_9D80) {
+        return;
+    }
+    c.a[9] = c.movi(0x47);
+    if c.call(super::fighter::char_anim_at, 0xFFA1_9DD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0xA);
+    super::pstk_call(c, 0xFFA1_9E10, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn subzero_fat_a_victim_ra000_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x4);
+    if c.call(super::finish::opp_char_anim_alt, 0xFFA1_A040) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA1_A070) {
+        return;
+    }
+    if c.call(super::obj::obj_to_floor, 0xFFA1_A0A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_8000);
+    if c.call(super::obj::set_xvel_back, 0xFFA1_A100) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_A110, 0xFF9B_B540);  // anim_play
+}
+
+pub fn stryker_fatality_a_r80b0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_7EF0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn stryker_fatality_a_r80b0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA1_80C0, 0xFF9B_B540);  // anim_play
+}
+
+fn stryker_fatality_a_r80b0_8190(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(char_sound_stub2, 0xFFA1_81C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x3);
+    if c.call(super::obj::char_anim_alt_skip, 0xFFA1_8200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA1_8230) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA1_8240, 0xFF9B_B540);  // anim_play
+}
+
+pub fn stryker_fatality_a_r81c0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_7EF0, 0xFFA2_74C0);  // fatality_begin
+}
+
+fn stryker_fatality_a_r81c0_8190(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(char_sound_stub2, 0xFFA1_81C0) {
+        return;
+    }
+    stryker_fatality_a_r81c0_b(c);
+}
+
+pub fn stryker_fatality_a_r81c0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x3);
+    if c.call(super::obj::char_anim_alt_skip, 0xFFA1_8200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA1_8230) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA1_8240, 0xFF9B_B540);  // anim_play
+}
+
+pub fn stryker_fat_a_pieces_r8450(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFA1_8520);
+    if c.call(super::input::char_word, 0xFFA1_8360) {
+        return;
+    }
+    c.a[1] = c.clr();
+    if c.call(super::finish::align_to_opp_nudge, 0xFFA1_83A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_0010);
+    if c.call(super::attack::shake_screen, 0xFFA1_8400) {
+        return;
+    }
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::sound::sound_call, 0xFFA1_8450) {
+        return;
+    }
+    stryker_fat_a_pieces_r8450_b(c);
+}
+
+pub fn stryker_fat_a_pieces_r8450_b(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA1_8470) {
+        return;
+    }
+    c.a[11] = c.movk(0x9);
+    super::pstk_call(c, 0xFFA1_8480, 0xFFA2_55A0);  // fatality_pieces_loop
+}
+
+pub fn stryker_fat_a_pieces_r8470(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFA1_8520);
+    if c.call(super::input::char_word, 0xFFA1_8360) {
+        return;
+    }
+    c.a[1] = c.clr();
+    if c.call(super::finish::align_to_opp_nudge, 0xFFA1_83A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_0010);
+    if c.call(super::attack::shake_screen, 0xFFA1_8400) {
+        return;
+    }
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::sound::sound_call, 0xFFA1_8450) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA1_8470) {
+        return;
+    }
+    stryker_fat_a_pieces_r8470_b(c);
+}
+
+pub fn stryker_fat_a_pieces_r8470_b(c: &mut Ctx) {
+    c.a[11] = c.movk(0x9);
+    super::pstk_call(c, 0xFFA1_8480, 0xFFA2_55A0);  // fatality_pieces_loop
+}
+
+pub fn fighter_collapse_rfb30(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFFB5_FB30) {
+        return;
+    }
+    fighter_collapse_rfb30_b(c);
+}
+
+pub fn fighter_collapse_rfb30_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_free_x, 0xFFB5_FB60) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFB5_FB90) {
+        return;
+    }
+    if c.call(super::animcmd::char_case_inline, 0xFFB5_FBC0) {
+        return;
+    }
+    fighter_collapse_b(c);
+}
+
+pub fn sindel_fatality_a_r5e40(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_5CA0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sindel_fatality_a_r5e40_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(char_sound_stub2, 0xFFA1_5E70) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA1_61C0);
+    if c.call(super::moves::opp_set_entry_stub, 0xFFA1_5EC0) {
+        return;
+    }
+    c.st_(c.a[0] + 0x60, 1, c.a[11]);
+    c.a[0] = c.movi(0x0005_000C);
+    super::pstk_call(c, 0xFFA1_5F10, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn sindel_fatality_a_r5e70(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA1_5CA0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sindel_fatality_a_r5e70_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFA1_61C0);
+    if c.call(super::moves::opp_set_entry_stub, 0xFFA1_5EC0) {
+        return;
+    }
+    c.st_(c.a[0] + 0x60, 1, c.a[11]);
+    c.a[0] = c.movi(0x0005_000C);
+    super::pstk_call(c, 0xFFA1_5F10, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn sindel_fat_a_sound_r60f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x70);
+    if c.call(super::sound::sound_call, 0xFFA1_60F0) {
+        return;
+    }
+    sindel_fat_a_sound_r60f0_b(c);
+}
+
+pub fn sindel_fat_a_sound_r60f0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA1_6140) {
+        return;
+    }
+    super::finish::sindel_fat_a_sound_b(c);
+}
+
+pub fn sindel_fat_a_sound_r6190(c: &mut Ctx) {
+    c.a[0] = c.movi(0x70);
+    if c.call(super::sound::sound_call, 0xFFA1_60F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA1_6140) {
+        return;
+    }
+    super::finish::sindel_fat_a_sound_b(c);
+}
+
+pub fn sindel_fat_a_sound_r6190_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn misc_piece_random_r4500(c: &mut Ctx) {
+    c.a[0] = c.movi(0x201);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[0] = c.movi(0x8);
+    c.a[1] = c.movi(0x10);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB4_4190) {  // random_range
+        return;
+    }
+    if c.call(super::process::process_sleep, 0xFFB4_41C0) {
+        return;
+    }
+    super::finish::misc_piece_random_b(c);
+}
+
+fn misc_piece_random_r4500_4480(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_44D0) {
+        return;
+    }
+    super::finish::misc_piece_random_d(c);
+}
+
+pub fn misc_piece_random_r4500_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], 0x6000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[1] = c.ld(0x0105_F460, 0);
+    c.a[1] = c.sub(c.a[1], 0x10);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Gt) {
+        return misc_piece_random_r4500_4480(c);
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFB4_4620) {
+        return;
+    }
+    if c.call(super::obj::obj_stop, 0xFFB4_4650) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFB4_4660, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn fatality_begin_r75a0(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return fatality_begin_r75a0_c(c);
+    }
+    c.a[1] = c.movi(0x1);
+    if c.call(super::finish::finisher_begin, 0xFFA2_7560) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFFA2_75A0) {
+        return;
+    }
+    fatality_begin_r75a0_b(c);
+}
+
+pub fn fatality_begin_r75a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::process::process_sleep, 0xFFA2_75F0) {
+        return;
+    }
+    super::finish::fatality_begin_b(c);
+}
+
+pub fn fatality_begin_r75a0_c(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0105_F350, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF9F_FBA0);
+}
+
+pub fn sektor_fatality_a_r3dd0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_3CB0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sektor_fatality_a_r3dd0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFF9A_F790);
+    if c.call(super::misc::call_as_opponent, 0xFFA2_3E30) {
+        return;
+    }
+    c.st_(c.a[13] + 0x290, 1, c.a[8]);
+    c.a[9] = c.movk(0x8);
+    if c.call(super::obj::char_anim_alt, 0xFFA2_3E90) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA2_3EC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFA2_3F10) {
+        return;
+    }
+    super::finish::sektor_fatality_a_d(c);
+}
+
+pub fn sektor_fatality_a_r3ec0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_3CB0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sektor_fatality_a_r3ec0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFA2_3F10) {
+        return;
+    }
+    super::finish::sektor_fatality_a_d(c);
+}
+
+pub fn sektor_fatality_a_r42a0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_3CB0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sektor_fatality_a_r42a0_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    c.a[1] = c.movi(0xFFFF_FFF7);
+    super::pstk_call(c, 0xFFA2_42D0, 0xFFA2_4F40);  // sektor_fat_a_step
+}
+
+pub fn sektor_fatality_a_r4670(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_3CB0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn sektor_fatality_a_r4670_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x10);
+    if c.call(super::obj::char_anim_alt, 0xFFA2_46B0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x2F0, 1, c.a[9]);
+    if c.call(super::create::proc_obj_create, 0xFFA2_4700) {
+        return;
+    }
+    if c.call(super::obj::z_set_51, 0xFFA2_4730) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x290, 1);
+    if c.call(super::animcmd::obj_copy_pos, 0xFFA2_4790) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert, 0xFFA2_47C0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x2D0, 1, c.a[0]);
+    c.a[8] = c.mov(c.a[0]);
+    c.a[0] = c.movk(0xC);
+    if c.call(super::combo::spawn_misc_proc, 0xFFA2_4830) {
+        return;
+    }
+    c.a[9] = c.ld(c.a[13] + 0x2B0, 1);
+    c.a[8] = c.ld(c.a[13] + 0x270, 1);
+    if c.call(super::objfx::anim_step_b, 0xFFA2_48A0) {
+        return;
+    }
+    c.a[8] = c.ld(c.a[13] + 0x250, 1);
+    if c.call(super::objfx::anim_step_b, 0xFFA2_48F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x28);
+    c.a[1] = c.movi(0xFFFF_FFDC);
+    if c.call(super::finish::sektor_fat_a_lift, 0xFFA2_4950) {
+        return;
+    }
+    if c.call(super::finish::sektor_fat_a_press, 0xFFA2_4970) {
+        return;
+    }
+    super::finish::sektor_fatality_a_l(c);
+}
+
+pub fn sektor_fat_fx_piece_r9810(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0x0001_0000);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB4_9420) {  // random_range
+        return;
+    }
+    c.a[0] = c.neg(c.a[0]);
+    super::finish::sektor_fat_fx_piece_b(c);
+}
+
+pub fn sektor_fat_fx_piece_r9810_b(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFB4_9840) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+pub fn cyrax_fatality_a_rf350(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_F290, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn cyrax_fatality_a_rf350_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if c.call(super::finish::char_anim_alt_stub, 0xFFA0_F390) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA0_F3A0, 0xFF9B_B540);  // anim_play
+}
+
+fn cyrax_fatality_a_rf350_f5f0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA0_F600, 0xFF9B_B540);  // anim_play
+}
+
+pub fn cyrax_fatality_a_fx_r2230(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_2230) {
+        return;
+    }
+    cyrax_fatality_a_fx_r2230_b(c);
+}
+
+pub fn cyrax_fatality_a_fx_r2230_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_2280) {
+        return;
+    }
+    c.a[11] = c.movi(0x000C_0012);
+    if c.call(super::attack::shake_screen, 0xFFB4_22E0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_2320, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn cyrax_fatality_a_fx_r2280(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_2230) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_2280) {
+        return;
+    }
+    cyrax_fatality_a_fx_r2280_b(c);
+}
+
+pub fn cyrax_fatality_a_fx_r2280_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x000C_0012);
+    if c.call(super::attack::shake_screen, 0xFFB4_22E0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_2320, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn kunglao_fatality_a_rd860(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_D7A0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn kunglao_fatality_a_rd860_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_D860, 0xFFA0_DE60);  // kunglao_fat_a_anim
+}
+
+pub fn kunglao_fat_a_sounds_rdf30(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(char_sound_stub2, 0xFFA0_DF30) {
+        return;
+    }
+    kunglao_fat_a_sounds_rdf30_b(c);
+}
+
+pub fn kunglao_fat_a_sounds_rdf30_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x7);
+    if c.call(char_sound_stub2, 0xFFA0_DF60) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA0_DFB0) {
+        return;
+    }
+    super::finish::kunglao_fat_a_sounds_b(c);
+}
+
+pub fn kunglao_fat_a_sounds_rdf60(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(char_sound_stub2, 0xFFA0_DF30) {
+        return;
+    }
+    c.a[0] = c.movk(0x7);
+    if c.call(char_sound_stub2, 0xFFA0_DF60) {
+        return;
+    }
+    kunglao_fat_a_sounds_rdf60_b(c);
+}
+
+pub fn kunglao_fat_a_sounds_rdf60_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA0_DFB0) {
+        return;
+    }
+    super::finish::kunglao_fat_a_sounds_b(c);
+}
+
+pub fn kunglao_fat_a_fx_proc_r1920(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB4_19D0);
+    if c.call(super::process::process_create, 0xFFB4_1900) {
+        return;
+    }
+    if c.call(super::finish::kunglao_fat_a_spray, 0xFFB4_1920) {
+        return;
+    }
+    kunglao_fat_a_fx_proc_r1920_b(c);
+}
+
+pub fn kunglao_fat_a_fx_proc_r1920_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFFB4_1970) {
+        return;
+    }
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFFB4_19C0) {
+        return;
+    }
+}
+
+pub fn kunglao_fat_a_fx_proc_r1970(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB4_19D0);
+    if c.call(super::process::process_create, 0xFFB4_1900) {
+        return;
+    }
+    if c.call(super::finish::kunglao_fat_a_spray, 0xFFB4_1920) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFFB4_1970) {
+        return;
+    }
+    kunglao_fat_a_fx_proc_r1970_b(c);
+}
+
+pub fn kunglao_fat_a_fx_proc_r1970_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFFB4_19C0) {
+        return;
+    }
+}
+
+pub fn kunglao_fat_a_fx_proc_r19c0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB4_19D0);
+    if c.call(super::process::process_create, 0xFFB4_1900) {
+        return;
+    }
+    if c.call(super::finish::kunglao_fat_a_spray, 0xFFB4_1920) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFFB4_1970) {
+        return;
+    }
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFFB4_19C0) {
+        return;
+    }
+}
+
+pub fn kunglao_fat_a_fx_proc_r19c0_b(_c: &mut Ctx) {
+}
+
+pub fn kunglao_fat_a_fx_r17d0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    if c.call(super::finish::kunglao_fat_a_fx_proc, 0xFFB4_17D0) {
+        return;
+    }
+    kunglao_fat_a_fx_r17d0_b(c);
+}
+
+pub fn kunglao_fat_a_fx_r17d0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.movi(0x18);
+    if c.call(super::process::process_sleep, 0xFFB4_1840) {
+        return;
+    }
+    super::finish::kunglao_fat_a_fx_b(c);
+}
+
+pub fn kunglao_fat_a_fx_r1860(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    if c.call(super::finish::kunglao_fat_a_fx_proc, 0xFFB4_17D0) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.movi(0x18);
+    if c.call(super::process::process_sleep, 0xFFB4_1840) {
+        return;
+    }
+    super::finish::kunglao_fat_a_fx_b(c);
+}
+
+pub fn kunglao_fat_a_fx_r1860_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_4100);
+}
+
+pub fn kunglao_fatality_a_rdb10(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_D7A0, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn kunglao_fatality_a_rdb10_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_DB10, 0xFFA0_DE60);  // kunglao_fat_a_anim
+}
+
+pub fn kabal_fatality_a_rb710(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_B480, 0xFFA2_74C0);  // fatality_begin
+}
+
+fn kabal_fatality_a_rb710_b6d0(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.movk(0x7);
+    if c.call(char_sound_stub2, 0xFFA0_B710) {
+        return;
+    }
+    kabal_fatality_a_rb710_b(c);
+}
+
+pub fn kabal_fatality_a_rb710_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA0_B720, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kabal_fat_a_victim_rbd20(c: &mut Ctx) {
+    c.a[9] = c.movi(0x25);
+    if c.call(super::obj::char_anim, 0xFFA0_B900) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA0_C1F0);
+    if c.call(super::input::char_word, 0xFFA0_B960) {
+        return;
+    }
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[9] = c.add(c.a[9], c.a[0]);
+    if c.call(super::anim::anim_step, 0xFFA0_B9B0) {
+        return;
+    }
+    c.a[9] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[9] = c.sll(c.a[9], 0x5);
+    c.a[9] = c.add(c.a[9], c.a[11]);
+    c.a[10] = c.ld(c.a[9], 1);
+    if c.call(super::obj::move_to_opponent, 0xFFA0_BA30) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFA0_BA60) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FF30);
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFA0_BAC0) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFFA0_BAF0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFFA0_BB20) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[8]);
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[11] = c.mov(c.a[8]);
+    let a = c.a[10];
+    c.a[10] = c.a[10].wrapping_add(c.fsize(1));
+    c.a[5] = c.ld(a, 1);
+    if c.call(super::create::obj_create, 0xFFA0_BBB0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[11]);
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::objfx::obj_align_to, 0xFFA0_BC00) {
+        return;
+    }
+    if c.call(super::obj::z_set_51, 0xFFA0_BC30) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.a[1] = c.movi(0xFF8D_6880);
+    if c.call(super::finish::finisher_pal_lookup, 0xFFA0_BCA0) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA0_BCD0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::opp_char_sound, 0xFFA0_BD20) {
+        return;
+    }
+    kabal_fat_a_victim_rbd20_b(c);
+}
+
+pub fn kabal_fat_a_victim_rbd20_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    super::pstk_call(c, 0xFFA0_BD30, 0xFF9B_BDE0);  // anim_play_b
+}
+
+fn kabal_fat_a_victim_rbd20_bdc0(c: &mut Ctx) {
+    if c.call(super::objfx::anim_step_b, 0xFFA0_BDF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFFA0_BE40) {
+        return;
+    }
+    super::finish::kabal_fat_a_victim_c(c);
+}
+
+fn kabal_fat_a_victim_rbd20_c010(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA0_C060) {
+        return;
+    }
+    super::finish::kabal_fat_a_victim_f(c);
+}
+
+pub fn kabal_fat_a_spray_r0d80(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_0C60, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn kabal_fat_a_spray_r0d80_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_0DD0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB4_0DD0, 0xFFB5_3D80);  // screen_flash
+}
+
+pub fn kabal_fat_a_spray_r0dd0(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[8]);
+    c.a[11] = c.movi(0xFFB4_5B30);
+    super::pstk_call(c, 0xFFB4_0C60, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn kabal_fat_a_spray_r0dd0_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB4_0DD0, 0xFFB5_3D80);  // screen_flash
+}
+
+pub fn kunglao_du_rb860(c: &mut Ctx) {
+    c.a[1] = c.movi(0x206);
+    if c.call(super::misc::move_begin_action, 0xFFA5_B830) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_B860) {
+        return;
+    }
+    kunglao_du_rb860_b(c);
+}
+
+pub fn kunglao_du_rb860_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_B890) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_B8C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_B900) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF8_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFFF_0000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    kunglao_du_rb860_b9a0(c);
+}
+
+fn kunglao_du_rb860_b9a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_B9F0) {
+        return;
+    }
+    super::special::kunglao_du_b(c);
+}
+
+fn kunglao_du_rb860_bbe0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_BC30) {
+        return;
+    }
+    super::special::kunglao_du_c(c);
+}
+
+pub fn kunglao_du_rb860_c(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAC_A810);
+    c.a[0] = c.ld(0x0105_B950, 1);
+    if c.cc(Cc::Mi) {
+        return kunglao_du_rb860_bf40(c);
+    }
+    c.a[7] = c.movi(0xFFAC_A970);
+    kunglao_du_rb860_bf40(c);
+}
+
+fn kunglao_du_rb860_bf40(c: &mut Ctx) {
+    c.jump = Some(c.a[7]);
+}
+
+pub fn kunglao_du_attack_ra8c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::face_opponent, 0xFFAC_A880) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_A8C0) {
+        return;
+    }
+    kunglao_du_attack_ra8c0_b(c);
+}
+
+pub fn kunglao_du_attack_ra8c0_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFFAC_A8F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x9);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[1] = c.movk(0xF);
+    c.a[2] = c.movk(0x3);
+    c.a[9] = c.movi(0x18);
+    super::jump_ptr(c, 0xFFAC_AAD0);
+}
+
+pub fn kunglao_du_attack_ra8f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::face_opponent, 0xFFAC_A880) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_A8C0) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFFAC_A8F0) {
+        return;
+    }
+    kunglao_du_attack_ra8f0_b(c);
+}
+
+pub fn kunglao_du_attack_ra8f0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x9);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[1] = c.movk(0xF);
+    c.a[2] = c.movk(0x3);
+    c.a[9] = c.movi(0x18);
+    super::jump_ptr(c, 0xFFAC_AAD0);
+}
+
+pub fn kunglao_hat_fly_rceb0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x4);
+    if c.call(super::throw::char_anim_segment, 0xFFAA_C910) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    if c.call(super::anim::anim_step, 0xFFAA_C950) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[1] = c.movk(0x4);
+    c.a[0] = c.movi(0x0008_0000);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_CA10) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[11] = c.movi(0x11);
+    c.a[6] = c.movi(0xFFAA_D170);
+    super::pstk_call(c, 0xFFAA_CA90, 0xFFAB_4A30);  // projectile_fly_with
+}
+
+fn kunglao_hat_fly_rceb0_cbe0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    if c.call(super::obj::move_to_opponent, 0xFFAA_CC40) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFAA_CC70) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFFFF_FF98);
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFAA_CD10) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFFAA_CD40) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_CD90) {
+        return;
+    }
+    super::proj::kunglao_hat_fly_c(c);
+}
+
+fn kunglao_hat_fly_rceb0_ce80(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_CEB0) {
+        return;
+    }
+    kunglao_hat_fly_rceb0_b(c);
+}
+
+pub fn kunglao_hat_fly_rceb0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x5);
+    if c.call(super::throw::char_anim_segment, 0xFFAA_CF10) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFAA_CF50) {
+        return;
+    }
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    if c.call(super::obj::obj_flip_x, 0xFFAA_CFD0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FF60);
+    c.a[1] = c.movi(0xFFFF_FFF8);
+    if c.call(super::obj::obj_nudge, 0xFFAA_D040) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.neg(c.a[0]);
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    super::proj::kunglao_hat_back(c);
+}
+
+pub fn kunglao_hat_fly_rd0d0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x4);
+    if c.call(super::throw::char_anim_segment, 0xFFAA_C910) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    if c.call(super::anim::anim_step, 0xFFAA_C950) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[10]);
+    c.a[0] = c.movi(0xFFFE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[1] = c.movk(0x4);
+    c.a[0] = c.movi(0x0008_0000);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAA_CA10) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[11] = c.movi(0x11);
+    c.a[6] = c.movi(0xFFAA_D170);
+    super::pstk_call(c, 0xFFAA_CA90, 0xFFAB_4A30);  // projectile_fly_with
+}
+
+fn kunglao_hat_fly_rd0d0_cbe0(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[8] + 0xB0, 0);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    if c.call(super::obj::move_to_opponent, 0xFFAA_CC40) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFAA_CC70) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFFFF_FF98);
+    c.a[1] = c.clr();
+    if c.call(super::obj::obj_nudge, 0xFFAA_CD10) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFFAA_CD40) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_CD90) {
+        return;
+    }
+    super::proj::kunglao_hat_fly_c(c);
+}
+
+fn kunglao_hat_fly_rd0d0_ce80(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_CEB0) {
+        return;
+    }
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x5);
+    if c.call(super::throw::char_anim_segment, 0xFFAA_CF10) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFAA_CF50) {
+        return;
+    }
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    if c.call(super::obj::obj_flip_x, 0xFFAA_CFD0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FF60);
+    c.a[1] = c.movi(0xFFFF_FFF8);
+    if c.call(super::obj::obj_nudge, 0xFFAA_D040) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.neg(c.a[0]);
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    super::proj::kunglao_hat_back(c);
+}
+
+pub fn kunglao_hat_fly_rd0d0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_D120) {
+        return;
+    }
+    super::proj::kunglao_hat_back_b(c);
+}
+
+pub fn projectile_hit_r5bb0(c: &mut Ctx) {
+    if c.call(super::attack::opp_is_motaro, 0xFFAB_5B10) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return projectile_hit_r5bb0_b(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    if c.call(super::attack::opp_jade_glow, 0xFFAB_5B50) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    if c.cc(Cc::Lo) {
+        return projectile_hit_r5bb0_b(c);
+    }
+    super::jump_ptr(c, 0xFFAF_F400);  // attack_check
+}
+
+pub fn projectile_hit_r5bb0_b(c: &mut Ctx) {
+    c.setc(false);
+}
+
+pub fn sektor_smoke_ff_lk_ra850(c: &mut Ctx) {
+    c.a[1] = c.movi(0x208);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::misc::move_begin_air, 0xFFA5_A820) {
+        return;
+    }
+    c.a[0] = c.movk(0x7);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_A850) {
+        return;
+    }
+    sektor_smoke_ff_lk_ra850_b(c);
+}
+
+pub fn sektor_smoke_ff_lk_ra850_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xD);
+    if c.call(super::misc::char_anim_jmp, 0xFFA5_A890) {
+        return;
+    }
+    if c.call(super::misc::anim_last_frame, 0xFFA5_A8C0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_A8F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0007_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0xB000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    sektor_smoke_ff_lk_ra850_a990(c);
+}
+
+fn sektor_smoke_ff_lk_ra850_a990(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_A9E0) {
+        return;
+    }
+    super::special::sektor_smoke_ff_lk_b(c);
+}
+
+fn sektor_smoke_ff_lk_ra850_acf0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_AD40) {
+        return;
+    }
+    super::special::sektor_smoke_ff_lk_c(c);
+}
+
+fn sektor_smoke_ff_lk_ra850_ae20(c: &mut Ctx) {
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Gt) {
+        return sektor_smoke_ff_lk_ra850_acf0(c);
+    }
+    c.a[0] = c.movi(0xF000);
+    c.a[1] = c.ld(c.a[13] + 0x250, 0);
+    if c.cc(Cc::Eq) {
+        return sektor_smoke_ff_lk_ra850_aed0(c);
+    }
+    c.a[0] = c.movi(0xB000);
+    sektor_smoke_ff_lk_ra850_aed0(c);
+}
+
+fn sektor_smoke_ff_lk_ra850_aed0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.mov(c.a[1]);
+    c.a[3] = c.ld(c.a[13] + 0x1D0, 0);
+    c.a[6] = c.movi(0xFFA5_B020);
+    super::pstk_call(c, 0xFFA5_AF80, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn react_sektor_ff_lk_rde80(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_DE80) {
+        return;
+    }
+    react_sektor_ff_lk_rde80_b(c);
+}
+
+pub fn react_sektor_ff_lk_rde80_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAD_DEB0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_DF10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAD_DF70) {
+        return;
+    }
+    c.a[1] = c.movi(0x208);
+    c.st_(c.a[13] + 0x360, 0, c.a[1]);
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_E000) {
+        return;
+    }
+    c.a[0] = c.movi(0x616);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF5_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E0F0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_sektor_ff_lk_rdeb0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_DE80) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_DEB0) {
+        return;
+    }
+    react_sektor_ff_lk_rdeb0_b(c);
+}
+
+pub fn react_sektor_ff_lk_rdeb0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_DF10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF82_1E00);
+    if c.call(super::misc::call_as_opponent, 0xFFAD_DF70) {
+        return;
+    }
+    c.a[1] = c.movi(0x208);
+    c.st_(c.a[13] + 0x360, 0, c.a[1]);
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_E000) {
+        return;
+    }
+    c.a[0] = c.movi(0x616);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF5_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E0F0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn spear_proc_redc0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.clr();
+    spear_proc_redc0_b(c);
+}
+
+pub fn spear_proc_redc0_b(c: &mut Ctx) {
+    let src = c.a[11] + 0x1F0;
+    let dst = c.a[8] + 0x1F0;
+    c.mvm(src, dst, 0);
+    c.mmtm_sp(&[0, 1]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[9] = c.movk(0x9);
+    c.a[14] = c.movk(0x4);
+    if c.call(super::throw::char_anim_alt_segment, 0xFFA9_EE80) {
+        return;
+    }
+    if c.call(super::spear::attached_obj_create, 0xFFA9_EEA0) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.movi(0xFFAA_0A00);
+    c.st_(c.a[10] + 0x1A0, 1, c.a[0]);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objlist::obj_insert, 0xFFA9_EF50) {
+        return;
+    }
+    let src = c.a[11] + 0x1F0;
+    let dst = c.a[10] + 0x1F0;
+    c.mvm(src, dst, 0);
+    let src = c.a[8] + 0x40;
+    let dst = c.a[10] + 0x40;
+    c.mvm(src, dst, 1);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::animcmd::obj_copy_pos, 0xFFA9_F010) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[10] = c.xor(c.a[10], c.a[8]);
+    c.a[8] = c.xor(c.a[8], c.a[10]);
+    c.a[10] = c.xor(c.a[10], c.a[8]);
+    c.a[5] = c.mov(c.a[10]);
+    c.mmfm_sp(&[0, 1]);
+    if c.call(super::spear::obj_nudge_a5, 0xFFA9_F0C0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA9_F0C0);  // spear_fly
+}
+
+pub fn spear_fly(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[11] + 0x90, 0);
+    c.a[1] = c.ld(c.a[8] + 0x90, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[3] = c.movi(0xDF);
+    c.a[4] = c.ld(c.a[11] + 0x1F0, 0);
+    c.cmp(c.a[4], 0x12);
+    if c.cc(Cc::Eq) {
+        return spear_fly_f1b0(c);
+    }
+    c.a[3] = c.movi(0xFF);
+    spear_fly_f1b0(c);
+}
+
+fn spear_fly_f1b0(c: &mut Ctx) {
+    c.a[3] = c.sub(c.a[3], c.a[0]);
+    c.a[3] = c.abs(c.a[3]);
+    c.a[4] = c.ld(c.a[10] + 0xF0, 0);
+    c.btst(c.a[4], 0x4);
+    if c.cc(Cc::Eq) {
+        return spear_fly_f2c0(c);
+    }
+    c.a[2] = c.ld(c.a[10] + 0xE0, 0);
+    c.st_(c.a[10] + 0xE0, 0, c.a[3]);
+    c.a[3] = c.sub(c.a[3], c.a[2]);
+    c.a[0] = c.ld(c.a[10] + 0x90, 0);
+    c.a[0] = c.sub(c.a[0], c.a[3]);
+    c.st_(c.a[10] + 0x90, 0, c.a[0]);
+    spear_fly_f360(c);
+}
+
+fn spear_fly_f2c0(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[10] + 0xE0, 0);
+    c.st_(c.a[10] + 0xE0, 0, c.a[3]);
+    c.a[3] = c.sub(c.a[3], c.a[2]);
+    c.a[0] = c.ld(c.a[10] + 0x90, 0);
+    c.a[0] = c.add(c.a[0], c.a[3]);
+    c.st_(c.a[10] + 0x90, 0, c.a[0]);
+    spear_fly_f360(c);
+}
+
+fn spear_fly_f360(c: &mut Ctx) {
+    if c.call(super::obj::opp_action, 0xFFA9_F390) {
+        return;
+    }
+    c.cmp(c.a[1], 0x402);
+    if c.cc(Cc::Eq) {
+        return spear_fly_f410(c);
+    }
+    c.a[0] = c.movi(0x14);
+    if c.call(super::attack::projectile_hit, 0xFFA9_F400) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return spear_fly_f530(c);
+    }
+    spear_fly_f410(c);
+}
+
+fn spear_fly_f410(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA9_F460) {
+        return;
+    }
+    super::spear::spear_fly_tick(c);
+}
+
+fn spear_fly_f530(c: &mut Ctx) {
+    if c.call(super::spear::set_action_500, 0xFFA9_F550) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x20, 1);
+    if c.call(super::process::process_kill, 0xFFA9_F5A0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete, 0xFFA9_F5E0) {
+        return;
+    }
+    c.a[8] = c.mov(c.a[10]);
+    if c.call(super::obj::obj_stop, 0xFFA9_F620) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x2B0, 1);
+    c.a[1] = c.ld(c.a[0] + 0xE0, 1);
+    c.cmp(c.a[1], 0xFFA9_EC60);
+    if c.cc(Cc::Ne) {
+        return spear_fly_f790(c);
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return spear_fly_f820(c);
+    }
+    c.a[7] = c.movi(0xFFA9_FCF0);
+    if c.call(super::process::process_set_entry, 0xFFA9_F720) {
+        return;
+    }
+    c.st_(c.a[0] + 0x80, 1, c.a[8]);
+    c.st_(c.a[0] + 0x190, 1, c.a[8]);
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+fn spear_fly_f790(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[10]);
+    c.a[7] = c.movi(0xFFAD_A030);
+    if c.call(super::throw::opp_set_entry, 0xFFA9_F800) {
+        return;
+    }
+    c.mmfm_sp(&[10]);
+    spear_fly_f820(c);
+}
+
+fn spear_fly_f820(c: &mut Ctx) {
+    c.a[0] = c.movi(0xD0D);
+    c.st_(c.a[10] + 0x150, 0, c.a[0]);
+    c.a[9] = c.ld(c.a[10] + 0xF0, 0);
+    c.a[11] = c.mov(c.a[9]);
+    c.a[11] = c.and(c.a[11], 0xFFF0);
+    c.a[11] = c.or(c.a[11], 0x8008);
+    c.a[0] = c.mov(c.a[11]);
+    super::pstk_call(c, 0xFFA9_F900, 0xFFA9_FC50);  // spear_step
+}
+
+pub fn unref_level_arrive_rdaf0(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_unhittable, 0xFFB5_D530) {
+        return;
+    }
+    if c.call(super::obj::move_to_opponent, 0xFFB5_D560) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFFB5_D590) {
+        return;
+    }
+    c.a[7] = c.movi(0x61);
+    if c.call(super::input::edge_distances, 0xFFB5_D5E0) {
+        return;
+    }
+    c.cmp(c.a[6], c.a[5]);
+    if c.cc(Cc::Hi) {
+        return unref_level_arrive_rdaf0_d610(c);
+    }
+    c.a[7] = c.neg(c.a[7]);
+    unref_level_arrive_rdaf0_d610(c);
+}
+
+fn unref_level_arrive_rdaf0_d610(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x90, 0);
+    c.a[0] = c.add(c.a[0], c.a[7]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF9A_F790);
+    if c.call(super::misc::call_as_opponent, 0xFFB5_D6C0) {
+        return;
+    }
+    if c.call(super::hud::hud_redraw, 0xFFB5_D6F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFB5_D740) {
+        return;
+    }
+    unref_level_arrive_b(c);
+}
+
+fn unref_level_arrive_rdaf0_da10(c: &mut Ctx) {
+    if c.call(super::cpu::fighter_low, 0xFFB5_DA40) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return unref_level_arrive_rdaf0_b(c);
+    }
+    c.a[9] = c.movi(0x0004_0021);
+    super::pstk_call(c, 0xFFB5_DA80, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn unref_level_arrive_rdaf0_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x400);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x6);
+    if c.call(super::anim::anim_set_rate, 0xFFB5_DB70) {
+        return;
+    }
+    c.a[9] = c.movi(0x25);
+    if c.call(super::obj::char_anim, 0xFFB5_DBC0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB5_DD60);
+    if c.call(super::misc::char_jump_nz, 0xFFB5_DC20) {
+        return;
+    }
+    unref_level_arrive_rdaf0_dc20(c);
+}
+
+fn unref_level_arrive_rdaf0_dc20(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_DC70) {
+        return;
+    }
+    unref_level_arrive_d(c);
+}
+
+pub fn mode_cursor_move_r34e0(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[8]);
+    mode_cursor_move_r34e0_3410(c);
+}
+
+fn mode_cursor_move_r34e0_3410(c: &mut Ctx) {
+    loop {
+        c.a[2] = c.ld(c.a[1] + 0x90, 0);
+        c.a[2] = c.add(c.a[2], c.a[0]);
+        c.st_(c.a[1] + 0x90, 0, c.a[2]);
+        c.a[1] = c.ld(c.a[1] + 0x20, 1);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[0] = c.movi(0x6E);
+        if c.call(super::sound::sound_call, 0xFFA6_34E0) {
+            return;
+        }
+        return;
+    }
+}
+
+pub fn mode_cursor_move_r34e0_b(_c: &mut Ctx) {
+}
+
+pub fn mode_confirm_2on2_r2960(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    c.a[2] = c.movi(0x1);
+    if c.call(super::obj::eq_either, 0xFFA6_2850) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFA6_2480);
+    }
+    super::jump_ptr(c, 0xFFA6_23B0);  // mode_cost_x8
+}
+
+pub fn mode_confirm_2on2_r2960_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA6_18C0);
+}
+
+fn mode_confirm_2on2_r2960_29b0(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFB9_86F0);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return mode_confirm_2on2_r2960_2a60(c);
+    }
+    c.a[0] = c.ld(0x0106_1550, 0);
+    mode_confirm_2on2_r2960_2a60(c);
+}
+
+fn mode_confirm_2on2_r2960_2a60(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Ne) {
+        return mode_confirm_2on2_r2960_2ac0(c);
+    }
+    c.a[7] = c.movi(0xFFB9_8870);
+    mode_confirm_2on2_r2960_2ac0(c);
+}
+
+fn mode_confirm_2on2_r2960_2ac0(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[7], 0xFFA6_2AD0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFA6_18D0);
+    }
+    mode_confirm_2on2_r2960_2af0(c);
+}
+
+fn mode_confirm_2on2_r2960_2af0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[10] = c.ld(0x0106_2FF0, 0);
+    c.st_(0x0106_2FF0, 0, c.a[11]);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.add(c.a[0], 0x31);
+    if c.call(super::stats::cmos_stat_inc, 0xFFA6_2BC0) {
+        return;
+    }
+    if c.call(super::misc::process_kill_transient, 0xFFA6_2BF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x808);
+    if c.call(super::misc::obj_kill_id, 0xFFA6_2C40) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2100, 0, c.a[0]);
+    c.a[0] = c.movi(0x6F);
+    if c.call(super::sound::sound_call, 0xFFA6_2CD0) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFA6_7240);
+    c.a[0] = c.ld(c.a[0], 1);
+    if super::call_ptr(c, c.a[0], 0xFFA6_2D70) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_3B70);
+    if c.call(super::process::process_create, 0xFFA6_2DF0) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_3740);
+    if c.call(super::process::process_create, 0xFFA6_2E70) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[0] = c.movi(0x0106_09A0);
+    c.a[9] = c.mov(c.a[9]);
+    if c.cc(Cc::Eq) {
+        return mode_confirm_2on2_r2960_2f10(c);
+    }
+    c.a[0] = c.movi(0x0106_1550);
+    mode_confirm_2on2_r2960_2f10(c);
+}
+
+fn mode_confirm_2on2_r2960_2f10(c: &mut Ctx) {
+    c.a[1] = c.movi(0x3);
+    c.st_(c.a[0], 0, c.a[1]);
+    c.a[10] = c.movk(0x8);
+    mode_confirm_2on2_r2960_2f50(c);
+}
+
+fn mode_confirm_2on2_r2960_2f50(c: &mut Ctx) {
+    c.a[1] = c.movi(0xFFFF_FFFA);
+    if c.call(super::menu::mode_slide, 0xFFA6_2F90) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFA6_2FE0) {
+        return;
+    }
+    mode_confirm_2on2_e(c);
+}
+
+pub fn partners_intro(c: &mut Ctx) {
+    c.a[9] = c.ld(0x0106_0980, 0);
+    if c.call(partner_out_left, 0xFFB0_1590) {
+        return;
+    }
+    c.a[9] = c.ld(0x0106_0990, 0);
+    partners_intro_b(c);
+}
+
+pub fn partners_intro_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x15F);
+    if c.call(fighter_obj_at, 0xFFB0_1600) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFB0_1630) {
+        return;
+    }
+    c.a[1] = c.movi(0x25);
+    c.a[7] = c.movi(0xFFB6_0030);
+    if c.call(super::process::process_create, 0xFFB0_16B0) {
+        return;
+    }
+}
+
+pub fn fighter_obj_at_r1990(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    c.a[11] = c.mov(c.a[9]);
+    if c.call(super::fighter::char_parts_list, 0xFFB0_17E0) {
+        return;
+    }
+    if c.call(super::create::proc_obj_create, 0xFFB0_1810) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[11]);
+    if c.call(super::fighter::stand_on_floor, 0xFFB0_1870) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.a[0] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x210, 0);
+    c.a[0] = c.or(c.a[0], 0x20);
+    c.st_(c.a[13] + 0x210, 0, c.a[0]);
+    if c.call(super::combo::fighter_palette, 0xFFB0_1990) {
+        return;
+    }
+    fighter_obj_at_r1990_b(c);
+}
+
+pub fn fighter_obj_at_r1990_b(c: &mut Ctx) {
+    if c.call(super::objlist::obj_insert_a8, 0xFFB0_19C0) {
+        return;
+    }
+}
+
+pub fn partner_out_left_r1700(c: &mut Ctx) {
+    c.a[1] = c.movi(0x30);
+    if c.call(fighter_obj_at, 0xFFB0_1700) {
+        return;
+    }
+    partner_out_left_r1700_b(c);
+}
+
+pub fn partner_out_left_r1700_b(c: &mut Ctx) {
+    c.a[1] = c.movi(0x24);
+    c.a[7] = c.movi(0xFFB5_FFF0);
+    if c.call(super::process::process_create, 0xFFB0_1780) {
+        return;
+    }
+}
+
+pub fn partners_intro_r1590(c: &mut Ctx) {
+    c.a[9] = c.ld(0x0106_0980, 0);
+    if c.call(partner_out_left, 0xFFB0_1590) {
+        return;
+    }
+    partners_intro_r1590_b(c);
+}
+
+pub fn partners_intro_r1590_b(c: &mut Ctx) {
+    c.a[9] = c.ld(0x0106_0990, 0);
+    partners_intro_b(c);
+}
+
+pub fn partners_intro_r1600(c: &mut Ctx) {
+    c.a[9] = c.ld(0x0106_0980, 0);
+    if c.call(partner_out_left, 0xFFB0_1590) {
+        return;
+    }
+    c.a[9] = c.ld(0x0106_0990, 0);
+    partners_intro_b(c);
+}
+
+pub fn partners_intro_r1600_b(c: &mut Ctx) {
+    if c.call(super::obj::obj_flip_x, 0xFFB0_1630) {
+        return;
+    }
+    c.a[1] = c.movi(0x25);
+    c.a[7] = c.movi(0xFFB6_0030);
+    if c.call(super::process::process_create, 0xFFB0_16B0) {
+        return;
+    }
+}
+
+pub fn partner_exit_right_r0150(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0005_0000);
+    partner_exit_right_b(c);
+}
+
+fn partner_exit_right_r0150_00d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB6_0120) {
+        return;
+    }
+    partner_exit_right_c(c);
+}
+
+pub fn partner_exit_right_r0150_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return partner_exit_right_r0150_00d0(c);
+    }
+    c.st_(c.a[8] + 0x40, 1, c.a[11]);
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.movi(0x1B);
+    if c.call(super::obj::char_anim, 0xFFB6_0200) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[6] = c.clr();
+    c.a[10] = c.movi(0x8000);
+    super::pstk_call(c, 0xFFB6_0280, 0xFF9B_48E0);  // fighter_fall
+}
+
+pub fn fighter_fall_r4aa0(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[8] + 0x160, 0);
+    c.btst(c.a[4], 0x1);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4da0_b(c);
+    }
+    c.st_(c.a[13] + 0x290, 1, c.a[6]);
+    c.a[1] = c.mov(c.a[1]);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4aa0_4980(c);
+    }
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    fighter_fall_r4aa0_4980(c);
+}
+
+fn fighter_fall_r4aa0_4980(c: &mut Ctx) {
+    if c.call(super::anim::anim_set_rate, 0xFF9B_49B0) {
+        return;
+    }
+    fighter_fall_r4aa0_49b0(c);
+}
+
+fn fighter_fall_r4aa0_49b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF9B_4A00) {
+        return;
+    }
+    super::obj::fighter_fall_slept(c);
+}
+
+fn fighter_fall_r4aa0_4a70(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFF9B_4AA0) {
+        return;
+    }
+    fighter_fall_r4aa0_b(c);
+}
+
+pub fn fighter_fall_r4aa0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], c.a[10]);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return fighter_fall_r4aa0_49b0(c);
+    }
+    if c.call(super::obj::at_ground, 0xFF9B_4B20) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return fighter_fall_r4aa0_49b0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFF9B_4B60) {
+        return;
+    }
+    if c.call(super::obj::set_on_ground, 0xFF9B_4B90) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.stb(c.a[13] + 0x390, c.a[0]);
+    super::pstk_ret(c, 0xFF9B_4BE0);
+}
+
+fn fighter_fall_r4aa0_4c40(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x16);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4aa0_4ca0(c);
+    }
+    if c.call(super::anim::anim_set_rate, 0xFF9B_4CA0) {
+        return;
+    }
+    fighter_fall_r4aa0_4ca0(c);
+}
+
+fn fighter_fall_r4aa0_4ca0(c: &mut Ctx) {
+    c.cmp(c.a[6], 0x16);
+    if c.cc(Cc::Eq) {
+        return fighter_fall_r4aa0_4cf0(c);
+    }
+    c.st_(c.a[13] + 0x290, 1, c.a[6]);
+    fighter_fall_r4aa0_4cf0(c);
+}
+
+fn fighter_fall_r4aa0_4cf0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF9B_4D40) {
+        return;
+    }
+    super::obj::fighter_fall_obj_slept(c);
+}
+
+pub fn adj_difficulty_draw_rc000(c: &mut Ctx) {
+    if c.call(super::test::adj_get_15, 0xFFBB_B850) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return adj_difficulty_draw_rc000_b8d0(c);
+    }
+    if c.call(super::test::adj_value_area, 0xFFBB_B880) {
+        return;
+    }
+    c.a[1] = c.movi(0x6);
+    c.a[4] = c.movk(0x5);
+    if c.call(super::test::adj_digits_a2, 0xFFBB_B8D0) {
+        return;
+    }
+    adj_difficulty_draw_rc000_b8d0(c);
+}
+
+fn adj_difficulty_draw_rc000_b8d0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x1);
+    c.a[4] = c.clr();
+    if c.call(super::test::adj_digits_a2, 0xFFBB_B920) {
+        return;
+    }
+    c.a[3] = c.movi(0x00A7_00D0);
+    c.a[4] = c.movi(0x0015_00AF);
+    if c.call(super::test::clear_rect_queue, 0xFFBB_B9B0) {
+        return;
+    }
+    c.a[3] = c.movi(0x00C1_00D0);
+    c.a[4] = c.movi(0x003A_00B2);
+    if c.call(super::test::clear_rect_queue, 0xFFBB_BA40) {
+        return;
+    }
+    c.a[4] = c.mov(c.a[10]);
+    if c.call(super::test::adj_status_line, 0xFFBB_BA70) {
+        return;
+    }
+    c.a[10] = c.sub(c.a[10], 0x5);
+    c.a[11] = c.movi(0xD0D);
+    super::pstk_call(c, 0xFFBB_BAA0, 0xFFBB_E190);  // adj_value_text
+}
+
+fn adj_difficulty_draw_rc000_bc00(c: &mut Ctx) {
+    let a = c.a[2];
+    c.a[2] = c.a[2].wrapping_add(c.fsize(1));
+    c.a[8] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return adj_difficulty_draw_rc000_bcc0(c);
+    }
+    super::pstk_call(c, 0xFFBB_BC20, 0xFFBB_CE60);  // adj_text_centred
+}
+
+fn adj_difficulty_draw_rc000_bcc0(c: &mut Ctx) {
+    c.a[10] = c.movi(0xE7);
+    c.a[8] = c.movi(0xFFDE_38B0);
+    super::pstk_call(c, 0xFFBB_BD10, 0xFFBB_CE60);  // adj_text_centred
+}
+
+pub fn adj_difficulty_draw_rc000_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFBB_C020);
+}
+
+pub fn test_adjust_menu_r88d0(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFDE_18A0);
+    c.a[14] = c.movi(0x202);
+    c.st_(0x010B_A530, 0, c.a[14]);
+    super::test::test_adjust_menu_b(c);
+}
+
+fn test_adjust_menu_r88d0_88b0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(0));
+    c.st_(c.a[12], 0, c.a[0]);
+    test_adjust_menu_r88d0_b(c);
+}
+
+pub fn test_adjust_menu_r88d0_b(c: &mut Ctx) {
+    if c.call(super::boot::vram_clear, 0xFFBB_8900) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFDE_2F20);
+    super::pstk_call(c, 0xFFBB_8930, 0xFFB7_1510);  // text_block_next
+}
+
+fn test_adjust_menu_r88d0_8ba0(c: &mut Ctx) {
+    c.a[12] = c.add(c.a[12], 0x10);
+    test_adjust_menu_r88d0_8bc0(c);
+}
+
+fn test_adjust_menu_r88d0_8bc0(c: &mut Ctx) {
+    c.a[12] = c.add(c.a[12], 0x20);
+    super::pstk_ret(c, 0xFFBB_8C00);
+}
+
+pub fn adj_text_centred_proc_rd940(c: &mut Ctx) {
+    c.a[11] = c.ld(c.a[8] + 0x20, 1);
+    c.st_(c.a[13] + 0x100, 1, c.a[11]);
+    c.st_(c.a[13] + 0x120, 0, c.a[9]);
+    c.a[4] = c.mov(c.a[9]);
+    if c.call(super::test::menu_centre_x, 0xFFBB_D1B0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x130, 0, c.a[9]);
+    c.a[4] = c.add(c.a[4], 0x003B_0000);
+    c.a[5] = c.movi(0x0058_0185);
+    c.cmp(c.a[11], 0xFFDD_C850);
+    if c.cc(Cc::Ne) {
+        return adj_text_centred_proc_rd940_d2c0(c);
+    }
+    c.a[9] = c.movi(0x202);
+    c.st_(0x010B_A530, 0, c.a[9]);
+    adj_text_centred_proc_rd940_d2c0(c);
+}
+
+fn adj_text_centred_proc_rd940_d2c0(c: &mut Ctx) {
+    c.a[9] = c.ld(0x010B_A530, 0);
+    if c.call(super::test::menu_box, 0xFFBB_D320) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFDE_25F0);
+    if c.call(super::text::text_block_load, 0xFFBB_D380) {
+        return;
+    }
+    c.a[2] = c.ld(c.a[13] + 0x130, 0);
+    c.a[9] = c.movx(c.a[2], c.a[9]);
+    c.a[2] = c.ld(c.a[13] + 0x100, 1);
+    c.a[8] = c.ld(c.a[2] + 0x20, 1);
+    super::pstk_call(c, 0xFFBB_D3F0, 0xFFB9_A070);  // text_print_2
+}
+
+fn adj_text_centred_proc_rd940_d570(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFDE_3CC0);
+    adj_text_centred_proc_rd940_d5a0(c);
+}
+
+fn adj_text_centred_proc_rd940_d5a0(c: &mut Ctx) {
+    c.a[9] = c.ld(c.a[13] + 0x120, 0);
+    c.a[10] = c.movi(0x5B);
+    c.a[10] = c.add(c.a[10], 0x0001_0000);
+    c.a[7] = c.movi(0xFFB8_2130);
+    if c.call(super::misc::process_create_same, 0xFFBB_D670) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[13] + 0x100, 1);
+    c.cmp(c.a[4], 0xFFDD_B2A0);
+    if c.cc(Cc::Eq) {
+        return adj_text_centred_proc_rd940_b(c);
+    }
+    c.cmp(c.a[4], 0xFFDD_C850);
+    if c.cc(Cc::Eq) {
+        return adj_text_centred_proc_rd940_b(c);
+    }
+    c.cmp(c.a[4], 0xFFDD_C650);
+    if c.cc(Cc::Eq) {
+        return adj_text_centred_proc_rd940_b(c);
+    }
+    c.a[4] = c.movi(0x00B9_0000);
+    c.a[9] = c.ld(c.a[13] + 0x120, 0);
+    c.a[4] = c.movx(c.a[9], c.a[4]);
+    c.a[5] = c.movi(0x00D1_0185);
+    c.a[9] = c.ld(0x010B_A530, 0);
+    if c.call(super::test::menu_box, 0xFFBB_D840) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFDE_26B0);
+    if c.call(super::text::text_block_load, 0xFFBB_D8A0) {
+        return;
+    }
+    c.a[2] = c.ld(c.a[13] + 0x130, 0);
+    c.a[9] = c.movx(c.a[2], c.a[9]);
+    super::pstk_call(c, 0xFFBB_D8D0, 0xFFB9_A070);  // text_print_2
+}
+
+pub fn adj_text_centred_proc_rd940_b(c: &mut Ctx) {
+    c.a[8] = c.ld(c.a[13] + 0x100, 1);
+    c.a[11] = c.movi(0xD0D);
+    super::pstk_call(c, 0xFFBB_D980, 0xFFBB_DA80);  // adj_item_draw
+}
+
+pub fn diag_item_list(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[1] = c.add(c.a[1], 0x38);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[6] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[11] = c.ld(a, 1);
+    c.a[9] = c.add(c.a[9], 0x10);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[8] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_item_list_b760(c);
+    }
+    c.a[10] = c.ld(0x010B_AAD0, 1);
+    diag_item_list_b790(c);
+}
+
+fn diag_item_list_b760(c: &mut Ctx) {
+    c.a[10] = c.ld(0x010B_AAB0, 1);
+    diag_item_list_b790(c);
+}
+
+fn diag_item_list_b790(c: &mut Ctx) {
+    c.a[11] = c.and(c.a[11], c.a[10]);
+    if c.cc(Cc::Eq) {
+        return diag_item_list_b800(c);
+    }
+    c.a[0] = c.sub(c.a[0], 0x2);
+    c.a[6] = c.add(c.a[6], 0xFFFF_0000);
+    diag_item_list_b8e0(c);
+}
+
+fn diag_item_list_b800(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1, 6]);
+    c.a[0] = c.sub(c.a[0], 0x2);
+    c.a[6] = c.movi(0x808);
+    c.a[6] = c.add(c.a[6], 0xFFFF_0000);
+    c.b[6] = c.movi(0xFFB9_E2F0);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_B8C0;
+    c.jump = Some(r);
+}
+
+pub fn diag_item_list_b(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 1, 6]);
+    diag_item_list_b8e0(c);
+}
+
+fn diag_item_list_b8e0(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFB9_E2F0);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_B920;
+    c.jump = Some(r);
+}
+
+pub fn diag_item_list_c(c: &mut Ctx) {
+    diag_item_list(c);
+}
+
+pub fn text_draw_proc_pick(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFB9_E5A0);
+    c.btst(c.a[6], 0x10);
+    if c.cc(Cc::Eq) {
+        return text_draw_proc_pick_e370(c);
+    }
+    c.a[7] = c.movi(0xFFB9_E720);
+    text_draw_proc_pick_e370(c);
+}
+
+fn text_draw_proc_pick_e370(c: &mut Ctx) {
+    c.b[3] = c.movi(0x1000);
+    c.b[10] = c.movi(0x13);
+    c.st_(0xC000_0140, 0, c.b[10]);
+    c.b[9] = c.mov(c.a[6]);
+    c.b[7] = c.movi(0x0001_0000);
+    c.a[2] = c.clr();
+    c.a[3] = c.mov(c.a[0]);
+    c.a[4] = c.mov(c.a[0]);
+    c.a[4] = c.sll(c.a[4], 0x1);
+    c.a[4] = c.sub(c.a[4], 0x3);
+    c.a[4] = c.neg(c.a[4]);
+    text_draw_proc_pick_b(c);
+}
+
+pub fn text_draw_proc_pick_b(c: &mut Ctx) {
+    c.cmp(c.a[2], c.a[3]);
+    if c.cc(Cc::Gt) {
+        return super::jump_ptr(c, 0xFFB9_E590);
+    }
+    c.b[0] = c.mov(c.a[7]);
+    let r = c.b[0];
+    c.b[0] = 0xFFB9_E4C0;
+    c.jump = Some(r);
+}
+
+pub fn circle_fill(c: &mut Ctx) {
+    c.b[10] = c.mov(c.a[2]);
+    c.b[10] = c.sll(c.b[10], 0x1);
+    c.b[7] = c.movx(c.b[10], c.b[7]);
+    c.a[5] = c.mov(c.a[3]);
+    c.a[5] = c.neg(c.a[5]);
+    c.a[5] = c.sll(c.a[5], 0x10);
+    c.a[3] = c.sll(c.a[3], 0x10);
+    c.a[5] = c.movx(c.a[2], c.a[5]);
+    c.a[3] = c.movx(c.a[2], c.a[3]);
+    c.a[8] = c.movk(0x2);
+    circle_fill_e7c0(c);
+}
+
+fn circle_fill_e7c0(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.subxy(c.a[0], c.a[5]);
+        c.b[2] = c.mov(c.a[0]);
+        c.fill_xy();
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.subxy(c.a[0], c.a[3]);
+        c.b[2] = c.mov(c.a[0]);
+        c.fill_xy();
+        c.a[3] = c.rl_(c.a[3], 0x10);
+        c.a[5] = c.rl_(c.a[5], 0x10);
+        c.a[6] = c.clr();
+        c.a[6] = c.subxy(c.a[6], c.a[5]);
+        c.a[5] = c.mov(c.a[6]);
+        c.b[10] = c.mov(c.a[3]);
+        c.b[10] = c.sll(c.b[10], 0x1);
+        c.b[7] = c.movx(c.b[10], c.b[7]);
+        c.a[8] = c.a[8].wrapping_sub(1);
+        if c.a[8] != 0 {
+            continue;
+        }
+        c.a[3] = c.sra(c.a[3], 0x10);
+        let r = c.b[0];
+        c.b[0] = 0xFFB9_E8F0;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn circle_plot(c: &mut Ctx) {
+    c.a[5] = c.mov(c.a[3]);
+    c.a[5] = c.neg(c.a[5]);
+    c.a[5] = c.sll(c.a[5], 0x10);
+    c.a[3] = c.sll(c.a[3], 0x10);
+    c.a[5] = c.movx(c.a[2], c.a[5]);
+    c.a[3] = c.movx(c.a[2], c.a[3]);
+    c.a[8] = c.movk(0x2);
+    circle_plot_e610(c);
+}
+
+fn circle_plot_e610(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.addxy(c.a[0], c.a[3]);
+        c.pixt_xy(c.a[0], c.a[6]);
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.addxy(c.a[0], c.a[5]);
+        c.pixt_xy(c.a[0], c.a[6]);
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.subxy(c.a[0], c.a[3]);
+        c.pixt_xy(c.a[0], c.a[6]);
+        c.a[0] = c.mov(c.a[1]);
+        c.a[0] = c.subxy(c.a[0], c.a[5]);
+        c.pixt_xy(c.a[0], c.a[6]);
+        c.a[3] = c.rl_(c.a[3], 0x10);
+        c.a[5] = c.rl_(c.a[5], 0x10);
+        c.a[8] = c.a[8].wrapping_sub(1);
+        if c.a[8] != 0 {
+            continue;
+        }
+        c.a[3] = c.sra(c.a[3], 0x10);
+        let r = c.b[0];
+        c.b[0] = 0xFFB9_E720;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn diag_screen_a_ra9d0(c: &mut Ctx) {
+    c.a[13] = c.clr();
+    c.st_(0x010B_AAB0, 1, c.a[13]);
+    c.st_(0x010B_AAD0, 1, c.a[13]);
+    c.st_(0x010B_AAF0, 1, c.a[13]);
+    c.st_(0x010B_AB10, 1, c.a[13]);
+    c.a[10] = c.clr();
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_A9D0) {
+        return;
+    }
+    diag_screen_a_ra9d0_b(c);
+}
+
+pub fn diag_screen_a_ra9d0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if super::call_ptr(c, 0xFFBA_B940, 0xFFBA_AA20) {  // diag_text_procs
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_DBF0);
+    if c.call(diag_text_list, 0xFFBA_AA70) {
+        return;
+    }
+    c.a[0] = c.movi(0x00B9_0000);
+    c.a[1] = c.movi(0x00B9_0190);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_AB30;
+    c.jump = Some(r);
+}
+
+fn diag_screen_a_ra9d0_ac60(c: &mut Ctx) {
+    c.a[11] = c.ld(0x010B_AAB0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_ra9d0_ad90(c);
+    }
+    c.st_(0x010B_AAB0, 1, c.a[10]);
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_ra9d0_ae80(c);
+}
+
+fn diag_screen_a_ra9d0_ad90(c: &mut Ctx) {
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.a[11] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return super::diag::diag_screen_a_b(c);
+    }
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_ra9d0_ae80(c);
+}
+
+fn diag_screen_a_ra9d0_ae80(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_AED0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if c.call(super::diag::diag_item_procs, 0xFFBA_AF20) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AAF0, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAB0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return diag_screen_a_ra9d0_b080(c);
+    }
+    c.a[1] = c.ld(0x010B_AB10, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAD0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_ra9d0_b0b0(c);
+    }
+    diag_screen_a_ra9d0_b080(c);
+}
+
+fn diag_screen_a_ra9d0_b080(c: &mut Ctx) {
+    if c.call(super::test::menu_sound_move, 0xFFBA_B0B0) {
+        return;
+    }
+    diag_screen_a_ra9d0_b0b0(c);
+}
+
+fn diag_screen_a_ra9d0_b0b0(c: &mut Ctx) {
+    let src = 0x010B_AAB0;
+    let dst = 0x010B_AAF0;
+    c.mvm(src, dst, 1);
+    let src = 0x010B_AAD0;
+    let dst = 0x010B_AB10;
+    c.mvm(src, dst, 1);
+    super::diag::diag_screen_a_b(c);
+}
+
+pub fn diag_text_procs(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[1] = c.add(c.a[1], 0x38);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[0] = c.ld(a, 0);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[6] = c.ld(a, 1);
+    c.a[9] = c.add(c.a[9], 0x20);
+    c.a[9] = c.add(c.a[9], 0x10);
+    c.a[9] = c.add(c.a[9], 0x10);
+    c.b[6] = c.movi(0xFFB9_E2F0);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_BA10;
+    c.jump = Some(r);
+}
+
+pub fn diag_text_procs_b(c: &mut Ctx) {
+    diag_text_procs(c);
+}
+
+pub fn diag_screen_a_raa20(c: &mut Ctx) {
+    c.a[13] = c.clr();
+    c.st_(0x010B_AAB0, 1, c.a[13]);
+    c.st_(0x010B_AAD0, 1, c.a[13]);
+    c.st_(0x010B_AAF0, 1, c.a[13]);
+    c.st_(0x010B_AB10, 1, c.a[13]);
+    c.a[10] = c.clr();
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_A9D0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if c.call(diag_text_procs, 0xFFBA_AA20) {
+        return;
+    }
+    diag_screen_a_raa20_b(c);
+}
+
+pub fn diag_screen_a_raa20_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_DBF0);
+    if c.call(diag_text_list, 0xFFBA_AA70) {
+        return;
+    }
+    c.a[0] = c.movi(0x00B9_0000);
+    c.a[1] = c.movi(0x00B9_0190);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_AB30;
+    c.jump = Some(r);
+}
+
+fn diag_screen_a_raa20_ac60(c: &mut Ctx) {
+    c.a[11] = c.ld(0x010B_AAB0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_raa20_ad90(c);
+    }
+    c.st_(0x010B_AAB0, 1, c.a[10]);
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_raa20_ae80(c);
+}
+
+fn diag_screen_a_raa20_ad90(c: &mut Ctx) {
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.a[11] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return super::diag::diag_screen_a_b(c);
+    }
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_raa20_ae80(c);
+}
+
+fn diag_screen_a_raa20_ae80(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_AED0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if c.call(super::diag::diag_item_procs, 0xFFBA_AF20) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AAF0, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAB0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return diag_screen_a_raa20_b080(c);
+    }
+    c.a[1] = c.ld(0x010B_AB10, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAD0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_raa20_b0b0(c);
+    }
+    diag_screen_a_raa20_b080(c);
+}
+
+fn diag_screen_a_raa20_b080(c: &mut Ctx) {
+    if c.call(super::test::menu_sound_move, 0xFFBA_B0B0) {
+        return;
+    }
+    diag_screen_a_raa20_b0b0(c);
+}
+
+fn diag_screen_a_raa20_b0b0(c: &mut Ctx) {
+    let src = 0x010B_AAB0;
+    let dst = 0x010B_AAF0;
+    c.mvm(src, dst, 1);
+    let src = 0x010B_AAD0;
+    let dst = 0x010B_AB10;
+    c.mvm(src, dst, 1);
+    super::diag::diag_screen_a_b(c);
+}
+
+pub fn diag_screen_a_raa70(c: &mut Ctx) {
+    c.a[13] = c.clr();
+    c.st_(0x010B_AAB0, 1, c.a[13]);
+    c.st_(0x010B_AAD0, 1, c.a[13]);
+    c.st_(0x010B_AAF0, 1, c.a[13]);
+    c.st_(0x010B_AB10, 1, c.a[13]);
+    c.a[10] = c.clr();
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_A9D0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if c.call(diag_text_procs, 0xFFBA_AA20) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_DBF0);
+    if c.call(diag_text_list, 0xFFBA_AA70) {
+        return;
+    }
+    diag_screen_a_raa70_b(c);
+}
+
+pub fn diag_screen_a_raa70_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x00B9_0000);
+    c.a[1] = c.movi(0x00B9_0190);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_AB30;
+    c.jump = Some(r);
+}
+
+fn diag_screen_a_raa70_ac60(c: &mut Ctx) {
+    c.a[11] = c.ld(0x010B_AAB0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_raa70_ad90(c);
+    }
+    c.st_(0x010B_AAB0, 1, c.a[10]);
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_raa70_ae80(c);
+}
+
+fn diag_screen_a_raa70_ad90(c: &mut Ctx) {
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.not(c.a[10]);
+    c.a[10] = c.and(c.a[10], 0xFFFF);
+    c.a[11] = c.ld(0x010B_AAD0, 1);
+    c.cmp(c.a[10], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return super::diag::diag_screen_a_b(c);
+    }
+    c.st_(0x010B_AAD0, 1, c.a[10]);
+    diag_screen_a_raa70_ae80(c);
+}
+
+fn diag_screen_a_raa70_ae80(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBA_CDC0);
+    if c.call(diag_item_list, 0xFFBA_AED0) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFBA_CC80);
+    if c.call(super::diag::diag_item_procs, 0xFFBA_AF20) {
+        return;
+    }
+    c.a[1] = c.ld(0x010B_AAF0, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAB0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Ne) {
+        return diag_screen_a_raa70_b080(c);
+    }
+    c.a[1] = c.ld(0x010B_AB10, 1);
+    c.a[1] = c.not(c.a[1]);
+    c.a[2] = c.ld(0x010B_AAD0, 1);
+    c.a[2] = c.not(c.a[2]);
+    c.a[1] = c.or(c.a[1], c.a[2]);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Eq) {
+        return diag_screen_a_raa70_b0b0(c);
+    }
+    diag_screen_a_raa70_b080(c);
+}
+
+fn diag_screen_a_raa70_b080(c: &mut Ctx) {
+    if c.call(super::test::menu_sound_move, 0xFFBA_B0B0) {
+        return;
+    }
+    diag_screen_a_raa70_b0b0(c);
+}
+
+fn diag_screen_a_raa70_b0b0(c: &mut Ctx) {
+    let src = 0x010B_AAB0;
+    let dst = 0x010B_AAF0;
+    c.mvm(src, dst, 1);
+    let src = 0x010B_AAD0;
+    let dst = 0x010B_AB10;
+    c.mvm(src, dst, 1);
+    super::diag::diag_screen_a_b(c);
+}
+
+pub fn hw_info_copy(c: &mut Ctx) {
+    c.a[1] = c.movi(0x010B_ADC0);
+    c.a[2] = c.movk(0xC);
+    hw_info_copy_1130(c);
+}
+
+fn hw_info_copy_1130(c: &mut Ctx) {
+    loop {
+        let src = c.a[0];
+        let dst = c.a[1];
+        c.mvm(src, dst, 0);
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[1] = c.a[1].wrapping_add(c.fsize(0));
+        c.a[2] = c.a[2].wrapping_sub(1);
+        if c.a[2] != 0 {
+            continue;
+        }
+        c.a[1] = c.movi(0x010B_AE80);
+        c.a[0] = c.movi(0x010B_AFC0);
+        c.push(c.st);
+        c.setf(8, false, 0);
+        return hw_info_copy_11d0(c);
+    }
+}
+
+fn hw_info_copy_11d0(c: &mut Ctx) {
+    loop {
+        let a = c.a[0];
+        c.a[0] = c.a[0].wrapping_add(c.fsize(0));
+        c.a[2] = c.ld(a, 0);
+        c.st_(c.a[1], 0, c.a[2]);
+        c.a[1] = c.a[1].wrapping_add(c.fsize(0));
+        c.a[2] = c.mov(c.a[2]);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.popst();
+        c.a[2] = c.clr();
+        c.st_(c.a[1], 0, c.a[2]);
+        return;
+    }
+}
+
+pub fn input_wait_press(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFBC_0CC0) {
+        return;
+    }
+    input_wait_press_b(c);
+}
+
+pub fn input_wait_press_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 0);
+    c.a[1] = c.ld(0x0187_FF90, 0);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    c.a[1] = c.ld(0x0187_FFB0, 0);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    c.a[0] = c.not(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return input_wait_press(c);
+    }
+    input_wait_press_0d90(c);
+}
+
+fn input_wait_press_0d90(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFBC_0DE0) {
+        return;
+    }
+    input_wait_press_c(c);
+}
+
+pub fn input_wait_press_c(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF90, 0);
+    c.a[1] = c.ld(0x0187_FF80, 0);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.srl(c.a[0], 0x10);
+    c.a[1] = c.sll(c.a[1], 0x10);
+    c.a[1] = c.srl(c.a[1], 0x10);
+    c.a[1] = c.and(c.a[1], c.a[0]);
+    c.a[0] = c.ld(0x0187_FFB0, 0);
+    c.a[0] = c.or(c.a[0], 0x10);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.or(c.a[0], c.a[1]);
+    c.a[0] = c.not(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return input_wait_press_0d90(c);
+    }
+    input_wait_press_0f30(c);
+}
+
+fn input_wait_press_0f30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFBC_0F80) {
+        return;
+    }
+    input_wait_press_d(c);
+}
+
+pub fn input_wait_press_d(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 0);
+    c.a[1] = c.ld(0x0187_FF90, 0);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    c.a[1] = c.ld(0x0187_FFB0, 0);
+    c.a[0] = c.and(c.a[0], c.a[1]);
+    c.a[0] = c.not(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return input_wait_press_0f30(c);
+    }
+    super::pstk_call(c, 0xFFBC_1050, 0xFFB7_C760);  // hw_info_exit
+}
+
+pub fn input_wait_press_e(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFBC_10E0);
+}
+
+pub fn volume_adjust_bar(c: &mut Ctx) {
+    c.a[0] = c.movi(0xD0D);
+    c.a[3] = c.movi(0x00AB_002A);
+    if c.call(super::create::box_obj_create, 0xFFB7_4740) {
+        return;
+    }
+    c.a[4] = c.movi(0x002E_00B4);
+    if c.call(super::obj::obj_set_xy, 0xFFB7_47A0) {
+        return;
+    }
+    c.a[0] = c.movi(0xF);
+    if c.call(super::cmos::adj_get, 0xFFB7_47F0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    if c.call(super::test::volume_send, 0xFFB7_4820) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFB7_4850) {
+        return;
+    }
+    volume_adjust_bar_b(c);
+}
+
+pub fn volume_adjust_bar_b(c: &mut Ctx) {
+    c.cmp(c.a[10], 0xFF);
+    if c.cc(Cc::Ls) {
+        return volume_adjust_bar_48a0(c);
+    }
+    c.a[10] = c.movi(0xFF);
+    volume_adjust_bar_48a0(c);
+}
+
+fn volume_adjust_bar_48a0(c: &mut Ctx) {
+    c.cmp(c.a[10], 0x4);
+    if c.cc(Cc::Hs) {
+        return volume_adjust_bar_48e0(c);
+    }
+    c.a[10] = c.movk(0x4);
+    volume_adjust_bar_48e0(c);
+}
+
+fn volume_adjust_bar_48e0(c: &mut Ctx) {
+    if c.call(super::test::volume_send, 0xFFB7_4900) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB7_4950) {
+        return;
+    }
+    volume_adjust_bar_c(c);
+}
+
+pub fn volume_adjust_bar_c(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[10]);
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.srl(c.a[10], 0xC);
+    c.a[10] = c.or(c.a[10], 0xFFFF_FFFE);
+    c.a[0] = c.and(c.a[0], c.a[10]);
+    c.a[10] = c.ld(0x0187_FFB0, 0);
+    c.a[10] = c.srl(c.a[10], 0xA);
+    c.a[10] = c.or(c.a[10], 0xFFFF_FFFD);
+    c.a[0] = c.and(c.a[0], c.a[10]);
+    c.a[10] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[0] = c.not(c.a[0]);
+    c.btst(c.a[0], 0x0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_5370);
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_53A0);
+    }
+    c.a[0] = c.srl(c.a[0], 0x8);
+    c.btst(c.a[0], 0x0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_5370);
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_53A0);
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0024_7070);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_4ED0);
+    }
+    c.a[0] = c.ld(0x0187_FFA0, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[0] = c.and(c.a[0], 0x0064_0000);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB7_4ED0);
+    }
+    volume_adjust_bar_b(c);
+}
+
+pub fn hiddens_disable(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    super::jump_ptr(c, 0xFFB8_5000);
+}
+
+pub fn subzero_df_hp_r2100(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    super::proj::subzero_drop_throw(c);
+}
+
+pub fn subzero_df_hp_r2100_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0003_0000);
+    super::pstk_call(c, 0xFFAB_2130, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn liukang_throw_r91a0(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_91A0) {
+        return;
+    }
+    liukang_throw_r91a0_b(c);
+}
+
+pub fn liukang_throw_r91a0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_91B0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn liukang_throw_r9290(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_91A0) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_91B0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn liukang_throw_r9290_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_92A0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn liukang_lk_hold_r73e0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x20D);
+    if c.call(super::misc::move_begin_action, 0xFFA5_73B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_73E0) {
+        return;
+    }
+    liukang_lk_hold_r73e0_b(c);
+}
+
+pub fn liukang_lk_hold_r73e0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFF7_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA5_7440) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[0]);
+    c.a[9] = c.movi(0x0001_0002);
+    c.a[0] = c.movi(0xFFF7_0000);
+    c.a[1] = c.movi(0xFFFC_8000);
+    c.a[2] = c.movi(0x3000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.movi(0xFFA5_75F0);
+    c.a[11] = c.movk(0x6);
+    super::pstk_call(c, 0xFFA5_7550, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn liukang_lk_hold_air_r7e70(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return liukang_lk_hold_air_r7e70_7640(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+}
+
+fn liukang_lk_hold_air_r7e70_7640(c: &mut Ctx) {
+    c.a[0] = c.movi(0x12);
+    if c.call(super::hit::attack_check, 0xFFA5_7690) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    if c.call(super::obj::fighter_stop, 0xFFA5_7740) {
+        return;
+    }
+    if c.call(super::misc::dark_flash, 0xFFA5_7770) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e70_8320(c);
+    }
+    c.a[0] = c.movi(0x20D);
+    if c.call(opp_hit_history_add, 0xFFA5_77F0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::flags_clr_20, 0xFFA5_7840) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA5_84C0);
+    if c.call(super::throw::opp_set_entry, 0xFFA5_78A0) {
+        return;
+    }
+    if c.call(super::obj::opp_facing_me, 0xFFA5_78D0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return liukang_lk_hold_air_r7e70_7960(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::obj_flip_x, 0xFFA5_7940) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    liukang_lk_hold_air_r7e70_7960(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7960(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFFA5_7990) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return liukang_lk_hold_air_r7e70_7a80(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_79D0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7e70_7b30(c);
+    }
+    c.a[7] = c.ld(c.a[10] + 0xB0, 0);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7A50) {
+        return;
+    }
+    c.st_(c.a[10] + 0xB0, 0, c.a[7]);
+    liukang_lk_hold_air_r7e70_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7a80(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7AB0) {
+        return;
+    }
+    if c.call(super::misc::opp_set_on_ground, 0xFFA5_7AE0) {
+        return;
+    }
+    liukang_lk_hold_air_r7e70_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7ae0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFE0);
+    if c.call(super::obj::opp_nudge_x, 0xFFA5_7B30) {
+        return;
+    }
+    liukang_lk_hold_air_r7e70_7b30(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7b30(c: &mut Ctx) {
+    c.a[9] = c.movi(0x20);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_7B80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_7BB0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[0] = c.movi(0xFFFB_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA5_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(opp_set_xvel_back, 0xFFA5_7C80) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_7CD0) {
+        return;
+    }
+    liukang_lk_hold_air_b(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7db0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    if c.call(super::anim::anim_tick, 0xFFA5_7E00) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e70_7e80(c);
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFA5_7E70) {
+        return;
+    }
+    liukang_lk_hold_air_r7e70_b(c);
+}
+
+pub fn liukang_lk_hold_air_r7e70_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    liukang_lk_hold_air_r7e70_7e80(c);
+}
+
+fn liukang_lk_hold_air_r7e70_7e80(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e70_8000(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFA5_7F60) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(opp_anim_step_only, 0xFFA5_7FD0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    liukang_lk_hold_air_r7e70_8000(c);
+}
+
+fn liukang_lk_hold_air_r7e70_8000(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e70_80e0(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_8080) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7e70_80e0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_80E0) {
+        return;
+    }
+    liukang_lk_hold_air_r7e70_80e0(c);
+}
+
+fn liukang_lk_hold_air_r7e70_80e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8130) {
+        return;
+    }
+    liukang_lk_hold_air_c(c);
+}
+
+fn liukang_lk_hold_air_r7e70_8320(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61D);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x0001_0002);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_8420, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn liukang_lk_hold_air_r7e00(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return liukang_lk_hold_air_r7e00_7640(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+}
+
+fn liukang_lk_hold_air_r7e00_7640(c: &mut Ctx) {
+    c.a[0] = c.movi(0x12);
+    if c.call(super::hit::attack_check, 0xFFA5_7690) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    if c.call(super::obj::fighter_stop, 0xFFA5_7740) {
+        return;
+    }
+    if c.call(super::misc::dark_flash, 0xFFA5_7770) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e00_8320(c);
+    }
+    c.a[0] = c.movi(0x20D);
+    if c.call(opp_hit_history_add, 0xFFA5_77F0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::flags_clr_20, 0xFFA5_7840) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA5_84C0);
+    if c.call(super::throw::opp_set_entry, 0xFFA5_78A0) {
+        return;
+    }
+    if c.call(super::obj::opp_facing_me, 0xFFA5_78D0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return liukang_lk_hold_air_r7e00_7960(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::obj_flip_x, 0xFFA5_7940) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    liukang_lk_hold_air_r7e00_7960(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7960(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFFA5_7990) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return liukang_lk_hold_air_r7e00_7a80(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_79D0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7e00_7b30(c);
+    }
+    c.a[7] = c.ld(c.a[10] + 0xB0, 0);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7A50) {
+        return;
+    }
+    c.st_(c.a[10] + 0xB0, 0, c.a[7]);
+    liukang_lk_hold_air_r7e00_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7a80(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7AB0) {
+        return;
+    }
+    if c.call(super::misc::opp_set_on_ground, 0xFFA5_7AE0) {
+        return;
+    }
+    liukang_lk_hold_air_r7e00_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7ae0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFE0);
+    if c.call(super::obj::opp_nudge_x, 0xFFA5_7B30) {
+        return;
+    }
+    liukang_lk_hold_air_r7e00_7b30(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7b30(c: &mut Ctx) {
+    c.a[9] = c.movi(0x20);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_7B80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_7BB0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[0] = c.movi(0xFFFB_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA5_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(opp_set_xvel_back, 0xFFA5_7C80) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_7CD0) {
+        return;
+    }
+    liukang_lk_hold_air_b(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7db0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    if c.call(super::anim::anim_tick, 0xFFA5_7E00) {
+        return;
+    }
+    liukang_lk_hold_air_r7e00_b(c);
+}
+
+pub fn liukang_lk_hold_air_r7e00_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e00_7e80(c);
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFA5_7E70) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    liukang_lk_hold_air_r7e00_7e80(c);
+}
+
+fn liukang_lk_hold_air_r7e00_7e80(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e00_8000(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFA5_7F60) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(opp_anim_step_only, 0xFFA5_7FD0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    liukang_lk_hold_air_r7e00_8000(c);
+}
+
+fn liukang_lk_hold_air_r7e00_8000(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7e00_80e0(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_8080) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7e00_80e0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_80E0) {
+        return;
+    }
+    liukang_lk_hold_air_r7e00_80e0(c);
+}
+
+fn liukang_lk_hold_air_r7e00_80e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8130) {
+        return;
+    }
+    liukang_lk_hold_air_c(c);
+}
+
+fn liukang_lk_hold_air_r7e00_8320(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61D);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x0001_0002);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_8420, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn opp_anim_step_only_rc400(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::anim::anim_step, 0xFF9B_C400) {
+        return;
+    }
+    opp_anim_step_only_rc400_b(c);
+}
+
+pub fn opp_anim_step_only_rc400_b(c: &mut Ctx) {
+    c.mmfm_sp(&[8]);
+}
+
+pub fn liukang_lk_hold_air_r7fd0(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return liukang_lk_hold_air_r7fd0_7640(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+}
+
+fn liukang_lk_hold_air_r7fd0_7640(c: &mut Ctx) {
+    c.a[0] = c.movi(0x12);
+    if c.call(super::hit::attack_check, 0xFFA5_7690) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    if c.call(super::obj::fighter_stop, 0xFFA5_7740) {
+        return;
+    }
+    if c.call(super::misc::dark_flash, 0xFFA5_7770) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7fd0_8320(c);
+    }
+    c.a[0] = c.movi(0x20D);
+    if c.call(opp_hit_history_add, 0xFFA5_77F0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::flags_clr_20, 0xFFA5_7840) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFA5_84C0);
+    if c.call(super::throw::opp_set_entry, 0xFFA5_78A0) {
+        return;
+    }
+    if c.call(super::obj::opp_facing_me, 0xFFA5_78D0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return liukang_lk_hold_air_r7fd0_7960(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::obj_flip_x, 0xFFA5_7940) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    liukang_lk_hold_air_r7fd0_7960(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7960(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFFA5_7990) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return liukang_lk_hold_air_r7fd0_7a80(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_79D0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7fd0_7b30(c);
+    }
+    c.a[7] = c.ld(c.a[10] + 0xB0, 0);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7A50) {
+        return;
+    }
+    c.st_(c.a[10] + 0xB0, 0, c.a[7]);
+    liukang_lk_hold_air_r7fd0_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7a80(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_7AB0) {
+        return;
+    }
+    if c.call(super::misc::opp_set_on_ground, 0xFFA5_7AE0) {
+        return;
+    }
+    liukang_lk_hold_air_r7fd0_7ae0(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7ae0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFE0);
+    if c.call(super::obj::opp_nudge_x, 0xFFA5_7B30) {
+        return;
+    }
+    liukang_lk_hold_air_r7fd0_7b30(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7b30(c: &mut Ctx) {
+    c.a[9] = c.movi(0x20);
+    if c.call(super::throw::opp_char_anim, 0xFFA5_7B80) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_7BB0) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[0] = c.movi(0xFFFB_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA5_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(opp_set_xvel_back, 0xFFA5_7C80) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_7CD0) {
+        return;
+    }
+    liukang_lk_hold_air_b(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7db0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    if c.call(super::anim::anim_tick, 0xFFA5_7E00) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7fd0_7e80(c);
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFA5_7E70) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    liukang_lk_hold_air_r7fd0_7e80(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_7e80(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7fd0_8000(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFA5_7F60) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(opp_anim_step_only, 0xFFA5_7FD0) {
+        return;
+    }
+    liukang_lk_hold_air_r7fd0_b(c);
+}
+
+pub fn liukang_lk_hold_air_r7fd0_b(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    liukang_lk_hold_air_r7fd0_8000(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_8000(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x40, 1);
+    if c.cc(Cc::Ne) {
+        return liukang_lk_hold_air_r7fd0_80e0(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_8080) {
+        return;
+    }
+    c.cmp(c.a[3], 0x30);
+    if c.cc(Cc::Hi) {
+        return liukang_lk_hold_air_r7fd0_80e0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_80E0) {
+        return;
+    }
+    liukang_lk_hold_air_r7fd0_80e0(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_80e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8130) {
+        return;
+    }
+    liukang_lk_hold_air_c(c);
+}
+
+fn liukang_lk_hold_air_r7fd0_8320(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61D);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x0001_0002);
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_8420, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn bracket_screen_r5c00(c: &mut Ctx) {
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[8]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[10]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[3] = c.movi(0x38);
+    if c.call(super::boot::sound_send, 0xFFA6_56E0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x210, 0, c.a[10]);
+    if c.call(super::hud::screen_reset_hud, 0xFFA6_5730) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_87A0);
+    if c.call(super::bg::stage_bg_setup, 0xFFA6_5790) {
+        return;
+    }
+    if c.call(super::bg::bg_stream, 0xFFA6_57C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA6_54D0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    if c.call(super::obj::frame_task_on, 0xFFA6_5850) {
+        return;
+    }
+    c.a[8] = c.clr();
+    c.a[11] = c.movi(0xFFA6_6DE0);
+    bracket_screen_r5c00_5890(c);
+}
+
+fn bracket_screen_r5c00_5890(c: &mut Ctx) {
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[9] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return bracket_screen_r5c00_5ec0(c);
+    }
+    c.st_(c.a[13] + 0x230, 1, c.a[9]);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.st_(0x0106_2240, 1, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[8]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[10]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[8] = c.movi(0xFFA6_6D40);
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return bracket_screen_r5c00_5a40(c);
+    }
+    c.a[8] = c.movi(0xFFA6_6D80);
+    super::pstk_call(c, 0xFFA6_59C0, 0xFFB6_2F10);  // bracket_text
+}
+
+fn bracket_screen_r5c00_5a40(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA6_5A40, 0xFFB6_2F10);  // bracket_text
+}
+
+pub fn bracket_screen_r5c00_b(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 9]);
+    c.a[0] = c.movi(0xE0E);
+    c.a[3] = c.movi(0x0001_0050);
+    if c.call(super::create::box_obj_create, 0xFFA6_5CA0) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[13] + 0x230, 1);
+    c.a[4] = c.add(c.a[4], 0x000D_0000);
+    c.a[4] = c.sub(c.a[4], 0x6);
+    if c.call(super::obj::obj_set_xy, 0xFFA6_5D30) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8_list1, 0xFFA6_5D60) {
+        return;
+    }
+    c.mmfm_sp(&[8, 9]);
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[10] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[9] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[8] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[1] = c.movi(0x0105_DBF0);
+    c.a[2] = c.mov(c.a[8]);
+    c.a[2] = c.sra(c.a[2], 0x1);
+    c.cmp(c.a[10], c.a[2]);
+    if c.cc(Cc::Ne) {
+        return bracket_screen_r5c00_5e40(c);
+    }
+    c.a[1] = c.movi(0x0105_DBD0);
+    bracket_screen_r5c00_5e40(c);
+}
+
+fn bracket_screen_r5c00_5e40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0105_DC30);
+    if c.call(super::objlist::obj_list_append, 0xFFA6_5EA0) {
+        return;
+    }
+    c.a[8] = c.add(c.a[8], 0x1);
+    bracket_screen_r5c00_5890(c);
+}
+
+fn bracket_screen_r5c00_5ec0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xD0D);
+    c.a[3] = c.movi(0x0010_0190);
+    if c.call(super::create::box_obj_create, 0xFFA6_5F40) {
+        return;
+    }
+    c.a[4] = c.clr();
+    if c.call(super::obj::obj_set_xy, 0xFFA6_5F80) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFA6_5FB0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFA6_6320);
+    c.a[9] = c.movi(0x0005_00C8);
+    super::pstk_call(c, 0xFFA6_6010, 0xFFB6_2E40);  // text_style_b
+}
+
+fn bracket_screen_r5c00_6290(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::process::process_sleep, 0xFFA6_62D0) {
+        return;
+    }
+    super::finish::bracket_screen_e(c);
+}
+
+pub fn tournament_match(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[10]);
+    c.a[11] = c.sll(c.a[11], 0x6);
+    c.a[11] = c.add(c.a[11], 0xFF80_BE70);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[11];
+    c.a[11] = c.a[11].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.a[1] = c.sub(c.a[1], 0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[0] = c.add(c.a[0], 0x0106_3000);
+    c.a[1] = c.add(c.a[1], 0x0106_3000);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.st_(0x0106_0A30, 0, c.a[0]);
+    c.st_(0x0106_15E0, 0, c.a[1]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[10]);
+    super::pstk_call(c, 0xFF80_B560, 0xFFA8_9470);  // vs_screen
+}
+
+pub fn tournament_round_setup(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_0A90, 0, c.a[0]);
+    c.st_(0x0106_1640, 0, c.a[0]);
+    c.st_(0x0106_2290, 0, c.a[0]);
+    super::pstk_call(c, 0xFF80_B670, 0xFF80_D0A0);  // round_setup
+}
+
+pub fn tournament_round_setup_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF80_B6E0, 0xFF80_F120);  // round_outcome
+}
+
+pub fn human_hp_r3d20(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_3BD0) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_3BF0) {
+        return;
+    }
+    if c.call(super::attack::human_close_hp, 0xFF82_3C10) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFF82_3C30) {
+        return;
+    }
+    c.a[9] = c.movk(0xE);
+    if c.call(super::obj::char_anim, 0xFF82_3C70) {
+        return;
+    }
+    super::attack::human_hp_swing(c);
+}
+
+pub fn human_hp_r3d20_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFF82_3D50) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x101);
+    super::pstk_call(c, 0xFF82_3D80, 0xFF9B_B520);  // anim_play_action
+}
+
+pub fn human_hp_r3d20_c(c: &mut Ctx) {
+    if c.call(super::input::press_last, 0xFF82_3FA0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x270, 1, c.a[0]);
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFF82_4000) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFF82_4030) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x101);
+    super::pstk_call(c, 0xFF82_4090, 0xFF9B_B520);  // anim_play_action
+}
+
+pub fn human_hp_r3d20_d(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2230, 0);
+    if c.cc(Cc::Ne) {
+        return human_hp_r3d20_42a0(c);
+    }
+    c.a[10] = c.clr();
+    c.a[11] = c.movk(0x2);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::human::attack_check_mark, 0xFF82_4190) {
+        return;
+    }
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_41A0, 0xFF82_5FC0);  // wait_new_press
+}
+
+pub fn human_hp_r3d20_e(c: &mut Ctx) {
+    if c.cc(Cc::Hs) {
+        return human_hp_r3d20_42a0(c);
+    }
+    c.a[0] = c.srl(c.a[0], 0x10);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return human_hp_r3d20_45a0(c);
+    }
+    c.cmp(c.a[0], 0x0);
+    if c.cc(Cc::Ne) {
+        return human_hp_r3d20_42a0(c);
+    }
+    super::attack::human_hp_swing(c);
+}
+
+fn human_hp_r3d20_42a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_42F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4320) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+fn human_hp_r3d20_4330(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4380) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+pub fn human_hp_r3d20_f(c: &mut Ctx) {
+    if c.call(super::obj::anim_skip_segment, 0xFF82_43B0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_43E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFF82_43F0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn human_hp_r3d20_g(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn human_hp_r3d20_4480(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_44D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4500) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4530) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4560) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4590) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4BB0);
+}
+
+fn human_hp_r3d20_45a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_45F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4620) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4650) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4680) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46B0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46E0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4860);
+}
+
+pub fn human_hp_r3d50(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_3BD0) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_3BF0) {
+        return;
+    }
+    if c.call(super::attack::human_close_hp, 0xFF82_3C10) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFF82_3C30) {
+        return;
+    }
+    c.a[9] = c.movk(0xE);
+    if c.call(super::obj::char_anim, 0xFF82_3C70) {
+        return;
+    }
+    super::attack::human_hp_swing(c);
+}
+
+pub fn human_hp_r3d50_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x101);
+    super::pstk_call(c, 0xFF82_3D80, 0xFF9B_B520);  // anim_play_action
+}
+
+fn human_hp_r3d50_42a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_42F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4320) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+fn human_hp_r3d50_4330(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4380) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+fn human_hp_r3d50_4480(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_44D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4500) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4530) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4560) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4590) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4BB0);
+}
+
+fn human_hp_r3d50_45a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_45F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4620) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4650) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4680) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46B0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46E0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4860);
+}
+
+pub fn human_hp_r4330(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_3BD0) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_3BF0) {
+        return;
+    }
+    if c.call(super::attack::human_close_hp, 0xFF82_3C10) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFF82_3C30) {
+        return;
+    }
+    c.a[9] = c.movk(0xE);
+    if c.call(super::obj::char_anim, 0xFF82_3C70) {
+        return;
+    }
+    super::attack::human_hp_swing(c);
+}
+
+fn human_hp_r4330_42a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_42F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4320) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+pub fn human_hp_r4330_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4380) {
+        return;
+    }
+    human_hp_r3d20_f(c);
+}
+
+fn human_hp_r4330_4480(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_44D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4500) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4530) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4560) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4590) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4BB0);
+}
+
+fn human_hp_r4330_45a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    if c.call(super::obj::char_anim_skip, 0xFF82_45F0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4620) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4650) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4680) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46B0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_46E0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4860);
+}
+
+pub fn human_close_hp_r5510(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFF82_5420) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_5A00);
+    }
+    if c.call(super::obj::x_distance, 0xFF82_5450) {
+        return;
+    }
+    c.cmp(c.a[3], 0x4A);
+    if c.cc(Cc::Hi) {
+        return super::jump_ptr(c, 0xFF82_5A00);
+    }
+    c.mmfm_sp(&[0]);
+    super::pstk_call(c, 0xFF82_54A0, 0xFF9F_2650);  // close_hp
+}
+
+pub fn human_close_hp_r5510_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn tournament_round_result(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0106_2230, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[11]);
+    super::pstk_call(c, 0xFF80_B7A0, 0xFF99_CC00);  // round_result
+}
+
+pub fn tournament_round_result_b(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[10] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[0] = c.mov(c.a[11]);
+    c.a[1] = c.movk(0x3);
+    c.push(0xFF80_B8A0);
+    super::misc::switch_inline(c);
+}
+
+pub fn round_result_rd560(c: &mut Ctx) {
+    c.a[0] = c.movi(0x5);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if c.call(super::round::round_result_clear, 0xFF99_CC70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return super::round::round_result_draw(c);
+    }
+    if c.call(super::round::winner_text, 0xFF99_CD20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0038_00C8);
+    super::pstk_call(c, 0xFF99_CD50, 0xFFB6_2D70);  // text_style_a
+}
+
+fn round_result_rd560_cf80(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], 0x3F);
+    if super::call_ptr(c, c.a[5], 0xFF99_CFB0) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_0A60, 0);
+    c.a[1] = c.ld(0x0106_1610, 0);
+    c.a[2] = c.movi(0xA6);
+    if c.call(super::obj::eq_either, 0xFF99_D060) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return round_result_rd0c0_b(c);
+    }
+    c.a[0] = c.movi(0x72);
+    if c.call(super::sound::sound_call, 0xFF99_D0C0) {
+        return;
+    }
+    round_result_rd0c0_b(c);
+}
+
+fn round_result_rd560_d1a0(c: &mut Ctx) {
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::round::round_result_finisher(c);
+    }
+    c.a[3] = c.ld(0x0106_0A60, 0);
+    c.a[4] = c.movi(0x0106_0A80);
+    c.a[5] = c.movi(0x0106_1630);
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return round_result_rd560_d350(c);
+    }
+    c.a[3] = c.ld(0x0106_1610, 0);
+    c.a[4] = c.movi(0x0106_1630);
+    c.a[5] = c.movi(0x0106_0A80);
+    round_result_rd560_d350(c);
+}
+
+fn round_result_rd560_d350(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[0] = c.not(c.a[0]);
+    c.st_(c.a[5], 0, c.a[0]);
+    c.cmp(c.a[3], 0xA6);
+    if c.cc(Cc::Ne) {
+        return super::round::round_result_finisher(c);
+    }
+    round_result_rd560_d420(c);
+}
+
+fn round_result_rd560_d420(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[4], 0, c.a[0]);
+    c.a[8] = c.movi(0xFF99_F680);
+    c.a[9] = c.movi(0x0060_00C8);
+    super::pstk_call(c, 0xFF99_D4A0, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn round_result_rd560_b(c: &mut Ctx) {
+    if c.call(super::hud::winner_hud_wait, 0xFF99_D580) {
+        return;
+    }
+    super::round::round_result_finisher(c);
+}
+
+fn round_result_rd560_d660(c: &mut Ctx) {
+    c.a[0] = c.sub(c.a[0], 0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[0] = c.add(c.a[0], 0xFF99_E330);
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.call(super::combo::spawn_misc_proc, 0xFF99_D6F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFF99_D740) {
+        return;
+    }
+    super::round::round_result_finisher_slept(c);
+}
+
+pub fn react_high_punch_r98b0(c: &mut Ctx) {
+    if c.call(super::react::block_count_inc, 0xFFAE_97F0) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_9D00);
+    c.a[7] = c.movi(0xFFAE_AF50);
+    if c.call(super::react::hit_react_begin, 0xFFAE_9880) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAE_98B0) {
+        return;
+    }
+    react_high_punch_r98b0_b(c);
+}
+
+pub fn react_high_punch_r98b0_b(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_mid, 0xFFAE_98E0) {
+        return;
+    }
+    if c.call(super::hit::hit_count_dec, 0xFFAE_9910) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::react::blood_effect, 0xFFAE_9950) {
+        return;
+    }
+    c.a[0] = c.movi(0x509);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[9] = c.movi(0x0003_001C);
+    super::pstk_call(c, 0xFFAE_99C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn tournament_winner(c: &mut Ctx) {
+    c.a[0] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    if c.call(super::hud::screen_reset_hud, 0xFF80_BBC0) {
+        return;
+    }
+    if c.call(super::finish::world_blank, 0xFF80_BBF0) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.a[1] = c.sub(c.a[1], 0x1);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[1] = c.add(c.a[1], 0x0106_3000);
+    c.a[1] = c.ld(c.a[1], 0);
+    c.st_(0x0106_0A30, 0, c.a[1]);
+    c.st_(0x0106_15E0, 0, c.a[1]);
+    if c.call(super::round::winner_text, 0xFF80_BD00) {
+        return;
+    }
+    c.a[9] = c.movi(0x0070_00C8);
+    super::pstk_call(c, 0xFF80_BD30, 0xFFB6_2D70);  // text_style_a
+}
+
+pub fn tournament_winner_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF80_BDF0) {
+        return;
+    }
+    tournament_winner_c(c);
+}
+
+pub fn tournament_winner_c(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF80_BE20) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF99_1550);  // game_won
+}
+
+pub fn game_won(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF99_1550, 0xFF96_FAB0);  // treasures
+}
+
+pub fn game_won_b(c: &mut Ctx) {
+    if c.call(endurance_clear, 0xFF99_15F0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF99_15F0, 0xFF99_2E60);  // cast_of_characters
+}
+
+pub fn game_won_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF99_1660, 0xFF99_7EC0);  // design_team
+}
+
+pub fn game_won_d(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF99_16D0, 0xFF99_5AE0);  // credits_pages
+}
+
+pub fn game_won_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF81_37E0);  // game_over
+}
+
+pub fn treasures_portrait(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_ff60(c);
+    }
+    c.a[0] = c.ld(0x0106_15E0, 0);
+    treasures_portrait_ff60(c);
+}
+
+fn treasures_portrait_ff60(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFA6_A7A0);
+    c.a[5] = c.ld(c.a[0], 1);
+    if c.call(super::create::obj_create_flag1, 0xFF96_FFE0) {
+        return;
+    }
+    c.a[4] = c.movi(0x0010_00B0);
+    if c.call(super::obj::obj_set_xy, 0xFF97_0040) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFF97_00A0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0xD0D);
+    c.a[3] = c.movi(0x0041_0037);
+    if c.call(super::create::box_obj_create, 0xFF97_0130) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[9] + 0x90, 0);
+    c.a[0] = c.sub(c.a[0], 0x3);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[9] + 0xB0, 0);
+    c.a[0] = c.sub(c.a[0], 0x3);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFF97_0230) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_87A0);
+    if c.call(super::bg::stage_bg_setup, 0xFF97_0290) {
+        return;
+    }
+    if c.call(super::bg::bg_stream, 0xFF97_02C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF97_0370) {
+        return;
+    }
+    treasures_portrait_b(c);
+}
+
+pub fn treasures_portrait_b(c: &mut Ctx) {
+    if c.call(super::obj::frame_task_on, 0xFF97_03A0) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA8_A2F0);
+    if c.call(super::process::process_create, 0xFF97_0420) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFA8_A270);
+    if c.call(super::process::process_create, 0xFF97_04A0) {
+        return;
+    }
+    if c.call(super::finish::treasures_banner_obj, 0xFF97_04C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xC7);
+    c.a[1] = c.ld(c.a[8] + 0x120, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    if c.call(super::finish::treasures_banner_obj, 0xFF97_0550) {
+        return;
+    }
+    c.a[0] = c.movi(0xC7);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[9] = c.mov(c.a[13]);
+    c.a[9] = c.add(c.a[9], 0x100);
+    c.a[7] = c.movi(0x36);
+    c.a[11] = c.clr();
+    c.a[10] = c.movk(0x6);
+    if c.call(super::attract::treasure_box_create, 0xFF97_0620) {
+        return;
+    }
+    c.a[7] = c.movi(0xC9);
+    c.a[10] = c.movk(0xC);
+    if c.call(super::attract::treasure_box_create, 0xFF97_0670) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFD5_C5F0);
+    if c.call(super::create::obj_create_flag1, 0xFF97_06D0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::attract::treasure_cursor_at, 0xFF97_0700) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFF97_0730) {
+        return;
+    }
+    c.a[1] = c.movi(0x8);
+    c.a[7] = c.movi(0xFFA7_4BE0);
+    if c.call(super::process::process_create, 0xFF97_07B0) {
+        return;
+    }
+    c.a[11] = c.clr();
+    if c.call(super::attract::treasure_blink_start, 0xFF97_07E0) {
+        return;
+    }
+    c.a[9] = c.ld(0x0106_2FB0, 0);
+    c.a[9] = c.sll(c.a[9], 0x4);
+    c.a[9] = c.add(c.a[9], 0xFF97_4AB0);
+    c.a[9] = c.ld(c.a[9], 0);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[0], 0x2);
+    if c.cc(Cc::Ne) {
+        return treasures_portrait_c(c);
+    }
+    c.a[9] = c.movk(0xB);
+    treasures_portrait_c(c);
+}
+
+pub fn treasures_portrait_c(c: &mut Ctx) {
+    c.a[10] = c.movk(0xA);
+    treasures_portrait_08e0(c);
+}
+
+fn treasures_portrait_08e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF97_0930) {
+        return;
+    }
+    treasures_portrait_d(c);
+}
+
+pub fn treasures_portrait_d(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_0960(c);
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return treasures_portrait_08e0(c);
+    }
+    treasures_portrait_0960(c);
+}
+
+fn treasures_portrait_0960(c: &mut Ctx) {
+    c.a[1] = c.movi(0x2);
+    c.a[2] = c.movi(0x3);
+    c.a[3] = c.movi(0x0007_0070);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_0aa0(c);
+    }
+    c.a[1] = c.movi(0xA);
+    c.a[2] = c.movi(0xB);
+    c.a[3] = c.movi(0x0070_7000);
+    treasures_portrait_0aa0(c);
+}
+
+fn treasures_portrait_0aa0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.btst(c.a[0], c.a[2] & 31);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_0b40(c);
+    }
+    c.cmp(c.a[11], c.a[9]);
+    if c.cc(Cc::Ge) {
+        return treasures_portrait_c(c);
+    }
+    c.a[11] = c.add(c.a[11], 0x1);
+    super::jump_ptr(c, 0xFF97_1220);
+}
+
+fn treasures_portrait_0b40(c: &mut Ctx) {
+    c.btst(c.a[0], c.a[1] & 31);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_0ba0(c);
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_c(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+    super::jump_ptr(c, 0xFF97_1220);
+}
+
+fn treasures_portrait_0ba0(c: &mut Ctx) {
+    c.a[0] = c.and(c.a[0], c.a[3]);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_08e0(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[0] = c.movi(0x6F);
+    if c.call(super::sound::sound_call, 0xFF97_0C20) {
+        return;
+    }
+    c.a[11] = c.movi(0x0008_0008);
+    if c.call(super::attack::shake_screen, 0xFF97_0C80) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    if c.call(super::finish::treasure_blink_stop, 0xFF97_0CC0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[11]);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[8] = c.sll(c.a[8], 0x5);
+    c.a[8] = c.add(c.a[8], 0xFF97_1040);
+    c.a[8] = c.ld(c.a[8], 1);
+    c.a[9] = c.movi(0x00B0_00C7);
+    super::pstk_call(c, 0xFF97_0D60, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn treasure_chosen(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF97_0E40) {
+        return;
+    }
+    treasure_chosen_b(c);
+}
+
+pub fn treasure_chosen_b(c: &mut Ctx) {
+    if c.call(super::misc::process_kill_transient, 0xFF97_0E70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    c.a[1] = c.movk(0xB);
+    c.push(0xFF97_0EC0);
+    super::misc::switch_inline(c);
+}
+
+pub fn treasure_chosen_c(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::attract::treasure_cursor_at, 0xFF97_1250) {
+        return;
+    }
+    if c.call(super::finish::treasure_blink_stop, 0xFF97_1270) {
+        return;
+    }
+    if c.call(super::attract::treasure_blink_start, 0xFF97_1290) {
+        return;
+    }
+    c.a[0] = c.movi(0xC);
+    if c.call(super::sound::sound_call, 0xFF97_12E0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_08D0);
+}
+
+pub fn treasure_chosen_r12e0(c: &mut Ctx) {
+    c.a[11] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF97_0E40) {
+        return;
+    }
+    treasure_chosen_b(c);
+}
+
+pub fn treasure_chosen_r12e0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF97_08D0);
+}
+
+pub fn treasures_portrait_r0c20(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0A30, 0);
+    c.a[1] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_r0c20_ff60(c);
+    }
+    c.a[0] = c.ld(0x0106_15E0, 0);
+    treasures_portrait_r0c20_ff60(c);
+}
+
+fn treasures_portrait_r0c20_ff60(c: &mut Ctx) {
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[0] = c.add(c.a[0], 0xFFA6_A7A0);
+    c.a[5] = c.ld(c.a[0], 1);
+    if c.call(super::create::obj_create_flag1, 0xFF96_FFE0) {
+        return;
+    }
+    c.a[4] = c.movi(0x0010_00B0);
+    if c.call(super::obj::obj_set_xy, 0xFF97_0040) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFF97_00A0) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0xD0D);
+    c.a[3] = c.movi(0x0041_0037);
+    if c.call(super::create::box_obj_create, 0xFF97_0130) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[9] + 0x90, 0);
+    c.a[0] = c.sub(c.a[0], 0x3);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[9] + 0xB0, 0);
+    c.a[0] = c.sub(c.a[0], 0x3);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFF97_0230) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_87A0);
+    if c.call(super::bg::stage_bg_setup, 0xFF97_0290) {
+        return;
+    }
+    if c.call(super::bg::bg_stream, 0xFF97_02C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF97_0370) {
+        return;
+    }
+    treasures_portrait_b(c);
+}
+
+fn treasures_portrait_r0c20_08e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF97_0930) {
+        return;
+    }
+    treasures_portrait_d(c);
+}
+
+fn treasures_portrait_r0c20_0960(c: &mut Ctx) {
+    c.a[1] = c.movi(0x2);
+    c.a[2] = c.movi(0x3);
+    c.a[3] = c.movi(0x0007_0070);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_r0c20_0aa0(c);
+    }
+    c.a[1] = c.movi(0xA);
+    c.a[2] = c.movi(0xB);
+    c.a[3] = c.movi(0x0070_7000);
+    treasures_portrait_r0c20_0aa0(c);
+}
+
+fn treasures_portrait_r0c20_0aa0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.btst(c.a[0], c.a[2] & 31);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_r0c20_0b40(c);
+    }
+    c.cmp(c.a[11], c.a[9]);
+    if c.cc(Cc::Ge) {
+        return treasures_portrait_c(c);
+    }
+    c.a[11] = c.add(c.a[11], 0x1);
+    super::jump_ptr(c, 0xFF97_1220);
+}
+
+fn treasures_portrait_r0c20_0b40(c: &mut Ctx) {
+    c.btst(c.a[0], c.a[1] & 31);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_r0c20_0ba0(c);
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_c(c);
+    }
+    c.a[11] = c.sub(c.a[11], 0x1);
+    super::jump_ptr(c, 0xFF97_1220);
+}
+
+fn treasures_portrait_r0c20_0ba0(c: &mut Ctx) {
+    c.a[0] = c.and(c.a[0], c.a[3]);
+    if c.cc(Cc::Eq) {
+        return treasures_portrait_r0c20_08e0(c);
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    c.a[0] = c.movi(0x6F);
+    if c.call(super::sound::sound_call, 0xFF97_0C20) {
+        return;
+    }
+    treasures_portrait_r0c20_b(c);
+}
+
+pub fn treasures_portrait_r0c20_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0008_0008);
+    if c.call(super::attack::shake_screen, 0xFF97_0C80) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    if c.call(super::finish::treasure_blink_stop, 0xFF97_0CC0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[11]);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[8] = c.sll(c.a[8], 0x5);
+    c.a[8] = c.add(c.a[8], 0xFF97_1040);
+    c.a[8] = c.ld(c.a[8], 1);
+    c.a[9] = c.movi(0x00B0_00C7);
+    super::pstk_call(c, 0xFF97_0D60, 0xFFB6_2FE0);  // text_style_c
+}
+
+pub fn treasure_done(c: &mut Ctx) {
+    if c.call(super::hud::screen_reset_hud, 0xFF97_29D0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF97_29F0);
+}
+
+pub fn human_crouch_lk_r1580(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF82_0E10, 0xFF9D_7250);  // do_move_crouch_lk
+}
+
+fn human_crouch_lk_r1580_0f20(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[14]);
+    if c.call(super::process::process_sleep, 0xFF82_0F60) {
+        return;
+    }
+    super::human::crouch_lk_slept(c);
+}
+
+pub fn human_crouch_lk_r1580_b(c: &mut Ctx) {
+    if c.call(super::input::stick_held, 0xFF82_1060) {
+        return;
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF82_0090);
+    }
+    super::jump_ptr(c, 0xFF82_02E0);
+}
+
+fn human_crouch_lk_r1580_11d0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x290, 0, c.a[0]);
+    c.a[2] = c.clr();
+    c.st_(c.a[13] + 0x1F0, 0, c.a[2]);
+    c.a[5] = c.movi(0xFFB0_3690);
+    c.a[9] = c.movk(0x1);
+    c.a[4] = c.mov(c.a[4]);
+    if c.cc(Cc::Eq) {
+        return human_crouch_lk_r1580_12b0(c);
+    }
+    c.a[5] = c.movi(0xFFB0_3610);
+    human_crouch_lk_r1580_12b0(c);
+}
+
+fn human_crouch_lk_r1580_12b0(c: &mut Ctx) {
+    c.cmp(c.a[5], 0xFFB0_3690);
+    if c.cc(Cc::Ne) {
+        return human_crouch_lk_r1580_1320(c);
+    }
+    if c.call(super::input::run_button_ok, 0xFF82_1310) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_1770);
+    }
+    human_crouch_lk_r1580_1320(c);
+}
+
+fn human_crouch_lk_r1580_1320(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[5], 0xFF82_1330) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[2]);
+    if c.call(super::anim::anim_set_rate, 0xFF82_1370) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFF82_13B0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x230, 0, c.a[9]);
+    if c.call(super::obj::char_anim, 0xFF82_1400) {
+        return;
+    }
+    c.st_(c.a[13] + 0x1B0, 1, c.a[9]);
+    human_crouch_lk_r1580_1420(c);
+}
+
+fn human_crouch_lk_r1580_1420(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF82_1470) {
+        return;
+    }
+    super::human::human_walk_frame(c);
+}
+
+fn human_crouch_lk_r1580_1510(c: &mut Ctx) {
+    if c.call(super::fx::human_angled_jump_chk, 0xFF82_1530) {
+        return;
+    }
+    if c.call(super::human::human_turn_if_needed, 0xFF82_1550) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFF82_1580) {
+        return;
+    }
+    human_crouch_lk_r1580_c(c);
+}
+
+pub fn human_crouch_lk_r1580_c(c: &mut Ctx) {
+    if c.call(super::input::stick_held_masked, 0xFF82_15A0) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return human_crouch_lk_r1580_1420(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1B0, 1);
+    c.a[0] = c.sub(c.a[0], c.a[9]);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[0] = c.srl(c.a[0], 0x5);
+    c.cmp(c.a[0], 0x3);
+    human_crouch_lk_r1580_d(c);
+}
+
+pub fn human_crouch_lk_r1580_d(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_1650) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn smoke_throw_r7ad0(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    if c.call(super::throw::throw_begin, 0xFFAB_7AD0) {
+        return;
+    }
+    smoke_throw_r7ad0_b(c);
+}
+
+pub fn smoke_throw_r7ad0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_7AE0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn smoke_throw_r7bc0(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    if c.call(super::throw::throw_begin, 0xFFAB_7AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_7AE0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn smoke_throw_r7bc0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_7BD0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn smoke_throw_r7d50(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    if c.call(super::throw::throw_begin, 0xFFAB_7AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_7AE0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn smoke_throw_r7d50_b(c: &mut Ctx) {
+    if c.call(super::fighter::stand_on_floor, 0xFFAB_7D80) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAB_7DD0) {
+        return;
+    }
+    smoke_throw_f(c);
+}
+
+pub fn team_fighter_down(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    c.a[1] = c.movk(0x3);
+    c.push(0xFF80_ABE0);
+    super::misc::switch_inline(c);
+}
+
+pub fn partner_enter_re980(c: &mut Ctx) {
+    c.mmtm_sp(&[1, 9]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    c.a[9] = c.mov(c.a[5]);
+    c.a[1] = c.clr();
+    if c.call(fighter_obj_at, 0xFF80_E980) {
+        return;
+    }
+    partner_enter_re980_b(c);
+}
+
+pub fn partner_enter_re980_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0002_8000);
+    c.a[10] = c.ld(0x0105_DAE0, 0);
+    c.mmfm_sp(&[1]);
+    c.a[0] = c.movi(0x4);
+    if c.call(super::throw::kode_flag_test, 0xFF80_EA50) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return partner_enter_re980_eb50(c);
+    }
+    c.mmtm_sp(&[1, 10]);
+    c.st_(c.a[13] + 0x170, 1, c.a[1]);
+    let src = c.a[1] + 0xC0;
+    let dst = c.a[13] + 0x140;
+    c.mvm(src, dst, 1);
+    c.a[7] = c.movi(0xFFA0_3450);
+    if c.call(super::throw::opp_set_entry, 0xFF80_EB30) {
+        return;
+    }
+    c.mmfm_sp(&[1, 10]);
+    partner_enter_re980_eb50(c);
+}
+
+fn partner_enter_re980_eb50(c: &mut Ctx) {
+    c.a[5] = c.ld(c.a[1] + 0x140, 1);
+    c.a[5] = c.ld(c.a[5] + 0x90, 0);
+    c.a[6] = c.ld(0x0105_DAE0, 0);
+    c.a[5] = c.sub(c.a[5], c.a[6]);
+    c.cmp(c.a[5], 0xC7);
+    if c.cc(Cc::Hi) {
+        return partner_enter_re980_ec60(c);
+    }
+    c.a[10] = c.add(c.a[10], 0x18F);
+    if c.call(super::obj::obj_flip_x, 0xFF80_EC50) {
+        return;
+    }
+    c.a[11] = c.neg(c.a[11]);
+    partner_enter_re980_ec60(c);
+}
+
+fn partner_enter_re980_ec60(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[10]);
+    c.st_(c.a[8] + 0x40, 1, c.a[11]);
+    c.a[1] = c.movi(0x26);
+    c.a[7] = c.movi(0xFFB5_C5A0);
+    if c.call(super::process::process_create, 0xFF80_ED20) {
+        return;
+    }
+    c.mmtm_sp(&[0, 13]);
+    c.a[13] = c.mov(c.a[0]);
+    if c.call(proc_clear_vars, 0xFF80_ED80) {
+        return;
+    }
+    c.mmfm_sp(&[0, 13]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[4] = c.clr();
+    c.st_(c.a[10] + 0x190, 1, c.a[4]);
+    c.a[4] = c.ld(c.a[10] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x100);
+    c.st_(c.a[10] + 0x210, 0, c.a[4]);
+    c.mmfm_sp(&[1, 9]);
+    let src = c.a[1] + 0x140;
+    let dst = c.a[10] + 0x140;
+    c.mvm(src, dst, 1);
+    let src = c.a[1] + 0x170;
+    let dst = c.a[10] + 0x170;
+    c.mvm(src, dst, 1);
+    let src = c.a[1] + 0x100;
+    let dst = c.a[10] + 0x100;
+    c.mvm(src, dst, 1);
+    let src = c.a[1] + 0x120;
+    let dst = c.a[10] + 0x120;
+    c.mvm(src, dst, 1);
+    c.a[4] = c.ld(c.a[1] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x40);
+    c.st_(c.a[1] + 0x210, 0, c.a[4]);
+    c.a[3] = c.ld(c.a[1] + 0xC0, 1);
+    let src = c.a[3] + 0x1C0;
+    let dst = c.a[8] + 0x1C0;
+    c.mvm(src, dst, 0);
+    c.st_(c.a[10] + 0x80, 1, c.a[1]);
+    c.st_(c.a[10] + 0x60, 1, c.a[3]);
+}
+
+pub fn team_next_p1_radf0(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_0A10, 1);
+    c.a[5] = c.ld(0x0106_0980, 0);
+    c.a[9] = c.movi(0x0106_0A60);
+    team_next_p1_b(c);
+}
+
+pub fn team_next_p1_radf0_b(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[10] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x1);
+    c.st_(c.a[10] + 0x210, 0, c.a[4]);
+    super::pstk_call(c, 0xFF80_AE60, 0xFF80_E830);  // partner_wait
+}
+
+pub fn partner_entry_proc_rc790(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[10]);
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    if c.cc(Cc::Eq) {
+        return partner_entry_proc_rc790_c720(c);
+    }
+    c.a[14] = c.movi(0xFFB0_4340);
+    c.a[0] = c.ld(c.a[0] + 0x1F0, 0);
+    c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return partner_entry_proc_rc790_c710(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[4] = c.ld(c.a[0] + 0x160, 0);
+    c.btst(c.a[4], 0x6);
+    if c.cc(Cc::Ne) {
+        return partner_entry_proc_rc790_c710(c);
+    }
+    c.a[14] = c.movi(0xFFB0_4460);
+    partner_entry_proc_rc790_c710(c);
+}
+
+fn partner_entry_proc_rc790_c710(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[14], 0xFFB5_C720) {
+        return;
+    }
+    partner_entry_proc_rc790_c720(c);
+}
+
+fn partner_entry_proc_rc790_c720(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.a[0] = c.add(c.a[0], 0x28);
+    if c.call(super::sound::sound_call, 0xFFB5_C790) {
+        return;
+    }
+    partner_entry_proc_rc790_b(c);
+}
+
+pub fn partner_entry_proc_rc790_b(c: &mut Ctx) {
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::obj::char_anim, 0xFFB5_C810) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[6] = c.clr();
+    c.a[10] = c.movi(0x8000);
+    super::pstk_call(c, 0xFFB5_C890, 0xFF9B_48E0);  // fighter_fall
+}
+
+pub fn partner_landed(c: &mut Ctx) {
+    if c.call(super::cpu::char_round_hook, 0xFFB5_C930) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[11]);
+    if c.call(super::obj::flags_set_unhittable, 0xFFB5_C980) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[10] = c.movi(0x80);
+    if c.call(super::input::fighter_stance, 0xFFB5_C9F0) {
+        return;
+    }
+    partner_landed_c9f0(c);
+}
+
+fn partner_landed_c9f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_CA40) {
+        return;
+    }
+    partner_landed_b(c);
+}
+
+pub fn partner_landed_b(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFB5_CA70) {
+        return;
+    }
+    c.a[10] = c.sub(c.a[10], 0x1);
+    if c.cc(Cc::Eq) {
+        return partner_landed_cb40(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 1);
+    c.a[0] = c.ld(c.a[0] + 0x200, 0);
+    c.a[1] = c.ld(c.a[11] + 0xB0, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return partner_landed_c9f0(c);
+    }
+    c.a[0] = c.ld(c.a[11] + 0x60, 1);
+    if c.cc(Cc::Ne) {
+        return partner_landed_c9f0(c);
+    }
+    partner_landed_cb40(c);
+}
+
+fn partner_landed_cb40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_09D0);
+    c.a[1] = c.movi(0x0106_0A10);
+    c.a[2] = c.movi(0x0105_F4C0);
+    c.a[5] = c.movi(0x0106_0A60);
+    c.a[6] = c.movi(0x0105_EC90);
+    c.a[7] = c.movi(0x0106_0A40);
+    c.a[10] = c.movi(0x0106_0A30);
+    c.a[14] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[14], 0x1);
+    if c.cc(Cc::Eq) {
+        return partner_landed_ce30(c);
+    }
+    c.a[0] = c.movi(0x0106_1580);
+    c.a[1] = c.movi(0x0106_15C0);
+    c.a[2] = c.movi(0x0105_F9C0);
+    c.a[5] = c.movi(0x0106_1610);
+    c.a[6] = c.movi(0x0105_EBD0);
+    c.a[7] = c.movi(0x0106_15F0);
+    c.a[10] = c.movi(0x0106_15E0);
+    partner_landed_ce30(c);
+}
+
+fn partner_landed_ce30(c: &mut Ctx) {
+    c.a[14] = c.clr();
+    c.st_(c.a[7], 1, c.a[14]);
+    c.a[3] = c.ld(c.a[0], 1);
+    c.a[4] = c.ld(c.a[1], 1);
+    c.st_(c.a[3] + 0x40, 1, c.a[14]);
+    let src = c.a[8] + 0x1A0;
+    let dst = c.a[3] + 0x1A0;
+    c.mvm(src, dst, 1);
+    c.st_(c.a[8] + 0x1A0, 1, c.a[2]);
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5, 6]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[3]);
+    c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+    if c.call(super::anim::anim_set_frame, 0xFFB5_CF70) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+    if c.call(super::anim::anim_set_frame, 0xFFB5_CFE0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 3, 4, 5, 6]);
+    c.st_(c.a[0], 1, c.a[8]);
+    c.st_(c.a[1], 1, c.a[13]);
+    let src = c.a[4] + 0x20;
+    let dst = c.a[13] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[0] + 0x170, 1, c.a[13]);
+    c.st_(c.a[0] + 0x140, 1, c.a[8]);
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.st_(c.a[10], 0, c.a[0]);
+    c.a[0] = c.movi(0xA6);
+    c.st_(c.a[5], 0, c.a[0]);
+    c.st_(c.a[6], 0, c.a[0]);
+    if c.call(super::hud::hud_redraw, 0xFFB5_D150) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9C_D3D0);
+}
+
+pub fn partner_landed_rca70(c: &mut Ctx) {
+    if c.call(super::cpu::char_round_hook, 0xFFB5_C930) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[11]);
+    if c.call(super::obj::flags_set_unhittable, 0xFFB5_C980) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[10] = c.movi(0x80);
+    if c.call(super::input::fighter_stance, 0xFFB5_C9F0) {
+        return;
+    }
+    partner_landed_rca70_c9f0(c);
+}
+
+fn partner_landed_rca70_c9f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_CA40) {
+        return;
+    }
+    partner_landed_b(c);
+}
+
+pub fn partner_landed_rca70_b(c: &mut Ctx) {
+    c.a[10] = c.sub(c.a[10], 0x1);
+    if c.cc(Cc::Eq) {
+        return partner_landed_rca70_cb40(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 1);
+    c.a[0] = c.ld(c.a[0] + 0x200, 0);
+    c.a[1] = c.ld(c.a[11] + 0xB0, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if c.cc(Cc::Ne) {
+        return partner_landed_rca70_c9f0(c);
+    }
+    c.a[0] = c.ld(c.a[11] + 0x60, 1);
+    if c.cc(Cc::Ne) {
+        return partner_landed_rca70_c9f0(c);
+    }
+    partner_landed_rca70_cb40(c);
+}
+
+fn partner_landed_rca70_cb40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_09D0);
+    c.a[1] = c.movi(0x0106_0A10);
+    c.a[2] = c.movi(0x0105_F4C0);
+    c.a[5] = c.movi(0x0106_0A60);
+    c.a[6] = c.movi(0x0105_EC90);
+    c.a[7] = c.movi(0x0106_0A40);
+    c.a[10] = c.movi(0x0106_0A30);
+    c.a[14] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[14], 0x1);
+    if c.cc(Cc::Eq) {
+        return partner_landed_rca70_ce30(c);
+    }
+    c.a[0] = c.movi(0x0106_1580);
+    c.a[1] = c.movi(0x0106_15C0);
+    c.a[2] = c.movi(0x0105_F9C0);
+    c.a[5] = c.movi(0x0106_1610);
+    c.a[6] = c.movi(0x0105_EBD0);
+    c.a[7] = c.movi(0x0106_15F0);
+    c.a[10] = c.movi(0x0106_15E0);
+    partner_landed_rca70_ce30(c);
+}
+
+fn partner_landed_rca70_ce30(c: &mut Ctx) {
+    c.a[14] = c.clr();
+    c.st_(c.a[7], 1, c.a[14]);
+    c.a[3] = c.ld(c.a[0], 1);
+    c.a[4] = c.ld(c.a[1], 1);
+    c.st_(c.a[3] + 0x40, 1, c.a[14]);
+    let src = c.a[8] + 0x1A0;
+    let dst = c.a[3] + 0x1A0;
+    c.mvm(src, dst, 1);
+    c.st_(c.a[8] + 0x1A0, 1, c.a[2]);
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5, 6]);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[3]);
+    c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+    if c.call(super::anim::anim_set_frame, 0xFFB5_CF70) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+    if c.call(super::anim::anim_set_frame, 0xFFB5_CFE0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 3, 4, 5, 6]);
+    c.st_(c.a[0], 1, c.a[8]);
+    c.st_(c.a[1], 1, c.a[13]);
+    let src = c.a[4] + 0x20;
+    let dst = c.a[13] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[0] + 0x170, 1, c.a[13]);
+    c.st_(c.a[0] + 0x140, 1, c.a[8]);
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.st_(c.a[10], 0, c.a[0]);
+    c.a[0] = c.movi(0xA6);
+    c.st_(c.a[5], 0, c.a[0]);
+    c.st_(c.a[6], 0, c.a[0]);
+    if c.call(super::hud::hud_redraw, 0xFFB5_D150) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF9C_D3D0);
+}
+
+pub fn team_round_over(c: &mut Ctx) {
+    c.a[4] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[3] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[2] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.a[1] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.st_(0x0106_0A30, 0, c.a[1]);
+    c.st_(0x0106_15E0, 0, c.a[2]);
+    c.st_(0x0106_0980, 0, c.a[3]);
+    c.st_(0x0106_0990, 0, c.a[4]);
+    super::jump_ptr(c, 0xFF80_9D80);
+}
+
+pub fn human_turn_if_needed_r1740(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFF82_16A0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    super::pstk_call(c, 0xFF82_16D0, 0xFFAC_A240);  // turn_around
+}
+
+pub fn human_turn_if_needed_r1740_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn human_turn_if_needed_r1740_c(c: &mut Ctx) {
+    if c.call(super::cpu::run_begin, 0xFF82_17A0) {
+        return;
+    }
+    human_turn_if_needed_r1740_17a0(c);
+}
+
+fn human_turn_if_needed_r1740_17a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF82_17F0) {
+        return;
+    }
+    human_turn_if_needed_r1740_d(c);
+}
+
+pub fn human_turn_if_needed_r1740_d(c: &mut Ctx) {
+    if c.call(super::fx::human_angled_jump_chk, 0xFF82_1810) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFF82_1840) {
+        return;
+    }
+    if c.call(super::human::round_end_jump, 0xFF82_1860) {
+        return;
+    }
+    if c.call(super::input::run_meter_use, 0xFF82_1890) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    c.a[5] = c.movi(0xFFF8_0000);
+    if c.call(super::input::stick_held, 0xFF82_18F0) {
+        return;
+    }
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return human_turn_if_needed_r1740_1940(c);
+    }
+    c.btst(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    human_turn_if_needed_r1740_1940(c);
+}
+
+fn human_turn_if_needed_r1740_1940(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.cmp(c.a[5], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    if c.call(super::input::stick_held_masked, 0xFF82_19A0) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return human_turn_if_needed_r1740_17a0(c);
+    }
+    super::jump_ptr(c, 0xFF82_1630);
+}
+
+pub fn randper_morph_rfb70(c: &mut Ctx) {
+    c.a[5] = c.movi(0x0106_0A30);
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return randper_morph_rfb70_f4d0(c);
+    }
+    c.a[5] = c.movi(0x0106_15E0);
+    randper_morph_rfb70_f4d0(c);
+}
+
+fn randper_morph_rfb70_f4d0(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.movk(0x15);
+        if super::call_ptr(c, 0xFF96_A630, 0xFF81_F510) {  // random
+            return;
+        }
+        c.a[0] = c.sub(c.a[0], 0x1);
+        c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Eq) {
+            continue;
+        }
+        c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+        c.st_(c.a[5], 0, c.a[0]);
+        if c.call(super::hud::hud_redraw, 0xFF81_F5C0) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+        c.a[0] = c.add(c.a[0], 0x28);
+        if c.call(super::sound::sound_call, 0xFF81_F630) {
+            return;
+        }
+        if c.call(super::obj::flags_clr_20, 0xFF81_F660) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[13] + 0x210, 0);
+        c.a[0] = c.or(c.a[0], 0x20);
+        c.st_(c.a[13] + 0x210, 0, c.a[0]);
+        if c.call(super::combo::fighter_palette, 0xFF81_F700) {
+            return;
+        }
+        c.a[9] = c.clr();
+        if c.call(super::fighter::char_anim_at, 0xFF81_F740) {
+            return;
+        }
+        if c.call(super::fighter::stand_on_floor, 0xFF81_F770) {
+            return;
+        }
+        let src = c.a[8] + 0xB0;
+        let dst = c.a[13] + 0x200;
+        c.mvm(src, dst, 0);
+        return super::human::human_round_begin(c);
+    }
+}
+
+fn randper_morph_rfb70_fa20(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFF81_FA80) {
+        return;
+    }
+    super::human::human_stand_loop(c);
+}
+
+fn randper_morph_rfb70_fb50(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFF81_FB70) {
+        return;
+    }
+    randper_morph_rfb70_b(c);
+}
+
+pub fn randper_morph_rfb70_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2150, 0);
+    if c.cc(Cc::Eq) {
+        return super::human::human_wait_fight(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF81_FC00) {
+        return;
+    }
+    super::human::human_stand_frame(c);
+}
+
+fn randper_morph_rfb70_ff60(c: &mut Ctx) {
+    c.a[9] = c.movk(0x4);
+    if c.call(super::obj::char_anim, 0xFF81_FFA0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x40);
+    if c.call(super::anim::anim_step, 0xFF81_FFF0) {
+        return;
+    }
+    super::human::crouch_hold(c);
+}
+
+fn randper_morph_rfb70_0230(c: &mut Ctx) {
+    if c.call(super::input::crouch_time_inc, 0xFF82_0250) {
+        return;
+    }
+    if c.call(super::hit::bl_held, 0xFF82_0270) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_0820);
+    }
+    if c.call(super::human::round_end_jump, 0xFF82_02A0) {
+        return;
+    }
+    if c.call(super::input::stick_held, 0xFF82_02C0) {
+        return;
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::human::crouch_wait(c);
+    }
+    super::human::crouch_release(c);
+}
+
+pub fn human_crouch_lk_r1490(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF82_0E10, 0xFF9D_7250);  // do_move_crouch_lk
+}
+
+fn human_crouch_lk_r1490_0f20(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[14]);
+    if c.call(super::process::process_sleep, 0xFF82_0F60) {
+        return;
+    }
+    super::human::crouch_lk_slept(c);
+}
+
+fn human_crouch_lk_r1490_11d0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x290, 0, c.a[0]);
+    c.a[2] = c.clr();
+    c.st_(c.a[13] + 0x1F0, 0, c.a[2]);
+    c.a[5] = c.movi(0xFFB0_3690);
+    c.a[9] = c.movk(0x1);
+    c.a[4] = c.mov(c.a[4]);
+    if c.cc(Cc::Eq) {
+        return human_crouch_lk_r1490_12b0(c);
+    }
+    c.a[5] = c.movi(0xFFB0_3610);
+    human_crouch_lk_r1490_12b0(c);
+}
+
+fn human_crouch_lk_r1490_12b0(c: &mut Ctx) {
+    c.cmp(c.a[5], 0xFFB0_3690);
+    if c.cc(Cc::Ne) {
+        return human_crouch_lk_r1490_1320(c);
+    }
+    if c.call(super::input::run_button_ok, 0xFF82_1310) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_1770);
+    }
+    human_crouch_lk_r1490_1320(c);
+}
+
+fn human_crouch_lk_r1490_1320(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[5], 0xFF82_1330) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[2]);
+    if c.call(super::anim::anim_set_rate, 0xFF82_1370) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFF82_13B0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x230, 0, c.a[9]);
+    if c.call(super::obj::char_anim, 0xFF82_1400) {
+        return;
+    }
+    c.st_(c.a[13] + 0x1B0, 1, c.a[9]);
+    human_crouch_lk_r1490_1420(c);
+}
+
+fn human_crouch_lk_r1490_1420(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF82_1470) {
+        return;
+    }
+    super::human::human_walk_frame(c);
+}
+
+pub fn human_crouch_lk_r1490_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return human_crouch_lk_r1490_1510(c);
+    }
+    if c.call(super::input::run_button_ok, 0xFF82_1500) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_1770);
+    }
+    human_crouch_lk_r1490_1510(c);
+}
+
+fn human_crouch_lk_r1490_1510(c: &mut Ctx) {
+    if c.call(super::fx::human_angled_jump_chk, 0xFF82_1530) {
+        return;
+    }
+    if c.call(super::human::human_turn_if_needed, 0xFF82_1550) {
+        return;
+    }
+    if c.call(super::anim::anim_tick, 0xFF82_1580) {
+        return;
+    }
+    if c.call(super::input::stick_held_masked, 0xFF82_15A0) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return human_crouch_lk_r1490_1420(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1B0, 1);
+    c.a[0] = c.sub(c.a[0], c.a[9]);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[0] = c.srl(c.a[0], 0x5);
+    c.cmp(c.a[0], 0x3);
+    human_crouch_lk_r1580_d(c);
+}
+
+pub fn unref_level_arrive_rdca0(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_unhittable, 0xFFB5_D530) {
+        return;
+    }
+    if c.call(super::obj::move_to_opponent, 0xFFB5_D560) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFFB5_D590) {
+        return;
+    }
+    c.a[7] = c.movi(0x61);
+    if c.call(super::input::edge_distances, 0xFFB5_D5E0) {
+        return;
+    }
+    c.cmp(c.a[6], c.a[5]);
+    if c.cc(Cc::Hi) {
+        return unref_level_arrive_rdca0_d610(c);
+    }
+    c.a[7] = c.neg(c.a[7]);
+    unref_level_arrive_rdca0_d610(c);
+}
+
+fn unref_level_arrive_rdca0_d610(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x90, 0);
+    c.a[0] = c.add(c.a[0], c.a[7]);
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF9A_F790);
+    if c.call(super::misc::call_as_opponent, 0xFFB5_D6C0) {
+        return;
+    }
+    if c.call(super::hud::hud_redraw, 0xFFB5_D6F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFB5_D740) {
+        return;
+    }
+    unref_level_arrive_b(c);
+}
+
+fn unref_level_arrive_rdca0_da10(c: &mut Ctx) {
+    if c.call(super::cpu::fighter_low, 0xFFB5_DA40) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return unref_level_arrive_rdaf0_b(c);
+    }
+    c.a[9] = c.movi(0x0004_0021);
+    super::pstk_call(c, 0xFFB5_DA80, 0xFF9B_B100);  // char_anim_play
+}
+
+fn unref_level_arrive_rdca0_dc20(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB5_DC70) {
+        return;
+    }
+    unref_level_arrive_d(c);
+}
+
+pub fn unref_level_arrive_rdca0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Eq) {
+        return unref_level_arrive_rdca0_dc20(c);
+    }
+    c.a[0] = c.ld(0x0106_2130, 0);
+    if c.cc(Cc::Ne) {
+        return unref_level_arrive_rdca0_dc20(c);
+    }
+    super::jump_ptr(c, 0xFFB5_FB00);  // fighter_collapse
+}
+
+pub fn vs_kode_clear_r71d0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2E10, 0, c.a[0]);
+    c.st_(0x0106_2E20, 0, c.a[0]);
+    c.st_(0x0106_2E30, 0, c.a[0]);
+    c.st_(0x0106_2E40, 0, c.a[0]);
+    c.st_(0x0106_2E50, 0, c.a[0]);
+    c.st_(0x0106_2E60, 0, c.a[0]);
+}
+
+pub fn vs_kode_clear_r71d0_b(_c: &mut Ctx) {
+}
+
+pub fn continue_done_ra390(c: &mut Ctx) {
+    c.a[14] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    c.cmp(c.a[14], 0x1);
+    if c.cc(Cc::Eq) {
+        return continue_done_ra390_b(c);
+    }
+    super::pstk_call(c, 0xFF80_A320, 0xFF80_FE10);  // streak_initials_check
+}
+
+pub fn continue_done_ra390_b(c: &mut Ctx) {
+    if c.call(super::round::game_vars_reset_quiet, 0xFF80_A3B0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xFFFF_FFFF);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF81_37E0);  // game_over
+    }
+    c.a[1] = c.ld(0x0106_2FF0, 0);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2FF0, 0, c.a[0]);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return continue_done_ra390_a4b0(c);
+    }
+    super::jump_ptr(c, 0xFF80_9920);
+}
+
+fn continue_done_ra390_a4b0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_22F0, 0, c.a[0]);
+    c.st_(0x0106_2300, 0, c.a[0]);
+    c.st_(0x0106_2310, 0, c.a[0]);
+    c.st_(0x0106_2320, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    c.st_(0x0106_09A0, 0, c.a[0]);
+    c.st_(0x0106_1550, 0, c.a[0]);
+    c.a[2] = c.movi(0x0106_09A0);
+    c.a[4] = c.clr();
+    super::jump_ptr(c, 0xFF80_9800);
+}
+
+pub fn fight_start_rdb40(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0106_2150, 0, c.a[0]);
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF96_9950);  // process_die
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::round::set_game_state, 0xFF80_D950) {
+        return;
+    }
+    c.a[9] = c.movk(0xB);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return fight_start_rdb40_d9d0(c);
+    }
+    c.a[9] = c.sll(c.a[9], 0x1);
+    fight_start_rdb40_d9d0(c);
+}
+
+fn fight_start_rdb40_d9d0(c: &mut Ctx) {
+    c.a[11] = c.movk(0x9);
+    c.a[10] = c.movk(0x9);
+    super::round::timer_digit(c);
+}
+
+pub fn fight_start_rdb40_b(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[10]);
+    c.a[0] = c.add(c.a[0], c.a[11]);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF80_DE10);
+    }
+    c.a[8] = c.mov(c.a[9]);
+    fight_start_rdb40_db80(c);
+}
+
+fn fight_start_rdb40_db80(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFF80_DBD0) {
+        return;
+    }
+    super::round::timer_slept(c);
+}
+
+pub fn health_outcome_rde10(c: &mut Ctx) {
+    c.a[1] = c.ld(0x0106_0A60, 0);
+    c.a[2] = c.ld(0x0106_1610, 0);
+    c.cmp(c.a[2], c.a[1]);
+    if c.cc(Cc::Eq) {
+        return health_outcome_rde10_dea0(c);
+    }
+    c.a[6] = c.movk(0x1);
+    c.cmp(c.a[1], c.a[2]);
+    if c.cc(Cc::Hi) {
+        return health_outcome_rde10_ddf0(c);
+    }
+    c.a[11] = c.movk(0x1);
+    super::round::round_over(c);
+}
+
+fn health_outcome_rde10_ddf0(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    super::round::round_over(c);
+}
+
+pub fn health_outcome_rde10_b(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    c.st_(0x0105_F340, 0, c.a[11]);
+    c.st_(0x0105_F330, 0, c.a[11]);
+    c.a[11] = c.movk(0x3);
+    super::round::round_over(c);
+}
+
+fn health_outcome_rde10_dea0(c: &mut Ctx) {
+    c.a[11] = c.movk(0x2);
+    super::round::round_over(c);
+}
+
+pub fn nightwolf_db_lp_r19a0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x5);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAB_1970) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAB_19A0) {
+        return;
+    }
+    nightwolf_db_lp_r19a0_b(c);
+}
+
+pub fn nightwolf_db_lp_r19a0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0003_0024);
+    if c.call(super::attack::opp_proc_flag2, 0xFFAB_19F0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return nightwolf_db_lp_r19a0_1a30(c);
+    }
+    c.a[9] = c.movi(0x0001_0024);
+    nightwolf_db_lp_r19a0_1a30(c);
+}
+
+fn nightwolf_db_lp_r19a0_1a30(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAB_1A30, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn nightwolf_db_lp_proj_r1d30(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x3);
+    if c.call(super::throw::char_anim_segment, 0xFFAB_1CD0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAB_1D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAB_1D30) {
+        return;
+    }
+    nightwolf_db_lp_proj_r1d30_b(c);
+}
+
+pub fn nightwolf_db_lp_proj_r1d30_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x000A_0000);
+    c.a[1] = c.movk(0x4);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAB_1D90) {
+        return;
+    }
+    c.a[11] = c.movi(0x12);
+    super::pstk_call(c, 0xFFAB_1DB0, 0xFFAB_4A20);  // projectile_fly
+}
+
+pub fn nightwolf_db_lp_proj_r1e80(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x3);
+    if c.call(super::throw::char_anim_segment, 0xFFAB_1CD0) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAB_1D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAB_1D30) {
+        return;
+    }
+    c.a[0] = c.movi(0x000A_0000);
+    c.a[1] = c.movk(0x4);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAB_1D90) {
+        return;
+    }
+    c.a[11] = c.movi(0x12);
+    super::pstk_call(c, 0xFFAB_1DB0, 0xFFAB_4A20);  // projectile_fly
+}
+
+pub fn nightwolf_db_lp_proj_r1e80_b(c: &mut Ctx) {
+    if c.call(super::obj::obj_stop, 0xFFAB_1EB0) {
+        return;
+    }
+    c.a[9] = c.movi(0x24);
+    c.a[14] = c.movk(0x4);
+    if c.call(super::throw::char_anim_segment, 0xFFAB_1F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_1F20, 0xFF9B_B540);  // anim_play
+}
+
+pub fn react_proj_push_rcd70(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_CD70) {
+        return;
+    }
+    react_proj_push_rcd70_b(c);
+}
+
+pub fn react_proj_push_rcd70_b(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_CDE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    super::jump_ptr(c, 0xFFAE_E340);
+}
+
+pub fn cpu_air_nightwolf(c: &mut Ctx) {
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0xFFB2_FD60);
+    super::pstk_call(c, 0xFFB2_FC60, 0xFFB2_4820);  // cpu_walk_turn
+}
+
+pub fn cpu_air_nightwolf_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB2_FCD0, 0xFF9D_7450);  // do_nightwolf_df_hp
+}
+
+pub fn cpu_air_nightwolf_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+pub fn clear_proc_380_r9ee0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.stb(c.a[13] + 0x380, c.a[0]);
+}
+
+pub fn clear_proc_380_r9ee0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9C_D3D0);
+}
+
+pub fn kano_db_hplk_r3ee0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x1);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAB_3EB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAB_3EE0) {
+        return;
+    }
+    kano_db_hplk_r3ee0_b(c);
+}
+
+pub fn kano_db_hplk_r3ee0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x24);
+    if c.call(super::fighter::char_anim_at, 0xFFAB_3F30) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFAB_3F80) {
+        return;
+    }
+    super::proj::kano_db_hplk_b(c);
+}
+
+pub fn kano_db_hplk_proj_r44d0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x0003_0060);
+    c.a[2] = c.movi(0x0022_0044);
+    c.a[0] = c.movi(0x15);
+    if c.call(super::proj::projectile_hit_box, 0xFFAB_4240) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kano_db_hplk_proj_r44d0_42a0(c);
+    }
+    c.a[0] = c.movi(0x38);
+    c.a[1] = c.movi(0x20);
+    kano_db_hplk_proj_r44d0_4440(c);
+}
+
+fn kano_db_hplk_proj_r44d0_42a0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x3F);
+    if c.call(super::obj::char_anim_skip, 0xFFAB_42F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movk(0x1);
+    if c.call(super::objfx::set_xvel_forward, 0xFFAB_4350) {
+        return;
+    }
+    c.a[11] = c.movi(0x15);
+    super::pstk_call(c, 0xFFAB_4370, 0xFFAB_4A20);  // projectile_fly
+}
+
+fn kano_db_hplk_proj_r44d0_4440(c: &mut Ctx) {
+    if c.call(super::obj::obj_nudge, 0xFFAB_4470) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    if c.call(super::sound::char_sound_half, 0xFFAB_44D0) {
+        return;
+    }
+    kano_db_hplk_proj_r44d0_b(c);
+}
+
+pub fn kano_db_hplk_proj_r44d0_b(c: &mut Ctx) {
+    if c.call(super::spear::set_action_500, 0xFFAB_44F0) {
+        return;
+    }
+    c.a[9] = c.movi(0x3F);
+    c.a[14] = c.movk(0x3);
+    if c.call(super::throw::char_anim_segment, 0xFFAB_4550) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_4560, 0xFF9B_B540);  // anim_play
+}
+
+pub fn react_kano_db_hplk_rca80(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CA80) {
+        return;
+    }
+    react_kano_db_hplk_rca80_b(c);
+}
+
+pub fn react_kano_db_hplk_rca80_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_CBA0);
+}
+
+pub fn mode_pick_tournament_r7ab0(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[10]);
+    if c.cc(Cc::Eq) {
+        return mode_pick_tournament_r7ab0_7700(c);
+    }
+    c.cmp(c.a[10], 0x1);
+    if c.cc(Cc::Eq) {
+        return mode_pick_tournament_r7ab0_7630(c);
+    }
+    mode_pick_tournament_r7ab0_78a0(c);
+}
+
+fn mode_pick_tournament_r7ab0_7630(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    c.a[2] = c.movi(0x1);
+    if c.call(super::obj::eq_either, 0xFFA6_76E0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return mode_pick_tournament_r7ab0_7900(c);
+    }
+    mode_pick_tournament_r7ab0_78a0(c);
+}
+
+fn mode_pick_tournament_r7ab0_7700(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.a[1] = c.ld(0x0106_1550, 0);
+    c.a[2] = c.movi(0x1);
+    if c.call(super::obj::eq_either, 0xFFA6_77B0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return mode_pick_tournament_r7ab0_78d0(c);
+    }
+    mode_pick_tournament_r7ab0_78a0(c);
+}
+
+fn mode_pick_tournament_r7ab0_78a0(c: &mut Ctx) {
+    if c.call(super::finish::credits_take_continue, 0xFFA6_78D0) {
+        return;
+    }
+    mode_pick_tournament_r7ab0_78d0(c);
+}
+
+fn mode_pick_tournament_r7ab0_78d0(c: &mut Ctx) {
+    if c.call(super::finish::credits_take_continue, 0xFFA6_7900) {
+        return;
+    }
+    mode_pick_tournament_r7ab0_7900(c);
+}
+
+fn mode_pick_tournament_r7ab0_7900(c: &mut Ctx) {
+    if c.call(super::finish::credits_take_continue, 0xFFA6_7930) {
+        return;
+    }
+    if c.call(super::finish::credits_take_continue, 0xFFA6_7960) {
+        return;
+    }
+    if c.call(super::finish::credits_take_continue, 0xFFA6_7990) {
+        return;
+    }
+    if c.call(super::finish::credits_take_continue, 0xFFA6_79C0) {
+        return;
+    }
+    super::finish::mode_pick_tournament_e(c);
+}
+
+pub fn mode_pick_tournament_r7ab0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    c.st_(c.a[2], 0, c.a[0]);
+    c.a[0] = c.movi(0x5);
+    if c.call(super::obj::process_must_exist, 0xFFA6_7B30) {
+        return;
+    }
+    c.a[3] = c.ld(c.a[0] + 0x40, 1);
+    c.a[4] = c.ld(c.a[3], 1);
+    c.a[7] = c.movi(0xFFA6_8620);
+    if c.call(super::process::process_set_entry, 0xFFA6_7BC0) {
+        return;
+    }
+    c.st_(c.a[0] + 0x40, 1, c.a[3]);
+    c.st_(c.a[3], 1, c.a[4]);
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn human_lp_r4910(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_4780) {
+        return;
+    }
+    if c.call(super::obj::set_handler_p, 0xFF82_47A0) {
+        return;
+    }
+    c.a[7] = c.movi(0x40);
+    if c.call(super::attack::throw_try, 0xFF82_47E0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_5960);
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_4820) {
+        return;
+    }
+    c.a[9] = c.movk(0xF);
+    if c.call(super::obj::char_anim, 0xFF82_4860) {
+        return;
+    }
+    super::attack::human_lp_swing(c);
+}
+
+pub fn human_lp_r4910_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFF82_4940) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x102);
+    super::pstk_call(c, 0xFF82_4970, 0xFF9B_B520);  // anim_play_action
+}
+
+fn human_lp_r4910_4ab0(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4AC0, 0xFF82_5FC0);  // wait_new_press
+}
+
+pub fn human_lp_r4910_c(c: &mut Ctx) {
+    if c.call(super::input::press_last, 0xFF82_4BD0) {
+        return;
+    }
+    c.st_(c.a[13] + 0x270, 1, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFF82_4C60) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFF82_4C90) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x102);
+    super::pstk_call(c, 0xFF82_4CC0, 0xFF9B_B520);  // anim_play_action
+}
+
+pub fn human_lp_r4910_d(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_2230, 0);
+    if c.cc(Cc::Ne) {
+        return human_lp_r4910_4f10(c);
+    }
+    c.a[10] = c.movk(0x1);
+    c.a[11] = c.movk(0x3);
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::hit::attack_check, 0xFF82_4DD0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return human_lp_r4910_4e00(c);
+    }
+    c.a[11] = c.clr();
+    c.a[11] = c.not(c.a[11]);
+    human_lp_r4910_4e00(c);
+}
+
+fn human_lp_r4910_4e00(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4E10, 0xFF82_5FC0);  // wait_new_press
+}
+
+pub fn human_lp_r4910_e(c: &mut Ctx) {
+    if c.cc(Cc::Hs) {
+        return human_lp_r4910_4f10(c);
+    }
+    c.a[0] = c.srl(c.a[0], 0x10);
+    c.cmp(c.a[0], 0x0);
+    if c.cc(Cc::Eq) {
+        return human_lp_r4910_5150(c);
+    }
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return human_lp_r4910_4f10(c);
+    }
+    super::attack::human_lp_swing(c);
+}
+
+fn human_lp_r4910_4f10(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4F60) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4F90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+fn human_lp_r4910_4fb0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5000) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+fn human_lp_r4910_5020(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5070) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5100) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5130) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3F80);
+}
+
+fn human_lp_r4910_5150(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_51A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_51D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5230) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5260) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5290) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3C70);
+}
+
+pub fn human_lp_r4940(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_4780) {
+        return;
+    }
+    if c.call(super::obj::set_handler_p, 0xFF82_47A0) {
+        return;
+    }
+    c.a[7] = c.movi(0x40);
+    if c.call(super::attack::throw_try, 0xFF82_47E0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_5960);
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_4820) {
+        return;
+    }
+    c.a[9] = c.movk(0xF);
+    if c.call(super::obj::char_anim, 0xFF82_4860) {
+        return;
+    }
+    super::attack::human_lp_swing(c);
+}
+
+pub fn human_lp_r4940_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x102);
+    super::pstk_call(c, 0xFF82_4970, 0xFF9B_B520);  // anim_play_action
+}
+
+fn human_lp_r4940_4ab0(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4AC0, 0xFF82_5FC0);  // wait_new_press
+}
+
+fn human_lp_r4940_4e00(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4E10, 0xFF82_5FC0);  // wait_new_press
+}
+
+fn human_lp_r4940_4f10(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4F60) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4F90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+fn human_lp_r4940_4fb0(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5000) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+fn human_lp_r4940_5020(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5070) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5100) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5130) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3F80);
+}
+
+fn human_lp_r4940_5150(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_51A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_51D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5230) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5260) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5290) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3C70);
+}
+
+pub fn human_lp_r4fb0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFF82_4780) {
+        return;
+    }
+    if c.call(super::obj::set_handler_p, 0xFF82_47A0) {
+        return;
+    }
+    c.a[7] = c.movi(0x40);
+    if c.call(super::attack::throw_try, 0xFF82_47E0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_5960);
+    }
+    if c.call(super::input::draw_in_front, 0xFF82_4820) {
+        return;
+    }
+    c.a[9] = c.movk(0xF);
+    if c.call(super::obj::char_anim, 0xFF82_4860) {
+        return;
+    }
+    super::attack::human_lp_swing(c);
+}
+
+fn human_lp_r4fb0_4ab0(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4AC0, 0xFF82_5FC0);  // wait_new_press
+}
+
+fn human_lp_r4fb0_4e00(c: &mut Ctx) {
+    c.a[10] = c.movk(0x5);
+    super::pstk_call(c, 0xFF82_4E10, 0xFF82_5FC0);  // wait_new_press
+}
+
+fn human_lp_r4fb0_4f10(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_4F60) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_4F90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+pub fn human_lp_r4fb0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5000) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_4380);
+}
+
+fn human_lp_r4fb0_5020(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_5070) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_50D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5100) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5130) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3F80);
+}
+
+fn human_lp_r4fb0_5150(c: &mut Ctx) {
+    c.a[9] = c.movi(0xF);
+    if c.call(super::obj::char_anim_skip, 0xFF82_51A0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_51D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5230) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5260) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFF82_5290) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_3C70);
+}
+
+pub fn human_hk_r6280(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_61C0) {
+        return;
+    }
+    if c.call(super::input::stick_back_held, 0xFF82_61E0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return human_hk_r6280_62a0(c);
+    }
+    if c.call(super::attack::human_close_kick, 0xFF82_6210) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_6210, 0xFF9D_7300);  // do_move_hk
+}
+
+pub fn human_hk_r6280_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn human_hk_r6280_62a0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF82_62A0, 0xFF9D_7210);  // do_move_roundhouse
+}
+
+pub fn human_hk_r6280_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn human_lk_r6410(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_6350) {
+        return;
+    }
+    if c.call(super::attack::human_close_kick, 0xFF82_6370) {
+        return;
+    }
+    if c.call(super::input::stick_back_held, 0xFF82_6390) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return human_lk_r6410_6430(c);
+    }
+    super::pstk_call(c, 0xFF82_63A0, 0xFF9D_72D0);  // do_move_lk
+}
+
+pub fn human_lk_r6410_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn human_lk_r6410_6430(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF82_6430, 0xFF9D_72B0);  // do_move_sweep
+}
+
+pub fn human_lk_r6410_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn move_crouch_lp_r3550(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3550) {
+        return;
+    }
+    move_crouch_lp_r3550_b(c);
+}
+
+pub fn move_crouch_lp_r3550_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFFAC_3580) {
+        return;
+    }
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_35A0) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x108);
+    c.a[9] = c.movk(0x8);
+    c.a[10] = c.movk(0x1);
+    c.a[11] = c.movi(0x5);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::pstk_call(c, 0xFFAC_3630, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_crouch_lp_r3580(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3550) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFFAC_3580) {
+        return;
+    }
+    move_crouch_lp_r3580_b(c);
+}
+
+pub fn move_crouch_lp_r3580_b(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_35A0) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x108);
+    c.a[9] = c.movk(0x8);
+    c.a[10] = c.movk(0x1);
+    c.a[11] = c.movi(0x5);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::pstk_call(c, 0xFFAC_3630, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_crouch_hk_r3710(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3710) {
+        return;
+    }
+    move_crouch_hk_r3710_b(c);
+}
+
+pub fn move_crouch_hk_r3710_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFFAC_3740) {
+        return;
+    }
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_3760) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x106);
+    c.a[9] = c.movk(0x9);
+    c.a[10] = c.movk(0x5);
+    c.a[11] = c.movi(0x6);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::jump_ptr(c, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_crouch_hk_r3740(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3710) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFFAC_3740) {
+        return;
+    }
+    move_crouch_hk_r3740_b(c);
+}
+
+pub fn move_crouch_hk_r3740_b(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_3760) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x106);
+    c.a[9] = c.movk(0x9);
+    c.a[10] = c.movk(0x5);
+    c.a[11] = c.movi(0x6);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::jump_ptr(c, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn crouch_attack_end(c: &mut Ctx) {
+    c.a[0] = c.movi(0x60B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movk(0x8);
+    if c.cc(Cc::Hs) {
+        return crouch_attack_end_0cf0(c);
+    }
+    c.a[0] = c.movk(0x10);
+    crouch_attack_end_0cf0(c);
+}
+
+fn crouch_attack_end_0cf0(c: &mut Ctx) {
+    if c.call(super::process::process_sleep, 0xFF82_0D20) {
+        return;
+    }
+    crouch_attack_end_b(c);
+}
+
+pub fn crouch_attack_end_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFF82_0D30, 0xFFAC_9D90);  // anim_play_action0
+}
+
+pub fn crouch_attack_end_c(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x220, 0);
+    c.a[0] = c.add(c.a[0], 0x26);
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF82_1040);
+}
+
+pub fn move_crouch_lk_r3890(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3890) {
+        return;
+    }
+    move_crouch_lk_r3890_b(c);
+}
+
+pub fn move_crouch_lk_r3890_b(c: &mut Ctx) {
+    if c.call(super::sound::attack_sound, 0xFFAC_38C0) {
+        return;
+    }
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_38E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    c.a[1] = c.movi(0x107);
+    c.a[9] = c.movk(0xA);
+    c.a[10] = c.movk(0x2);
+    c.a[11] = c.movi(0x7);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::jump_ptr(c, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_crouch_lk_r38c0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_3890) {
+        return;
+    }
+    if c.call(super::sound::attack_sound, 0xFFAC_38C0) {
+        return;
+    }
+    move_crouch_lk_r38c0_b(c);
+}
+
+pub fn move_crouch_lk_r38c0_b(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_38E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    c.a[1] = c.movi(0x107);
+    c.a[9] = c.movk(0xA);
+    c.a[10] = c.movk(0x2);
+    c.a[11] = c.movi(0x7);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::jump_ptr(c, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_roundhouse_r2f10(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_2EC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::sound::sound_call, 0xFFAC_2F10) {
+        return;
+    }
+    move_roundhouse_r2f10_b(c);
+}
+
+pub fn move_roundhouse_r2f10_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_2F50) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAC_3150);
+    if c.call(super::input::char_word, 0xFFAC_2FB0) {
+        return;
+    }
+    c.a[1] = c.movi(0x105);
+    c.a[9] = c.movi(0x15);
+    c.a[10] = c.movk(0x3);
+    c.a[11] = c.movi(0xD);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::pstk_call(c, 0xFFAC_3040, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn move_roundhouse_r2f50(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_2EC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::sound::sound_call, 0xFFAC_2F10) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_2F50) {
+        return;
+    }
+    move_roundhouse_r2f50_b(c);
+}
+
+pub fn move_roundhouse_r2f50_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFAC_3150);
+    if c.call(super::input::char_word, 0xFFAC_2FB0) {
+        return;
+    }
+    c.a[1] = c.movi(0x105);
+    c.a[9] = c.movi(0x15);
+    c.a[10] = c.movk(0x3);
+    c.a[11] = c.movi(0xD);
+    c.st_(c.a[13] + 0x350, 0, c.a[11]);
+    super::pstk_call(c, 0xFFAC_3040, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn run_meter_ptrs_r20c0(c: &mut Ctx) {
+    c.a[5] = c.movi(0x0106_0A70);
+    c.a[6] = c.movi(0x0106_0AC0);
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[5] = c.movi(0x0106_1620);
+    c.a[6] = c.movi(0x0106_1670);
+}
+
+pub fn run_meter_ptrs_r20c0_b(c: &mut Ctx) {
+    if c.call(run_tap_count, 0xFF82_20E0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_0000);
+    c.a[6] = c.movi(0x0007_0000);
+    c.a[0] = c.movk(0x1A);
+    c.a[1] = c.movk(0x1B);
+    super::pstk_call(c, 0xFF82_2160, 0xFF82_21F0);  // jump_angled_begin
+}
+
+pub fn run_meter_ptrs_r20c0_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn human_jump_punch_r6600(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_6590) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_6590, 0xFFAC_B230);  // jump_punch
+}
+
+pub fn human_jump_punch_r6600_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn human_jump_kick_r6550(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_64E0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_64E0, 0xFFAC_ADB0);  // jump_kick
+}
+
+pub fn human_jump_kick_r6550_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn human_close_kick_r5eb0(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFF82_5DB0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x4A);
+    if c.cc(Cc::Hi) {
+        return super::jump_ptr(c, 0xFF82_5A00);
+    }
+    if c.call(super::obj::opp_grounded, 0xFF82_5E10) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_5A00);
+    }
+    c.mmfm_sp(&[0]);
+    super::pstk_call(c, 0xFF82_5E40, 0xFF9F_22F0);  // close_kick
+}
+
+pub fn human_close_kick_r5eb0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn button_gate_p1_rc890(c: &mut Ctx) {
+    c.b[1] = c.clr();
+    c.b[0] = c.ld(0x0106_09A0, 0);
+    button_gate_p1_rc890_b(c);
+}
+
+pub fn button_gate_p1_rc890_b(c: &mut Ctx) {
+    c.b[2] = c.ld(0x0106_0960, 0);
+    c.cmp(c.b[2], 0x13);
+    if c.cc(Cc::Eq) {
+        return button_gate_p1_rc890_c8c0(c);
+    }
+    c.cmp(c.b[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return button_gate_p1_rc890_c870(c);
+    }
+    c.b[0] = c.mov(c.b[2]);
+    c.cmp(c.b[0], 0x9);
+    if c.cc(Cc::Eq) {
+        return button_gate_p1_rc890_c8c0(c);
+    }
+    c.cmp(c.b[0], 0x2);
+    if c.cc(Cc::Ne) {
+        return button_gate_p1_rc890_c870(c);
+    }
+}
+
+fn button_gate_p1_rc890_c870(c: &mut Ctx) {
+    c.b[0] = c.rl(c.sp);
+    c.sp = c.sp.wrapping_add(0x20);
+    button_gate_p1_rc890_c(c);
+}
+
+pub fn button_gate_p1_rc890_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+fn button_gate_p1_rc890_c8c0(c: &mut Ctx) {
+    c.b[0] = c.rl(c.sp);
+    c.sp = c.sp.wrapping_add(0x20);
+    c.a[3] = c.mov(c.a[3]);
+    if c.cc(Cc::Eq) {
+        return button_gate_p1_rc890_c(c);
+    }
+    c.a[0] = c.sll(c.a[0], 0x6);
+    c.a[0] = c.add(c.a[0], 0xFF81_C330);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[1] = c.mov(c.b[1]);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[1] = c.movk(0x1);
+    c.st_(c.a[0], 0, c.a[1]);
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn randper_morph_r02a0(c: &mut Ctx) {
+    c.a[5] = c.movi(0x0106_0A30);
+    c.a[0] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[8], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return randper_morph_r02a0_f4d0(c);
+    }
+    c.a[5] = c.movi(0x0106_15E0);
+    randper_morph_r02a0_f4d0(c);
+}
+
+fn randper_morph_r02a0_f4d0(c: &mut Ctx) {
+    loop {
+        c.a[0] = c.movk(0x15);
+        if super::call_ptr(c, 0xFF96_A630, 0xFF81_F510) {  // random
+            return;
+        }
+        c.a[0] = c.sub(c.a[0], 0x1);
+        c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+        c.cmp(c.a[1], c.a[0]);
+        if c.cc(Cc::Eq) {
+            continue;
+        }
+        c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+        c.st_(c.a[5], 0, c.a[0]);
+        if c.call(super::hud::hud_redraw, 0xFF81_F5C0) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+        c.a[0] = c.add(c.a[0], 0x28);
+        if c.call(super::sound::sound_call, 0xFF81_F630) {
+            return;
+        }
+        if c.call(super::obj::flags_clr_20, 0xFF81_F660) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[13] + 0x210, 0);
+        c.a[0] = c.or(c.a[0], 0x20);
+        c.st_(c.a[13] + 0x210, 0, c.a[0]);
+        if c.call(super::combo::fighter_palette, 0xFF81_F700) {
+            return;
+        }
+        c.a[9] = c.clr();
+        if c.call(super::fighter::char_anim_at, 0xFF81_F740) {
+            return;
+        }
+        if c.call(super::fighter::stand_on_floor, 0xFF81_F770) {
+            return;
+        }
+        let src = c.a[8] + 0xB0;
+        let dst = c.a[13] + 0x200;
+        c.mvm(src, dst, 0);
+        return super::human::human_round_begin(c);
+    }
+}
+
+fn randper_morph_r02a0_fa20(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[13] + 0x220, 0, c.a[0]);
+    if c.call(super::input::fighter_stance, 0xFF81_FA80) {
+        return;
+    }
+    super::human::human_stand_loop(c);
+}
+
+fn randper_morph_r02a0_fb50(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFF81_FB70) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2150, 0);
+    if c.cc(Cc::Eq) {
+        return super::human::human_wait_fight(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF81_FC00) {
+        return;
+    }
+    super::human::human_stand_frame(c);
+}
+
+fn randper_morph_r02a0_ff60(c: &mut Ctx) {
+    c.a[9] = c.movk(0x4);
+    if c.call(super::obj::char_anim, 0xFF81_FFA0) {
+        return;
+    }
+    c.a[9] = c.add(c.a[9], 0x40);
+    if c.call(super::anim::anim_step, 0xFF81_FFF0) {
+        return;
+    }
+    super::human::crouch_hold(c);
+}
+
+fn randper_morph_r02a0_0230(c: &mut Ctx) {
+    if c.call(super::input::crouch_time_inc, 0xFF82_0250) {
+        return;
+    }
+    if c.call(super::hit::bl_held, 0xFF82_0270) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFF82_0820);
+    }
+    if c.call(super::human::round_end_jump, 0xFF82_02A0) {
+        return;
+    }
+    randper_morph_r02a0_b(c);
+}
+
+pub fn randper_morph_r02a0_b(c: &mut Ctx) {
+    if c.call(super::input::stick_held, 0xFF82_02C0) {
+        return;
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::human::crouch_wait(c);
+    }
+    super::human::crouch_release(c);
+}
+
+pub fn check_pass(c: &mut Ctx) {
+    c.setc(true);
+}
+
+pub fn check_pass_b(c: &mut Ctx) {
+    c.setc(false);
+}
+
+pub fn check_pass_c(_c: &mut Ctx) {
+}
+
+pub fn mercy_fx_r2d50(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11C);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[1] = c.movi(0x11C);
+    c.a[7] = c.movi(0xFFA2_7BC0);
+    if c.call(super::process::process_create, 0xFFB4_2C30) {
+        return;
+    }
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFFB4_34F0);
+    if c.call(super::process::process_create, 0xFFB4_2CB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x30);
+    if c.call(super::process::process_sleep, 0xFFB4_2D00) {
+        return;
+    }
+    super::finish::mercy_fx_b(c);
+}
+
+pub fn mercy_fx_r2d50_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFD7_0BB0);
+    c.a[4] = c.movi(0xFFD0_0000);
+    if c.call(super::create::obj_create_at, 0xFFB4_2DE0) {
+        return;
+    }
+    if c.call(super::objfx::obj_center_x, 0xFFB4_2E10) {
+        return;
+    }
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_2E40) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_3230);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB4_2E80, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn mercy_fx_r3090(c: &mut Ctx) {
+    c.a[0] = c.movi(0x11C);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[1] = c.movi(0x11C);
+    c.a[7] = c.movi(0xFFA2_7BC0);
+    if c.call(super::process::process_create, 0xFFB4_2C30) {
+        return;
+    }
+    c.a[1] = c.movi(0x101);
+    c.a[7] = c.movi(0xFFB4_34F0);
+    if c.call(super::process::process_create, 0xFFB4_2CB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x30);
+    if c.call(super::process::process_sleep, 0xFFB4_2D00) {
+        return;
+    }
+    super::finish::mercy_fx_b(c);
+}
+
+pub fn mercy_fx_r3090_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB4_30E0) {
+        return;
+    }
+    super::finish::mercy_fx_f(c);
+}
+
+pub fn bl_held_r38c0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x20, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return bl_held_r38c0_3200(c);
+    }
+    c.a[0] = c.and(c.a[0], 0x2000);
+    if c.cc(Cc::Eq) {
+        return bl_held_r38c0_3260(c);
+    }
+    bl_held_r38c0_3240(c);
+}
+
+fn bl_held_r38c0_3200(c: &mut Ctx) {
+    c.a[0] = c.and(c.a[0], 0x20);
+    if c.cc(Cc::Eq) {
+        return bl_held_r38c0_3260(c);
+    }
+    bl_held_r38c0_3240(c);
+}
+
+fn bl_held_r38c0_3240(c: &mut Ctx) {
+    c.setc(true);
+}
+
+fn bl_held_r38c0_3260(c: &mut Ctx) {
+    c.setc(false);
+}
+
+pub fn bl_held_r38c0_b(c: &mut Ctx) {
+    if c.call(super::obj::set_handler_p, 0xFF82_38E0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFF82_3910) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_3910, 0xFFAC_A170);  // block_begin
+}
+
+pub fn bl_held_r38c0_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF82_39D0) {
+        return;
+    }
+    bl_held_r38c0_d(c);
+}
+
+pub fn bl_held_r38c0_d(c: &mut Ctx) {
+    if c.call(super::input::stick_held, 0xFF82_39F0) {
+        return;
+    }
+    c.btst(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF82_0000);
+    }
+    if c.call(super::obj::facing_opponent, 0xFF82_3A50) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return bl_held_r38c0_3af0(c);
+    }
+    super::pstk_call(c, 0xFF82_3A60, 0xFFAC_A240);  // turn_around
+}
+
+pub fn bl_held_r38c0_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+fn bl_held_r38c0_3af0(c: &mut Ctx) {
+    if c.call(super::hit::bl_held, 0xFF82_3B10) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return bl_held_r38c0_c(c);
+    }
+    super::pstk_call(c, 0xFF82_3B20, 0xFFAC_9F70);  // block_release
+}
+
+pub fn bl_held_r38c0_f(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF82_5A10);
+}
+
+pub fn finisher_input_go_r86f0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_22A0, 0);
+    c.cmp(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return finisher_input_go_r86f0_b(c);
+    }
+    c.a[0] = c.ld(0x0106_2130, 0);
+    if c.cc(Cc::Ne) {
+        return finisher_input_go_r86f0_b(c);
+    }
+    if c.call(super::obj::opp_grounded, 0xFF9D_8420) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return finisher_input_go_r86f0_b(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[0] + 0xE0, 1);
+    c.cmp(c.a[0], 0xFFB5_DC70);
+    if c.cc(Cc::Ne) {
+        return finisher_input_go_r86f0_b(c);
+    }
+    super::misc::finisher_input_air(c);
+}
+
+pub fn finisher_input_go_r86f0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn finisher_precheck(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2490);
+    c.a[1] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return finisher_precheck_1990(c);
+    }
+    c.a[0] = c.add(c.a[0], 0x10);
+    finisher_precheck_1990(c);
+}
+
+fn finisher_precheck_1990(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[0], 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFF9F_2080);
+    }
+    super::moves::pre_round_end_3(c);
+}
+
+pub fn finisher_precheck_b(c: &mut Ctx) {
+    if c.call(super::finish::mercy_given_test, 0xFF9F_19E0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFF9F_2080);
+    }
+    super::jump_ptr(c, 0xFF9F_0D00);  // fatality_precheck
+}
+
+pub fn fatality_precheck(c: &mut Ctx) {
+    c.a[5] = c.movi(0x20);
+    c.a[6] = c.movi(0x50);
+    super::jump_ptr(c, 0xFF9F_10D0);
+}
+
+pub fn move_animality_rc9f0(c: &mut Ctx) {
+    c.a[14] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[14], 0x1);
+    if c.cc(Cc::Ne) {
+        return move_animality_rc9f0_c980(c);
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0105_F350, 0, c.a[0]);
+    move_animality_rc9f0_b(c);
+}
+
+fn move_animality_rc9f0_c980(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA2_C980, 0xFFA2_CA80);  // animality_begin
+}
+
+pub fn move_animality_rc9f0_b(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFA2_CA20) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA2_CB50);
+    super::jump_ptr(c, 0xFF9B_3F20);  // char_jump
+}
+
+pub fn animality_none_rcea0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA2_CEA0) {
+        return;
+    }
+    animality_none_rcea0_b(c);
+}
+
+pub fn animality_none_rcea0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA3_ED70);
+}
+
+pub fn misc_image_95_r4750(c: &mut Ctx) {
+    c.a[0] = c.movi(0x95);
+    if c.call(super::sound::sound_call, 0xFFB4_4750) {
+        return;
+    }
+    misc_image_95_r4750_b(c);
+}
+
+pub fn misc_image_95_r4750_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFD7_8C70);
+    c.a[4] = c.movi(0x0050_0050);
+    if c.call(super::create::obj_create_at, 0xFFB4_47E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x100);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_4850) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_4A70);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB4_4890, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn misc_image_95_r4a00(c: &mut Ctx) {
+    c.a[0] = c.movi(0x95);
+    if c.call(super::sound::sound_call, 0xFFB4_4750) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFD7_8C70);
+    c.a[4] = c.movi(0x0050_0050);
+    if c.call(super::create::obj_create_at, 0xFFB4_47E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x100);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8, 0xFFB4_4850) {
+        return;
+    }
+    c.a[9] = c.movi(0xFFB4_4A70);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB4_4890, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn misc_image_95_r4a00_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn block_uppercut_rf770(c: &mut Ctx) {
+    if c.call(super::sound::pick_random_inline2b, 0xFFAE_F770) {
+        return;
+    }
+    block_uppercut_rf770_b(c);
+}
+
+pub fn block_uppercut_rf770_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFAE_F7D0) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2E0);
+    if c.call(super::react::block_react_begin, 0xFFAE_F840) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_F8A0) {
+        return;
+    }
+    c.a[11] = c.movk(0x2);
+    c.a[10] = c.movk(0x4);
+    super::jump_ptr(c, 0xFFAF_0920);  // block_rock
+}
+
+pub fn react_crouch_hk_rd8a0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_D870) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_D8A0) {
+        return;
+    }
+    react_crouch_hk_rd8a0_b(c);
+}
+
+pub fn react_crouch_hk_rd8a0_b(c: &mut Ctx) {
+    if c.call(super::react::sound_group_6, 0xFFAD_D8D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_8000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_D930) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_D990) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_hk_rd8a0_d9f0(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_hk_rd8a0_d9f0(c);
+}
+
+fn react_crouch_hk_rd8a0_d9f0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_D9F0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_crouch_hk_rd8d0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_D870) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_D8A0) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_D8D0) {
+        return;
+    }
+    react_crouch_hk_rd8d0_b(c);
+}
+
+pub fn react_crouch_hk_rd8d0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_8000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_D930) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_D990) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_hk_rd8d0_d9f0(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_hk_rd8d0_d9f0(c);
+}
+
+fn react_crouch_hk_rd8d0_d9f0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_D9F0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_crouch_lk_rdbd0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_BFA0);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_DBA0) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_DBD0) {
+        return;
+    }
+    react_crouch_lk_rdbd0_b(c);
+}
+
+pub fn react_crouch_lk_rdbd0_b(c: &mut Ctx) {
+    if c.call(super::react::sound_group_6, 0xFFAD_DC00) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_DC60) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_DCC0) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_lk_rdbd0_dd20(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_lk_rdbd0_dd20(c);
+}
+
+fn react_crouch_lk_rdbd0_dd20(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_DD20, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_crouch_lk_rdc00(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAE_BFA0);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_DBA0) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_DBD0) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_DC00) {
+        return;
+    }
+    react_crouch_lk_rdc00_b(c);
+}
+
+pub fn react_crouch_lk_rdc00_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_DC60) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_DCC0) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_lk_rdc00_dd20(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_lk_rdc00_dd20(c);
+}
+
+fn react_crouch_lk_rdc00_dd20(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_DD20, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_crouch_lp_rd390(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAD_D600);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_D360) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_D390) {
+        return;
+    }
+    react_crouch_lp_rd390_b(c);
+}
+
+pub fn react_crouch_lp_rd390_b(c: &mut Ctx) {
+    if c.call(super::react::sound_group_6, 0xFFAD_D3C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_D420) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_D480) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_lp_rd390_d4e0(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_lp_rd390_d4e0(c);
+}
+
+fn react_crouch_lp_rd390_d4e0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_D4E0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_crouch_lp_rd3c0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.movi(0xFFAD_D600);
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_D360) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFAD_D390) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_D3C0) {
+        return;
+    }
+    react_crouch_lp_rd3c0_b(c);
+}
+
+pub fn react_crouch_lp_rd3c0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAD_D420) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001D);
+    if c.call(super::human::obj_height, 0xFFAD_D480) {
+        return;
+    }
+    c.cmp(c.a[1], 0x80);
+    if c.cc(Cc::Hi) {
+        return react_crouch_lp_rd3c0_d4e0(c);
+    }
+    c.a[9] = c.movi(0x0003_0007);
+    react_crouch_lp_rd3c0_d4e0(c);
+}
+
+fn react_crouch_lp_rd3c0_d4e0(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAD_D4E0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn level_change_sounds_r50f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x84);
+    if c.call(super::sound::sound_call, 0xFFAE_4DA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFAE_4DF0) {
+        return;
+    }
+    super::react::level_change_sounds_2(c);
+}
+
+pub fn level_change_sounds_r50f0_b(c: &mut Ctx) {
+    c.a[4] = c.movi(0x125);
+    c.a[5] = c.movi(0xFF95_B210);
+    c.a[6] = c.movi(0xFF94_FB20);
+    c.a[7] = c.movk(0x4);
+    level_change_sounds_r50f0_5220(c);
+}
+
+pub fn level_change_sounds_r50f0_c(c: &mut Ctx) {
+    c.a[4] = c.movi(0x125);
+    c.a[5] = c.movi(0xFF95_1FB0);
+    c.a[6] = c.movi(0xFF94_F700);
+    c.a[7] = c.movk(0xD);
+    level_change_sounds_r50f0_5220(c);
+}
+
+pub fn level_change_sounds_r50f0_d(c: &mut Ctx) {
+    c.a[4] = c.movi(0xFD);
+    c.a[5] = c.movi(0xFF95_C1B0);
+    c.a[6] = c.movi(0xFF94_F1E0);
+    c.a[7] = c.movk(0x1);
+    level_change_sounds_r50f0_5220(c);
+}
+
+fn level_change_sounds_r50f0_5220(c: &mut Ctx) {
+    if c.call(super::react::level_change_start, 0xFFAE_5240) {
+        return;
+    }
+    c.a[7] = c.movi(0xFF9B_8550);
+    if c.call(super::hit::opp_process_set_entry, 0xFFAE_52A0) {
+        return;
+    }
+    if c.call(super::obj::world_bounds_wide, 0xFFAE_52D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_5330) {
+        return;
+    }
+    c.a[1] = c.movi(0xFFEE_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    c.a[2] = c.movi(0x5800);
+    c.st_(c.a[8] + 0x20, 1, c.a[2]);
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim, 0xFFAE_5410) {
+        return;
+    }
+    c.a[0] = c.movk(0xF);
+    if c.call(super::anim::anim_set_rate, 0xFFAE_5450) {
+        return;
+    }
+    level_change_sounds_r50f0_5450(c);
+}
+
+fn level_change_sounds_r50f0_5450(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_54A0) {
+        return;
+    }
+    level_change_sounds_r50f0_e(c);
+}
+
+pub fn level_change_sounds_r50f0_e(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAE_54D0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    if c.cc(Cc::Mi) {
+        return level_change_sounds_r50f0_5450(c);
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAE_5580, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn level_change_burst_refc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_EFC0) {
+        return;
+    }
+    level_change_burst_refc0_b(c);
+}
+
+pub fn level_change_burst_refc0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_F010) {
+        return;
+    }
+    c.a[0] = c.movi(0x103);
+    c.a[7] = c.movi(0xFFB4_FD10);
+    if c.call(super::misc::process_replace, 0xFFB4_F090) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFB4_F160);
+    super::pstk_call(c, 0xFFB4_F0C0, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn level_change_burst_rf010(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFFB4_EFC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFFB4_F010) {
+        return;
+    }
+    level_change_burst_rf010_b(c);
+}
+
+pub fn level_change_burst_rf010_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x103);
+    c.a[7] = c.movi(0xFFB4_FD10);
+    if c.call(super::misc::process_replace, 0xFFB4_F090) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFB4_F160);
+    super::pstk_call(c, 0xFFB4_F0C0, 0xFFB4_F410);  // pieces_spray
+}
+
+pub fn random_pick5_keep_r0aa0(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    if c.call(super::sound::pick_random_inline5, 0xFFB5_0AA0) {
+        return;
+    }
+    random_pick5_keep_r0aa0_b(c);
+}
+
+pub fn random_pick5_keep_r0aa0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 1]);
+    super::jump_ptr(c, 0xFFB5_0AC0);  // piece_land_hop
+}
+
+pub fn level_fall_land(c: &mut Ctx) {
+    if c.call(super::fighter::stand_on_floor, 0xFFAE_5620) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[7] = c.movi(0xFFAE_58F0);
+    if c.call(super::hit::opp_process_set_entry, 0xFFAE_56B0) {
+        return;
+    }
+    if c.call(super::react::shake_6_6, 0xFFAE_56D0) {
+        return;
+    }
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAE_5720) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAE_5730, 0xFF9B_B540);  // anim_play
+}
+
+pub fn level_fall_land_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFAE_57F0) {
+        return;
+    }
+    level_fall_land_c(c);
+}
+
+pub fn level_fall_land_c(c: &mut Ctx) {
+    if c.call(super::react::smoke_level_puff, 0xFFAE_5820) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_14B0);
+}
+
+pub fn level_fall_land_r56d0(c: &mut Ctx) {
+    if c.call(super::fighter::stand_on_floor, 0xFFAE_5620) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[7] = c.movi(0xFFAE_58F0);
+    if c.call(super::hit::opp_process_set_entry, 0xFFAE_56B0) {
+        return;
+    }
+    if c.call(super::react::shake_6_6, 0xFFAE_56D0) {
+        return;
+    }
+    level_fall_land_r56d0_b(c);
+}
+
+pub fn level_fall_land_r56d0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAE_5720) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAE_5730, 0xFF9B_B540);  // anim_play
+}
+
+pub fn piece_land_bounce2_r0930(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0x0004_0000);
+    super::pstk_call(c, 0xFFB5_0790, 0xFFB5_0A50);  // random_pick5_keep
+}
+
+pub fn piece_land_bounce2_r0930_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFB5_1810);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB5_0970, 0xFF9B_BDE0);  // anim_play_b
+}
+
+pub fn jax_ff_lplk_r5ed0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_5E60) {
+        return;
+    }
+    c.a[0] = c.movk(0x14);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5ED0) {
+        return;
+    }
+    jax_ff_lplk_r5ed0_b(c);
+}
+
+pub fn jax_ff_lplk_r5ed0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x112);
+    super::pstk_call(c, 0xFFAC_5F40, 0xFF9B_B520);  // anim_play_action
+}
+
+fn jax_ff_lplk_r5ed0_5fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::hit::attack_check, 0xFFAC_6010) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return jax_ff_lplk_r5ed0_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_6070) {
+        return;
+    }
+    super::special::jax_ff_lplk_c(c);
+}
+
+fn jax_ff_lplk_r5ed0_6080(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFAC_6110) {
+        return;
+    }
+    super::special::jax_ff_lplk_d(c);
+}
+
+pub fn jax_ff_lplk_r5ed0_c(c: &mut Ctx) {
+    if c.call(super::misc::dark_flash, 0xFFAC_62F0) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return jax_ff_lplk_r5ed0_6080(c);
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::moves::char_sound_jmp2, 0xFFAC_6340) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAC_6370) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAC_7740);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_63D0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.movi(0x1C);
+    if c.call(super::throw::opp_char_anim, 0xFFAC_6430) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[9] = c.add(c.a[9], 0x20);
+    if c.call(opp_anim_step_only, 0xFFAC_6490) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[10] = c.movi(0xFFAC_6F10);
+    super::pstk_call(c, 0xFFAC_64E0, 0xFFAC_7850);  // jax_gotcha_wall
+}
+
+fn jax_ff_lplk_r5ed0_68f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_6920, 0xFF9B_B540);  // anim_play
+}
+
+fn jax_ff_lplk_r5ed0_6cd0(c: &mut Ctx) {
+    if c.call(opp_anim_step_only, 0xFFAC_6D00) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_6D50) {
+        return;
+    }
+    super::special::jax_ff_lplk_m(c);
+}
+
+pub fn jax_ff_lplk_r6340(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_5E60) {
+        return;
+    }
+    c.a[0] = c.movk(0x14);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5ED0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x112);
+    super::pstk_call(c, 0xFFAC_5F40, 0xFF9B_B520);  // anim_play_action
+}
+
+fn jax_ff_lplk_r6340_5fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::hit::attack_check, 0xFFAC_6010) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return jax_ff_lplk_r5ed0_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_6070) {
+        return;
+    }
+    super::special::jax_ff_lplk_c(c);
+}
+
+fn jax_ff_lplk_r6340_6080(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFAC_6110) {
+        return;
+    }
+    super::special::jax_ff_lplk_d(c);
+}
+
+pub fn jax_ff_lplk_r6340_b(c: &mut Ctx) {
+    if c.call(super::input::draw_in_front, 0xFFAC_6370) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAC_7740);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_63D0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[9] = c.movi(0x1C);
+    if c.call(super::throw::opp_char_anim, 0xFFAC_6430) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[9] = c.add(c.a[9], 0x20);
+    if c.call(opp_anim_step_only, 0xFFAC_6490) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[10] = c.movi(0xFFAC_6F10);
+    super::pstk_call(c, 0xFFAC_64E0, 0xFFAC_7850);  // jax_gotcha_wall
+}
+
+fn jax_ff_lplk_r6340_68f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_6920, 0xFF9B_B540);  // anim_play
+}
+
+fn jax_ff_lplk_r6340_6cd0(c: &mut Ctx) {
+    if c.call(opp_anim_step_only, 0xFFAC_6D00) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_6D50) {
+        return;
+    }
+    super::special::jax_ff_lplk_m(c);
+}
+
+pub fn jax_ff_lplk_r6a80(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_5E60) {
+        return;
+    }
+    c.a[0] = c.movk(0x14);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5ED0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x112);
+    super::pstk_call(c, 0xFFAC_5F40, 0xFF9B_B520);  // anim_play_action
+}
+
+fn jax_ff_lplk_r6a80_5fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::hit::attack_check, 0xFFAC_6010) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return jax_ff_lplk_r5ed0_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_6070) {
+        return;
+    }
+    super::special::jax_ff_lplk_c(c);
+}
+
+fn jax_ff_lplk_r6a80_6080(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFAC_6110) {
+        return;
+    }
+    super::special::jax_ff_lplk_d(c);
+}
+
+fn jax_ff_lplk_r6a80_68f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_6920, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_ff_lplk_r6a80_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x83);
+    if c.call(super::sound::sound_call, 0xFFAC_6AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0xC);
+    if c.call(super::sound::char_sound, 0xFFAC_6B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAC_6ED0);
+    if c.call(super::misc::call_as_opponent, 0xFFAC_6B70) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAC_7600);
+    if c.call(super::process::process_create, 0xFFAC_6BF0) {
+        return;
+    }
+    let src = c.a[13] + 0x140;
+    let dst = c.a[0] + 0x80;
+    c.mvm(src, dst, 1);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[9] = c.mov(c.a[11]);
+    jax_ff_lplk_r6a80_6cd0(c);
+}
+
+fn jax_ff_lplk_r6a80_6cd0(c: &mut Ctx) {
+    if c.call(opp_anim_step_only, 0xFFAC_6D00) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_6D50) {
+        return;
+    }
+    super::special::jax_ff_lplk_m(c);
+}
+
+pub fn jax_ff_lplk_r6ad0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_5E60) {
+        return;
+    }
+    c.a[0] = c.movk(0x14);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5ED0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x112);
+    super::pstk_call(c, 0xFFAC_5F40, 0xFF9B_B520);  // anim_play_action
+}
+
+fn jax_ff_lplk_r6ad0_5fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::hit::attack_check, 0xFFAC_6010) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return jax_ff_lplk_r5ed0_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_6070) {
+        return;
+    }
+    super::special::jax_ff_lplk_c(c);
+}
+
+fn jax_ff_lplk_r6ad0_6080(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFAC_6110) {
+        return;
+    }
+    super::special::jax_ff_lplk_d(c);
+}
+
+fn jax_ff_lplk_r6ad0_68f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_6920, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_ff_lplk_r6ad0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0xC);
+    if c.call(super::sound::char_sound, 0xFFAC_6B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAC_6ED0);
+    if c.call(super::misc::call_as_opponent, 0xFFAC_6B70) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAC_7600);
+    if c.call(super::process::process_create, 0xFFAC_6BF0) {
+        return;
+    }
+    let src = c.a[13] + 0x140;
+    let dst = c.a[0] + 0x80;
+    c.mvm(src, dst, 1);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[9] = c.mov(c.a[11]);
+    jax_ff_lplk_r6ad0_6cd0(c);
+}
+
+fn jax_ff_lplk_r6ad0_6cd0(c: &mut Ctx) {
+    if c.call(opp_anim_step_only, 0xFFAC_6D00) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_6D50) {
+        return;
+    }
+    super::special::jax_ff_lplk_m(c);
+}
+
+pub fn jax_ff_lplk_r6b10(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_jmp, 0xFFAC_5E60) {
+        return;
+    }
+    c.a[0] = c.movk(0x14);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5ED0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5F10) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.movi(0x112);
+    super::pstk_call(c, 0xFFAC_5F40, 0xFF9B_B520);  // anim_play_action
+}
+
+fn jax_ff_lplk_r6b10_5fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x14);
+    if c.call(super::hit::attack_check, 0xFFAC_6010) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return jax_ff_lplk_r5ed0_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_6070) {
+        return;
+    }
+    super::special::jax_ff_lplk_c(c);
+}
+
+fn jax_ff_lplk_r6b10_6080(c: &mut Ctx) {
+    c.a[0] = c.movi(0x61B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    if c.call(super::process::process_sleep, 0xFFAC_6110) {
+        return;
+    }
+    super::special::jax_ff_lplk_d(c);
+}
+
+fn jax_ff_lplk_r6b10_68f0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_6920, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_ff_lplk_r6b10_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFAC_6ED0);
+    if c.call(super::misc::call_as_opponent, 0xFFAC_6B70) {
+        return;
+    }
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFFAC_7600);
+    if c.call(super::process::process_create, 0xFFAC_6BF0) {
+        return;
+    }
+    let src = c.a[13] + 0x140;
+    let dst = c.a[0] + 0x80;
+    c.mvm(src, dst, 1);
+    c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFAC_7450);
+    }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[9] = c.mov(c.a[11]);
+    jax_ff_lplk_r6b10_6cd0(c);
+}
+
+fn jax_ff_lplk_r6b10_6cd0(c: &mut Ctx) {
+    if c.call(opp_anim_step_only, 0xFFAC_6D00) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_6D50) {
+        return;
+    }
+    super::special::jax_ff_lplk_m(c);
+}
+
+pub fn jax_lp_mash_r7450(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2470);
+    if c.call(super::obj::frames_since_press, 0xFFAC_73E0) {
+        return;
+    }
+    c.cmp(c.a[1], 0x8);
+    if c.cc(Cc::Lo) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+}
+
+pub fn jax_lp_mash_r7450_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAE_91D0);
+    if c.call(super::hit::opp_process_set_entry, 0xFFAC_74B0) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_dec, 0xFFAC_74E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFAC_7530) {
+        return;
+    }
+    super::special::jax_ff_lplk_p(c);
+}
+
+pub fn react_kunglao_ud_hk_r9200(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFAE_9200) {
+        return;
+    }
+    react_kunglao_ud_hk_r9200_b(c);
+}
+
+pub fn react_kunglao_ud_hk_r9200_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(0x1);
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_9270) {
+        return;
+    }
+    super::react::react_up_hit(c);
+}
+
+fn react_kunglao_ud_hk_r9200_95b0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAE_95C0, 0xFFB3_9200);  // cpu_react_wait
+}
+
+pub fn kano_df_lplk_r7f00(c: &mut Ctx) {
+    c.a[1] = c.movi(0x111);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_7AB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x10);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[9] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFAC_7B10, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn kano_df_lplk_r7f00_7b90(c: &mut Ctx) {
+    if c.call(super::obj::opp_is_boss, 0xFFAC_7BC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r7f00_7c30(c);
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::hit::attack_check, 0xFFAC_7C20) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r7f00_7d60(c);
+    }
+    kano_df_lplk_r7f00_7c30(c);
+}
+
+fn kano_df_lplk_r7f00_7c30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_7C80) {
+        return;
+    }
+    super::special::kano_df_lplk_c(c);
+}
+
+fn kano_df_lplk_r7f00_7c90(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAC_7CE0) {
+        return;
+    }
+    super::special::kano_df_lplk_d(c);
+}
+
+fn kano_df_lplk_r7f00_7d60(c: &mut Ctx) {
+    if c.call(super::misc::dark_flash, 0xFFAC_7D90) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return kano_df_lplk_r7f00_7c90(c);
+    }
+    c.a[7] = c.movi(0xFFAC_8370);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_7E10) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAC_7E40) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAC_7E70) {
+        return;
+    }
+    c.a[11] = c.movi(0x40);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFAC_7EC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(opp_sound_group, 0xFFAC_7F00) {
+        return;
+    }
+    kano_df_lplk_r7f00_b(c);
+}
+
+pub fn kano_df_lplk_r7f00_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAC_7F10, 0xFF9B_C550);  // anim_play_c
+}
+
+fn kano_df_lplk_r7f00_7f90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_7FE0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn kano_df_lplk_r8110(c: &mut Ctx) {
+    c.a[1] = c.movi(0x111);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_7AB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x10);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[9] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFAC_7B10, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn kano_df_lplk_r8110_7b90(c: &mut Ctx) {
+    if c.call(super::obj::opp_is_boss, 0xFFAC_7BC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8110_7c30(c);
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::hit::attack_check, 0xFFAC_7C20) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8110_7d60(c);
+    }
+    kano_df_lplk_r8110_7c30(c);
+}
+
+fn kano_df_lplk_r8110_7c30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_7C80) {
+        return;
+    }
+    super::special::kano_df_lplk_c(c);
+}
+
+fn kano_df_lplk_r8110_7c90(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAC_7CE0) {
+        return;
+    }
+    super::special::kano_df_lplk_d(c);
+}
+
+fn kano_df_lplk_r8110_7d60(c: &mut Ctx) {
+    if c.call(super::misc::dark_flash, 0xFFAC_7D90) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return kano_df_lplk_r8110_7c90(c);
+    }
+    c.a[7] = c.movi(0xFFAC_8370);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_7E10) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAC_7E40) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAC_7E70) {
+        return;
+    }
+    c.a[11] = c.movi(0x40);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFAC_7EC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(opp_sound_group, 0xFFAC_7F00) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAC_7F10, 0xFF9B_C550);  // anim_play_c
+}
+
+fn kano_df_lplk_r8110_7f90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_7FE0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn kano_df_lplk_r8110_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFAC_8160) {
+        return;
+    }
+    super::special::kano_df_lplk_g(c);
+}
+
+pub fn kano_df_lplk_r8190(c: &mut Ctx) {
+    c.a[1] = c.movi(0x111);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_7AB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x10);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[9] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFAC_7B10, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn kano_df_lplk_r8190_7b90(c: &mut Ctx) {
+    if c.call(super::obj::opp_is_boss, 0xFFAC_7BC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8190_7c30(c);
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::hit::attack_check, 0xFFAC_7C20) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8190_7d60(c);
+    }
+    kano_df_lplk_r8190_7c30(c);
+}
+
+fn kano_df_lplk_r8190_7c30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_7C80) {
+        return;
+    }
+    super::special::kano_df_lplk_c(c);
+}
+
+fn kano_df_lplk_r8190_7c90(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAC_7CE0) {
+        return;
+    }
+    super::special::kano_df_lplk_d(c);
+}
+
+fn kano_df_lplk_r8190_7d60(c: &mut Ctx) {
+    if c.call(super::misc::dark_flash, 0xFFAC_7D90) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return kano_df_lplk_r8190_7c90(c);
+    }
+    c.a[7] = c.movi(0xFFAC_8370);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_7E10) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAC_7E40) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAC_7E70) {
+        return;
+    }
+    c.a[11] = c.movi(0x40);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFAC_7EC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(opp_sound_group, 0xFFAC_7F00) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAC_7F10, 0xFF9B_C550);  // anim_play_c
+}
+
+fn kano_df_lplk_r8190_7f90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_7FE0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn kano_df_lplk_r8190_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFAC_81E0) {
+        return;
+    }
+    super::special::kano_df_lplk_h(c);
+}
+
+pub fn kano_df_lplk_r8210(c: &mut Ctx) {
+    c.a[1] = c.movi(0x111);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_7AB0) {
+        return;
+    }
+    c.a[0] = c.movk(0x10);
+    c.st_(c.a[13] + 0x350, 0, c.a[0]);
+    c.a[9] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFAC_7B10, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn kano_df_lplk_r8210_7b90(c: &mut Ctx) {
+    if c.call(super::obj::opp_is_boss, 0xFFAC_7BC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8210_7c30(c);
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::hit::attack_check, 0xFFAC_7C20) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return kano_df_lplk_r8210_7d60(c);
+    }
+    kano_df_lplk_r8210_7c30(c);
+}
+
+fn kano_df_lplk_r8210_7c30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_7C80) {
+        return;
+    }
+    super::special::kano_df_lplk_c(c);
+}
+
+fn kano_df_lplk_r8210_7c90(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAC_7CE0) {
+        return;
+    }
+    super::special::kano_df_lplk_d(c);
+}
+
+fn kano_df_lplk_r8210_7d60(c: &mut Ctx) {
+    if c.call(super::misc::dark_flash, 0xFFAC_7D90) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return kano_df_lplk_r8210_7c90(c);
+    }
+    c.a[7] = c.movi(0xFFAC_8370);
+    if c.call(super::throw::opp_set_entry, 0xFFAC_7E10) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAC_7E40) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAC_7E70) {
+        return;
+    }
+    c.a[11] = c.movi(0x40);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFAC_7EC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x8);
+    if c.call(opp_sound_group, 0xFFAC_7F00) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAC_7F10, 0xFF9B_C550);  // anim_play_c
+}
+
+fn kano_df_lplk_r8210_7f90(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1E0, 0, c.a[0]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[9]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[11]); c.wl(a, v); }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_7FE0, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn kano_df_lplk_r8210_b(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    if c.call(super::special::force_reaction, 0xFFAC_8240) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFAC_8290) {
+        return;
+    }
+    super::special::kano_df_lplk_i(c);
+}
+
+pub fn kitana_bbb_hp_r0e30(c: &mut Ctx) {
+    c.a[1] = c.movi(0x11B);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_0CC0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_0D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_0D10, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kitana_bbb_hp_r0e30_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x1);
+    c.a[10] = c.movi(0xC0);
+    kitana_bbb_hp_r0e30_0e70(c);
+}
+
+fn kitana_bbb_hp_r0e30_0e70(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_0EC0) {
+        return;
+    }
+    super::special::kitana_bbb_hp_c(c);
+}
+
+fn kitana_bbb_hp_r0e30_0fc0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_0FF0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kitana_bbb_hp_r0e30_0e70(c);
+    }
+    kitana_bbb_hp_r0e30_1000(c);
+}
+
+fn kitana_bbb_hp_r0e30_1000(c: &mut Ctx) {
+    c.a[10] = c.movi(0x10);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kitana_bbb_hp_r0e30_1060(c);
+    }
+    c.a[10] = c.movi(0x50);
+    kitana_bbb_hp_r0e30_1060(c);
+}
+
+fn kitana_bbb_hp_r0e30_1060(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_10B0) {
+        return;
+    }
+    super::special::kitana_bbb_hp_d(c);
+}
+
+fn kitana_bbb_hp_r0e30_1150(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_1180) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kitana_bbb_hp_r0e30_1060(c);
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_11D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFAC_1200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFAC_1230) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_1240, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kitana_bbb_hp_r1180(c: &mut Ctx) {
+    c.a[1] = c.movi(0x11B);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_0CC0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_0D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_0D10, 0xFF9B_B540);  // anim_play
+}
+
+fn kitana_bbb_hp_r1180_0e70(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_0EC0) {
+        return;
+    }
+    super::special::kitana_bbb_hp_c(c);
+}
+
+fn kitana_bbb_hp_r1180_0fc0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_0FF0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kitana_bbb_hp_r1180_0e70(c);
+    }
+    kitana_bbb_hp_r1180_1000(c);
+}
+
+fn kitana_bbb_hp_r1180_1000(c: &mut Ctx) {
+    c.a[10] = c.movi(0x10);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kitana_bbb_hp_r1180_1060(c);
+    }
+    c.a[10] = c.movi(0x50);
+    kitana_bbb_hp_r1180_1060(c);
+}
+
+fn kitana_bbb_hp_r1180_1060(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_10B0) {
+        return;
+    }
+    super::special::kitana_bbb_hp_d(c);
+}
+
+fn kitana_bbb_hp_r1180_1150(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_1180) {
+        return;
+    }
+    kitana_bbb_hp_r1180_b(c);
+}
+
+pub fn kitana_bbb_hp_r1180_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return kitana_bbb_hp_r1180_1060(c);
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_11D0) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFAC_1200) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFAC_1230) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_1240, 0xFF9B_B540);  // anim_play
+}
+
+pub fn kunglao_spin_tick_r8980(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_8930) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::char_sound, 0xFFAC_8980) {
+        return;
+    }
+    kunglao_spin_tick_r8980_b(c);
+}
+
+pub fn kunglao_spin_tick_r8980_b(c: &mut Ctx) {
+    c.a[10] = c.movk(0x1E);
+}
+
+pub fn kunglao_fdf_rn_r8600(c: &mut Ctx) {
+    c.a[1] = c.movi(0x119);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_84C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x2);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_8500) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8540) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.movk(0x1);
+    c.a[0] = c.movk(0x6);
+    kunglao_fdf_rn_r8600_8570(c);
+}
+
+fn kunglao_fdf_rn_r8600_8570(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_85E0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_b(c);
+}
+
+pub fn kunglao_fdf_rn_r8600_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.a[0] = c.a[0].wrapping_sub(1);
+    if c.a[0] != 0 {
+        return kunglao_fdf_rn_r8600_8570(c);
+    }
+    kunglao_fdf_rn_r8600_8630(c);
+}
+
+fn kunglao_fdf_rn_r8600_8630(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_8680) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_c(c);
+}
+
+fn kunglao_fdf_rn_r8600_8790(c: &mut Ctx) {
+    c.a[11] = c.movi(0x20);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kunglao_fdf_rn_r8600_8820(c);
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAC_8800) {
+        return;
+    }
+    c.a[11] = c.movi(0x30);
+    kunglao_fdf_rn_r8600_8820(c);
+}
+
+fn kunglao_fdf_rn_r8600_8820(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8860) {
+        return;
+    }
+    kunglao_fdf_rn_r8600_8860(c);
+}
+
+fn kunglao_fdf_rn_r8600_8860(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_88B0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_d(c);
+}
+
+pub fn react_kunglao_fdf_rn_reba0(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(0x4);
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_EA60) {
+        return;
+    }
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_EA90) {
+        return;
+    }
+    c.a[0] = c.movi(0x62B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_EB10) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_EB70) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_EBA0) {
+        return;
+    }
+    react_kunglao_fdf_rn_reba0_b(c);
+}
+
+pub fn react_kunglao_fdf_rn_reba0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_EBE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_EC90, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kunglao_fdf_rn_rebe0(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(0x4);
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_EA60) {
+        return;
+    }
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_EA90) {
+        return;
+    }
+    c.a[0] = c.movi(0x62B);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_EB10) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_EB70) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_EBA0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_EBE0) {
+        return;
+    }
+    react_kunglao_fdf_rn_rebe0_b(c);
+}
+
+pub fn react_kunglao_fdf_rn_rebe0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_EC90, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kunglao_spin_tick_r8930(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFAC_8930) {
+        return;
+    }
+    kunglao_spin_tick_r8930_b(c);
+}
+
+pub fn kunglao_spin_tick_r8930_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::char_sound, 0xFFAC_8980) {
+        return;
+    }
+    c.a[10] = c.movk(0x1E);
+}
+
+pub fn kunglao_fdf_rn_r88d0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x119);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_84C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x2);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_8500) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8540) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.movk(0x1);
+    c.a[0] = c.movk(0x6);
+    kunglao_fdf_rn_r88d0_8570(c);
+}
+
+fn kunglao_fdf_rn_r88d0_8570(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_85E0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_b(c);
+}
+
+fn kunglao_fdf_rn_r88d0_8630(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_8680) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_c(c);
+}
+
+fn kunglao_fdf_rn_r88d0_8790(c: &mut Ctx) {
+    c.a[11] = c.movi(0x20);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kunglao_fdf_rn_r88d0_8820(c);
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAC_8800) {
+        return;
+    }
+    c.a[11] = c.movi(0x30);
+    kunglao_fdf_rn_r88d0_8820(c);
+}
+
+fn kunglao_fdf_rn_r88d0_8820(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8860) {
+        return;
+    }
+    kunglao_fdf_rn_r88d0_8860(c);
+}
+
+fn kunglao_fdf_rn_r88d0_8860(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_88B0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_d(c);
+}
+
+pub fn kunglao_fdf_rn_r88d0_b(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kunglao_fdf_rn_r88d0_8860(c);
+    }
+    super::jump_ptr(c, 0xFFAC_9EE0);
+}
+
+pub fn react_roundhouse_ra800(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::react::blood_effect, 0xFFAE_A7C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A800) {
+        return;
+    }
+    react_roundhouse_ra800_b(c);
+}
+
+pub fn react_roundhouse_ra800_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A830) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A890) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    c.a[6] = c.movk(0x1);
+    if c.call(super::react::hit_react_begin, 0xFFAE_A900) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A9C0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_roundhouse_ra830(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::react::blood_effect, 0xFFAE_A7C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_A800) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_A830) {
+        return;
+    }
+    react_roundhouse_ra830_b(c);
+}
+
+pub fn react_roundhouse_ra830_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_A890) {
+        return;
+    }
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    c.a[6] = c.movk(0x1);
+    if c.call(super::react::hit_react_begin, 0xFFAE_A900) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A9C0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn throw_try_r5960(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    if c.call(super::obj::opp_is_boss, 0xFF82_5570) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return throw_try_r5960_b(c);
+    }
+    c.a[1] = c.ld(0x0106_2AE0, 0);
+    if c.cc(Cc::Ne) {
+        return throw_try_r5960_b(c);
+    }
+    c.a[0] = c.ld(c.a[0] + 0x160, 0);
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return throw_try_r5960_b(c);
+    }
+    if c.call(super::obj::opp_grounded, 0xFF82_5630) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return throw_try_r5960_b(c);
+    }
+    if c.call(super::obj::x_distance, 0xFF82_5660) {
+        return;
+    }
+    c.cmp(c.a[3], c.a[7]);
+    if c.cc(Cc::Hi) {
+        return throw_try_r5960_b(c);
+    }
+    if c.call(super::obj::facing_opponent, 0xFF82_56B0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return throw_try_r5960_b(c);
+    }
+    if c.call(super::obj::opp_action, 0xFF82_56F0) {
+        return;
+    }
+    c.cmp(c.a[1], 0x304);
+    if c.cc(Cc::Eq) {
+        return throw_try_r5960_b(c);
+    }
+    if c.call(super::obj::opp_is_human, 0xFF82_5750) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::attack::throw_try_tail(c);
+    }
+    if c.call(super::human::throw_escape_chance, 0xFF82_5780) {
+        return;
+    }
+    super::attack::throw_try_tail(c);
+}
+
+fn throw_try_r5960_5840(c: &mut Ctx) {
+    c.cmp(c.a[5], 0x70);
+    if c.cc(Cc::Lo) {
+        return throw_try_r5960_b(c);
+    }
+    throw_try_r5960_5870(c);
+}
+
+fn throw_try_r5960_5870(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    if c.call(super::input::stick_back_held, 0xFF82_58F0) {
+        return;
+    }
+    c.mmfm_sp(&[8, 13]);
+    if c.cc(Cc::Hs) {
+        return throw_try_r5960_5940(c);
+    }
+    throw_try_r5960_b(c);
+}
+
+pub fn throw_try_r5960_b(c: &mut Ctx) {
+    c.setc(false);
+}
+
+fn throw_try_r5960_5940(c: &mut Ctx) {
+    c.setc(true);
+}
+
+pub fn throw_try_r5960_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFF82_5960, 0xFFAB_6160);  // throw
+}
+
+pub fn throw_try_r5960_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9C_D3D0);
+}
+
+pub fn throw_try_r5960_e(_c: &mut Ctx) {
+}
+
+pub fn sonya_bbd_hk_rdbc0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x204);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_DB80) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DBC0) {
+        return;
+    }
+    sonya_bbd_hk_rdbc0_b(c);
+}
+
+pub fn sonya_bbd_hk_rdbc0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DC00) {
+        return;
+    }
+    c.a[9] = c.movi(0x0002_0001);
+    super::pstk_call(c, 0xFFA5_DC30, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn sonya_bbd_hk_rdbc0_de10(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_DE60) {
+        return;
+    }
+    super::special::sonya_bbd_hk_c(c);
+}
+
+fn sonya_bbd_hk_rdbc0_df80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_DFB0) {
+        return;
+    }
+    if c.call(super::obj::height_above_floor, 0xFFA5_DFE0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xC0);
+    if c.cc(Cc::Lo) {
+        return sonya_bbd_hk_rdbc0_de10(c);
+    }
+    c.a[0] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::flags_clr_unhittable, 0xFFA5_E080) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.movi(0xFFA5_ED90);
+    super::pstk_call(c, 0xFFA5_E130, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn sonya_bbd_hk_rdbc0_e1c0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFA5_E260) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hk_rdbc0_ec70(c);
+    }
+    c.a[11] = c.movi(0x0003_0030);
+    if c.call(super::attack::shake_screen, 0xFFA5_E2F0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[11] = c.movi(0x20);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFA5_E350) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_E390) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    if c.call(super::misc::anim_step_both, 0xFFA5_E3F0) {
+        return;
+    }
+    if c.call(super::throw::throw_grab_start, 0xFFA5_E420) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFA5_E450) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_E480) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_E4F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E580) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    sonya_bbd_hk_rdbc0_e610(c);
+}
+
+fn sonya_bbd_hk_rdbc0_e610(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E680) {
+        return;
+    }
+    super::special::sonya_bbd_hk_e(c);
+}
+
+fn sonya_bbd_hk_rdbc0_e730(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E790) {
+        return;
+    }
+    c.a[0] = c.movi(0x8000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    sonya_bbd_hk_rdbc0_e820(c);
+}
+
+fn sonya_bbd_hk_rdbc0_e820(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E890) {
+        return;
+    }
+    super::special::sonya_bbd_hk_f(c);
+}
+
+fn sonya_bbd_hk_rdbc0_ec70(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_ECF0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn sonya_bbd_hk_rdc00(c: &mut Ctx) {
+    c.a[1] = c.movi(0x204);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_DB80) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DBC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DC00) {
+        return;
+    }
+    sonya_bbd_hk_rdc00_b(c);
+}
+
+pub fn sonya_bbd_hk_rdc00_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0002_0001);
+    super::pstk_call(c, 0xFFA5_DC30, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn sonya_bbd_hk_rdc00_de10(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_DE60) {
+        return;
+    }
+    super::special::sonya_bbd_hk_c(c);
+}
+
+fn sonya_bbd_hk_rdc00_df80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_DFB0) {
+        return;
+    }
+    if c.call(super::obj::height_above_floor, 0xFFA5_DFE0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xC0);
+    if c.cc(Cc::Lo) {
+        return sonya_bbd_hk_rdc00_de10(c);
+    }
+    c.a[0] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::flags_clr_unhittable, 0xFFA5_E080) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.movi(0xFFA5_ED90);
+    super::pstk_call(c, 0xFFA5_E130, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn sonya_bbd_hk_rdc00_e1c0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFA5_E260) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hk_rdc00_ec70(c);
+    }
+    c.a[11] = c.movi(0x0003_0030);
+    if c.call(super::attack::shake_screen, 0xFFA5_E2F0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[11] = c.movi(0x20);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFA5_E350) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_E390) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    if c.call(super::misc::anim_step_both, 0xFFA5_E3F0) {
+        return;
+    }
+    if c.call(super::throw::throw_grab_start, 0xFFA5_E420) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFA5_E450) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_E480) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_E4F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E580) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    sonya_bbd_hk_rdc00_e610(c);
+}
+
+fn sonya_bbd_hk_rdc00_e610(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E680) {
+        return;
+    }
+    super::special::sonya_bbd_hk_e(c);
+}
+
+fn sonya_bbd_hk_rdc00_e730(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E790) {
+        return;
+    }
+    c.a[0] = c.movi(0x8000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    sonya_bbd_hk_rdc00_e820(c);
+}
+
+fn sonya_bbd_hk_rdc00_e820(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E890) {
+        return;
+    }
+    super::special::sonya_bbd_hk_f(c);
+}
+
+fn sonya_bbd_hk_rdc00_ec70(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_ECF0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn sonya_bbd_hit_ree90(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hit_ree90_eea0(c);
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFA5_EE90) {
+        return;
+    }
+    sonya_bbd_hit_ree90_b(c);
+}
+
+pub fn sonya_bbd_hit_ree90_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x7);
+    sonya_bbd_hit_ree90_eea0(c);
+}
+
+fn sonya_bbd_hit_ree90_eea0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_EEF0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFE0_FFD0);
+    if c.call(super::obj::opp_nudge_xy, 0xFFA5_EF50) {
+        return;
+    }
+    let src = c.a[8] + 0x20;
+    let dst = c.a[10] + 0x20;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x40;
+    let dst = c.a[10] + 0x40;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x60;
+    let dst = c.a[10] + 0x60;
+    c.mvm(src, dst, 1);
+    c.a[5] = c.mov(c.a[9]);
+    if c.call(super::anim::anim_tick, 0xFFA5_F020) {
+        return;
+    }
+    c.cmp(c.a[5], c.a[9]);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    if c.call(super::fighter::opp_anim_step_a10, 0xFFA5_F070) {
+        return;
+    }
+}
+
+pub fn sonya_bbd_hk_re6a0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x204);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_DB80) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DBC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DC00) {
+        return;
+    }
+    c.a[9] = c.movi(0x0002_0001);
+    super::pstk_call(c, 0xFFA5_DC30, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn sonya_bbd_hk_re6a0_de10(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_DE60) {
+        return;
+    }
+    super::special::sonya_bbd_hk_c(c);
+}
+
+fn sonya_bbd_hk_re6a0_df80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_DFB0) {
+        return;
+    }
+    if c.call(super::obj::height_above_floor, 0xFFA5_DFE0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xC0);
+    if c.cc(Cc::Lo) {
+        return sonya_bbd_hk_re6a0_de10(c);
+    }
+    c.a[0] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::flags_clr_unhittable, 0xFFA5_E080) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.movi(0xFFA5_ED90);
+    super::pstk_call(c, 0xFFA5_E130, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn sonya_bbd_hk_re6a0_e1c0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFA5_E260) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hk_re6a0_ec70(c);
+    }
+    c.a[11] = c.movi(0x0003_0030);
+    if c.call(super::attack::shake_screen, 0xFFA5_E2F0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[11] = c.movi(0x20);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFA5_E350) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_E390) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    if c.call(super::misc::anim_step_both, 0xFFA5_E3F0) {
+        return;
+    }
+    if c.call(super::throw::throw_grab_start, 0xFFA5_E420) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFA5_E450) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_E480) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_E4F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E580) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    sonya_bbd_hk_re6a0_e610(c);
+}
+
+fn sonya_bbd_hk_re6a0_e610(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E680) {
+        return;
+    }
+    super::special::sonya_bbd_hk_e(c);
+}
+
+pub fn sonya_bbd_hk_re6a0_b(c: &mut Ctx) {
+    if c.call(super::obj::height_above_floor, 0xFFA5_E6D0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xE0);
+    if c.cc(Cc::Hi) {
+        return sonya_bbd_hk_re6a0_e730(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.a[0] = c.a[0].wrapping_sub(1);
+    if c.a[0] != 0 {
+        return sonya_bbd_hk_re6a0_e610(c);
+    }
+    sonya_bbd_hk_re6a0_e730(c);
+}
+
+fn sonya_bbd_hk_re6a0_e730(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E790) {
+        return;
+    }
+    c.a[0] = c.movi(0x8000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    sonya_bbd_hk_re6a0_e820(c);
+}
+
+fn sonya_bbd_hk_re6a0_e820(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E890) {
+        return;
+    }
+    super::special::sonya_bbd_hk_f(c);
+}
+
+fn sonya_bbd_hk_re6a0_ec70(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_ECF0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn opp_anim_step_a10_rec30(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 9, 13]);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    c.a[9] = c.mov(c.a[11]);
+    c.a[8] = c.mov(c.a[10]);
+    if c.call(super::anim::anim_step, 0xFF9A_EC30) {
+        return;
+    }
+    opp_anim_step_a10_rec30_b(c);
+}
+
+pub fn opp_anim_step_a10_rec30_b(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[8, 9, 13]);
+}
+
+pub fn sonya_bbd_hit_rf070(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hit_rf070_eea0(c);
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFA5_EE90) {
+        return;
+    }
+    c.a[0] = c.movk(0x7);
+    sonya_bbd_hit_rf070_eea0(c);
+}
+
+fn sonya_bbd_hit_rf070_eea0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_EEF0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFE0_FFD0);
+    if c.call(super::obj::opp_nudge_xy, 0xFFA5_EF50) {
+        return;
+    }
+    let src = c.a[8] + 0x20;
+    let dst = c.a[10] + 0x20;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x40;
+    let dst = c.a[10] + 0x40;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x60;
+    let dst = c.a[10] + 0x60;
+    c.mvm(src, dst, 1);
+    c.a[5] = c.mov(c.a[9]);
+    if c.call(super::anim::anim_tick, 0xFFA5_F020) {
+        return;
+    }
+    c.cmp(c.a[5], c.a[9]);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    if c.call(super::fighter::opp_anim_step_a10, 0xFFA5_F070) {
+        return;
+    }
+}
+
+pub fn sonya_bbd_hit_rf070_b(_c: &mut Ctx) {
+}
+
+pub fn sonya_bbd_hk_re8b0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x204);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_DB80) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DBC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_DC00) {
+        return;
+    }
+    c.a[9] = c.movi(0x0002_0001);
+    super::pstk_call(c, 0xFFA5_DC30, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+fn sonya_bbd_hk_re8b0_de10(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_DE60) {
+        return;
+    }
+    super::special::sonya_bbd_hk_c(c);
+}
+
+fn sonya_bbd_hk_re8b0_df80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_DFB0) {
+        return;
+    }
+    if c.call(super::obj::height_above_floor, 0xFFA5_DFE0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xC0);
+    if c.cc(Cc::Lo) {
+        return sonya_bbd_hk_re8b0_de10(c);
+    }
+    c.a[0] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::flags_clr_unhittable, 0xFFA5_E080) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movk(0x4);
+    c.a[6] = c.movi(0xFFA5_ED90);
+    super::pstk_call(c, 0xFFA5_E130, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn sonya_bbd_hk_re8b0_e1c0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x611);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFA5_E260) {
+        return;
+    }
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hk_re8b0_ec70(c);
+    }
+    c.a[11] = c.movi(0x0003_0030);
+    if c.call(super::attack::shake_screen, 0xFFA5_E2F0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[9]);
+    c.a[11] = c.movi(0x20);
+    if c.call(super::fighter::opp_char_anim_a11, 0xFFA5_E350) {
+        return;
+    }
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_E390) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[9]);
+    if c.call(super::misc::anim_step_both, 0xFFA5_E3F0) {
+        return;
+    }
+    if c.call(super::throw::throw_grab_start, 0xFFA5_E420) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFA5_E450) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA5_E480) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFA5_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_E4F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    c.a[0] = c.movi(0x0003_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E580) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x20);
+    sonya_bbd_hk_re8b0_e610(c);
+}
+
+fn sonya_bbd_hk_re8b0_e610(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E680) {
+        return;
+    }
+    super::special::sonya_bbd_hk_e(c);
+}
+
+fn sonya_bbd_hk_re8b0_e730(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0001_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_E790) {
+        return;
+    }
+    c.a[0] = c.movi(0x8000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.st_(c.a[10] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x10);
+    sonya_bbd_hk_re8b0_e820(c);
+}
+
+fn sonya_bbd_hk_re8b0_e820(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_E890) {
+        return;
+    }
+    super::special::sonya_bbd_hk_f(c);
+}
+
+pub fn sonya_bbd_hk_re8b0_b(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.a[0] = c.a[0].wrapping_sub(1);
+    if c.a[0] != 0 {
+        return sonya_bbd_hk_re8b0_e820(c);
+    }
+    c.a[0] = c.movi(0x103);
+    if c.call(super::process::process_kill_id, 0xFFA5_E930) {
+        return;
+    }
+    c.a[10] = c.movk(0x1);
+    if c.call(super::special::force_reaction, 0xFFA5_E970) {
+        return;
+    }
+    c.a[1] = c.movi(0x61A);
+    if c.call(super::special::sonya_bbd_opp_action, 0xFFA5_E9C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_E9F0) {
+        return;
+    }
+    c.a[14] = c.movk(0x3);
+    if c.call(super::misc::anim_skip_segments, 0xFFA5_EA30) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_EA40, 0xFF9B_B540);  // anim_play
+}
+
+fn sonya_bbd_hk_re8b0_ec70(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFA5_ECF0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn sonya_bbd_hit_rf020(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return sonya_bbd_hit_rf020_eea0(c);
+    }
+    if c.call(super::sound::hit_sound_mid, 0xFFA5_EE90) {
+        return;
+    }
+    c.a[0] = c.movk(0x7);
+    sonya_bbd_hit_rf020_eea0(c);
+}
+
+fn sonya_bbd_hit_rf020_eea0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x250, 0, c.a[0]);
+    if c.call(super::obj::opp_to_me_flip, 0xFFA5_EEF0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFE0_FFD0);
+    if c.call(super::obj::opp_nudge_xy, 0xFFA5_EF50) {
+        return;
+    }
+    let src = c.a[8] + 0x20;
+    let dst = c.a[10] + 0x20;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x40;
+    let dst = c.a[10] + 0x40;
+    c.mvm(src, dst, 1);
+    let src = c.a[8] + 0x60;
+    let dst = c.a[10] + 0x60;
+    c.mvm(src, dst, 1);
+    c.a[5] = c.mov(c.a[9]);
+    if c.call(super::anim::anim_tick, 0xFFA5_F020) {
+        return;
+    }
+    sonya_bbd_hit_rf020_b(c);
+}
+
+pub fn sonya_bbd_hit_rf020_b(c: &mut Ctx) {
+    c.cmp(c.a[5], c.a[9]);
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    if c.call(super::fighter::opp_anim_step_a10, 0xFFA5_F070) {
+        return;
+    }
+}
+
+pub fn cpu_walk_till_facing_rb180(c: &mut Ctx) {
+    if c.call(super::obj::face_opponent, 0xFFB2_B0A0) {
+        return;
+    }
+    if c.call(super::cpu::cpu_walk_fwd_start, 0xFFB2_B0C0) {
+        return;
+    }
+    cpu_walk_till_facing_rb180_b0c0(c);
+}
+
+fn cpu_walk_till_facing_rb180_b0c0(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB2_B0F0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB2_B160) {
+        return;
+    }
+    super::cpu::cpu_walk_till_facing_b(c);
+}
+
+pub fn cpu_walk_till_facing_rb180_b(c: &mut Ctx) {
+    if c.call(super::cpu::anim_tick_stub, 0xFFB2_B1A0) {
+        return;
+    }
+    if c.call(super::obj::x_distance, 0xFFB2_B1C0) {
+        return;
+    }
+    c.cmp(c.a[3], c.a[11]);
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB2_2F70);
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return cpu_walk_till_facing_rb180_b0c0(c);
+    }
+    super::jump_ptr(c, 0xFFB2_2F70);
+}
+
+pub fn cpu_walk_till_facing_rb180_c(c: &mut Ctx) {
+    c.a[10] = c.movi(0x80);
+    if c.call(super::misc::back_to_edge, 0xFFB2_B260) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::cpu::cpu_finish_victory(c);
+    }
+    if c.call(super::obj::x_distance, 0xFFB2_B2A0) {
+        return;
+    }
+    c.a[3] = c.sub(c.a[3], c.a[11]);
+    c.a[3] = c.abs(c.a[3]);
+    c.cmp(c.a[3], 0x100);
+    if c.cc(Cc::Lo) {
+        return cpu_walk_till_facing_rb180_b370(c);
+    }
+    super::pstk_call(c, 0xFFB2_B2F0, 0xFFB2_3F80);  // cpu_jump_back
+}
+
+fn cpu_walk_till_facing_rb180_b370(c: &mut Ctx) {
+    if c.call(super::obj::face_opponent, 0xFFB2_B3A0) {
+        return;
+    }
+    if c.call(super::cpu::cpu_walk_back_start, 0xFFB2_B3C0) {
+        return;
+    }
+    cpu_walk_till_facing_rb180_b3c0(c);
+}
+
+fn cpu_walk_till_facing_rb180_b3c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB2_B410) {
+        return;
+    }
+    super::cpu::cpu_walk_back_b(c);
+}
+
+pub fn jade_fatality_b_r1070(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_0F10, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn jade_fatality_b_r1070_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0xB);
+    super::pstk_call(c, 0xFFA0_1080, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn jade_fat_b_launch_r1510(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFA0_1480) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFA0_14E0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFA0_1510) {
+        return;
+    }
+    jade_fat_b_launch_r1510_b(c);
+}
+
+pub fn jade_fat_b_launch_r1510_b(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA0_1530) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF0_0000);
+    c.a[2] = c.clr();
+    c.a[3] = c.movk(0x5);
+    c.a[6] = c.movi(0xFFA0_1680);
+    super::pstk_call(c, 0xFFA0_15E0, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn jade_fat_b_launch_r1530(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFA0_1480) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFA0_14E0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFA0_1510) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA0_1530) {
+        return;
+    }
+    jade_fat_b_launch_r1530_b(c);
+}
+
+pub fn jade_fat_b_launch_r1530_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF0_0000);
+    c.a[2] = c.clr();
+    c.a[3] = c.movk(0x5);
+    c.a[6] = c.movi(0xFFA0_1680);
+    super::pstk_call(c, 0xFFA0_15E0, 0xFF9B_41F0);  // fighter_jump
+}
+
+pub fn jade_fatality_b_r1290(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA0_0F10, 0xFFA2_74C0);  // fatality_begin
+}
+
+pub fn jade_fatality_b_r1290_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0004_000B);
+    super::pstk_call(c, 0xFFA0_12C0, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn air_cb_jade_fat_b_r1b20(c: &mut Ctx) {
+    if c.call(super::obj::height_above_floor, 0xFFA0_16B0) {
+        return;
+    }
+    c.cmp(c.a[0], 0x1A0);
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFA0_2A20);
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    if c.call(super::human::proc_stack_reset, 0xFFA0_1760) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA0_1790) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA0_17E0) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_b(c);
+}
+
+fn air_cb_jade_fat_b_r1b20_1a40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA0_1A90) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_c(c);
+}
+
+pub fn air_cb_jade_fat_b_r1b20_b(c: &mut Ctx) {
+    if c.call(super::sound::sound_group_9, 0xFFA0_1B40) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::finish::jade_fat_b_slow, 0xFFA0_1B90) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_d(c);
+}
+
+pub fn air_cb_jade_fat_b_r1b40(c: &mut Ctx) {
+    if c.call(super::obj::height_above_floor, 0xFFA0_16B0) {
+        return;
+    }
+    c.cmp(c.a[0], 0x1A0);
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFA0_2A20);
+    }
+    c.mmfm_sp(&[0]);
+    c.mmfm_sp(&[0]);
+    if c.call(super::human::proc_stack_reset, 0xFFA0_1760) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFA0_1790) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFA0_17E0) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_b(c);
+}
+
+fn air_cb_jade_fat_b_r1b40_1a40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA0_1A90) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_c(c);
+}
+
+pub fn air_cb_jade_fat_b_r1b40_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    if c.call(super::finish::jade_fat_b_slow, 0xFFA0_1B90) {
+        return;
+    }
+    super::finish::air_cb_jade_fat_b_d(c);
+}
+
+pub fn blood_4f_reaf0(c: &mut Ctx) {
+    c.a[11] = c.movk(0x4);
+    blood_4f_reaf0_ea10(c);
+}
+
+fn blood_4f_reaf0_ea10(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_EAF0);
+    if c.call(super::process::process_create, 0xFFB0_EA90) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB0_EAE0) {
+        return;
+    }
+    super::fx::blood_4f_b(c);
+}
+
+pub fn blood_4f_reaf0_b(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0x0001_0000);
+    c.a[2] = c.movi(0x0005_0000);
+    c.a[3] = c.movi(0x0003_0000);
+    c.a[4] = c.movi(0x0081_0001);
+    c.a[5] = c.movi(0x0004_0000);
+    c.a[10] = c.movk(0x3);
+    if c.call(super::fx::blood_drops, 0xFFB0_EC60) {
+        return;
+    }
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_EDA0);
+    if c.call(super::process::process_create, 0xFFB0_ECE0) {
+        return;
+    }
+    if c.call(super::fx::blood_drop_create, 0xFFB0_ED00) {
+        return;
+    }
+    c.a[0] = c.movi(0x0088_0005);
+    if c.call(super::objfx::align_nudge, 0xFFB0_ED50) {
+        return;
+    }
+    if c.call(super::objfx::obj_flip_x_parts, 0xFFB0_ED80) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB1_0830);
+}
+
+pub fn jade_friendship_r1760(c: &mut Ctx) {
+    if c.call(super::finish::camera_stop, 0xFFA4_13D0) {
+        return;
+    }
+    c.a[9] = c.movi(0xD);
+    if c.call(super::obj::char_anim_alt, 0xFFA4_1420) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0003);
+    super::pstk_call(c, 0xFFA4_1450, 0xFF9B_B840);  // anim_play_n
+}
+
+fn jade_friendship_r1760_15d0(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[11]);
+    if c.call(super::anim::anim_step, 0xFFA4_1610) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[2] = c.movi(0x9000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFA4_16A0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn jade_friendship_r1760_b(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[10]);
+    if c.call(super::anim::anim_step, 0xFFA4_17A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFA4_17F0) {
+        return;
+    }
+    super::finish::jade_friendship_e(c);
+}
+
+pub fn sound_68_69_6a_rf650(c: &mut Ctx) {
+    c.a[0] = c.movi(0x68);
+    if c.call(super::sound::sound_call, 0xFFB3_F650) {
+        return;
+    }
+    sound_68_69_6a_rf650_b(c);
+}
+
+pub fn sound_68_69_6a_rf650_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6300);
+    c.a[0] = c.srl(c.a[0], 0x8);
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFB3_F700) {
+        return;
+    }
+    super::finish::sound_68_69_6a_b(c);
+}
+
+pub fn sound_68_69_6a_rf750(c: &mut Ctx) {
+    c.a[0] = c.movi(0x68);
+    if c.call(super::sound::sound_call, 0xFFB3_F650) {
+        return;
+    }
+    c.a[0] = c.movi(0x6300);
+    c.a[0] = c.srl(c.a[0], 0x8);
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFB3_F700) {
+        return;
+    }
+    super::finish::sound_68_69_6a_b(c);
+}
+
+pub fn sound_68_69_6a_rf750_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6300);
+    c.a[0] = c.srl(c.a[0], 0x8);
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFB3_F800) {
+        return;
+    }
+    super::finish::sound_68_69_6a_c(c);
+}
+
+pub fn sound_68_69_6a_rf850(c: &mut Ctx) {
+    c.a[0] = c.movi(0x68);
+    if c.call(super::sound::sound_call, 0xFFB3_F650) {
+        return;
+    }
+    c.a[0] = c.movi(0x6300);
+    c.a[0] = c.srl(c.a[0], 0x8);
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFB3_F700) {
+        return;
+    }
+    super::finish::sound_68_69_6a_b(c);
+}
+
+pub fn sound_68_69_6a_rf850_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_91B0, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn kahn_leap_r6fe0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_6FA0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_6FE0) {
+        return;
+    }
+    kahn_leap_r6fe0_b(c);
+}
+
+pub fn kahn_leap_r6fe0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFB1_7020) {
+        return;
+    }
+    if c.call(super::obj::flags_set_unhittable, 0xFFB1_7050) {
+        return;
+    }
+    c.a[9] = c.movk(0x14);
+    if c.call(super::obj::char_anim, 0xFFB1_7090) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFB1_70C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB1_7110) {
+        return;
+    }
+    super::boss::kahn_leap_b(c);
+}
+
+fn kahn_leap_r6fe0_72f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_7340) {
+        return;
+    }
+    super::boss::kahn_leap_d(c);
+}
+
+fn kahn_leap_r6fe0_7510(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kahn_leap_r6fe0_72f0(c);
+    }
+    if c.call(super::obj::flags_clr_unhittable, 0xFFB1_7560) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_7590) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kahn_leap_r6fe0_76d0(c);
+    }
+    c.a[11] = c.movk(0x8);
+    kahn_leap_r6fe0_75b0(c);
+}
+
+fn kahn_leap_r6fe0_75b0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x2);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sra(c.a[2], 0x3);
+    c.a[0] = c.sub(c.a[0], c.a[2]);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_7670) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_76C0) {
+        return;
+    }
+    super::boss::kahn_leap_f(c);
+}
+
+fn kahn_leap_r6fe0_76d0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFB1_7700) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_7750) {
+        return;
+    }
+    super::boss::kahn_leap_g(c);
+}
+
+pub fn kahn_leap_r7020(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_6FA0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_6FE0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFB1_7020) {
+        return;
+    }
+    kahn_leap_r7020_b(c);
+}
+
+pub fn kahn_leap_r7020_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_unhittable, 0xFFB1_7050) {
+        return;
+    }
+    c.a[9] = c.movk(0x14);
+    if c.call(super::obj::char_anim, 0xFFB1_7090) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFB1_70C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB1_7110) {
+        return;
+    }
+    super::boss::kahn_leap_b(c);
+}
+
+fn kahn_leap_r7020_72f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_7340) {
+        return;
+    }
+    super::boss::kahn_leap_d(c);
+}
+
+fn kahn_leap_r7020_7510(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kahn_leap_r7020_72f0(c);
+    }
+    if c.call(super::obj::flags_clr_unhittable, 0xFFB1_7560) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_7590) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kahn_leap_r7020_76d0(c);
+    }
+    c.a[11] = c.movk(0x8);
+    kahn_leap_r7020_75b0(c);
+}
+
+fn kahn_leap_r7020_75b0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x2);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sra(c.a[2], 0x3);
+    c.a[0] = c.sub(c.a[0], c.a[2]);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_7670) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_76C0) {
+        return;
+    }
+    super::boss::kahn_leap_f(c);
+}
+
+fn kahn_leap_r7020_76d0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFB1_7700) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_7750) {
+        return;
+    }
+    super::boss::kahn_leap_g(c);
+}
+
+pub fn liukang_ff_hplk_r8680(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFAA_85F0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFAA_82F0);  // liukang_air_fireball
+    }
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x13);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_8650) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAA_8680) {
+        return;
+    }
+    liukang_ff_hplk_r8680_b(c);
+}
+
+pub fn liukang_ff_hplk_r8680_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0004_0024);
+    super::pstk_call(c, 0xFFAA_86B0, 0xFF9B_B100);  // char_anim_play
+}
+
+fn liukang_ff_hplk_r8680_8b90(c: &mut Ctx) {
+    c.a[0] = c.movi(0x18);
+    if c.call(super::process::process_sleep, 0xFFAA_8BE0) {
+        return;
+    }
+    super::proj::liukang_bike_end_c(c);
+}
+
+fn liukang_ff_hplk_r8680_8c90(c: &mut Ctx) {
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_8CC0) {
+        return;
+    }
+    c.a[14] = c.movk(0x3);
+    if c.call(super::misc::anim_skip_segments, 0xFFAA_8D00) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFAA_8D10, 0xFF9B_B540);  // anim_play
+}
+
+pub fn liukang_ff_hplk_r8680_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_8500);
+}
+
+pub fn react_kahn_leap_r7b90(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7B10) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7B50) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7B90) {
+        return;
+    }
+    react_kahn_leap_r7b90_b(c);
+}
+
+pub fn react_kahn_leap_r7b90_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7BC0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_7CE0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kahn_leap_r7bc0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7B10) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7B50) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7B90) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7BC0) {
+        return;
+    }
+    react_kahn_leap_r7bc0_b(c);
+}
+
+pub fn react_kahn_leap_r7bc0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_7CE0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kahn_leap_r7d70(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7AD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7B10) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7B50) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7B90) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7BC0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_7C20) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_7CE0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kahn_leap_r7d70_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1E);
+    if c.call(super::obj::char_anim_skip, 0xFFAE_7DC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    super::pstk_call(c, 0xFFAE_7DD0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_grab_victim(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0001_8000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFAB_86C0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn boss_grab_victim_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFAB_8730, 0xFFAC_C720);  // land_begin
+}
+
+pub fn boss_grab_victim_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_F5E0);
+}
+
+pub fn cpu_back_off(c: &mut Ctx) {
+    if c.call(super::human::walk_back_params, 0xFFB1_8330) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[9] = c.mov(c.a[2]);
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFFB1_8390) {
+        return;
+    }
+    if c.call(super::obj::char_anim, 0xFFB1_83C0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    if c.call(super::anim::anim_set_rate, 0xFFB1_8410) {
+        return;
+    }
+    c.a[10] = c.movi(0x60);
+    cpu_back_off_8430(c);
+}
+
+fn cpu_back_off_8430(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB1_8460) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_84E0) {
+        return;
+    }
+    cpu_back_off_b(c);
+}
+
+pub fn cpu_back_off_b(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB1_8500) {
+        return;
+    }
+    c.cmp(c.a[3], 0x100);
+    if c.cc(Cc::Hi) {
+        return cpu_back_off_d(c);
+    }
+    if c.call(round_end_jump_stub, 0xFFB1_8550) {
+        return;
+    }
+    if c.call(anim_tick_stub2, 0xFFB1_8570) {
+        return;
+    }
+    if c.call(cpu_react_stub, 0xFFB1_8590) {
+        return;
+    }
+    cpu_back_off_c(c);
+}
+
+pub fn cpu_back_off_c(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB1_85B0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return cpu_back_off_8430(c);
+    }
+    cpu_back_off_d(c);
+}
+
+pub fn cpu_back_off_d(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x10);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB1_8630) {  // random_range
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    super::pstk_call(c, 0xFFB1_8640, 0xFFB2_4DA0);  // cpu_stance_wait
+}
+
+pub fn cpu_back_off_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_wait_r6240(c: &mut Ctx) {
+    c.a[10] = c.movi(0xC0);
+    if c.call(cpu_far_ahead, 0xFFB1_6000) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return boss_wait_r6240_6090(c);
+    }
+    super::boss::boss_wait_b(c);
+}
+
+fn boss_wait_r6240_6090(c: &mut Ctx) {
+    if c.call(super::input::fighter_stance, 0xFFB1_60C0) {
+        return;
+    }
+    boss_wait_r6240_60c0(c);
+}
+
+fn boss_wait_r6240_60c0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFB1_60F0) {
+        return;
+    }
+    if c.call(super::human::round_end_jump, 0xFFB1_6120) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_6150) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_61D0) {
+        return;
+    }
+    super::boss::boss_wait_c(c);
+}
+
+pub fn boss_wait_r6240_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1D);
+    super::pstk_call(c, 0xFFB1_6260, 0xFFA9_C540);  // move_dispatch_3
+}
+
+pub fn kahn_projectile_r46f0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    if c.call(super::misc::move_begin_flip, 0xFFAA_4600) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0024);
+    super::pstk_call(c, 0xFFAA_4630, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn kahn_projectile_r46f0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x17);
+    if c.call(super::obj::char_anim, 0xFFAA_4740) {
+        return;
+    }
+    if c.call(super::spear::attached_obj_create, 0xFFAA_4760) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::objlist::obj_insert, 0xFFAA_47A0) {
+        return;
+    }
+    c.a[5] = c.mov(c.a[10]);
+    c.a[0] = c.movi(0xFFFF_FFEC);
+    c.a[1] = c.movi(0xFFFF_FFFA);
+    if c.call(super::spear::obj_nudge_a5, 0xFFAA_4820) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFAA_4980);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_4870) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFAA_48C0) {
+        return;
+    }
+    super::boss::kahn_projectile_c(c);
+}
+
+pub fn liukang_bike_step_r8fb0(c: &mut Ctx) {
+    c.mmfm_sp(&[11]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[1]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[2]); c.wl(a, v); }
+    if c.call(super::anim::anim_step, 0xFFAA_8FB0) {
+        return;
+    }
+    liukang_bike_step_r8fb0_b(c);
+}
+
+pub fn liukang_bike_step_r8fb0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFFAA_9000) {
+        return;
+    }
+    super::proj::liukang_bike_step_b(c);
+}
+
+pub fn liukang_bike_step_r8fb0_c(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.mov(c.a[10]);
+    if c.call(super::proj::liukang_bike_hit, 0xFFAA_9110) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    if c.call(super::obj::delete_attached_obj, 0xFFAA_9160) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAA_8A00);
+}
+
+pub fn react_kahn_charge_rd320(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_D320) {
+        return;
+    }
+    react_kahn_charge_rd320_b(c);
+}
+
+pub fn react_kahn_charge_rd320_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_D360) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_D3C0) {
+        return;
+    }
+    c.a[6] = c.movk(0x6);
+    c.a[7] = c.clr();
+    c.a[5] = c.movi(0xFFAE_C030);
+    if c.call(super::react::hit_react_begin, 0xFFAE_D430) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_D490) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0020);
+    super::pstk_call(c, 0xFFAE_D4C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn react_kahn_charge_rd360(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_D320) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_D360) {
+        return;
+    }
+    react_kahn_charge_rd360_b(c);
+}
+
+pub fn react_kahn_charge_rd360_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAE_D3C0) {
+        return;
+    }
+    c.a[6] = c.movk(0x6);
+    c.a[7] = c.clr();
+    c.a[5] = c.movi(0xFFAE_C030);
+    if c.call(super::react::hit_react_begin, 0xFFAE_D430) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_D490) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0020);
+    super::pstk_call(c, 0xFFAE_D4C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn liukang_bike_hit_r91a0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_91A0) {
+        return;
+    }
+    liukang_bike_hit_r91a0_b(c);
+}
+
+pub fn liukang_bike_hit_r91a0_b(c: &mut Ctx) {
+    if c.call(super::hit::obj_right_x, 0xFFAA_91D0) {
+        return;
+    }
+    if c.call(super::hit::obj_left_x, 0xFFAA_9200) {
+        return;
+    }
+    c.a[3] = c.sub(c.a[3], c.a[2]);
+    c.a[3] = c.abs(c.a[3]);
+    c.a[11] = c.movi(0x0010_0000);
+    c.a[11] = c.add(c.a[11], c.a[3]);
+    if c.call(super::proj::proj_dir_flip, 0xFFAA_9280) {
+        return;
+    }
+}
+
+pub fn liukang_bike_step_r9110(c: &mut Ctx) {
+    c.mmfm_sp(&[11]);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[1]); c.wl(a, v); }
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    { let (a, v) = (c.a[12], c.a[2]); c.wl(a, v); }
+    if c.call(super::anim::anim_step, 0xFFAA_8FB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4);
+    if c.call(super::process::process_sleep, 0xFFAA_9000) {
+        return;
+    }
+    super::proj::liukang_bike_step_b(c);
+}
+
+pub fn liukang_bike_step_r9110_b(c: &mut Ctx) {
+    c.mmfm_sp(&[8]);
+    if c.call(super::obj::delete_attached_obj, 0xFFAA_9160) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAA_8A00);
+}
+
+pub fn react_liukang_ff_hplk_rca20(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_CA20) {
+        return;
+    }
+    react_liukang_ff_hplk_rca20_b(c);
+}
+
+pub fn react_liukang_ff_hplk_rca20_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_CBA0);
+}
+
+pub fn opp_proc_restart_rfec0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x300);
+    c.a[1] = c.ld(c.a[13] + 0x170, 1);
+    c.a[1] = c.ld(c.a[1] + 0x20, 0);
+    c.cmp(c.a[1], 0x1);
+    if c.cc(Cc::Eq) {
+        return opp_proc_restart_rfec0_fde0(c);
+    }
+    c.a[0] = c.movi(0x301);
+    opp_proc_restart_rfec0_fde0(c);
+}
+
+fn opp_proc_restart_rfec0_fde0(c: &mut Ctx) {
+    if c.call(super::process::process_kill_id, 0xFFAF_FE10) {
+        return;
+    }
+    if c.call(super::hit::opp_process_set_entry, 0xFFAF_FE40) {
+        return;
+    }
+    c.a[4] = c.ld(c.a[0] + 0x210, 0);
+    c.a[4] = c.or(c.a[4], 0x4);
+    c.st_(c.a[0] + 0x210, 0, c.a[4]);
+}
+
+pub fn opp_proc_restart_rfec0_b(c: &mut Ctx) {
+    c.a[10] = c.mov(c.a[7]);
+    c.a[10] = c.sll(c.a[10], 0x18);
+    c.a[10] = c.srl(c.a[10], 0x18);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[3] = c.ld(c.a[8] + 0x1F0, 0);
+    if c.call(super::hit::side_health, 0xFFAF_FF70) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+    c.a[0] = c.sub(c.a[0], c.a[10]);
+    if c.cc(Cc::Mi) {
+        return super::jump_ptr(c, 0xFFAF_FAD0);
+    }
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFAF_FAD0);
+    }
+    c.b[2] = c.movk(0x1);
+    c.a[11] = c.sll(c.a[11], 0x18);
+    c.a[11] = c.srl(c.a[11], 0x13);
+    c.a[11] = c.add(c.a[11], 0xFFAE_F440);
+    c.a[7] = c.ld(c.a[11], 1);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    if c.call(super::process::process_set_entry, 0xFFB0_0080) {
+        return;
+    }
+    if c.call(super::hit::damage_player, 0xFFB0_00A0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_FCD0);
+}
+
+pub fn kahn_charge_r68d0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_6890) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_68D0) {
+        return;
+    }
+    kahn_charge_r68d0_b(c);
+}
+
+pub fn kahn_charge_r68d0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFB1_6910) {
+        return;
+    }
+    c.a[9] = c.movk(0x19);
+    if c.call(super::obj::char_anim, 0xFFB1_6950) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFB1_6990) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::combo::spawn_misc_proc, 0xFFB1_69D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_6A30) {
+        return;
+    }
+    c.a[11] = c.movi(0x14);
+    c.a[10] = c.movk(0x6);
+    kahn_charge_r68d0_6a60(c);
+}
+
+fn kahn_charge_r68d0_6a60(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_6AB0) {
+        return;
+    }
+    super::boss::kahn_charge_b(c);
+}
+
+fn kahn_charge_r68d0_6c80(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kahn_charge_r68d0_6a60(c);
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_6CD0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kahn_charge_r68d0_6e10(c);
+    }
+    c.a[11] = c.movk(0x8);
+    kahn_charge_r68d0_6cf0(c);
+}
+
+fn kahn_charge_r68d0_6cf0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x2);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sra(c.a[2], 0x3);
+    c.a[0] = c.sub(c.a[0], c.a[2]);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_6DB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_6E00) {
+        return;
+    }
+    super::boss::kahn_charge_d(c);
+}
+
+fn kahn_charge_r68d0_6e10(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFB1_6E40) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_6E90) {
+        return;
+    }
+    super::boss::kahn_charge_e(c);
+}
+
+pub fn kahn_charge_r6910(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_6890) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_68D0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFB1_6910) {
+        return;
+    }
+    kahn_charge_r6910_b(c);
+}
+
+pub fn kahn_charge_r6910_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x19);
+    if c.call(super::obj::char_anim, 0xFFB1_6950) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFB1_6990) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::combo::spawn_misc_proc, 0xFFB1_69D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_6A30) {
+        return;
+    }
+    c.a[11] = c.movi(0x14);
+    c.a[10] = c.movk(0x6);
+    kahn_charge_r6910_6a60(c);
+}
+
+fn kahn_charge_r6910_6a60(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_6AB0) {
+        return;
+    }
+    super::boss::kahn_charge_b(c);
+}
+
+fn kahn_charge_r6910_6c80(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return kahn_charge_r6910_6a60(c);
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_6CD0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kahn_charge_r6910_6e10(c);
+    }
+    c.a[11] = c.movk(0x8);
+    kahn_charge_r6910_6cf0(c);
+}
+
+fn kahn_charge_r6910_6cf0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x2);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sra(c.a[2], 0x3);
+    c.a[0] = c.sub(c.a[0], c.a[2]);
+    if c.call(super::obj::set_xvel_toward, 0xFFB1_6DB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_6E00) {
+        return;
+    }
+    super::boss::kahn_charge_d(c);
+}
+
+fn kahn_charge_r6910_6e10(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFB1_6E40) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_6E90) {
+        return;
+    }
+    super::boss::kahn_charge_e(c);
+}
+
+pub fn kunglao_fdf_rn_r86a0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x119);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_84C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x2);
+    if c.call(super::obj::char_anim_alt, 0xFFAC_8500) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8540) {
+        return;
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[10] = c.movk(0x1);
+    c.a[0] = c.movk(0x6);
+    kunglao_fdf_rn_r86a0_8570(c);
+}
+
+fn kunglao_fdf_rn_r86a0_8570(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 1, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_85E0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_b(c);
+}
+
+fn kunglao_fdf_rn_r86a0_8630(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_8680) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_c(c);
+}
+
+pub fn kunglao_fdf_rn_r86a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0106_2570);
+    if c.call(super::obj::frames_since_press, 0xFFAC_8700) {
+        return;
+    }
+    c.cmp(c.a[1], 0xE);
+    if c.cc(Cc::Hi) {
+        return kunglao_fdf_rn_r86a0_8790(c);
+    }
+    c.a[0] = c.movi(0x13);
+    if c.call(super::hit::attack_check, 0xFFAC_8780) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kunglao_fdf_rn_r86a0_8630(c);
+    }
+    kunglao_fdf_rn_r86a0_8790(c);
+}
+
+fn kunglao_fdf_rn_r86a0_8790(c: &mut Ctx) {
+    c.a[11] = c.movi(0x20);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return kunglao_fdf_rn_r86a0_8820(c);
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAC_8800) {
+        return;
+    }
+    c.a[11] = c.movi(0x30);
+    kunglao_fdf_rn_r86a0_8820(c);
+}
+
+fn kunglao_fdf_rn_r86a0_8820(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFAC_8860) {
+        return;
+    }
+    kunglao_fdf_rn_r86a0_8860(c);
+}
+
+fn kunglao_fdf_rn_r86a0_8860(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAC_88B0) {
+        return;
+    }
+    super::special::kunglao_fdf_rn_d(c);
+}
+
+pub fn sindel_df_lk_rd5b0(c: &mut Ctx) {
+    let src = c.a[13] + 0x1F0;
+    let dst = c.a[13] + 0x2B0;
+    c.mvm(src, dst, 0);
+    c.a[10] = c.clr();
+    if c.call(super::proj::move_begin_air_flip, 0xFFAA_D540) {
+        return;
+    }
+    c.a[1] = c.movi(0xB);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x2);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_D5B0) {
+        return;
+    }
+    sindel_df_lk_rd5b0_b(c);
+}
+
+pub fn sindel_df_lk_rd5b0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x7);
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_D5E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFAA_D5F0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn sindel_df_lk_window_re250(c: &mut Ctx) {
+    if c.call(super::anim::anim_step, 0xFFAA_E100) {
+        return;
+    }
+    c.a[10] = c.movk(0x4);
+    sindel_df_lk_window_re250_e110(c);
+}
+
+fn sindel_df_lk_window_re250_e110(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::hit::attack_check, 0xFFAA_E150) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return sindel_df_lk_window_c(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_E1B0) {
+        return;
+    }
+    sindel_df_lk_window_b(c);
+}
+
+fn sindel_df_lk_window_re250_e230(c: &mut Ctx) {
+    if c.call(super::misc::char_sound_stub, 0xFFAA_E250) {
+        return;
+    }
+    sindel_df_lk_window_re250_b(c);
+}
+
+pub fn sindel_df_lk_window_re250_b(c: &mut Ctx) {
+    if c.call(super::human::proc_stack_reset, 0xFFAA_E280) {
+        return;
+    }
+    if c.call(super::hit::obj_bottom_y, 0xFFAA_E2B0) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[1]);
+    c.a[5] = c.movi(0xFF9B_D670);
+    c.a[4] = c.ld(c.a[8] + 0xF0, 0);
+    c.btst(c.a[4], 0x4);
+    if c.cc(Cc::Eq) {
+        return sindel_df_lk_window_re250_e360(c);
+    }
+    c.a[5] = c.movi(0xFFAB_5340);
+    sindel_df_lk_window_re250_e360(c);
+}
+
+fn sindel_df_lk_window_re250_e360(c: &mut Ctx) {
+    if super::call_ptr(c, c.a[5], 0xFFAA_E370) {
+        return;
+    }
+    c.mmfm_sp(&[1]);
+    c.st_(c.a[8] + 0x90, 0, c.a[3]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[1]);
+    c.a[0] = c.movi(0xFFFF_FF80);
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(super::obj::obj_nudge, 0xFFAA_E430) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAA_DF40);
+}
+
+pub fn wait_opp_action_change_r1990(c: &mut Ctx) {
+    if c.call(super::obj::opp_action, 0xFFAF_1050) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[1]);
+    wait_opp_action_change_r1990_1060(c);
+}
+
+fn wait_opp_action_change_r1990_1060(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAF_10B0) {
+        return;
+    }
+    super::react::wait_opp_action_slept(c);
+}
+
+fn wait_opp_action_change_r1990_14d0(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFAF_1A60);
+    c.a[10] = c.mov(c.a[9]);
+    if c.call(super::react::react_stop_if_over, 0xFFAF_1530) {
+        return;
+    }
+    if c.call(super::human::round_end_jump, 0xFFAF_1560) {
+        return;
+    }
+    if c.call(super::combo::combo_end, 0xFFAF_1590) {
+        return;
+    }
+    if c.call(super::obj::proc_flag0, 0xFFAF_15C0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7DC0);
+    }
+    if c.call(super::input::down_held, 0xFFAF_1620) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return wait_opp_action_change_r1990_b(c);
+    }
+    if c.call(super::obj::char_anim, 0xFFAF_1660) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::input::char_word, 0xFFAF_16A0) {
+        return;
+    }
+    if c.call(super::anim::anim_set_rate, 0xFFAF_16D0) {
+        return;
+    }
+    super::react::react_recover_frame(c);
+}
+
+fn wait_opp_action_change_r1990_17e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    c.a[7] = c.movi(0xFFAF_16D0);
+    super::jump_ptr(c, 0xFF96_9800);  // process_sleep_a7
+}
+
+fn wait_opp_action_change_r1990_1860(c: &mut Ctx) {
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAF_18B0) {
+        return;
+    }
+    super::react::react_recover_done(c);
+}
+
+fn wait_opp_action_change_r1990_18d0(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFFAF_1900) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_0000);
+}
+
+fn wait_opp_action_change_r1990_1930(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFFAF_1960) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF81_FD70);
+}
+
+pub fn wait_opp_action_change_r1990_b(c: &mut Ctx) {
+    if c.call(super::combo::combo_end, 0xFFAF_19C0) {
+        return;
+    }
+    c.a[9] = c.movk(0x4);
+    if c.call(super::fighter::char_anim_last, 0xFFAF_1A00) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAF_1A30) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF82_0090);
+}
+
+fn wait_opp_action_change_r1990_1cd0(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 13]);
+    c.a[8] = c.ld(c.a[13] + 0x140, 1);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_back, 0xFFAF_1D70) {
+        return;
+    }
+    c.mmfm_sp(&[8, 13]);
+}
+
+fn wait_opp_action_change_r1990_1da0(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF9B_4700);  // set_xvel_back
+}
+
+pub fn react_kombo_11_r6500(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6500) {
+        return;
+    }
+    react_kombo_11_r6500_b(c);
+}
+
+pub fn react_kombo_11_r6500_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x5);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6570) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_65A0) {
+        return;
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFAE_65D0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_67D0);
+}
+
+pub fn react_kombo_11_r65d0(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6500) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x5);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6570) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_65A0) {
+        return;
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFAE_65D0) {
+        return;
+    }
+    react_kombo_11_r65d0_b(c);
+}
+
+pub fn react_kombo_11_r65d0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_67D0);
+}
+
+pub fn react_kombo_10_r6a40(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6A40) {
+        return;
+    }
+    react_kombo_10_r6a40_b(c);
+}
+
+pub fn react_kombo_10_r6a40_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x9);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6AB0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_6AE0) {
+        return;
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFAE_6B10) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_6C10);
+}
+
+pub fn react_kombo_10_r6b10(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6A40) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x9);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6AB0) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_6AE0) {
+        return;
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFAE_6B10) {
+        return;
+    }
+    react_kombo_10_r6b10_b(c);
+}
+
+pub fn react_kombo_10_r6b10_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_6C10);
+}
+
+pub fn toasty_popup(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.movi(0x10F);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[5] = c.movi(0xFFCE_4DD0);
+    if c.call(super::create::obj_create_flag1, 0xFFB4_87A0) {
+        return;
+    }
+    c.a[4] = c.movi(0x00A0_0158);
+    if c.call(super::obj::obj_set_xy, 0xFFB4_8800) {
+        return;
+    }
+    c.a[0] = c.movi(0x64);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8_list1, 0xFFB4_8870) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFF8_0000);
+    c.st_(c.a[8] + 0x40, 1, c.a[11]);
+    c.a[10] = c.movk(0x6);
+    toasty_popup_88d0(c);
+}
+
+fn toasty_popup_88d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_8920) {
+        return;
+    }
+    toasty_popup_b(c);
+}
+
+pub fn toasty_popup_b(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return toasty_popup_88d0(c);
+    }
+    if c.call(super::obj::obj_stop, 0xFFB4_8960) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[9]);
+    if c.call(super::sound::sound_call, 0xFFB4_89A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFB4_89F0) {
+        return;
+    }
+    toasty_popup_c(c);
+}
+
+pub fn toasty_popup_c(c: &mut Ctx) {
+    c.a[11] = c.neg(c.a[11]);
+    c.st_(c.a[8] + 0x40, 1, c.a[11]);
+    c.a[10] = c.movi(0x10);
+    toasty_popup_8a40(c);
+}
+
+fn toasty_popup_8a40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_8A90) {
+        return;
+    }
+    toasty_popup_d(c);
+}
+
+pub fn toasty_popup_d(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return toasty_popup_8a40(c);
+    }
+    c.a[0] = c.mov(c.a[8]);
+    if c.call(super::obj::obj_delete_list1, 0xFFB4_8AE0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);  // process_die
+}
+
+pub fn toasty_popup_r89a0(c: &mut Ctx) {
+    c.a[9] = c.mov(c.a[11]);
+    c.a[0] = c.movi(0x10F);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[5] = c.movi(0xFFCE_4DD0);
+    if c.call(super::create::obj_create_flag1, 0xFFB4_87A0) {
+        return;
+    }
+    c.a[4] = c.movi(0x00A0_0158);
+    if c.call(super::obj::obj_set_xy, 0xFFB4_8800) {
+        return;
+    }
+    c.a[0] = c.movi(0x64);
+    c.st_(c.a[8] + 0xD0, 0, c.a[0]);
+    if c.call(super::objlist::obj_insert_a8_list1, 0xFFB4_8870) {
+        return;
+    }
+    c.a[11] = c.movi(0xFFF8_0000);
+    c.st_(c.a[8] + 0x40, 1, c.a[11]);
+    c.a[10] = c.movk(0x6);
+    toasty_popup_r89a0_88d0(c);
+}
+
+fn toasty_popup_r89a0_88d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_8920) {
+        return;
+    }
+    toasty_popup_b(c);
+}
+
+pub fn toasty_popup_r89a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFB4_89F0) {
+        return;
+    }
+    toasty_popup_c(c);
+}
+
+fn toasty_popup_r89a0_8a40(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB4_8A90) {
+        return;
+    }
+    toasty_popup_d(c);
+}
+
+pub fn sonya_kitana_207_r85e0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x207);
+    if c.call(super::misc::move_begin_action, 0xFFA5_85B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_85E0) {
+        return;
+    }
+    sonya_kitana_207_r85e0_b(c);
+}
+
+pub fn sonya_kitana_207_r85e0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x16);
+    if c.call(super::fighter::char_anim_last, 0xFFA5_8630) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_8660) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF4_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    sonya_kitana_207_r85e0_86b0(c);
+}
+
+fn sonya_kitana_207_r85e0_86b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8700) {
+        return;
+    }
+    super::special::sonya_kitana_207_b(c);
+}
+
+fn sonya_kitana_207_r85e0_8900(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8950) {
+        return;
+    }
+    super::special::sonya_kitana_207_c(c);
+}
+
+fn sonya_kitana_207_r85e0_89e0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0001_0016);
+    if c.call(super::fighter::char_anim_at, 0xFFA5_8A40) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_8A70) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0002_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFA5_8B00, 0xFF9B_41E0);  // fighter_jump0
+}
+
+fn sonya_kitana_207_r85e0_8ba0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFA5_8BD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x0002_0018);
+    if c.call(super::fighter::char_anim_at, 0xFFA5_8C30) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFA5_8C80) {
+        return;
+    }
+    super::special::sonya_kitana_207_e(c);
+}
+
+pub fn sonya_kitana_207_r87a0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x207);
+    if c.call(super::misc::move_begin_action, 0xFFA5_85B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_85E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x16);
+    if c.call(super::fighter::char_anim_last, 0xFFA5_8630) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_8660) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFF4_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    sonya_kitana_207_r87a0_86b0(c);
+}
+
+fn sonya_kitana_207_r87a0_86b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8700) {
+        return;
+    }
+    super::special::sonya_kitana_207_b(c);
+}
+
+pub fn sonya_kitana_207_r87a0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[9] = c.movk(0x3);
+    if c.call(super::obj::char_anim_alt, 0xFFA5_8810) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_8850) {
+        return;
+    }
+    c.a[0] = c.movi(0x000A_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_88B0) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_88E0) {
+        return;
+    }
+    c.a[11] = c.movi(0x1A);
+    sonya_kitana_207_r87a0_8900(c);
+}
+
+fn sonya_kitana_207_r87a0_8900(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_8950) {
+        return;
+    }
+    super::special::sonya_kitana_207_c(c);
+}
+
+fn sonya_kitana_207_r87a0_89e0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0001_0016);
+    if c.call(super::fighter::char_anim_at, 0xFFA5_8A40) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFA5_8A70) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0002_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFA5_8B00, 0xFF9B_41E0);  // fighter_jump0
+}
+
+fn sonya_kitana_207_r87a0_8ba0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_stop, 0xFFA5_8BD0) {
+        return;
+    }
+    c.a[9] = c.movi(0x0002_0018);
+    if c.call(super::fighter::char_anim_at, 0xFFA5_8C30) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFA5_8C80) {
+        return;
+    }
+    super::special::sonya_kitana_207_e(c);
+}
+
+pub fn react_sonya_kitana_207_raa90(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_AA90) {
+        return;
+    }
+    react_sonya_kitana_207_raa90_b(c);
+}
+
+pub fn react_sonya_kitana_207_raa90_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_AAC0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0008_0008);
+    if c.call(super::attack::shake_screen, 0xFFAE_AB20) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_AB70) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_AC30, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_sonya_kitana_207_raac0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_AA90) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_AAC0) {
+        return;
+    }
+    react_sonya_kitana_207_raac0_b(c);
+}
+
+pub fn react_sonya_kitana_207_raac0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0008_0008);
+    if c.call(super::attack::shake_screen, 0xFFAE_AB20) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_AB70) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_AC30, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn cpu_vs_square_wave_ans_r6810(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB3_66B0) {
+        return;
+    }
+    c.cmp(c.a[3], 0xFC);
+    if c.cc(Cc::Hi) {
+        return cpu_vs_square_wave_ans_r6810_b(c);
+    }
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0xFFB2_90D0);
+    super::pstk_call(c, 0xFFB3_6730, 0xFFB2_4FE0);  // cpu_wait_until
+}
+
+pub fn cpu_vs_square_wave_ans_r6810_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x40);
+    c.a[11] = c.movi(0xFFB2_9120);
+    super::pstk_call(c, 0xFFB3_6860, 0xFFB2_4FE0);  // cpu_wait_until
+}
+
+fn cpu_vs_square_wave_ans_r6810_6940(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB2_92C0);
+    c.a[10] = c.movi(0x40);
+    super::pstk_call(c, 0xFFB3_6990, 0xFFB2_4FE0);  // cpu_wait_until
+}
+
+pub fn cyrax_bl_air_ra1e0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x209);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::misc::move_begin_air, 0xFFA5_A190) {
+        return;
+    }
+    c.a[0] = c.movi(0x23);
+    if c.call(super::sound::char_sound, 0xFFA5_A1E0) {
+        return;
+    }
+    cyrax_bl_air_ra1e0_b(c);
+}
+
+pub fn cyrax_bl_air_ra1e0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    if c.call(super::obj::char_anim_alt_skip, 0xFFA5_A220) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_A250) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFA5_A2A0) {
+        return;
+    }
+    cyrax_bl_air_b(c);
+}
+
+fn cyrax_bl_air_ra1e0_a310(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_A360) {
+        return;
+    }
+    cyrax_bl_air_c(c);
+}
+
+fn cyrax_bl_air_ra1e0_a640(c: &mut Ctx) {
+    c.a[9] = c.movi(0x19);
+    if c.call(super::fighter::char_anim_at, 0xFFA5_A690) {
+        return;
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movi(0xFFF);
+    super::pstk_call(c, 0xFFA5_A710, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn cyrax_air_throw_r8390(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    c.a[11] = c.movi(0x41);
+    if c.call(air_throw_begin, 0xFFAB_8330) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAB_8360) {
+        return;
+    }
+    if c.call(super::misc::anim_step_both, 0xFFAB_8390) {
+        return;
+    }
+    cyrax_air_throw_r8390_b(c);
+}
+
+pub fn cyrax_air_throw_r8390_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFAB_83E0) {
+        return;
+    }
+    cyrax_air_throw_b(c);
+}
+
+pub fn cyrax_bomb_bounce_rc220(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    cyrax_bomb_bounce_rc220_bff0(c);
+}
+
+fn cyrax_bomb_bounce_rc220_bff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C040) {
+        return;
+    }
+    cyrax_bomb_bounce_b(c);
+}
+
+fn cyrax_bomb_bounce_rc220_c1e0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[2]);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C220) {
+        return;
+    }
+    cyrax_bomb_bounce_rc220_b(c);
+}
+
+pub fn cyrax_bomb_bounce_rc220_b(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Mi) {
+        return cyrax_bomb_bounce_c(c);
+    }
+    c.jump = Some(c.a[10]);
+}
+
+fn cyrax_bomb_bounce_rc220_c2a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C2F0) {
+        return;
+    }
+    cyrax_bomb_bounce_d(c);
+}
+
+fn cyrax_bomb_bounce_rc220_c4c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C510) {
+        return;
+    }
+    cyrax_bomb_bounce_e(c);
+}
+
+pub fn cyrax_bomb_bounce_rc070(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    cyrax_bomb_bounce_rc070_bff0(c);
+}
+
+fn cyrax_bomb_bounce_rc070_bff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C040) {
+        return;
+    }
+    cyrax_bomb_bounce_b(c);
+}
+
+pub fn cyrax_bomb_bounce_rc070_b(c: &mut Ctx) {
+    c.a[11] = c.sub(c.a[11], 0x1);
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[0] = c.add(c.a[0], 0x8000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    if c.cc(Cc::Mi) {
+        return cyrax_bomb_bounce_rc070_bff0(c);
+    }
+    c.a[5] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[6] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[5], c.a[6]);
+    if c.cc(Cc::Lt) {
+        return cyrax_bomb_bounce_rc070_bff0(c);
+    }
+    c.a[0] = c.movk(0x8);
+    c.a[2] = c.ld(c.a[13] + 0x230, 0);
+    c.a[2] = c.xor(c.a[2], 0x1);
+    if c.cc(Cc::Eq) {
+        return cyrax_bomb_bounce_rc070_c1e0(c);
+    }
+    c.a[0] = c.movk(0x9);
+    cyrax_bomb_bounce_rc070_c1e0(c);
+}
+
+fn cyrax_bomb_bounce_rc070_c1e0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[2]);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C220) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Mi) {
+        return cyrax_bomb_bounce_c(c);
+    }
+    c.jump = Some(c.a[10]);
+}
+
+fn cyrax_bomb_bounce_rc070_c2a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C2F0) {
+        return;
+    }
+    cyrax_bomb_bounce_d(c);
+}
+
+fn cyrax_bomb_bounce_rc070_c4c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C510) {
+        return;
+    }
+    cyrax_bomb_bounce_e(c);
+}
+
+pub fn cyrax_bomb_bounce_rc320(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    cyrax_bomb_bounce_rc320_bff0(c);
+}
+
+fn cyrax_bomb_bounce_rc320_bff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C040) {
+        return;
+    }
+    cyrax_bomb_bounce_b(c);
+}
+
+fn cyrax_bomb_bounce_rc320_c1e0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[2]);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C220) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Mi) {
+        return cyrax_bomb_bounce_c(c);
+    }
+    c.jump = Some(c.a[10]);
+}
+
+fn cyrax_bomb_bounce_rc320_c2a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C2F0) {
+        return;
+    }
+    cyrax_bomb_bounce_d(c);
+}
+
+pub fn cyrax_bomb_bounce_rc320_b(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return cyrax_bomb_bounce_rc320_c2a0(c);
+    }
+    c.a[0] = c.ld(0x0106_2130, 0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFAB_60D0);
+    }
+    if c.call(super::obj::opp_is_boss, 0xFFAA_C3B0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFAB_51E0);  // projectile_end
+    }
+    c.a[0] = c.movk(0xA);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAA_C410) {
+        return;
+    }
+    c.a[0] = c.movk(0xA);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C440) {
+        return;
+    }
+    if c.call(super::obj::flags_no_shadow, 0xFFAA_C470) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.a[11] = c.movk(0x5);
+    cyrax_bomb_bounce_rc320_c4c0(c);
+}
+
+fn cyrax_bomb_bounce_rc320_c4c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C510) {
+        return;
+    }
+    cyrax_bomb_bounce_e(c);
+}
+
+pub fn cyrax_bomb_bounce_rc440(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    cyrax_bomb_bounce_rc440_bff0(c);
+}
+
+fn cyrax_bomb_bounce_rc440_bff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C040) {
+        return;
+    }
+    cyrax_bomb_bounce_b(c);
+}
+
+fn cyrax_bomb_bounce_rc440_c1e0(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x230, 0, c.a[2]);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_C220) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Mi) {
+        return cyrax_bomb_bounce_c(c);
+    }
+    c.jump = Some(c.a[10]);
+}
+
+fn cyrax_bomb_bounce_rc440_c2a0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C2F0) {
+        return;
+    }
+    cyrax_bomb_bounce_d(c);
+}
+
+pub fn cyrax_bomb_bounce_rc440_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_no_shadow, 0xFFAA_C470) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.a[11] = c.movk(0x5);
+    cyrax_bomb_bounce_rc440_c4c0(c);
+}
+
+fn cyrax_bomb_bounce_rc440_c4c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAA_C510) {
+        return;
+    }
+    cyrax_bomb_bounce_e(c);
+}
+
+pub fn react_cyrax_bomb_re210(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_E1D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_E210) {
+        return;
+    }
+    react_cyrax_bomb_re210_b(c);
+}
+
+pub fn react_cyrax_bomb_re210_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_E270) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFAD_E2A0) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFAD_E2D0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E380, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn friendship_none_r1900(c: &mut Ctx) {
+    c.a[0] = c.movi(0x80);
+    if c.call(super::process::process_sleep, 0xFFA4_1900) {
+        return;
+    }
+    friendship_none_r1900_b(c);
+}
+
+pub fn friendship_none_r1900_b(c: &mut Ctx) {
+    if c.call(super::misc::finisher_end, 0xFFA4_1930) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFA4_E350);
+}
+
+pub fn human_turn_if_needed_r17a0(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFF82_16A0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    super::pstk_call(c, 0xFF82_16D0, 0xFFAC_A240);  // turn_around
+}
+
+pub fn human_turn_if_needed_r17a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFF82_17F0) {
+        return;
+    }
+    human_turn_if_needed_r1740_d(c);
+}
+
+fn human_turn_if_needed_r17a0_1940(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.cmp(c.a[5], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    if c.call(super::input::stick_held_masked, 0xFF82_19A0) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return human_turn_if_needed_r17a0_b(c);
+    }
+    super::jump_ptr(c, 0xFF82_1630);
+}
+
+pub fn human_turn_if_needed_r1840(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFF82_16A0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    super::pstk_call(c, 0xFF82_16D0, 0xFFAC_A240);  // turn_around
+}
+
+pub fn human_turn_if_needed_r1840_b(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFF82_1860) {
+        return;
+    }
+    if c.call(super::input::run_meter_use, 0xFF82_1890) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    c.a[5] = c.movi(0xFFF8_0000);
+    if c.call(super::input::stick_held, 0xFF82_18F0) {
+        return;
+    }
+    c.btst(c.a[0], 0x3);
+    if c.cc(Cc::Ne) {
+        return human_turn_if_needed_r1840_1940(c);
+    }
+    c.btst(c.a[0], 0x2);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    human_turn_if_needed_r1840_1940(c);
+}
+
+fn human_turn_if_needed_r1840_1940(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.cmp(c.a[5], c.a[0]);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFF82_1630);
+    }
+    if c.call(super::input::stick_held_masked, 0xFF82_19A0) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return human_turn_if_needed_r17a0_b(c);
+    }
+    super::jump_ptr(c, 0xFF82_1630);
+}
+
+pub fn human_smoke_morph_r7910(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF82_78C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF82_7910) {
+        return;
+    }
+    human_smoke_morph_r7910_b(c);
+}
+
+pub fn human_smoke_morph_r7910_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFF82_7960) {
+        return;
+    }
+    human_smoke_morph_b(c);
+}
+
+fn human_smoke_morph_r7910_7a70(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.st_(c.a[2], 0, c.a[0]);
+    if c.call(super::fighter::char_palette_set, 0xFF82_7AD0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFF82_7B00) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFF82_7B30) {
+        return;
+    }
+    if c.call(super::combo::flags_200_by_char, 0xFF82_7B60) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFF82_7BD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF82_7C20) {
+        return;
+    }
+    human_smoke_morph_c(c);
+}
+
+pub fn human_smoke_morph_r79b0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF82_78C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF82_7910) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFF82_7960) {
+        return;
+    }
+    human_smoke_morph_b(c);
+}
+
+pub fn human_smoke_morph_r79b0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x16);
+    c.a[2] = c.movi(0x0106_0A30);
+    c.a[1] = c.ld(0x0106_09D0, 1);
+    c.cmp(c.a[8], c.a[1]);
+    if c.cc(Cc::Eq) {
+        return human_smoke_morph_r79b0_7a70(c);
+    }
+    c.a[2] = c.movi(0x0106_15E0);
+    human_smoke_morph_r79b0_7a70(c);
+}
+
+fn human_smoke_morph_r79b0_7a70(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.st_(c.a[2], 0, c.a[0]);
+    if c.call(super::fighter::char_palette_set, 0xFF82_7AD0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFF82_7B00) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFF82_7B30) {
+        return;
+    }
+    if c.call(super::combo::flags_200_by_char, 0xFF82_7B60) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFF82_7BD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF82_7C20) {
+        return;
+    }
+    human_smoke_morph_c(c);
+}
+
+pub fn human_smoke_morph_r7b00(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF82_78C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF82_7910) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFF82_7960) {
+        return;
+    }
+    human_smoke_morph_b(c);
+}
+
+fn human_smoke_morph_r7b00_7a70(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.st_(c.a[2], 0, c.a[0]);
+    if c.call(super::fighter::char_palette_set, 0xFF82_7AD0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFF82_7B00) {
+        return;
+    }
+    human_smoke_morph_r7b00_b(c);
+}
+
+pub fn human_smoke_morph_r7b00_b(c: &mut Ctx) {
+    if c.call(super::fighter::stand_on_floor, 0xFF82_7B30) {
+        return;
+    }
+    if c.call(super::combo::flags_200_by_char, 0xFF82_7B60) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFF82_7BD0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF82_7C20) {
+        return;
+    }
+    human_smoke_morph_c(c);
+}
+
+pub fn human_smoke_morph_r7bd0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1E);
+    if c.call(super::combo::spawn_misc_proc, 0xFF82_78C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x81);
+    if c.call(super::sound::sound_call, 0xFF82_7910) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFF82_7960) {
+        return;
+    }
+    human_smoke_morph_b(c);
+}
+
+fn human_smoke_morph_r7bd0_7a70(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x1F0, 0, c.a[0]);
+    c.st_(c.a[2], 0, c.a[0]);
+    if c.call(super::fighter::char_palette_set, 0xFF82_7AD0) {
+        return;
+    }
+    if c.call(super::combo::fighter_palette, 0xFF82_7B00) {
+        return;
+    }
+    if c.call(super::fighter::stand_on_floor, 0xFF82_7B30) {
+        return;
+    }
+    if c.call(super::combo::flags_200_by_char, 0xFF82_7B60) {
+        return;
+    }
+    let src = c.a[8] + 0xB0;
+    let dst = c.a[13] + 0x200;
+    c.mvm(src, dst, 0);
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFF82_7BD0) {
+        return;
+    }
+    human_smoke_morph_r7bd0_b(c);
+}
+
+pub fn human_smoke_morph_r7bd0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF82_7C20) {
+        return;
+    }
+    human_smoke_morph_c(c);
+}
+
+pub fn kahn_react_shadow_kick_r0360(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB2_0330) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB2_0360) {
+        return;
+    }
+    kahn_react_shadow_kick_r0360_b(c);
+}
+
+pub fn kahn_react_shadow_kick_r0360_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::sound_group_pick, 0xFFB2_03A0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB2_03A0);  // kahn_react_knock_up
+}
+
+pub fn kahn_react_knock_up(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::sound_group_pick, 0xFFB2_03E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x5000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFB2_0490, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kahn_react_knock_up_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+pub fn kahn_react_knock_up_r03e0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::sound_group_pick, 0xFFB2_03E0) {
+        return;
+    }
+    kahn_react_knock_up_r03e0_b(c);
+}
+
+pub fn kahn_react_knock_up_r03e0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x5000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFB2_0490, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn jax_backbreaker_rd810(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_air, 0xFFAB_D550) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAB_D580) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFAB_D5B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D610) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_0250);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D670) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_shadow, 0xFFAB_D6A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x38);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[7] = c.movi(0xFFAB_F4D0);
+    if c.call(super::throw::throw_hold_victim, 0xFFAB_D750) {
+        return;
+    }
+    c.a[0] = c.movi(0x403);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[1] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::char_sound, 0xFFAB_D810) {
+        return;
+    }
+    jax_backbreaker_rd810_b(c);
+}
+
+pub fn jax_backbreaker_rd810_b(c: &mut Ctx) {
+    if c.call(super::input::draw_in_front, 0xFFAB_D840) {
+        return;
+    }
+    c.a[9] = c.movk(0x5);
+    if c.call(super::obj::char_anim_alt, 0xFFAB_D880) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAB_D8B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.a[1] = c.movi(0x0);
+    if c.call(super::obj::obj_nudge, 0xFFAB_D920) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB0_4340);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D980) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E9A0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D9E0) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me, 0xFFAB_DA10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E1C0);
+    if c.call(super::obj::opp_char_long, 0xFFAB_DA70) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.sra(c.a[0], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFAB_DAE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFAB_DB30) {
+        return;
+    }
+    jax_backbreaker_b(c);
+}
+
+pub fn jax_backbreaker_rdfa0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_air, 0xFFAB_D550) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAB_D580) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFAB_D5B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D610) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_0250);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D670) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_shadow, 0xFFAB_D6A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x38);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[7] = c.movi(0xFFAB_F4D0);
+    if c.call(super::throw::throw_hold_victim, 0xFFAB_D750) {
+        return;
+    }
+    c.a[0] = c.movi(0x403);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[1] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::char_sound, 0xFFAB_D810) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAB_D840) {
+        return;
+    }
+    c.a[9] = c.movk(0x5);
+    if c.call(super::obj::char_anim_alt, 0xFFAB_D880) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAB_D8B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.a[1] = c.movi(0x0);
+    if c.call(super::obj::obj_nudge, 0xFFAB_D920) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB0_4340);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D980) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E9A0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D9E0) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me, 0xFFAB_DA10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E1C0);
+    if c.call(super::obj::opp_char_long, 0xFFAB_DA70) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.sra(c.a[0], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFAB_DAE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFAB_DB30) {
+        return;
+    }
+    jax_backbreaker_b(c);
+}
+
+pub fn jax_backbreaker_rdfa0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(opp_sound_group, 0xFFAB_DFE0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0005_0005);
+    if c.call(super::attack::shake_screen, 0xFFAB_E040) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFAB_E090) {
+        return;
+    }
+    jax_backbreaker_e(c);
+}
+
+pub fn jax_backbreaker_rdfe0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin_air, 0xFFAB_D550) {
+        return;
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAB_D580) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFAB_D5B0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_05D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D610) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_0250);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D670) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_shadow, 0xFFAB_D6A0) {
+        return;
+    }
+    c.a[0] = c.movi(0x38);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[7] = c.movi(0xFFAB_F4D0);
+    if c.call(super::throw::throw_hold_victim, 0xFFAB_D750) {
+        return;
+    }
+    c.a[0] = c.movi(0x403);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[1] = c.ld(c.a[13] + 0x170, 1);
+    c.st_(c.a[1] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::char_sound, 0xFFAB_D810) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFAB_D840) {
+        return;
+    }
+    c.a[9] = c.movk(0x5);
+    if c.call(super::obj::char_anim_alt, 0xFFAB_D880) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFAB_D8B0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.a[1] = c.movi(0x0);
+    if c.call(super::obj::obj_nudge, 0xFFAB_D920) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFB0_4340);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D980) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E9A0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_D9E0) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me, 0xFFAB_DA10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFAB_E1C0);
+    if c.call(super::obj::opp_char_long, 0xFFAB_DA70) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[0] = c.sra(c.a[0], 0x10);
+    if c.call(super::obj::opp_nudge, 0xFFAB_DAE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x6);
+    if c.call(super::process::process_sleep, 0xFFAB_DB30) {
+        return;
+    }
+    jax_backbreaker_b(c);
+}
+
+pub fn jax_backbreaker_rdfe0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0005_0005);
+    if c.call(super::attack::shake_screen, 0xFFAB_E040) {
+        return;
+    }
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFAB_E090) {
+        return;
+    }
+    jax_backbreaker_e(c);
+}
+
+pub fn jax_lk_hold_r5a60(c: &mut Ctx) {
+    c.a[1] = c.movi(0x113);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_5900) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5940) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_5950, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_lk_hold_r5a60_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFAC_5AA0) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_5AB0, 0xFF9B_B540);  // anim_play
+}
+
+fn jax_lk_hold_r5a60_5c70(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0009_000E);
+    if c.call(super::attack::shake_screen, 0xFFAC_5CD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::moves::char_sound_jmp2, 0xFFAC_5D00) {
+        return;
+    }
+    c.mmfm_sp(&[10, 11]);
+    c.a[1] = c.movi(0x604);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_5D70, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_lk_hold_r5aa0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x113);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_5900) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5940) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_5950, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_lk_hold_r5aa0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_5AB0, 0xFF9B_B540);  // anim_play
+}
+
+fn jax_lk_hold_r5aa0_5c70(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0009_000E);
+    if c.call(super::attack::shake_screen, 0xFFAC_5CD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::moves::char_sound_jmp2, 0xFFAC_5D00) {
+        return;
+    }
+    c.mmfm_sp(&[10, 11]);
+    c.a[1] = c.movi(0x604);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_5D70, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_lk_hold_r5d00(c: &mut Ctx) {
+    c.a[1] = c.movi(0x113);
+    if c.call(super::moves::move_begin_action_jmp, 0xFFAC_5900) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if c.call(super::obj::char_anim_alt, 0xFFAC_5940) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAC_5950, 0xFF9B_B540);  // anim_play
+}
+
+fn jax_lk_hold_r5d00_5c70(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0009_000E);
+    if c.call(super::attack::shake_screen, 0xFFAC_5CD0) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    if c.call(super::moves::char_sound_jmp2, 0xFFAC_5D00) {
+        return;
+    }
+    jax_lk_hold_r5d00_b(c);
+}
+
+pub fn jax_lk_hold_r5d00_b(c: &mut Ctx) {
+    c.mmfm_sp(&[10, 11]);
+    c.a[1] = c.movi(0x604);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAC_5D70, 0xFF9B_B540);  // anim_play
+}
+
+pub fn react_quake_rcf20(c: &mut Ctx) {
+    c.a[0] = c.movi(0x113);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.movk(0x6);
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_CEE0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_CF20) {
+        return;
+    }
+    react_quake_rcf20_b(c);
+}
+
+pub fn react_quake_rcf20_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_8000);
+    if c.call(super::obj::set_xvel_back, 0xFFAE_CF80) {
+        return;
+    }
+    c.a[10] = c.movk(0x14);
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFAE_CFC0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn kabal_bb_hp_rae50(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFAA_ADA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kabal_bb_hp_rae50_b1a0(c);
+    }
+    c.a[10] = c.clr();
+    if c.call(super::proj::move_begin_air_flip, 0xFFAA_ADE0) {
+        return;
+    }
+    c.a[1] = c.movi(0x16);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.movk(0x1);
+    if c.call(super::misc::char_sound_stub, 0xFFAA_AE50) {
+        return;
+    }
+    kabal_bb_hp_rae50_b(c);
+}
+
+pub fn kabal_bb_hp_rae50_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_AE80) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFAA_AE90, 0xFF9B_B540);  // anim_play
+}
+
+fn kabal_bb_hp_rae50_b1a0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0xE);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_B1F0) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0024);
+    super::pstk_call(c, 0xFFAA_B220, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn kahn_react_hit_r00f0(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFB2_00F0) {
+        return;
+    }
+    kahn_react_hit_r00f0_b(c);
+}
+
+pub fn kahn_react_hit_r00f0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFB2_0150) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::sound_group_pick, 0xFFB2_0190) {
+        return;
+    }
+    if c.call(super::boss::kahn_air_check, 0xFFB2_01B0) {
+        return;
+    }
+    super::boss::kahn_react_hit_b(c);
+}
+
+pub fn kahn_react_hit_r0190(c: &mut Ctx) {
+    if c.call(super::sound::hit_sound_hard, 0xFFB2_00F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFB2_0150) {
+        return;
+    }
+    c.a[0] = c.movk(0x6);
+    if c.call(super::sound::sound_group_pick, 0xFFB2_0190) {
+        return;
+    }
+    kahn_react_hit_r0190_b(c);
+}
+
+pub fn kahn_react_hit_r0190_b(c: &mut Ctx) {
+    if c.call(super::boss::kahn_air_check, 0xFFB2_01B0) {
+        return;
+    }
+    super::boss::kahn_react_hit_b(c);
+}
+
+pub fn kahn_collapse_rfbf0(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0003_001E);
+    super::pstk_call(c, 0xFFB1_FB50, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn kahn_collapse_rfbf0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_FC00, 0xFF9B_B540);  // anim_play
+}
+
+pub fn jax_ff_hklk_rf790(c: &mut Ctx) {
+    c.a[1] = c.movi(0x205);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_F760) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_F790) {
+        return;
+    }
+    jax_ff_hklk_rf790_b(c);
+}
+
+pub fn jax_ff_hklk_rf790_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x2);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_F7C0) {
+        return;
+    }
+    c.a[10] = c.mov(c.a[9]);
+    c.a[0] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFA5_F800, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_react_dash_ree40(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_EE00) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_EE40) {
+        return;
+    }
+    boss_react_dash_ree40_b(c);
+}
+
+pub fn boss_react_dash_ree40_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_EEA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_EF00) {
+        return;
+    }
+    c.a[9] = c.movi(0x1C);
+    if c.call(super::obj::char_anim, 0xFFB1_EF50) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFB1_EF80, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_react_dash_reea0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_EE00) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_EE40) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_EEA0) {
+        return;
+    }
+    boss_react_dash_reea0_b(c);
+}
+
+pub fn boss_react_dash_reea0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_EF00) {
+        return;
+    }
+    c.a[9] = c.movi(0x1C);
+    if c.call(super::obj::char_anim, 0xFFB1_EF50) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    super::pstk_call(c, 0xFFB1_EF80, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn kahn_react_tele_upper_rfd60(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFB1_FCD0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_FD30) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_FD60) {
+        return;
+    }
+    kahn_react_tele_upper_rfd60_b(c);
+}
+
+pub fn kahn_react_tele_upper_rfd60_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFB1_FDA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFB1_FE50, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kahn_react_tele_upper_rfda0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFB1_FCD0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_FD30) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_FD60) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFB1_FDA0) {
+        return;
+    }
+    kahn_react_tele_upper_rfda0_b(c);
+}
+
+pub fn kahn_react_tele_upper_rfda0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFB1_FE50, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn motaro_react_knock(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_F880) {
+        return;
+    }
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFB1_F8B0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn motaro_react_knock_b(c: &mut Ctx) {
+    if c.call(super::combo::combo_end, 0xFFB1_F950) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x10);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB1_F9C0) {  // random_range
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    super::pstk_call(c, 0xFFB1_F9D0, 0xFFB2_4DA0);  // cpu_stance_wait
+}
+
+pub fn motaro_react_knock_c(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_react_hit_rf4d0(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_F480) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFB1_F4D0) {
+        return;
+    }
+    boss_react_hit_rf4d0_b(c);
+}
+
+pub fn boss_react_hit_rf4d0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_F530) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_F590) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001C);
+    super::pstk_call(c, 0xFFB1_F5C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn boss_react_hit_rf530(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_F480) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFB1_F4D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_F530) {
+        return;
+    }
+    boss_react_hit_rf530_b(c);
+}
+
+pub fn boss_react_hit_rf530_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_F590) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_001C);
+    super::pstk_call(c, 0xFFB1_F5C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn kahn_attack_2_r6360(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_6320) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_6360) {
+        return;
+    }
+    kahn_attack_2_r6360_b(c);
+}
+
+pub fn kahn_attack_2_r6360_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1A);
+    c.a[11] = c.movk(0x2);
+    c.a[0] = c.movk(0x1);
+    c.a[10] = c.movk(0x2);
+    c.a[1] = c.clr();
+    super::pstk_call(c, 0xFFB1_63C0, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn boss_attack_2(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_9EE0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.add(c.a[0], 0xFFB1_A180);
+    c.a[7] = c.mov(c.a[0]);
+    let a = c.a[7];
+    c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+    c.a[9] = c.ld(a, 0);
+    let a = c.a[7];
+    c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+    c.a[11] = c.ld(a, 0);
+    c.a[0] = c.ld(c.a[7], 0);
+    c.a[10] = c.movk(0x3);
+    c.a[1] = c.clr();
+    super::pstk_call(c, 0xFFB1_9FC0, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn boss_attack_2_b(c: &mut Ctx) {
+    if c.cc(Cc::Hs) {
+        return boss_attack_2_c(c);
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_A090) {
+        return;
+    }
+    boss_attack_2_c(c);
+}
+
+pub fn boss_attack_2_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_A0E0) {
+        return;
+    }
+    boss_attack_2_d(c);
+}
+
+pub fn boss_attack_2_d(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_A0F0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_attack_2_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_wait_r60f0(c: &mut Ctx) {
+    c.a[10] = c.movi(0xC0);
+    if c.call(cpu_far_ahead, 0xFFB1_6000) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return boss_wait_r60f0_6090(c);
+    }
+    super::boss::boss_wait_b(c);
+}
+
+fn boss_wait_r60f0_6090(c: &mut Ctx) {
+    if c.call(super::input::fighter_stance, 0xFFB1_60C0) {
+        return;
+    }
+    boss_wait_r60f0_60c0(c);
+}
+
+fn boss_wait_r60f0_60c0(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFB1_60F0) {
+        return;
+    }
+    boss_wait_r60f0_b(c);
+}
+
+pub fn boss_wait_r60f0_b(c: &mut Ctx) {
+    if c.call(super::human::round_end_jump, 0xFFB1_6120) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_6150) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_61D0) {
+        return;
+    }
+    super::boss::boss_wait_c(c);
+}
+
+pub fn kahn_attack_1_r6530(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_64F0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_6530) {
+        return;
+    }
+    kahn_attack_1_r6530_b(c);
+}
+
+pub fn kahn_attack_1_r6530_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x11);
+    c.a[11] = c.movk(0x1);
+    c.a[0] = c.movk(0x2);
+    c.a[10] = c.movk(0x2);
+    c.a[1] = c.clr();
+    super::pstk_call(c, 0xFFB1_6590, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn motaro_react_kombo_10_rf720(c: &mut Ctx) {
+    c.a[1] = c.movk(0x2);
+    if c.call(super::misc::corner_pushback, 0xFFB1_F690) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_F6F0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_F720) {
+        return;
+    }
+    motaro_react_kombo_10_rf720_b(c);
+}
+
+pub fn motaro_react_kombo_10_rf720_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_F780) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0020);
+    super::pstk_call(c, 0xFFB1_F7B0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn cpu_back_off_r8570(c: &mut Ctx) {
+    if c.call(super::human::walk_back_params, 0xFFB1_8330) {
+        return;
+    }
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[0]);
+    c.a[9] = c.mov(c.a[2]);
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFFB1_8390) {
+        return;
+    }
+    if c.call(super::obj::char_anim, 0xFFB1_83C0) {
+        return;
+    }
+    c.mmfm_sp(&[0]);
+    if c.call(super::anim::anim_set_rate, 0xFFB1_8410) {
+        return;
+    }
+    c.a[10] = c.movi(0x60);
+    cpu_back_off_r8570_8430(c);
+}
+
+fn cpu_back_off_r8570_8430(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB1_8460) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB2_7B00);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_84E0) {
+        return;
+    }
+    cpu_back_off_b(c);
+}
+
+pub fn cpu_back_off_r8570_b(c: &mut Ctx) {
+    if c.call(cpu_react_stub, 0xFFB1_8590) {
+        return;
+    }
+    cpu_back_off_c(c);
+}
+
+pub fn kahn_think_r5830(c: &mut Ctx) {
+    if c.call(super::boss::kahn_chance_4b, 0xFFB1_5420) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_77F0);
+    }
+    if c.call(super::obj::x_distance, 0xFFB1_5460) {
+        return;
+    }
+    c.cmp(c.a[3], 0x60);
+    if c.cc(Cc::Lo) {
+        return kahn_think_r5830_b(c);
+    }
+    c.cmp(c.a[3], 0x90);
+    if c.cc(Cc::Lo) {
+        return kahn_think_r5830_5c00(c);
+    }
+    c.cmp(c.a[3], 0xE0);
+    if c.cc(Cc::Lo) {
+        return kahn_think_r5830_5990(c);
+    }
+    c.a[0] = c.movi(0xC8);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_5540) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_6200);
+    }
+    c.a[10] = c.movi(0x100);
+    c.a[11] = c.movi(0xE0);
+    super::pstk_call(c, 0xFFB1_55A0, 0xFFB2_2890);  // cpu_walk_to
+}
+
+pub fn kahn_think_r5830_b(c: &mut Ctx) {
+    if c.call(super::boss::boss_opp_cornered, 0xFFB1_5850) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return kahn_think_r5830_58d0(c);
+    }
+    c.a[0] = c.movi(0x2BC);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_58B0) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_8300);  // cpu_back_off
+    }
+    kahn_think_r5830_58d0(c);
+}
+
+fn kahn_think_r5830_58d0(c: &mut Ctx) {
+    c.push(0xFFB1_5900);
+    super::cpu::jump_random_inline(c);
+}
+
+fn kahn_think_r5830_5990(c: &mut Ctx) {
+    if c.call(opp_wins, 0xFFB1_59C0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return kahn_think_r5830_5aa0(c);
+    }
+    c.push(0xFFB1_5A10);
+    super::cpu::jump_random_inline(c);
+}
+
+fn kahn_think_r5830_5aa0(c: &mut Ctx) {
+    c.push(0xFFB1_5AD0);
+    super::cpu::jump_random_inline(c);
+}
+
+fn kahn_think_r5830_5c00(c: &mut Ctx) {
+    if c.call(opp_wins, 0xFFB1_5C30) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Ne) {
+        return kahn_think_r5830_5d10(c);
+    }
+    c.push(0xFFB1_5C80);
+    super::cpu::jump_random_inline(c);
+}
+
+fn kahn_think_r5830_5d10(c: &mut Ctx) {
+    c.push(0xFFB1_5D40);
+    super::cpu::jump_random_inline(c);
+}
+
+pub fn boss_taunt(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_5E60) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0003);
+    if c.call(super::sound::char_sound_random, 0xFFB1_5EC0) {
+        return;
+    }
+    c.a[9] = c.movk(0xB);
+    if c.call(super::obj::char_anim, 0xFFB1_5F00) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_000C);
+    super::pstk_call(c, 0xFFB1_5F30, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_taunt_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_taunt_r5ec0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_5E60) {
+        return;
+    }
+    c.a[0] = c.movi(0x0004_0003);
+    if c.call(super::sound::char_sound_random, 0xFFB1_5EC0) {
+        return;
+    }
+    boss_taunt_r5ec0_b(c);
+}
+
+pub fn boss_taunt_r5ec0_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0xB);
+    if c.call(super::obj::char_anim, 0xFFB1_5F00) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_000C);
+    super::pstk_call(c, 0xFFB1_5F30, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn kahn_attack_0_r6700(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_66C0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::sound_group_pick, 0xFFB1_6700) {
+        return;
+    }
+    kahn_attack_0_r6700_b(c);
+}
+
+pub fn kahn_attack_0_r6700_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0xE);
+    c.a[11] = c.clr();
+    c.a[0] = c.movk(0x3);
+    c.a[10] = c.movk(0x1);
+    c.a[1] = c.clr();
+    super::pstk_call(c, 0xFFB1_6760, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn kano_air_throw_r8bd0(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    c.a[11] = c.movi(0x3D);
+    if c.call(air_throw_begin, 0xFFAB_8B70) {
+        return;
+    }
+    if c.call(super::obj::opp_to_me_flip, 0xFFAB_8BA0) {
+        return;
+    }
+    if c.call(super::misc::anim_step_both, 0xFFAB_8BD0) {
+        return;
+    }
+    kano_air_throw_r8bd0_b(c);
+}
+
+pub fn kano_air_throw_r8bd0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFAB_8C20) {
+        return;
+    }
+    kano_air_throw_b(c);
+}
+
+pub fn kano_air_throw_fly_r8fc0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0x0003_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_8F10, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kano_air_throw_fly_r8fc0_b(c: &mut Ctx) {
+    if c.call(super::react::shake_6_6, 0xFFAB_8FF0) {
+        return;
+    }
+    c.a[10] = c.movi(0x10);
+    if c.call(super::hit::damage_obj, 0xFFAB_9040) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_90E0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kano_air_throw_fly_r8ff0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0x0003_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_8F10, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn kano_air_throw_fly_r8ff0_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x10);
+    if c.call(super::hit::damage_obj, 0xFFAB_9040) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_90E0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kombo_18_r6600(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6600) {
+        return;
+    }
+    react_kombo_18_r6600_b(c);
+}
+
+pub fn react_kombo_18_r6600_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x5);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6670) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_66A0) {
+        return;
+    }
+    if c.call(super::sound::sound_pick_2b, 0xFFAE_66D0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_67D0);
+}
+
+pub fn react_kombo_18_r66d0(c: &mut Ctx) {
+    if c.call(super::sound::sound_2_shake, 0xFFAE_6600) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BD80);
+    c.a[7] = c.clr();
+    c.a[6] = c.movk(0x5);
+    if c.call(super::react::hit_react_begin, 0xFFAE_6670) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_66A0) {
+        return;
+    }
+    if c.call(super::sound::sound_pick_2b, 0xFFAE_66D0) {
+        return;
+    }
+    react_kombo_18_r66d0_b(c);
+}
+
+pub fn react_kombo_18_r66d0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_67D0);
+}
+
+pub fn level_fall_in_r3a00(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    c.b[4] = c.movi(0x0105_DB30);
+    if c.call(super::objlist::obj_insert_list, 0xFFAE_3340) {
+        return;
+    }
+    c.a[0] = c.movi(0x0);
+    c.st_(c.a[8] + 0xB0, 0, c.a[0]);
+    if c.call(super::obj::flags_set_1, 0xFFAE_33B0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x90, 0);
+    c.a[1] = c.ld(0x0105_DAE0, 0);
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    c.a[5] = c.movi(0x80);
+    c.cmp(c.a[0], 0xC7);
+    if c.cc(Cc::Lo) {
+        return level_fall_in_r3a00_3490(c);
+    }
+    c.a[5] = c.neg(c.a[5]);
+    level_fall_in_r3a00_3490(c);
+}
+
+fn level_fall_in_r3a00_3490(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], c.a[5]);
+    c.cmp(c.a[0], 0x80);
+    if c.cc(Cc::Gt) {
+        return level_fall_in_r3a00_34f0(c);
+    }
+    c.a[0] = c.movi(0x80);
+    level_fall_in_r3a00_34f0(c);
+}
+
+fn level_fall_in_r3a00_34f0(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x90, 0, c.a[0]);
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_3550) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0x6000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    level_fall_in_r3a00_35e0(c);
+}
+
+fn level_fall_in_r3a00_35e0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFAE_3630) {
+        return;
+    }
+    level_fall_in_b(c);
+}
+
+pub fn level_fall_in_r3a00_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFFAE_3A50) {
+        return;
+    }
+    level_fall_in_e(c);
+}
+
+pub fn liukang_air_fireball_r8390(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    if c.call(super::proj::move_begin_air_flip, 0xFFAA_8320) {
+        return;
+    }
+    c.a[1] = c.movi(0x15);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAA_8390) {
+        return;
+    }
+    liukang_air_fireball_r8390_b(c);
+}
+
+pub fn liukang_air_fireball_r8390_b(c: &mut Ctx) {
+    c.a[9] = c.movk(0x1);
+    if c.call(super::misc::char_anim_alt_stub2, 0xFFAA_83C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFAA_83D0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn ascr_nudge_1d_30_r96e0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x190, 1);
+    c.a[0] = c.movi(0x1D);
+    c.a[1] = c.movi(0x30);
+    ascr_nudge_1d_30_r96e0_b(c);
+}
+
+pub fn ascr_nudge_1d_30_r96e0_b(c: &mut Ctx) {
+    if c.call(super::obj::obj_nudge, 0xFF9B_9710) {
+        return;
+    }
+    c.mmfm_sp(&[8]);
+}
+
+pub fn liukang_ff_hklk_r68d0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x20E);
+    if c.call(super::misc::move_begin_action, 0xFFA5_68A0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_68D0) {
+        return;
+    }
+    liukang_ff_hklk_r68d0_b(c);
+}
+
+pub fn liukang_ff_hklk_r68d0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_6910) {
+        return;
+    }
+    c.a[0] = c.movi(0x000A_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_6970) {
+        return;
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_69A0) {
+        return;
+    }
+    c.a[3] = c.sub(c.a[3], 0xA);
+    if c.cc(Cc::P) {
+        return liukang_ff_hklk_r68d0_69d0(c);
+    }
+    c.a[3] = c.movk(0x1);
+    liukang_ff_hklk_r68d0_69d0(c);
+}
+
+fn liukang_ff_hklk_r68d0_69d0(c: &mut Ctx) {
+    c.a[3] = c.sll(c.a[3], 0x10);
+    c.a[1] = c.movk(0xA);
+    c.a[3] = c.divs_odd(c.a[1], c.a[3]);
+    c.a[3] = c.srl(c.a[3], 0x10);
+    if c.cc(Cc::P) {
+        return liukang_ff_hklk_r68d0_6a30(c);
+    }
+    c.a[3] = c.movk(0x1);
+    liukang_ff_hklk_r68d0_6a30(c);
+}
+
+fn liukang_ff_hklk_r68d0_6a30(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[3]);
+    c.a[1] = c.movi(0x0020_0000);
+    c.a[1] = c.divs_odd(c.a[3], c.a[1]);
+    c.cmp(c.a[1], 0x0004_0000);
+    if c.cc(Cc::Ls) {
+        return liukang_ff_hklk_r68d0_6af0(c);
+    }
+    c.a[1] = c.movi(0x0004_0000);
+    liukang_ff_hklk_r68d0_6af0(c);
+}
+
+fn liukang_ff_hklk_r68d0_6af0(c: &mut Ctx) {
+    c.a[1] = c.neg(c.a[1]);
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    c.a[9] = c.movk(0x3);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_6B50) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_6B90) {
+        return;
+    }
+    c.a[10] = c.movk(0x8);
+    liukang_ff_hklk_r68d0_6ba0(c);
+}
+
+fn liukang_ff_hklk_r68d0_6ba0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_6BF0) {
+        return;
+    }
+    super::special::liukang_ff_hklk_b(c);
+}
+
+fn liukang_ff_hklk_r68d0_6c80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_6CB0) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return liukang_ff_hklk_r68d0_6ba0(c);
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movi(0xFFF);
+    c.a[6] = c.clr();
+    super::pstk_call(c, 0xFFA5_6D50, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn liukang_ff_hklk_r68d0_6ea0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x306);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return liukang_ff_hklk_r68d0_6f80(c);
+    }
+    super::pstk_call(c, 0xFFA5_6F00, 0xFFA5_7130);  // liukang_hklk_end
+}
+
+fn liukang_ff_hklk_r68d0_6f80(c: &mut Ctx) {
+    c.a[1] = c.movi(0x612);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    super::pstk_call(c, 0xFFA5_6FC0, 0xFFA5_7130);  // liukang_hklk_end
+}
+
+pub fn liukang_ff_hklk_r6910(c: &mut Ctx) {
+    c.a[1] = c.movi(0x20E);
+    if c.call(super::misc::move_begin_action, 0xFFA5_68A0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_68D0) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_6910) {
+        return;
+    }
+    liukang_ff_hklk_r6910_b(c);
+}
+
+pub fn liukang_ff_hklk_r6910_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x000A_0000);
+    if c.call(super::obj::set_xvel_toward, 0xFFA5_6970) {
+        return;
+    }
+    if c.call(super::obj::x_distance, 0xFFA5_69A0) {
+        return;
+    }
+    c.a[3] = c.sub(c.a[3], 0xA);
+    if c.cc(Cc::P) {
+        return liukang_ff_hklk_r6910_69d0(c);
+    }
+    c.a[3] = c.movk(0x1);
+    liukang_ff_hklk_r6910_69d0(c);
+}
+
+fn liukang_ff_hklk_r6910_69d0(c: &mut Ctx) {
+    c.a[3] = c.sll(c.a[3], 0x10);
+    c.a[1] = c.movk(0xA);
+    c.a[3] = c.divs_odd(c.a[1], c.a[3]);
+    c.a[3] = c.srl(c.a[3], 0x10);
+    if c.cc(Cc::P) {
+        return liukang_ff_hklk_r6910_6a30(c);
+    }
+    c.a[3] = c.movk(0x1);
+    liukang_ff_hklk_r6910_6a30(c);
+}
+
+fn liukang_ff_hklk_r6910_6a30(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[3]);
+    c.a[1] = c.movi(0x0020_0000);
+    c.a[1] = c.divs_odd(c.a[3], c.a[1]);
+    c.cmp(c.a[1], 0x0004_0000);
+    if c.cc(Cc::Ls) {
+        return liukang_ff_hklk_r6910_6af0(c);
+    }
+    c.a[1] = c.movi(0x0004_0000);
+    liukang_ff_hklk_r6910_6af0(c);
+}
+
+fn liukang_ff_hklk_r6910_6af0(c: &mut Ctx) {
+    c.a[1] = c.neg(c.a[1]);
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    c.a[9] = c.movk(0x3);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_6B50) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::anim::anim_set_rate, 0xFFA5_6B90) {
+        return;
+    }
+    c.a[10] = c.movk(0x8);
+    liukang_ff_hklk_r6910_6ba0(c);
+}
+
+fn liukang_ff_hklk_r6910_6ba0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_6BF0) {
+        return;
+    }
+    super::special::liukang_ff_hklk_b(c);
+}
+
+fn liukang_ff_hklk_r6910_6c80(c: &mut Ctx) {
+    if c.call(super::anim::anim_tick, 0xFFA5_6CB0) {
+        return;
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return liukang_ff_hklk_r6910_6ba0(c);
+    }
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.mov(c.a[0]);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movi(0xFFF);
+    c.a[6] = c.clr();
+    super::pstk_call(c, 0xFFA5_6D50, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn liukang_ff_hklk_r6910_6ea0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x306);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Ne) {
+        return liukang_ff_hklk_r6910_6f80(c);
+    }
+    super::pstk_call(c, 0xFFA5_6F00, 0xFFA5_7130);  // liukang_hklk_end
+}
+
+fn liukang_ff_hklk_r6910_6f80(c: &mut Ctx) {
+    c.a[1] = c.movi(0x612);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    super::pstk_call(c, 0xFFA5_6FC0, 0xFFA5_7130);  // liukang_hklk_end
+}
+
+pub fn react_liukang_ff_hklk_rb0b0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_B080) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFAD_B0B0) {
+        return;
+    }
+    react_liukang_ff_hklk_rb0b0_b(c);
+}
+
+pub fn react_liukang_ff_hklk_rb0b0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_B0F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0005_0005);
+    if c.call(super::attack::shake_screen, 0xFFAD_B150) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_B200, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_liukang_ff_hklk_rb0f0(c: &mut Ctx) {
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_B080) {
+        return;
+    }
+    if c.call(super::sound::hit_sound_hard, 0xFFAD_B0B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_B0F0) {
+        return;
+    }
+    react_liukang_ff_hklk_rb0f0_b(c);
+}
+
+pub fn react_liukang_ff_hklk_rb0f0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0005_0005);
+    if c.call(super::attack::shake_screen, 0xFFAD_B150) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x4000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_B200, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn mileena_sais_rddc0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x8);
+    if c.call(super::sound::char_sound, 0xFFA9_DDC0) {
+        return;
+    }
+    mileena_sais_rddc0_b(c);
+}
+
+pub fn mileena_sais_rddc0_b(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFA9_DDF0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return mileena_sais_rddc0_e0a0(c);
+    }
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x24);
+    if c.call(super::proj::move_begin_action_flip, 0xFFA9_DE50) {
+        return;
+    }
+    c.a[9] = c.movi(0x14);
+    if c.call(super::fighter::char_anim_alt_at, 0xFFA9_DEA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x7);
+    if c.call(super::process::process_sleep, 0xFFA9_DEF0) {
+        return;
+    }
+    mileena_sais_b(c);
+}
+
+fn mileena_sais_rddc0_e0a0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x25);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[1]);
+    if c.call(super::proj::move_begin_air_flip, 0xFFA9_E110) {
+        return;
+    }
+    c.a[9] = c.movi(0x14);
+    if c.call(super::obj::char_anim_alt_skip, 0xFFA9_E160) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA9_E190) {
+        return;
+    }
+    c.a[0] = c.movi(0x5);
+    if c.call(super::process::process_sleep, 0xFFA9_E1E0) {
+        return;
+    }
+    mileena_sais_e(c);
+}
+
+pub fn react_mileena_ff_air_r8d90(c: &mut Ctx) {
+    c.a[0] = c.movi(0x218);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    if c.call(super::react::pick_random_inline2, 0xFFAD_8D90) {
+        return;
+    }
+    react_mileena_ff_air_r8d90_b(c);
+}
+
+pub fn react_mileena_ff_air_r8d90_b(c: &mut Ctx) {
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_8E00) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_8E30) {
+        return;
+    }
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFAD_8E90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn react_mileena_ff_air_r8e30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x218);
+    c.st_(c.a[13] + 0x360, 0, c.a[0]);
+    if c.call(super::react::pick_random_inline2, 0xFFAD_8D90) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_8E00) {
+        return;
+    }
+    if c.call(super::react::sound_group_6, 0xFFAD_8E30) {
+        return;
+    }
+    react_mileena_ff_air_r8e30_b(c);
+}
+
+pub fn react_mileena_ff_air_r8e30_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0004_0004);
+    if c.call(super::attack::shake_screen, 0xFFAD_8E90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn react_6e_rcb20(c: &mut Ctx) {
+    c.a[0] = c.movk(0x9);
+    if c.call(super::sound::opp_char_sound, 0xFFAE_CB20) {
+        return;
+    }
+    react_6e_rcb20_b(c);
+}
+
+pub fn react_6e_rcb20_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAE_CB50) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_CBA0);
+}
+
+pub fn char_sound_stub_r60a0(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_A5F0);  // char_sound
+}
+
+pub fn char_sound_stub_r60a0_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFAB_60C0);
+}
+
+pub fn boss_mid_attack(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_7CE0) {
+        return;
+    }
+    c.a[9] = c.movi(0x14);
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.clr();
+    c.a[10] = c.movk(0x2);
+    c.a[11] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_7D40, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn boss_mid_attack_b(c: &mut Ctx) {
+    if c.cc(Cc::Lo) {
+        return boss_mid_attack_7ee0(c);
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB1_7DD0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_mid_attack_c(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB1_7E50, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_mid_attack_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+fn boss_mid_attack_7ee0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_7F30) {
+        return;
+    }
+    boss_mid_attack_e(c);
+}
+
+pub fn boss_mid_attack_e(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB1_7F40, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_mid_attack_f(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFB1_8000) {
+        return;
+    }
+    boss_mid_attack_g(c);
+}
+
+pub fn boss_mid_attack_g(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFB1_8010, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_mid_attack_r7ce0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_7CE0) {
+        return;
+    }
+    boss_mid_attack_r7ce0_b(c);
+}
+
+pub fn boss_mid_attack_r7ce0_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x14);
+    c.a[0] = c.movk(0x3);
+    c.a[1] = c.clr();
+    c.a[10] = c.movk(0x2);
+    c.a[11] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_7D40, 0xFFAF_EFE0);  // do_attack
+}
+
+fn boss_mid_attack_r7ce0_7ee0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFFB1_7F30) {
+        return;
+    }
+    boss_mid_attack_e(c);
+}
+
+pub fn boss_leap(c: &mut Ctx) {
+    if c.call(super::misc::room_ahead, 0xFFB1_80B0) {
+        return;
+    }
+    c.cmp(c.a[5], 0x120);
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_8B30);
+    }
+    c.a[0] = c.movi(0x1F4);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_8140) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_8B30);
+    }
+    c.a[0] = c.movi(0xFFF6_0000);
+    c.a[1] = c.movi(0xFFF5_0000);
+    c.a[9] = c.movi(0x1A);
+    super::jump_ptr(c, 0xFFB1_8960);
+}
+
+pub fn boss_leap_b(c: &mut Ctx) {
+    if c.call(super::cpu::opp_approaching, 0xFFB1_8220) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB1_4BC0);
+    }
+    if c.call(super::boss::boss_chance_35, 0xFFB1_8260) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB1_4BC0);
+    }
+    if c.call(super::obj::x_distance, 0xFFB1_82A0) {
+        return;
+    }
+    c.cmp(c.a[3], 0x80);
+    if c.cc(Cc::Hi) {
+        return super::jump_ptr(c, 0xFFB1_4BC0);
+    }
+    super::jump_ptr(c, 0xFFB1_9EB0);  // boss_attack_2
+}
+
+pub fn boss_hop_back_r8c20(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(char_sound_jmp3, 0xFFB1_8C20) {
+        return;
+    }
+    boss_hop_back_r8c20_b(c);
+}
+
+pub fn boss_hop_back_r8c20_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::obj::char_anim, 0xFFB1_8C70) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    super::pstk_call(c, 0xFFB1_8CA0, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_hop_back_r8e50(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(char_sound_jmp3, 0xFFB1_8C20) {
+        return;
+    }
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::obj::char_anim, 0xFFB1_8C70) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    super::pstk_call(c, 0xFFB1_8CA0, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_hop_back_r8e50_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::obj::char_anim_skip, 0xFFB1_8EA0) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::jump_ptr(c, 0xFF9B_B540);  // anim_play
+}
+
+pub fn motaro_react_jump_kick_re670(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFB1_E670) {
+        return;
+    }
+    motaro_react_jump_kick_re670_b(c);
+}
+
+pub fn motaro_react_jump_kick_re670_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_E6D0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_E730) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_E790) {
+        return;
+    }
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFB1_E7C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn motaro_react_jump_kick_re6d0(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFB1_E670) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_E6D0) {
+        return;
+    }
+    motaro_react_jump_kick_re6d0_b(c);
+}
+
+pub fn motaro_react_jump_kick_re6d0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_E730) {
+        return;
+    }
+    c.a[0] = c.movi(0x0005_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_E790) {
+        return;
+    }
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFB1_E7C0, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn boss_leap_at_r8700(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_8700) {
+        return;
+    }
+    boss_leap_at_r8700_b(c);
+}
+
+pub fn boss_leap_at_r8700_b(c: &mut Ctx) {
+    if c.call(super::obj::x_distance, 0xFFB1_8720) {
+        return;
+    }
+    c.cmp(c.a[0], 0xE0);
+    c.a[9] = c.movi(0x1A);
+    if c.cc(Cc::Lo) {
+        return boss_leap_at_r8700_87e0(c);
+    }
+    c.a[0] = c.movi(0xFFF6_0000);
+    c.a[1] = c.movi(0xFFF9_0000);
+    super::boss::boss_leap_at_c(c);
+}
+
+fn boss_leap_at_r8700_87e0(c: &mut Ctx) {
+    if c.call(super::obj::char_anim, 0xFFB1_8810) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    super::pstk_call(c, 0xFFB1_8840, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_leap_at_r8a40(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_8700) {
+        return;
+    }
+    if c.call(super::obj::x_distance, 0xFFB1_8720) {
+        return;
+    }
+    c.cmp(c.a[0], 0xE0);
+    c.a[9] = c.movi(0x1A);
+    if c.cc(Cc::Lo) {
+        return boss_leap_at_r8a40_87e0(c);
+    }
+    c.a[0] = c.movi(0xFFF6_0000);
+    c.a[1] = c.movi(0xFFF9_0000);
+    super::boss::boss_leap_at_c(c);
+}
+
+fn boss_leap_at_r8a40_87e0(c: &mut Ctx) {
+    if c.call(super::obj::char_anim, 0xFFB1_8810) {
+        return;
+    }
+    c.a[0] = c.movi(0x0002_0003);
+    super::pstk_call(c, 0xFFB1_8840, 0xFF9B_B840);  // anim_play_n
+}
+
+pub fn boss_leap_at_r8a40_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x1A);
+    if c.call(super::obj::char_anim_skip, 0xFFB1_8A90) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_8AA0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn cpu_wait_until_2_r5170(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_stance, 0xFFB2_5140) {
+        return;
+    }
+    super::cpu::cpu_wait2_loop(c);
+}
+
+pub fn cpu_wait_until_2_r5170_b(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_react, 0xFFB2_5190) {
+        return;
+    }
+    super::cpu::cpu_wait2_reacted(c);
+}
+
+pub fn cpu_wait_until_2_r5170_c(c: &mut Ctx) {
+    c.setc(false);
+    super::jump_ptr(c, 0xFFB3_A210);  // cpu_return
+}
+
+pub fn boss_attack_vs_air_r9450(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFFB1_9400) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_9EB0);  // boss_attack_2
+    }
+    super::boss::boss_attack_vs_air_b(c);
+}
+
+pub fn boss_attack_vs_air_r9450_b(c: &mut Ctx) {
+    if c.call(super::input::draw_behind, 0xFFB1_9480) {
+        return;
+    }
+    if c.call(opp_set_idle, 0xFFB1_94B0) {
+        return;
+    }
+    if c.call(super::obj::opp_stop, 0xFFB1_94E0) {
+        return;
+    }
+    c.a[9] = c.movi(0x0003_0004);
+    super::pstk_call(c, 0xFFB1_9510, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn boss_grab(c: &mut Ctx) {
+    if c.call(super::throw::push_off_3, 0xFFB1_95B0) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if c.call(super::fighter::opp_char_anim_at, 0xFFB1_9600) {
+        return;
+    }
+    c.a[7] = c.clr();
+    if c.call(super::cpu::opp_back_to_edge, 0xFFB1_9640) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return boss_grab_9680(c);
+    }
+    c.a[7] = c.movi(0x0003_0000);
+    boss_grab_9680(c);
+}
+
+fn boss_grab_9680(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[7]);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_96C0) {
+        return;
+    }
+    c.a[10] = c.movk(0x6);
+    boss_grab_96d0(c);
+}
+
+fn boss_grab_96d0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_9720) {
+        return;
+    }
+    boss_grab_b(c);
+}
+
+pub fn boss_grab_b(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFB1_9750) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FFB0);
+    c.a[1] = c.movi(0x10);
+    if c.call(super::obj::opp_nudge, 0xFFB1_97C0) {
+        return;
+    }
+    if c.call(super::throw::push_off_3, 0xFFB1_97F0) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return boss_grab_96d0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFB1_9830) {
+        return;
+    }
+    c.a[9] = c.movk(0x4);
+    if c.call(super::obj::char_anim_skip, 0xFFB1_9870) {
+        return;
+    }
+    c.a[7] = c.movi(0x60);
+    c.st_(0x0106_2140, 0, c.a[7]);
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    c.a[0] = c.ld(c.a[0] + 0xE0, 1);
+    c.cmp(c.a[0], 0xFF9B_85A0);
+    if c.cc(Cc::Ne) {
+        return super::jump_ptr(c, 0xFFB1_9DB0);
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0xFFFF_FFF0);
+    if c.call(super::boss::boss_grab_hit, 0xFFB1_99A0) {
+        return;
+    }
+    boss_grab_c(c);
+}
+
+pub fn boss_grab_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x23);
+    c.a[1] = c.movi(0xFFFF_FFD0);
+    if c.call(super::boss::boss_grab_hit, 0xFFB1_9A00) {
+        return;
+    }
+    boss_grab_d(c);
+}
+
+pub fn boss_grab_d(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.clr();
+    if c.call(super::boss::boss_grab_hit, 0xFFB1_9A40) {
+        return;
+    }
+    boss_grab_e(c);
+}
+
+pub fn boss_grab_e(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_9A70, 0xFF9B_8780);  // opp_shake
+}
+
+pub fn boss_grab_throw(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_8630);
+    if c.call(super::throw::opp_set_entry, 0xFFB1_9B40) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_9B90) {
+        return;
+    }
+    boss_grab_throw_b(c);
+}
+
+pub fn boss_grab_throw_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0002_0000);
+    if c.call(opp_set_xvel_back, 0xFFB1_9BF0) {
+        return;
+    }
+    c.a[9] = c.movk(0x4);
+    c.a[14] = c.movk(0x3);
+    if c.call(super::throw::char_anim_segment, 0xFFB1_9C40) {
+        return;
+    }
+    if c.call(super::input::draw_in_front, 0xFFB1_9C70) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_9C80, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_grab_throw_c(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::hit::attack_check, 0xFFB1_9D30) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFB1_9D40, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_grab_throw_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_teleport_r4fc0(c: &mut Ctx) {
+    if c.call(super::misc::move_begin, 0xFFB1_4F70) {
+        return;
+    }
+    c.a[0] = c.movi(0x27);
+    if c.call(super::sound::sound_call, 0xFFB1_4FC0) {
+        return;
+    }
+    boss_teleport_r4fc0_b(c);
+}
+
+pub fn boss_teleport_r4fc0_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_unhittable, 0xFFB1_4FF0) {
+        return;
+    }
+    c.a[9] = c.movk(0x5);
+    if c.call(super::obj::char_anim, 0xFFB1_5030) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_5040, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_teleport_end(c: &mut Ctx) {
+    if c.call(super::obj::flags_no_shadow, 0xFFB1_50E0) {
+        return;
+    }
+    if c.call(super::cpu::opp_back_to_edge, 0xFFB1_5110) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return boss_teleport_end_51c0(c);
+    }
+    if c.call(super::obj::move_to_opponent, 0xFFB1_5150) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.a[0] = c.movi(0xFFFF_FF90);
+    if c.call(super::obj::obj_nudge, 0xFFB1_51B0) {
+        return;
+    }
+    boss_teleport_end_5280(c);
+}
+
+fn boss_teleport_end_51c0(c: &mut Ctx) {
+    if c.call(super::obj::move_to_opponent, 0xFFB1_51F0) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFB1_5220) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.a[0] = c.movi(0xFFFF_FF90);
+    if c.call(super::obj::obj_nudge, 0xFFB1_5280) {
+        return;
+    }
+    boss_teleport_end_5280(c);
+}
+
+fn boss_teleport_end_5280(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3);
+    if c.call(super::process::process_sleep, 0xFFB1_52D0) {
+        return;
+    }
+    boss_teleport_end_b(c);
+}
+
+pub fn boss_teleport_end_b(c: &mut Ctx) {
+    if c.call(super::obj::set_on_ground, 0xFFB1_5300) {
+        return;
+    }
+    if c.call(super::obj::flags_clr_20, 0xFFB1_5330) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_5340, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_teleport_end_c(c: &mut Ctx) {
+    if c.call(super::obj::flags_clr_unhittable, 0xFFB1_53E0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn motaro_close(c: &mut Ctx) {
+    c.a[10] = c.movi(0xC0);
+    if c.call(cpu_far_ahead, 0xFFB1_4740) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return motaro_close_47c0(c);
+    }
+    c.a[0] = c.movi(0x1F4);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_47A0) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_6010);
+    }
+    motaro_close_47c0(c);
+}
+
+fn motaro_close_47c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC8);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_4810) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return motaro_close_4910(c);
+    }
+    c.a[0] = c.movi(0x40);
+    c.a[1] = c.movi(0x10);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB1_4890) {  // random_range
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    super::pstk_call(c, 0xFFB1_48A0, 0xFFB2_4DA0);  // cpu_stance_wait
+}
+
+fn motaro_close_4910(c: &mut Ctx) {
+    c.a[10] = c.movi(0x100);
+    c.a[11] = c.movi(0xD0);
+    super::pstk_call(c, 0xFFB1_4950, 0xFFB2_2890);  // cpu_walk_to
+}
+
+pub fn motaro_close_b(c: &mut Ctx) {
+    if c.call(super::boss::boss_opp_mid_ground, 0xFFB1_49E0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return motaro_close_4a60(c);
+    }
+    c.a[0] = c.movi(0xC8);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_4A40) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_7CB0);  // boss_mid_attack
+    }
+    motaro_close_4a60(c);
+}
+
+fn motaro_close_4a60(c: &mut Ctx) {
+    c.a[10] = c.movi(0x100);
+    c.a[11] = c.movi(0x48);
+    super::pstk_call(c, 0xFFB1_4AA0, 0xFFB2_2890);  // cpu_walk_to
+}
+
+pub fn motaro_close_c(c: &mut Ctx) {
+    if c.call(super::obj::opp_grounded, 0xFFB1_4B40) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFB1_4C50);  // boss_close_attack
+    }
+    if c.call(super::obj::opp_action, 0xFFB1_4B80) {
+        return;
+    }
+    c.cmp(c.a[1], 0x308);
+    if c.cc(Cc::Eq) {
+        return super::jump_ptr(c, 0xFFB1_81F0);
+    }
+    motaro_close_d(c);
+}
+
+pub fn motaro_close_d(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB1_4BC0, 0xFFB3_5F30);  // cpu_wait_opp_grounded
+}
+
+pub fn motaro_close_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB1_41A0);
+}
+
+pub fn boss_close_attack(c: &mut Ctx) {
+    c.push(0xFFB1_4C80);
+    super::cpu::jump_random_inline(c);
+}
+
+pub fn boss_close_attack_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1F);
+    super::pstk_call(c, 0xFFB1_4D10, 0xFFA9_C540);  // move_dispatch_3
+}
+
+pub fn boss_close_attack_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB1_C390, 0xFFB1_4DA0) {  // cpu_far_behind
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB2_0B00);
+    }
+    c.a[0] = c.movi(0x64);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_4E10) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB2_0B00);
+    }
+    c.a[0] = c.movi(0x20);
+    c.a[1] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB1_4EA0) {  // random_range
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    super::pstk_call(c, 0xFFB1_4EB0, 0xFFB2_4DA0);  // cpu_stance_wait
+}
+
+pub fn boss_close_attack_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+pub fn boss_attack_1_r8f60(c: &mut Ctx) {
+    c.a[9] = c.movi(0x11);
+    if c.call(super::obj::char_anim, 0xFFB1_8F30) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(char_sound_jmp3, 0xFFB1_8F60) {
+        return;
+    }
+    boss_attack_1_r8f60_b(c);
+}
+
+pub fn boss_attack_1_r8f60_b(c: &mut Ctx) {
+    if c.call(super::obj::facing_opponent, 0xFFB1_8F90) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return boss_attack_1_r8f60_9040(c);
+    }
+    c.a[0] = c.movk(0x1);
+    super::pstk_call(c, 0xFFB1_8FB0, 0xFF9B_B540);  // anim_play
+}
+
+fn boss_attack_1_r8f60_9040(c: &mut Ctx) {
+    if c.call(super::obj::anim_skip_segment, 0xFFB1_9070) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_9080, 0xFF9B_B540);  // anim_play
+}
+
+fn boss_attack_1_r8f60_9100(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::hit::attack_check, 0xFFB1_9140) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return boss_attack_1_r8f60_9370(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_91A0) {
+        return;
+    }
+    super::boss::boss_attack_1_d(c);
+}
+
+fn boss_attack_1_r8f60_91b0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_91C0, 0xFF9B_B540);  // anim_play
+}
+
+fn boss_attack_1_r8f60_9310(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFFB1_9350) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+fn boss_attack_1_r8f60_9370(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFB1_93C0) {
+        return;
+    }
+    super::boss::boss_attack_1_f(c);
+}
+
+pub fn react_motaro_attack_1_r7fc0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7EF0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7F30) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7F80) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7FC0) {
+        return;
+    }
+    react_motaro_attack_1_r7fc0_b(c);
+}
+
+pub fn react_motaro_attack_1_r7fc0_b(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7FF0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_8050) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_8110, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_motaro_attack_1_r7ff0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7EF0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7F30) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7F80) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7FC0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7FF0) {
+        return;
+    }
+    react_motaro_attack_1_r7ff0_b(c);
+}
+
+pub fn react_motaro_attack_1_r7ff0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_8050) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_8110, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn boss_attack_1_r9310(c: &mut Ctx) {
+    c.a[9] = c.movi(0x11);
+    if c.call(super::obj::char_anim, 0xFFB1_8F30) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(char_sound_jmp3, 0xFFB1_8F60) {
+        return;
+    }
+    if c.call(super::obj::facing_opponent, 0xFFB1_8F90) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return boss_attack_1_r9310_9040(c);
+    }
+    c.a[0] = c.movk(0x1);
+    super::pstk_call(c, 0xFFB1_8FB0, 0xFF9B_B540);  // anim_play
+}
+
+fn boss_attack_1_r9310_9040(c: &mut Ctx) {
+    if c.call(super::obj::anim_skip_segment, 0xFFB1_9070) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    super::pstk_call(c, 0xFFB1_9080, 0xFF9B_B540);  // anim_play
+}
+
+fn boss_attack_1_r9310_9100(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::hit::attack_check, 0xFFB1_9140) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return boss_attack_1_r9310_9370(c);
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB1_91A0) {
+        return;
+    }
+    super::boss::boss_attack_1_d(c);
+}
+
+fn boss_attack_1_r9310_91b0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFB1_91C0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn boss_attack_1_r9310_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::fighter::char_anim_at, 0xFFB1_9350) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB2_0B00);
+}
+
+fn boss_attack_1_r9310_9370(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFB1_93C0) {
+        return;
+    }
+    super::boss::boss_attack_1_f(c);
+}
+
+pub fn react_motaro_attack_1_r81a0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x4);
+    if c.call(super::react::blood_effect, 0xFFAE_7EF0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAE_7F30) {
+        return;
+    }
+    c.a[6] = c.movk(0x1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAE_7F80) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAE_7FC0) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAE_7FF0) {
+        return;
+    }
+    c.a[11] = c.movi(0x000A_000A);
+    if c.call(super::attack::shake_screen, 0xFFAE_8050) {
+        return;
+    }
+    c.a[0] = c.movi(0x0008_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_8110, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_motaro_attack_1_r81a0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    c.a[10] = c.movk(0x1);
+    super::pstk_call(c, 0xFFAE_81C0, 0xFFAF_21A0);  // anim_play_repeat
+}
+
+pub fn motaro_projectile_r42d0(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    if c.call(super::misc::move_begin_flip, 0xFFAA_4150) {
+        return;
+    }
+    c.a[9] = c.movk(0x6);
+    if c.call(super::obj::char_anim, 0xFFAA_4190) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAA_41A0, 0xFF9B_B540);  // anim_play
+}
+
+pub fn motaro_projectile_r42d0_b(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAA_43F0);
+    if c.call(super::fighter::spawn_side_proc, 0xFFAA_4320) {
+        return;
+    }
+    c.mmfm_sp(&[9]);
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFAA_4350, 0xFF9B_B540);  // anim_play
+}
+
+pub fn motaro_close_r4910(c: &mut Ctx) {
+    c.a[10] = c.movi(0xC0);
+    if c.call(cpu_far_ahead, 0xFFB1_4740) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return motaro_close_r4910_47c0(c);
+    }
+    c.a[0] = c.movi(0x1F4);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_47A0) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_6010);
+    }
+    motaro_close_r4910_47c0(c);
+}
+
+fn motaro_close_r4910_47c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC8);
+    if super::call_ptr(c, 0xFF96_A770, 0xFFB1_4810) {  // random_permille
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return motaro_close_r4910_b(c);
+    }
+    c.a[0] = c.movi(0x40);
+    c.a[1] = c.movi(0x10);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB1_4890) {  // random_range
+        return;
+    }
+    c.a[10] = c.mov(c.a[0]);
+    super::pstk_call(c, 0xFFB1_48A0, 0xFFB2_4DA0);  // cpu_stance_wait
+}
+
+pub fn motaro_close_r4910_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x100);
+    c.a[11] = c.movi(0xD0);
+    super::pstk_call(c, 0xFFB1_4950, 0xFFB2_2890);  // cpu_walk_to
+}
+
+fn motaro_close_r4910_4a60(c: &mut Ctx) {
+    c.a[10] = c.movi(0x100);
+    c.a[11] = c.movi(0x48);
+    super::pstk_call(c, 0xFFB1_4AA0, 0xFFB2_2890);  // cpu_walk_to
+}
+
+pub fn boss_attack_2_r9ee0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(char_sound_jmp3, 0xFFB1_9EE0) {
+        return;
+    }
+    boss_attack_2_r9ee0_b(c);
+}
+
+pub fn boss_attack_2_r9ee0_b(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.sll(c.a[0], 0x5);
+    c.a[1] = c.sll(c.a[1], 0x4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[0] = c.add(c.a[0], 0xFFB1_A180);
+    c.a[7] = c.mov(c.a[0]);
+    let a = c.a[7];
+    c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+    c.a[9] = c.ld(a, 0);
+    let a = c.a[7];
+    c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+    c.a[11] = c.ld(a, 0);
+    c.a[0] = c.ld(c.a[7], 0);
+    c.a[10] = c.movk(0x3);
+    c.a[1] = c.clr();
+    super::pstk_call(c, 0xFFB1_9FC0, 0xFFAF_EFE0);  // do_attack
+}
+
+pub fn sheeva_du_r5620(c: &mut Ctx) {
+    c.a[1] = c.movi(0x20F);
+    if c.call(super::misc::move_begin_action, 0xFFA5_55F0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_5620) {
+        return;
+    }
+    sheeva_du_r5620_b(c);
+}
+
+pub fn sheeva_du_r5620_b(c: &mut Ctx) {
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_5650) {
+        return;
+    }
+    if c.call(super::anim::anim_step, 0xFFA5_5680) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[11] = c.ld(c.a[0] + 0x90, 0);
+    c.a[0] = c.movi(0xFFF8_0000);
+    c.st_(c.a[8] + 0x60, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFFF_0000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    sheeva_du_r5620_5760(c);
+}
+
+fn sheeva_du_r5620_5760(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_57B0) {
+        return;
+    }
+    super::special::sheeva_du_b(c);
+}
+
+pub fn sheeva_du_r5620_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA5_5930, 0xFF9B_41F0);  // fighter_jump
+}
+
+fn sheeva_du_r5620_5df0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x62F);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    if c.call(super::obj::flags_set_4, 0xFFA5_5E60) {
+        return;
+    }
+    c.a[0] = c.movi(0xC);
+    if c.call(super::process::process_sleep, 0xFFA5_5EB0) {
+        return;
+    }
+    super::special::sheeva_du_j(c);
+}
+
+pub fn sheeva_stomp_impact_r6270(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_6270) {
+        return;
+    }
+    sheeva_stomp_impact_r6270_b(c);
+}
+
+pub fn sheeva_stomp_impact_r6270_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0007_0004);
+    if c.call(super::attack::shake_screen, 0xFFA5_62D0) {
+        return;
+    }
+    c.a[7] = c.movi(0x12);
+    c.st_(0x0106_2140, 0, c.a[7]);
+    c.a[9] = c.clr();
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_6350) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFA5_6380) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFA5_6390, 0xFF9B_B540);  // anim_play
+}
+
+pub fn motaro_react_tele_upper_reb00(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_EAC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_EB00) {
+        return;
+    }
+    motaro_react_tele_upper_reb00_b(c);
+}
+
+pub fn motaro_react_tele_upper_reb00_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_EB60) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_EBC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_EC20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFB1_EC50, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn motaro_react_tele_upper_reb60(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFB1_EAC0) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFB1_E940);  // boss_react_air
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFB1_EB00) {
+        return;
+    }
+    c.a[0] = c.movi(0x0003_0002);
+    if c.call(super::sound::char_sound_random, 0xFFB1_EB60) {
+        return;
+    }
+    motaro_react_tele_upper_reb60_b(c);
+}
+
+pub fn motaro_react_tele_upper_reb60_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFB1_EBC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x0006_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFB1_EC20) {
+        return;
+    }
+    c.a[9] = c.movi(0x0004_0020);
+    super::pstk_call(c, 0xFFB1_EC50, 0xFF9B_B100);  // char_anim_play
+}
+
+pub fn realm_win_proc_rdb80(c: &mut Ctx) {
+    if c.call(super::sound::sound_send_clear, 0xFFAC_DAE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2);
+    if c.call(super::process::process_sleep, 0xFFAC_DB30) {
+        return;
+    }
+    super::realm::realm_win_proc_b(c);
+}
+
+pub fn realm_win_proc_rdb80_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_DCE0);
+}
+
+pub fn robot_sparks_rd090(c: &mut Ctx) {
+    c.a[0] = c.movi(0x10C);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[10] = c.mov(c.a[8]);
+    c.a[11] = c.movk(0x6);
+    robot_sparks_rd090_cf20(c);
+}
+
+fn robot_sparks_rd090_cf20(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.movi(0x10C);
+        c.a[7] = c.movi(0xFFB4_D160);
+        if c.call(super::process::process_create, 0xFFB4_CFA0) {
+            return;
+        }
+        let src = c.a[13] + 0x230;
+        let dst = c.a[0] + 0x230;
+        c.mvm(src, dst, 1);
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        c.a[8] = c.mov(c.a[10]);
+        return super::fx::robot_sparks_loop(c);
+    }
+}
+
+pub fn robot_sparks_rd090_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA);
+    c.a[1] = c.movk(0x12);
+    if super::call_ptr(c, 0xFF9A_F680, 0xFFB4_D0F0) {  // random_range
+        return;
+    }
+    if c.call(super::process::process_sleep, 0xFFB4_D120) {
+        return;
+    }
+    super::fx::robot_sparks_slept(c);
+}
+
+pub fn ascr_palette_rate3_r72b0(c: &mut Ctx) {
+    if c.call(super::combo::fighter_palette, 0xFF8A_72B0) {
+        return;
+    }
+    ascr_palette_rate3_r72b0_b(c);
+}
+
+pub fn ascr_palette_rate3_r72b0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::jump_ptr(c, 0xFF8A_72E0);
+}
+
+pub fn ascr_rate_6b_r72e0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x6);
+    ascr_rate_6b_r72e0_b(c);
+}
+
+pub fn ascr_rate_6b_r72e0_b(c: &mut Ctx) {
+    c.st_(c.a[13] + 0x1D0, 0, c.a[0]);
+}
+
+pub fn scorpion_air_throw_r8830(c: &mut Ctx) {
+    c.a[9] = c.movk(0xA);
+    c.a[11] = c.movi(0x38);
+    if c.call(air_throw_begin, 0xFFAB_8810) {
+        return;
+    }
+    if c.call(super::throw::throw_sound_4, 0xFFAB_8830) {
+        return;
+    }
+    scorpion_air_throw_r8830_b(c);
+}
+
+pub fn scorpion_air_throw_r8830_b(c: &mut Ctx) {
+    if c.call(super::obj::opp_to_me_flip, 0xFFAB_8860) {
+        return;
+    }
+    if c.call(super::obj::anim_skip_segment, 0xFFAB_8890) {
+        return;
+    }
+    c.a[0] = c.movi(0x4000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    c.st_(c.a[10] + 0x20, 1, c.a[0]);
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_8900, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn select_mode_price_r3d20(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    if c.call(super::coin::free_play, 0xFFB9_3970) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return select_mode_price_r3d20_3b40(c);
+    }
+    c.a[0] = c.movi(0x11);
+    if c.call(super::cmos::adj_get, 0xFFB9_39D0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_3b40(c);
+    }
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(super::misc::credits_get_checked, 0xFFB9_3A10) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_3b40(c);
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lo) {
+        return select_mode_price_r3d20_3b40(c);
+    }
+    c.a[8] = c.movi(0xFFB9_40C0);
+    if c.call(super::text::text_block_load, 0xFFB9_3AA0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB9_3AA0, 0xFFB6_C200);  // text_print
+}
+
+fn select_mode_price_r3d20_3b40(c: &mut Ctx) {
+    if c.call(super::cmos::cmos_page_adj, 0xFFB9_3B70) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_8AE0);
+    if c.call(super::cmos::cmos_read_word, 0xFFB9_3BD0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xEABC);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    if c.call(custom_msg_count, 0xFFB9_3C30) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[2] = c.movk(0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[0] = c.add(c.a[0], 0xFFB9_4590);
+    c.a[9] = c.ld(c.a[0], 0);
+    c.a[10] = c.movi(0x0140_8780);
+    if c.call(custom_msg_read, 0xFFB9_3CF0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_b(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3D20) {
+        return;
+    }
+    select_mode_price_r3d20_b(c);
+}
+
+pub fn select_mode_price_r3d20_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x0140_88A0);
+    if c.call(custom_msg_read, 0xFFB9_3D70) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_3da0(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3DA0) {
+        return;
+    }
+    select_mode_price_r3d20_3da0(c);
+}
+
+fn select_mode_price_r3d20_3da0(c: &mut Ctx) {
+    c.a[10] = c.movi(0x0140_89C0);
+    if c.call(custom_msg_read, 0xFFB9_3DF0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_3e20(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3E20) {
+        return;
+    }
+    select_mode_price_r3d20_3e20(c);
+}
+
+fn select_mode_price_r3d20_3e20(_c: &mut Ctx) {
+}
+
+pub fn select_mode_price_r3da0(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    if c.call(super::coin::free_play, 0xFFB9_3970) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return select_mode_price_r3da0_3b40(c);
+    }
+    c.a[0] = c.movi(0x11);
+    if c.call(super::cmos::adj_get, 0xFFB9_39D0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3da0_3b40(c);
+    }
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(super::misc::credits_get_checked, 0xFFB9_3A10) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3da0_3b40(c);
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lo) {
+        return select_mode_price_r3da0_3b40(c);
+    }
+    c.a[8] = c.movi(0xFFB9_40C0);
+    if c.call(super::text::text_block_load, 0xFFB9_3AA0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB9_3AA0, 0xFFB6_C200);  // text_print
+}
+
+fn select_mode_price_r3da0_3b40(c: &mut Ctx) {
+    if c.call(super::cmos::cmos_page_adj, 0xFFB9_3B70) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_8AE0);
+    if c.call(super::cmos::cmos_read_word, 0xFFB9_3BD0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xEABC);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    if c.call(custom_msg_count, 0xFFB9_3C30) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[2] = c.movk(0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[0] = c.add(c.a[0], 0xFFB9_4590);
+    c.a[9] = c.ld(c.a[0], 0);
+    c.a[10] = c.movi(0x0140_8780);
+    if c.call(custom_msg_read, 0xFFB9_3CF0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_b(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3D20) {
+        return;
+    }
+    select_mode_price_r3d20_b(c);
+}
+
+pub fn select_mode_price_r3da0_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x0140_89C0);
+    if c.call(custom_msg_read, 0xFFB9_3DF0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3da0_3e20(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3E20) {
+        return;
+    }
+    select_mode_price_r3da0_3e20(c);
+}
+
+fn select_mode_price_r3da0_3e20(_c: &mut Ctx) {
+}
+
+pub fn select_mode_price_r3e20(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    if c.call(super::coin::free_play, 0xFFB9_3970) {
+        return;
+    }
+    if c.cc(Cc::Ne) {
+        return select_mode_price_r3e20_3b40(c);
+    }
+    c.a[0] = c.movi(0x11);
+    if c.call(super::cmos::adj_get, 0xFFB9_39D0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3e20_3b40(c);
+    }
+    c.a[1] = c.mov(c.a[0]);
+    if c.call(super::misc::credits_get_checked, 0xFFB9_3A10) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3e20_3b40(c);
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lo) {
+        return select_mode_price_r3e20_3b40(c);
+    }
+    c.a[8] = c.movi(0xFFB9_40C0);
+    if c.call(super::text::text_block_load, 0xFFB9_3AA0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB9_3AA0, 0xFFB6_C200);  // text_print
+}
+
+fn select_mode_price_r3e20_3b40(c: &mut Ctx) {
+    if c.call(super::cmos::cmos_page_adj, 0xFFB9_3B70) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_8AE0);
+    if c.call(super::cmos::cmos_read_word, 0xFFB9_3BD0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xEABC);
+    if c.cc(Cc::Ne) {
+        return;
+    }
+    if c.call(custom_msg_count, 0xFFB9_3C30) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return;
+    }
+    c.a[2] = c.movk(0x1);
+    c.a[0] = c.sll(c.a[0], 0x4);
+    c.a[0] = c.add(c.a[0], 0xFFB9_4590);
+    c.a[9] = c.ld(c.a[0], 0);
+    c.a[10] = c.movi(0x0140_8780);
+    if c.call(custom_msg_read, 0xFFB9_3CF0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return select_mode_price_r3d20_b(c);
+    }
+    if c.call(custom_msg_line, 0xFFB9_3D20) {
+        return;
+    }
+    select_mode_price_r3d20_b(c);
+}
+
+pub fn select_mode_price_r3e20_b(_c: &mut Ctx) {
+}
+
+pub fn select_mode_screen_r2df0(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_A8D0, 0);
+    if c.cc(Cc::Ne) {
+        return select_mode_screen_r2df0_2d00(c);
+    }
+    c.a[0] = c.movk(0x1);
+    c.st_(0x010B_A8D0, 0, c.a[0]);
+    select_mode_screen_r2df0_2d00(c);
+}
+
+fn select_mode_screen_r2df0_2d00(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFB9_38A0);
+    c.a[9] = c.movi(0x000D_00C8);
+    super::pstk_call(c, 0xFFB9_2D60, 0xFFB6_2D70);  // text_style_a
+}
+
+pub fn select_mode_screen_r2df0_b(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB9_2DF0, 0xFFB9_3450);  // credits_line_draw
+}
+
+fn select_mode_screen_r2df0_3070(c: &mut Ctx) {
+    c.a[14] = c.movi(0xFFB9_45E0);
+    c.st_(0x010B_AA88, 1, c.a[14]);
+    c.a[0] = c.movi(0xC);
+    if c.call(super::cmos::adj_get, 0xFFB9_3120) {
+        return;
+    }
+    c.st_(0x010B_AA68, 1, c.a[0]);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Ne) {
+        return select_mode_screen_r2df0_31e0(c);
+    }
+    c.a[14] = c.movi(0xFFB9_45E8);
+    c.st_(0x010B_AA88, 1, c.a[14]);
+    select_mode_screen_r2df0_31e0(c);
+}
+
+fn select_mode_screen_r2df0_31e0(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFB9_4210);
+    super::pstk_call(c, 0xFFB9_3210, 0xFFB7_1690);  // text_block_print
+}
+
+pub fn react_kombo_19_re580(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_E440) {
+        return;
+    }
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_E4F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_E550) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_E580) {
+        return;
+    }
+    react_kombo_19_re580_b(c);
+}
+
+pub fn react_kombo_19_re580_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_E5C0) {
+        return;
+    }
+    c.a[0] = c.movi(0xE);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAD_E610) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E6C0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn react_kombo_19_re5c0(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_E440) {
+        return;
+    }
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if c.call(super::react::hit_react_begin, 0xFFAD_E4B0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_E4F0) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_E550) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_E580) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_E5C0) {
+        return;
+    }
+    react_kombo_19_re5c0_b(c);
+}
+
+pub fn react_kombo_19_re5c0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xE);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAD_E610) {
+        return;
+    }
+    c.a[0] = c.movi(0x0001_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_E6C0, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn sindel_bbf_hk_rc390(c: &mut Ctx) {
+    c.a[1] = c.movi(0x203);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_C2D0) {
+        return;
+    }
+    c.a[9] = c.movk(0x2);
+    if c.call(super::misc::char_anim_alt_jmp, 0xFFA5_C300) {
+        return;
+    }
+    if c.call(super::obj::flags_set_cam_ground, 0xFFA5_C330) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::special::sindel_bbf_anim, 0xFFA5_C360) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound_jmp, 0xFFA5_C390) {
+        return;
+    }
+    sindel_bbf_hk_rc390_b(c);
+}
+
+pub fn sindel_bbf_hk_rc390_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_A000);
+    c.st_(c.a[8] + 0x20, 1, c.a[0]);
+    c.a[10] = c.movi(0x0006_0000);
+    c.a[11] = c.movi(0xD0);
+    sindel_bbf_hk_rc390_c420(c);
+}
+
+fn sindel_bbf_hk_rc390_c420(c: &mut Ctx) {
+    if c.call(super::special::sindel_bbf_hold, 0xFFA5_C440) {
+        return;
+    }
+    super::special::sindel_bbf_hk_b(c);
+}
+
+fn sindel_bbf_hk_rc390_c720(c: &mut Ctx) {
+    if c.call(super::input::stick_left_held, 0xFFA5_C750) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return sindel_bbf_hk_rc390_c7d0(c);
+    }
+    c.a[11] = c.movi(0xFFFF_8000);
+    if c.call(super::special::sindel_bbf_accel, 0xFFA5_C7A0) {
+        return;
+    }
+    if c.call(super::special::sindel_bbf_fast, 0xFFA5_C7C0) {
+        return;
+    }
+    sindel_bbf_hk_rc390_c9b0(c);
+}
+
+fn sindel_bbf_hk_rc390_c7d0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    if c.cc(Cc::Eq) {
+        return sindel_bbf_hk_rc390_c8b0(c);
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sra(c.a[1], 0x4);
+    if c.cc(Cc::Eq) {
+        return sindel_bbf_hk_rc390_c860(c);
+    }
+    c.cmp(c.a[1], 0xFFFF_FFFF);
+    if c.cc(Cc::Ne) {
+        return sindel_bbf_hk_rc390_c870(c);
+    }
+    sindel_bbf_hk_rc390_c860(c);
+}
+
+fn sindel_bbf_hk_rc390_c860(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[0]);
+    sindel_bbf_hk_rc390_c870(c);
+}
+
+fn sindel_bbf_hk_rc390_c870(c: &mut Ctx) {
+    c.a[0] = c.sub(c.a[0], c.a[1]);
+    if c.call(super::obj::set_xvel_want, 0xFFA5_C8B0) {
+        return;
+    }
+    sindel_bbf_hk_rc390_c8b0(c);
+}
+
+fn sindel_bbf_hk_rc390_c8b0(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[13] + 0x270, 0);
+    if c.cc(Cc::Eq) {
+        return sindel_bbf_hk_rc390_c9b0(c);
+    }
+    c.cmp(c.a[2], 0x3);
+    if c.cc(Cc::Eq) {
+        return sindel_bbf_hk_rc390_c9b0(c);
+    }
+    c.a[0] = c.movk(0x3);
+    c.cmp(c.a[2], 0x1);
+    if c.cc(Cc::Eq) {
+        return sindel_bbf_hk_rc390_c990(c);
+    }
+    c.a[0] = c.movk(0x4);
+    c.cmp(c.a[2], 0x2);
+    if c.cc(Cc::Ne) {
+        return sindel_bbf_hk_rc390_c9b0(c);
+    }
+    sindel_bbf_hk_rc390_c990(c);
+}
+
+fn sindel_bbf_hk_rc390_c990(c: &mut Ctx) {
+    if c.call(super::special::sindel_bbf_anim, 0xFFA5_C9B0) {
+        return;
+    }
+    sindel_bbf_hk_rc390_c9b0(c);
+}
+
+fn sindel_bbf_hk_rc390_c9b0(c: &mut Ctx) {
+    c.a[6] = c.movi(0x4000);
+    if c.call(super::input::stick_up_held, 0xFFA5_CA00) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return sindel_bbf_hk_rc390_caa0(c);
+    }
+    c.a[6] = c.movi(0xFFFF_4000);
+    c.cmp(c.a[5], 0xE0);
+    if c.cc(Cc::Lo) {
+        return sindel_bbf_hk_rc390_cb50(c);
+    }
+    c.a[6] = c.movi(0x2000);
+    sindel_bbf_hk_rc390_cb50(c);
+}
+
+fn sindel_bbf_hk_rc390_caa0(c: &mut Ctx) {
+    c.cmp(c.a[5], 0xD5);
+    if c.cc(Cc::Hi) {
+        return sindel_bbf_hk_rc390_cb00(c);
+    }
+    c.a[6] = c.movi(0xFFFF_D000);
+    sindel_bbf_hk_rc390_cb50(c);
+}
+
+fn sindel_bbf_hk_rc390_cb00(c: &mut Ctx) {
+    c.cmp(c.a[5], 0xD8);
+    if c.cc(Cc::Lo) {
+        return sindel_bbf_hk_rc390_cc40(c);
+    }
+    c.a[6] = c.movi(0x3000);
+    sindel_bbf_hk_rc390_cb50(c);
+}
+
+fn sindel_bbf_hk_rc390_cb50(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x20, 1, c.a[6]);
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[1] = c.movi(0x0003_0000);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Gt) {
+        return sindel_bbf_hk_rc390_cc20(c);
+    }
+    c.a[1] = c.neg(c.a[1]);
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Lt) {
+        return sindel_bbf_hk_rc390_cc20(c);
+    }
+    sindel_bbf_hk_rc390_cc40(c);
+}
+
+fn sindel_bbf_hk_rc390_cc20(c: &mut Ctx) {
+    c.st_(c.a[8] + 0x60, 1, c.a[1]);
+    sindel_bbf_hk_rc390_cc40(c);
+}
+
+fn sindel_bbf_hk_rc390_cc40(c: &mut Ctx) {
+    if c.call(super::special::sindel_bbf_hold, 0xFFA5_CC60) {
+        return;
+    }
+    super::special::sindel_bbf_hk_d(c);
+}
+
+pub fn sindel_bbf_hold_rd2c0(c: &mut Ctx) {
+    c.mmfm_sp(&[0]);
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[0]);
+    c.a[0] = c.movk(0x2);
+    c.st_(0x0106_2140, 0, c.a[0]);
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFA5_D290) {
+        return;
+    }
+    super::special::sindel_bbf_hold_b(c);
+}
+
+pub fn sindel_bbf_hold_rd2c0_b(c: &mut Ctx) {
+    c.a[7] = c.rl(c.a[12]);
+    c.a[12] = c.a[12].wrapping_add(0x20);
+    if c.call(super::hit::bl_held, 0xFFA5_D310) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFA5_D490);
+    }
+    c.jump = Some(c.a[7]);
+}
+
+pub fn smoke_air_throw_r7960(c: &mut Ctx) {
+    c.a[9] = c.movk(0x6);
+    c.a[11] = c.movi(0x34);
+    if c.call(air_throw_begin, 0xFFAB_7810) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_3FB0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_7870) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_7880, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn smoke_air_throw_r7960_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_7970, 0xFF9B_C550);  // anim_play_c
+}
+
+pub fn animality_morph_rec50(c: &mut Ctx) {
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return super::finish::animality_morph_b(c);
+    }
+    c.a[0] = c.movi(0x20);
+    if c.call(super::process::process_sleep, 0xFFA3_EB10) {
+        return;
+    }
+    super::finish::animality_morph_b(c);
+}
+
+pub fn animality_morph_rec50_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x5);
+    super::pstk_call(c, 0xFFA3_EC60, 0xFF9B_B540);  // anim_play
+}
+
+pub fn smoke_animality_proc_r48e0(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFA3_4850) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFA3_48B0) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA3_48E0) {
+        return;
+    }
+    smoke_animality_proc_r48e0_b(c);
+}
+
+pub fn smoke_animality_proc_r48e0_b(c: &mut Ctx) {
+    if c.call(super::sound::pick_random_inline4, 0xFFA3_4910) {
+        return;
+    }
+    if c.call(super::obj::flags_set_free_x, 0xFFA3_4940) {
+        return;
+    }
+    c.a[0] = c.movi(0x0013_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA3_49A0) {
+        return;
+    }
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x4);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFA3_4A60, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn smoke_animality_proc_r4910(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFA3_4850) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFA3_48B0) {
+        return;
+    }
+    if c.call(super::sound::sound_group_9, 0xFFA3_48E0) {
+        return;
+    }
+    if c.call(super::sound::pick_random_inline4, 0xFFA3_4910) {
+        return;
+    }
+    smoke_animality_proc_r4910_b(c);
+}
+
+pub fn smoke_animality_proc_r4910_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_free_x, 0xFFA3_4940) {
+        return;
+    }
+    c.a[0] = c.movi(0x0013_0000);
+    if c.call(super::obj::set_xvel_back, 0xFFA3_49A0) {
+        return;
+    }
+    c.st_(c.a[8] + 0x40, 1, c.a[0]);
+    c.a[0] = c.movi(0xD);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(0x4);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFA3_4A60, 0xFF9B_41E0);  // fighter_jump0
+}
+
+pub fn sound_3a_redd0(c: &mut Ctx) {
+    c.a[3] = c.movi(0x3A);
+    super::jump_ptr(c, 0xFFB5_A110);  // sound_send
+}
+
+pub fn sound_3a_redd0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB5_E460);  // victory_pose
+}
+
+pub fn subzero_iceball_hit(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0003);
+    if c.call(super::sound::char_sound_half, 0xFFAA_6D30) {
+        return;
+    }
+    if c.call(super::spear::set_action_500, 0xFFAA_6D50) {
+        return;
+    }
+    if c.call(super::obj::obj_stop, 0xFFAA_6D80) {
+        return;
+    }
+    c.a[7] = c.ld(c.a[8] + 0xB0, 0);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[7]);
+    if c.call(super::obj::move_to_opponent, 0xFFAA_6DE0) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFAA_6E10) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.a[0] = c.movi(0xFFFF_FF70);
+    if c.call(super::obj::obj_nudge, 0xFFAA_6E70) {
+        return;
+    }
+    c.mmfm_sp(&[7]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[7]);
+    c.a[9] = c.movi(0x24);
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::char_anim_as, 0xFFAA_6F10) {
+        return;
+    }
+    c.a[14] = c.movk(0x3);
+    if c.call(super::misc::anim_skip_segments, 0xFFAA_6F50) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAA_6F60, 0xFF9B_B540);  // anim_play
+}
+
+pub fn subzero_iceball_hit_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAB_51E0);  // projectile_end
+}
+
+pub fn subzero_iceball_hit_r6d30(c: &mut Ctx) {
+    c.a[0] = c.movi(0x0004_0003);
+    if c.call(super::sound::char_sound_half, 0xFFAA_6D30) {
+        return;
+    }
+    subzero_iceball_hit_r6d30_b(c);
+}
+
+pub fn subzero_iceball_hit_r6d30_b(c: &mut Ctx) {
+    if c.call(super::spear::set_action_500, 0xFFAA_6D50) {
+        return;
+    }
+    if c.call(super::obj::obj_stop, 0xFFAA_6D80) {
+        return;
+    }
+    c.a[7] = c.ld(c.a[8] + 0xB0, 0);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[7]);
+    if c.call(super::obj::move_to_opponent, 0xFFAA_6DE0) {
+        return;
+    }
+    if c.call(super::obj::obj_flip_x, 0xFFAA_6E10) {
+        return;
+    }
+    c.a[1] = c.clr();
+    c.a[0] = c.movi(0xFFFF_FF70);
+    if c.call(super::obj::obj_nudge, 0xFFAA_6E70) {
+        return;
+    }
+    c.mmfm_sp(&[7]);
+    c.st_(c.a[8] + 0xB0, 0, c.a[7]);
+    c.a[9] = c.movi(0x24);
+    c.a[0] = c.movk(0x4);
+    if c.call(super::anim::char_anim_as, 0xFFAA_6F10) {
+        return;
+    }
+    c.a[14] = c.movk(0x3);
+    if c.call(super::misc::anim_skip_segments, 0xFFAA_6F50) {
+        return;
+    }
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAA_6F60, 0xFF9B_B540);  // anim_play
+}
+
+pub fn react_subzero_df_hp_rde30(c: &mut Ctx) {
+    if c.call(super::fighter::dark_flash_38, 0xFFAE_D760) {
+        return;
+    }
+    c.a[1] = c.movi(0x6);
+    c.st_(c.a[13] + 0x360, 0, c.a[1]);
+    if c.call(super::misc::react_common, 0xFFAE_D7C0) {
+        return;
+    }
+    if c.call(super::hit::hit_count_dec, 0xFFAE_D7F0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x1F0, 0);
+    c.cmp(c.a[0], 0x610);
+    if c.cc(Cc::Eq) {
+        return react_subzero_df_hp_rde30_dfb0(c);
+    }
+    if c.call(super::obj::fighter_stop, 0xFFAE_D870) {
+        return;
+    }
+    if c.call(super::obj::flags_set_4, 0xFFAE_D8A0) {
+        return;
+    }
+    if c.call(super::input::draw_behind, 0xFFAE_D8D0) {
+        return;
+    }
+    if c.call(super::hit::side_health, 0xFFAE_D900) {
+        return;
+    }
+    c.cmp(c.a[0], 0x8);
+    if c.cc(Cc::Hi) {
+        return react_subzero_df_hp_rde30_d9c0(c);
+    }
+    c.a[0] = c.movi(0x17);
+    if c.call(super::combo::spawn_misc_proc, 0xFFAE_D980) {
+        return;
+    }
+    c.a[2] = c.movi(0x1C);
+    c.st_(c.a[0] + 0x60, 1, c.a[2]);
+    react_subzero_df_hp_rde30_d9c0(c);
+}
+
+fn react_subzero_df_hp_rde30_d9c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x610);
+    c.st_(c.a[13] + 0x1F0, 0, c.a[0]);
+    c.a[4] = c.ld(c.a[8] + 0x160, 0);
+    c.a[4] = c.and(c.a[4], 0xFFFF_FFF7);
+    c.st_(c.a[8] + 0x160, 0, c.a[4]);
+    if c.call(super::fighter::char_palette_set, 0xFFAE_DAA0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xA);
+    if c.cc(Cc::Ne) {
+        return react_subzero_df_hp_rde30_dc50(c);
+    }
+    c.a[0] = c.ld(c.a[8] + 0x1D0, 1);
+    c.cmp(c.a[0], 0xFF8D_4A00);
+    if c.cc(Cc::Eq) {
+        return react_subzero_df_hp_rde30_dc10(c);
+    }
+    c.cmp(c.a[0], 0xFF8D_49C0);
+    if c.cc(Cc::Eq) {
+        return react_subzero_df_hp_rde30_dc10(c);
+    }
+    c.cmp(c.a[0], 0xFF8D_4980);
+    if c.cc(Cc::Eq) {
+        return react_subzero_df_hp_rde30_dc10(c);
+    }
+    c.cmp(c.a[0], 0xFF8D_4940);
+    if c.cc(Cc::Ne) {
+        return react_subzero_df_hp_rde30_dc50(c);
+    }
+    react_subzero_df_hp_rde30_dc10(c);
+}
+
+fn react_subzero_df_hp_rde30_dc10(c: &mut Ctx) {
+    c.a[9] = c.movk(0x1);
+    if c.call(super::fighter::char_anim_alt_at, 0xFFAE_DC50) {
+        return;
+    }
+    react_subzero_df_hp_rde30_dc50(c);
+}
+
+fn react_subzero_df_hp_rde30_dc50(c: &mut Ctx) {
+    c.a[0] = c.movi(0x4);
+    c.a[1] = c.movk(0x3);
+    c.a[2] = c.movk(0x2);
+    super::pstk_call(c, 0xFFAE_DC90, 0xFF9B_87F0);  // obj_shake
+}
+
+pub fn react_subzero_df_hp_rde30_b(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFAE_DE60) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0x0001_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(0x5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_DF20, 0xFF9B_41E0);  // fighter_jump0
+}
+
+fn react_subzero_df_hp_rde30_dfb0(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAE_D730);
+    if c.call(super::throw::opp_set_entry, 0xFFAE_E010) {
+        return;
+    }
+    super::react::react_freeze_thaw(c);
+}
+
+pub fn jax_throw_r9b10(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_9B10) {
+        return;
+    }
+    jax_throw_r9b10_b(c);
+}
+
+pub fn jax_throw_r9b10_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFF9B_07D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_9B70) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9B80, 0xFFAB_EAE0);  // throw_anim
+}
+
+fn jax_throw_r9b10_9d00(c: &mut Ctx) {
+    if c.call(super::misc::anim_step_both, 0xFFAB_9D30) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9D40, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9b10_9fe0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return jax_throw_r9b10_a420(c);
+    }
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_A050, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9b10_a420(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C910);
+    if c.call(super::throw::opp_set_entry_a11, 0xFFAB_A470) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAB_A4C0) {
+        return;
+    }
+    jax_throw_j(c);
+}
+
+pub fn jax_throw_r9d00(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_9B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_07D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_9B70) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9B80, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn jax_throw_r9d00_b(c: &mut Ctx) {
+    if c.call(super::misc::anim_step_both, 0xFFAB_9D30) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9D40, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9d00_9fe0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return jax_throw_r9d00_a420(c);
+    }
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_A050, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9d00_a420(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C910);
+    if c.call(super::throw::opp_set_entry_a11, 0xFFAB_A470) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAB_A4C0) {
+        return;
+    }
+    jax_throw_j(c);
+}
+
+pub fn jax_throw_r9d30(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_9B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_07D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_9B70) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9B80, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn jax_throw_r9d30_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9D40, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9d30_9fe0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return jax_throw_r9d30_a420(c);
+    }
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_A050, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9d30_a420(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C910);
+    if c.call(super::throw::opp_set_entry_a11, 0xFFAB_A470) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAB_A4C0) {
+        return;
+    }
+    jax_throw_j(c);
+}
+
+pub fn jax_throw_r9e10(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_9B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_07D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_9B70) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9B80, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn jax_throw_r9e10_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(opp_sound_group, 0xFFAB_9E50) {
+        return;
+    }
+    c.a[11] = c.movi(0x0009_0009);
+    if c.call(super::attack::shake_screen, 0xFFAB_9EB0) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.a[14] = c.mov(c.a[0]);
+    if c.call(super::hit::opp_hit_damage_add, 0xFFAB_9F10) {
+        return;
+    }
+    if c.call(super::obj::damage_opponent, 0xFFAB_9F40) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFAB_9F70) {
+        return;
+    }
+    if c.call(super::obj::proc_flag0, 0xFFAB_9FA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return jax_throw_r9e10_9fe0(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    if c.cc(Cc::Ne) {
+        return jax_throw_r9e10_a420(c);
+    }
+    jax_throw_r9e10_9fe0(c);
+}
+
+fn jax_throw_r9e10_9fe0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return jax_throw_r9e10_a420(c);
+    }
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_A050, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9e10_a420(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C910);
+    if c.call(super::throw::opp_set_entry_a11, 0xFFAB_A470) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAB_A4C0) {
+        return;
+    }
+    jax_throw_j(c);
+}
+
+pub fn jax_throw_r9e50(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_9B10) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9B_07D0);
+    if c.call(super::misc::call_as_opponent, 0xFFAB_9B70) {
+        return;
+    }
+    c.a[0] = c.movk(0x3);
+    super::pstk_call(c, 0xFFAB_9B80, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn jax_throw_r9e50_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0x0009_0009);
+    if c.call(super::attack::shake_screen, 0xFFAB_9EB0) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.a[14] = c.mov(c.a[0]);
+    if c.call(super::hit::opp_hit_damage_add, 0xFFAB_9F10) {
+        return;
+    }
+    if c.call(super::obj::damage_opponent, 0xFFAB_9F40) {
+        return;
+    }
+    if c.call(super::hit::opp_hit_count_inc, 0xFFAB_9F70) {
+        return;
+    }
+    if c.call(super::obj::proc_flag0, 0xFFAB_9FA0) {
+        return;
+    }
+    if c.cc(Cc::Hs) {
+        return jax_throw_r9e50_9fe0(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x250, 0);
+    if c.cc(Cc::Ne) {
+        return jax_throw_r9e50_a420(c);
+    }
+    jax_throw_r9e50_9fe0(c);
+}
+
+fn jax_throw_r9e50_9fe0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x270, 0);
+    c.a[0] = c.sub(c.a[0], 0x1);
+    if c.cc(Cc::Eq) {
+        return jax_throw_r9e50_a420(c);
+    }
+    c.st_(c.a[13] + 0x270, 0, c.a[0]);
+    c.a[0] = c.movk(0x4);
+    super::pstk_call(c, 0xFFAB_A050, 0xFFAB_A780);  // jax_throw_hits
+}
+
+fn jax_throw_r9e50_a420(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_C910);
+    if c.call(super::throw::opp_set_entry_a11, 0xFFAB_A470) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    if c.call(super::process::process_sleep, 0xFFAB_A4C0) {
+        return;
+    }
+    jax_throw_j(c);
+}
+
+pub fn throw_praise_rbf70(c: &mut Ctx) {
+    c.a[0] = c.movi(0x208);
+    c.st_(c.a[13] + 0x20, 0, c.a[0]);
+    c.a[0] = c.movi(0x45);
+    if c.call(super::process::process_sleep, 0xFFB3_BE90) {
+        return;
+    }
+    throw_praise_b(c);
+}
+
+pub fn throw_praise_rbf70_b(c: &mut Ctx) {
+    c.a[6] = c.ld(0x0105_DC30, 1);
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[6]);
+    c.a[0] = c.clr();
+    c.st_(0x0105_DC30, 1, c.a[0]);
+    c.a[9] = c.movi(0x00ED_00C8);
+    super::pstk_call(c, 0xFFB3_C020, 0xFFB6_2FE0);  // text_style_c
+}
+
+fn throw_praise_rbf70_c160(c: &mut Ctx) {
+    loop {
+        c.st_(c.a[4] + 0x1C0, 0, c.a[0]);
+        c.st_(c.a[4] + 0xD0, 0, c.a[1]);
+        c.a[5] = c.mov(c.a[4]);
+        c.a[4] = c.ld(c.a[4], 1);
+        if c.cc(Cc::Ne) {
+            continue;
+        }
+        c.a[1] = c.clr();
+        c.a[0] = c.ld(0x0105_DC10, 1);
+        c.st_(0x0105_DC10, 1, c.a[1]);
+        c.st_(c.a[5], 1, c.a[0]);
+        c.st_(0x0105_DC10, 1, c.a[3]);
+        c.a[0] = c.movi(0x40);
+        if c.call(super::process::process_sleep, 0xFFB3_C2D0) {
+            return;
+        }
+        return throw_praise_d(c);
+    }
+}
+
+pub fn diag_menu_item(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFB8_90A0);
+    super::jump_ptr(c, 0xFFB7_C7D0);  // menu_run
+}
+
+pub fn dip_switch_test_r5fd0(c: &mut Ctx) {
+    c.mmtm_sp(&[12, 13]);
+    if c.call(super::diag::diag_video_off, 0xFFB7_5FA0) {
+        return;
+    }
+    if c.call(diag_lines_b, 0xFFB7_5FD0) {
+        return;
+    }
+    dip_switch_test_r5fd0_b(c);
+}
+
+pub fn dip_switch_test_r5fd0_b(c: &mut Ctx) {
+    c.mmfm_sp(&[12, 13]);
+    if c.call(super::diag::diag_screen_init, 0xFFB7_6020) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFFB7_6050) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFB7_6070);
+}
+
+pub fn diag_ram_test_a(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.setf(16, false, 0);
+    c.setf(32, false, 1);
+    diag_ram_test_a_5ed0(c);
+}
+
+fn diag_ram_test_a_5ed0(c: &mut Ctx) {
+    c.b[2] = c.clr();
+    c.a[12] = c.ld(c.a[14] + 0x30, 1);
+    c.a[13] = c.ld(c.a[14] + 0x50, 1);
+    c.a[11] = c.ld(c.a[14] + 0x10, 0);
+    c.a[10] = c.ld(c.a[14], 0);
+    c.a[13] = c.sub(c.a[13], c.a[12]);
+    c.a[13] = c.divu_odd(c.a[11], c.a[13]);
+    c.a[13] = c.add(c.a[13], 0x1);
+    c.a[9] = c.mov(c.a[11]);
+    c.a[9] = c.and(c.a[9], 0x1F);
+    c.a[9] = c.exgf(c.a[9], 1);
+    c.a[9] = c.mov(c.a[10]);
+    c.a[9] = c.and(c.a[9], 0x1F);
+    c.a[9] = c.exgf(c.a[9], 0);
+    c.a[9] = c.mov(c.a[13]);
+    c.a[8] = c.mov(c.a[12]);
+    c.a[7] = c.movi(0x5A5A_5A5A);
+    c.a[5] = c.clr();
+    c.b[14] = c.movi(0x8000);
+    diag_ram_test_a_60c0(c);
+}
+
+fn diag_ram_test_a_60c0(c: &mut Ctx) {
+    c.a[7] = c.sla(c.a[7], 0x1);
+    if c.cc(Cc::Vs) {
+        return diag_ram_test_a_6100(c);
+    }
+    c.a[4] = c.movk(0x2);
+    c.a[7] = c.or(c.a[7], c.a[4]);
+    diag_ram_test_a_6100(c);
+}
+
+fn diag_ram_test_a_6100(c: &mut Ctx) {
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.addc(c.a[6], c.a[5]);
+    c.st_(c.a[8], 1, c.a[6]);
+    c.a[8] = c.a[8].wrapping_add(c.fsize(1));
+    c.b[14] = c.b[14].wrapping_sub(1);
+    if c.b[14] != 0 {
+        return diag_ram_test_a_61a0(c);
+    }
+    c.stb(0x0187_FFB0, c.a[0]);
+    c.b[14] = c.movi(0x8000);
+    diag_ram_test_a_61a0(c);
+}
+
+fn diag_ram_test_a_61a0(c: &mut Ctx) {
+    c.a[9] = c.a[9].wrapping_sub(1);
+    if c.a[9] != 0 {
+        return diag_ram_test_a_60c0(c);
+    }
+    c.a[9] = c.mov(c.a[13]);
+    c.a[8] = c.mov(c.a[12]);
+    c.a[7] = c.movi(0x5A5A_5A5A);
+    c.b[14] = c.movi(0x8000);
+    diag_ram_test_a_6230(c);
+}
+
+fn diag_ram_test_a_6230(c: &mut Ctx) {
+    c.a[7] = c.sla(c.a[7], 0x1);
+    if c.cc(Cc::Vs) {
+        return diag_ram_test_a_6270(c);
+    }
+    c.a[4] = c.movk(0x2);
+    c.a[7] = c.or(c.a[7], c.a[4]);
+    diag_ram_test_a_6270(c);
+}
+
+fn diag_ram_test_a_6270(c: &mut Ctx) {
+    c.a[6] = c.mov(c.a[7]);
+    c.a[6] = c.addc(c.a[6], c.a[5]);
+    c.a[4] = c.ld(c.a[8], 0);
+    c.a[8] = c.add(c.a[8], c.a[11]);
+    c.a[6] = c.zext(c.a[6], 0);
+    c.cmp(c.a[4], c.a[6]);
+    if c.cc(Cc::Ne) {
+        return diag_ram_test_a_6370(c);
+    }
+    c.b[14] = c.b[14].wrapping_sub(1);
+    if c.b[14] != 0 {
+        return diag_ram_test_a_6350(c);
+    }
+    c.stb(0x0187_FFB0, c.a[0]);
+    c.b[14] = c.movi(0x8000);
+    diag_ram_test_a_6350(c);
+}
+
+fn diag_ram_test_a_6350(c: &mut Ctx) {
+    c.a[9] = c.a[9].wrapping_sub(1);
+    if c.a[9] != 0 {
+        return diag_ram_test_a_6230(c);
+    }
+    diag_ram_test_a_63f0(c);
+}
+
+fn diag_ram_test_a_6370(c: &mut Ctx) {
+    c.setf(16, false, 0);
+    c.setf(32, false, 1);
+    c.a[4] = c.ld(c.a[14] + 0x20, 0);
+    c.b[1] = c.mov(c.a[4]);
+    c.b[2] = c.movk(0x1);
+    c.b[2] = c.sll(c.b[2], c.b[1] & 31);
+    c.b[0] = c.or(c.b[0], c.b[2]);
+    diag_ram_test_a_63f0(c);
+}
+
+fn diag_ram_test_a_63f0(c: &mut Ctx) {
+    c.setf(16, false, 0);
+    c.setf(32, false, 1);
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[10] = c.ld(c.a[14] + 0x70, 1);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_a_6530(c);
+    }
+    c.a[11] = c.movk(0x1);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_a_64b0(c);
+    }
+    c.a[11] = c.movk(0x2);
+    diag_ram_test_a_64b0(c);
+}
+
+fn diag_ram_test_a_64b0(c: &mut Ctx) {
+    c.a[9] = c.mov(c.b[5]);
+    c.a[13] = c.mov(c.b[0]);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_6510;
+    c.jump = Some(r);
+}
+
+pub fn diag_ram_test_a_b(c: &mut Ctx) {
+    c.b[0] = c.mov(c.a[13]);
+    c.b[5] = c.mov(c.a[9]);
+    diag_ram_test_a_6530(c);
+}
+
+fn diag_ram_test_a_6530(c: &mut Ctx) {
+    c.a[14] = c.add(c.a[14], 0x90);
+    c.a[7] = c.ld(c.a[14], 0);
+    if c.cc(Cc::Ne) {
+        return diag_ram_test_a_5ed0(c);
+    }
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_6580;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a(c: &mut Ctx) {
+    c.a[9] = c.movi(0xFFBB_1EA0);
+    diag_lines_a_4510(c);
+}
+
+fn diag_lines_a_4510(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(0));
+    c.a[2] = c.ld(a, 0);
+    if c.cc(Cc::Eq) {
+        return diag_lines_a_45a0(c);
+    }
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[0] = c.ld(a, 1);
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[1] = c.ld(a, 1);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4590;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a_b(c: &mut Ctx) {
+    diag_lines_a_4510(c);
+}
+
+fn diag_lines_a_45a0(c: &mut Ctx) {
+    c.a[13] = c.mov(c.b[5]);
+    c.b[5] = c.movi(0xFFBA_4AD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_45F0;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_48D0);
+    c.a[1] = c.ld(0x0187_FFA0, 0);
+    c.a[1] = c.not(c.a[1]);
+    c.a[1] = c.and(c.a[1], 0x100);
+    if c.cc(Cc::Eq) {
+        return diag_lines_a_46d0(c);
+    }
+    c.a[0] = c.movi(0xFFBA_4910);
+    diag_lines_a_46d0(c);
+}
+
+fn diag_lines_a_46d0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x000F_010E);
+    c.a[2] = c.clr();
+    c.a[3] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4770;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a_d(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_4950);
+    c.a[1] = c.movi(0x0019_0113);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4810;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a_e(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFBA_49C0);
+    c.a[1] = c.movi(0x0023_010F);
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_48B0;
+    c.jump = Some(r);
+}
+
+pub fn diag_lines_a_f(c: &mut Ctx) {
+    c.b[5] = c.mov(c.a[13]);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_48D0;
+    c.jump = Some(r);
+}
+
+pub fn diag_boxes_a(c: &mut Ctx) {
+    c.a[14] = c.mov(c.b[5]);
+    c.a[10] = c.movi(0xFFBB_23C0);
+    diag_boxes_a_4b10(c);
+}
+
+fn diag_boxes_a_4b10(c: &mut Ctx) {
+    c.a[11] = c.clr();
+    c.a[0] = c.ld(c.a[10], 1);
+    if c.cc(Cc::Eq) {
+        return diag_boxes_a_4bb0(c);
+    }
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_4B80;
+    c.jump = Some(r);
+}
+
+pub fn diag_boxes_a_b(c: &mut Ctx) {
+    c.a[10] = c.add(c.a[10], 0xD0);
+    diag_boxes_a_4b10(c);
+}
+
+fn diag_boxes_a_4bb0(c: &mut Ctx) {
+    c.b[5] = c.mov(c.a[14]);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_4BD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_box(c: &mut Ctx) {
+    c.a[5] = c.ld(c.a[10] + 0x10, 1);
+    c.a[6] = c.mov(c.a[5]);
+    c.a[7] = c.mov(c.a[5]);
+    c.a[8] = c.mov(c.a[5]);
+    c.a[0] = c.ld(c.a[10] + 0x30, 0);
+    c.a[6] = c.add(c.a[6], c.a[0]);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    c.a[0] = c.ld(c.a[10] + 0x40, 0);
+    c.a[0] = c.sll(c.a[0], 0x10);
+    c.a[7] = c.add(c.a[7], c.a[0]);
+    c.a[8] = c.add(c.a[8], c.a[0]);
+    c.a[0] = c.mov(c.a[5]);
+    c.a[1] = c.mov(c.a[6]);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4D30;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_b(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[6]);
+    c.a[1] = c.mov(c.a[7]);
+    c.a[1] = c.add(c.a[1], 0x0001_0000);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4DE0;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_c(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[8]);
+    c.a[1] = c.mov(c.a[7]);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4E60;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_d(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[5]);
+    c.a[1] = c.mov(c.a[8]);
+    c.a[2] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DC50);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_4EE0;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_e(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[10] + 0xC0, 0);
+    if c.cc(Cc::Ne) {
+        return diag_box_4f20(c);
+    }
+    c.a[11] = c.movk(0x3);
+    diag_box_4f20(c);
+}
+
+fn diag_box_4f20(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return diag_box_f(c);
+    }
+    c.a[0] = c.ld(c.a[10] + 0x10, 1);
+    c.a[0] = c.add(c.a[0], 0x0001_0001);
+    c.a[1] = c.ld(c.a[10] + 0x30, 1);
+    c.a[1] = c.sub(c.a[1], 0x0001_0001);
+    c.a[2] = c.mov(c.a[11]);
+    c.a[2] = c.sll(c.a[2], 0x4);
+    c.a[2] = c.add(c.a[2], 0xFFBA_5250);
+    c.a[2] = c.ld(c.a[2], 0);
+    c.b[6] = c.movi(0xFFB9_DB70);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_5080;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_f(c: &mut Ctx) {
+    c.a[1] = c.ld(c.a[10] + 0xA0, 1);
+    c.a[0] = c.mov(c.a[5]);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[1] = c.movi(0x202);
+    c.b[6] = c.movi(0xFFB9_DAC0);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_5120;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_g(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[10] + 0x70, 1);
+    c.a[1] = c.mov(c.a[5]);
+    c.a[2] = c.ld(c.a[10] + 0x50, 1);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.a[2] = c.ld(c.a[10] + 0x90, 0);
+    c.a[3] = c.movi(0x808);
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Ne) {
+        return diag_box_5200(c);
+    }
+    c.a[3] = c.movi(0x202);
+    diag_box_5200(c);
+}
+
+fn diag_box_5200(c: &mut Ctx) {
+    c.b[6] = c.movi(0xFFB9_DE20);
+    let r = c.b[6];
+    c.b[6] = 0xFFBA_5240;
+    c.jump = Some(r);
+}
+
+pub fn diag_box_h(c: &mut Ctx) {
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_5250;
+    c.jump = Some(r);
+}
+
+pub fn diag_switch_boxes(c: &mut Ctx) {
+    c.a[14] = c.mov(c.b[5]);
+    diag_switch_boxes_49e0(c);
+}
+
+fn diag_switch_boxes_49e0(c: &mut Ctx) {
+    let a = c.a[9];
+    c.a[9] = c.a[9].wrapping_add(c.fsize(1));
+    c.a[10] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return diag_switch_boxes_4ab0(c);
+    }
+    c.a[11] = c.movk(0x1);
+    c.a[0] = c.ld(c.a[10], 0);
+    c.btst(c.a[12], c.a[0] & 31);
+    if c.cc(Cc::Eq) {
+        return diag_switch_boxes_4a60(c);
+    }
+    c.a[11] = c.movk(0x2);
+    diag_switch_boxes_4a60(c);
+}
+
+fn diag_switch_boxes_4a60(c: &mut Ctx) {
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_4AA0;
+    c.jump = Some(r);
+}
+
+pub fn diag_switch_boxes_b(c: &mut Ctx) {
+    diag_switch_boxes_49e0(c);
+}
+
+fn diag_switch_boxes_4ab0(c: &mut Ctx) {
+    c.b[5] = c.mov(c.a[14]);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_4AD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_restart_r1f10(c: &mut Ctx) {
+    c.dint();
+    c.sp = c.movi(0xFFBA_22A0);
+    let r = c.sp;
+    c.sp = 0xFFBA_1DF0;
+    c.jump = Some(r);
+}
+
+pub fn diag_restart_r1f10_b(c: &mut Ctx) {
+    if c.call(super::boot::reset_hw_init, 0xFFBA_1F40) {
+        return;
+    }
+    if c.call(super::diag::diag_screen_init, 0xFFBA_1F70) {
+        return;
+    }
+    c.a[3] = c.clr();
+    if c.call(super::boot::sound_send, 0xFFBA_1FB0) {
+        return;
+    }
+    c.eint();
+    c.a[0] = c.movk(0x1);
+    c.st_(0x0105_D820, 0, c.a[0]);
+    c.a[1] = c.movi(0x800D);
+    c.a[7] = c.movi(0xFFB7_6140);
+    if c.call(super::process::process_create, 0xFFBA_2090) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    super::jump_ptr(c, 0xFF81_8890);
+}
+
+pub fn coin_bookkeeping_screen(c: &mut Ctx) {
+    c.a[8] = c.movi(0x0202_0000);
+    c.st_(0x010B_A530, 1, c.a[8]);
+    c.a[8] = c.ld(c.a[13] + 0x120, 0);
+    c.a[8] = c.add(c.a[8], 0x10);
+    c.st_(c.a[13] + 0x120, 0, c.a[8]);
+    c.a[8] = c.movi(0xFFB8_A090);
+    c.a[14] = c.ld(0x010B_A520, 0);
+    if c.cc(Cc::Eq) {
+        return coin_bookkeeping_screen_b1a0(c);
+    }
+    c.a[8] = c.movi(0xFFB8_A150);
+    coin_bookkeeping_screen_b1a0(c);
+}
+
+fn coin_bookkeeping_screen_b1a0(c: &mut Ctx) {
+    if c.call(super::text::text_block_load, 0xFFB7_B1D0) {
+        return;
+    }
+    c.a[5] = c.ld(0x010B_A530, 1);
+    c.mmtm_sp(&[0, 1, 2, 3, 4, 5, 7, 10, 11]);
+    if c.call(super::test::audit_mark_clear, 0xFFB7_B240) {
+        return;
+    }
+    c.a[8] = c.movi(0x1);
+    if c.call(super::test::coin_book_lines, 0xFFB7_B280) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::test::adj_free_play_15, 0xFFB7_B2B0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return coin_bookkeeping_screen_b310(c);
+    }
+    c.a[0] = c.movi(0x9);
+    if c.call(super::cmos::adj_get, 0xFFB7_B310) {
+        return;
+    }
+    coin_bookkeeping_screen_b310(c);
+}
+
+fn coin_bookkeeping_screen_b310(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[2]);
+    c.a[10] = c.clr();
+    (c.a[10], c.a[11]) = c.divu_even(c.a[0], c.a[10], c.a[11]);
+    c.a[5] = c.movi(0x64);
+    c.a[5] = c.divu_odd(c.a[0], c.a[5]);
+    c.a[11] = c.mpyu(c.a[5], c.a[11]) as u32;
+    c.a[7] = c.movi(0x010B_93F0);
+    if c.call(super::test::adj_free_play_15, 0xFFB7_B3D0) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return coin_bookkeeping_screen_b460(c);
+    }
+    if c.call(adj1_apply, 0xFFB7_B410) {
+        return;
+    }
+    c.a[8] = c.ld(c.a[6] + 0x110, 1);
+    if c.call(super::text::str_copy, 0xFFB7_B460) {
+        return;
+    }
+    coin_bookkeeping_screen_b460(c);
+}
+
+fn coin_bookkeeping_screen_b460(c: &mut Ctx) {
+    c.a[2] = c.mov(c.a[0]);
+    c.a[0] = c.mov(c.a[10]);
+    if c.call(super::text::num_str_copy, 0xFFB7_B4B0) {
+        return;
+    }
+    c.cmp(c.a[2], 0x1);
+    if c.cc(Cc::Eq) {
+        return coin_bookkeeping_screen_b5f0(c);
+    }
+    c.a[8] = c.movi(0xFFB7_BA20);
+    if c.call(super::text::str_copy, 0xFFB7_B540) {
+        return;
+    }
+    c.cmp(c.a[11], 0xA);
+    if c.cc(Cc::Hs) {
+        return coin_bookkeeping_screen_b5b0(c);
+    }
+    c.a[0] = c.clr();
+    if c.call(super::text::num_str_copy, 0xFFB7_B5B0) {
+        return;
+    }
+    coin_bookkeeping_screen_b5b0(c);
+}
+
+fn coin_bookkeeping_screen_b5b0(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    if c.call(super::text::num_str_copy, 0xFFB7_B5F0) {
+        return;
+    }
+    coin_bookkeeping_screen_b5f0(c);
+}
+
+fn coin_bookkeeping_screen_b5f0(c: &mut Ctx) {
+    if c.call(super::test::adj_free_play_15, 0xFFB7_B610) {
+        return;
+    }
+    if c.cc(Cc::Eq) {
+        return coin_bookkeeping_screen_b670(c);
+    }
+    c.a[8] = c.ld(c.a[6] + 0x130, 1);
+    if c.call(super::text::str_copy, 0xFFB7_B670) {
+        return;
+    }
+    coin_bookkeeping_screen_b670(c);
+}
+
+fn coin_bookkeeping_screen_b670(c: &mut Ctx) {
+    c.mmfm_sp(&[0, 1, 2, 3, 4, 5, 7, 10, 11]);
+    c.a[8] = c.movi(0x010B_93F0);
+    super::pstk_call(c, 0xFFB7_B6C0, 0xFFB7_9F10);  // audit_line_print
+}
+
+pub fn coin_bookkeeping_screen_b(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFB7_B750);
+}
+
+pub fn audit_time_line(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    audit_time_line_b(c);
+}
+
+pub fn audit_time_line_b(c: &mut Ctx) {
+    if c.call(super::stats::cmos_stat_get, 0xFFB7_AA90) {
+        return;
+    }
+    c.a[3] = c.mov(c.a[1]);
+    c.a[8] = c.movi(0xFFB8_A090);
+    if c.call(super::text::text_block_load, 0xFFB7_AB10) {
+        return;
+    }
+    c.a[5] = c.ld(0x010B_A530, 1);
+    c.mmtm_sp(&[0, 1, 2, 7, 9, 10, 11]);
+    c.a[9] = c.clr();
+    c.a[10] = c.clr();
+    c.a[11] = c.clr();
+    c.a[7] = c.movi(0x010B_93F0);
+    c.a[1] = c.mov(c.a[3]);
+    if c.cc(Cc::Eq) {
+        return audit_time_line_ac90(c);
+    }
+    c.a[0] = c.clr();
+    c.a[2] = c.movi(0x3C);
+    (c.a[0], c.a[1]) = c.divu_even(c.a[2], c.a[0], c.a[1]);
+    c.a[9] = c.mov(c.a[1]);
+    c.a[1] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return audit_time_line_ac90(c);
+    }
+    c.a[0] = c.clr();
+    (c.a[0], c.a[1]) = c.divu_even(c.a[2], c.a[0], c.a[1]);
+    c.a[10] = c.mov(c.a[1]);
+    c.a[11] = c.mov(c.a[0]);
+    audit_time_line_ac90(c);
+}
+
+fn audit_time_line_ac90(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return audit_time_line_ad40(c);
+    }
+    if c.call(super::text::num_str_copy, 0xFFB7_ACE0) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFB7_B030);
+    if c.call(super::text::str_copy, 0xFFB7_AD40) {
+        return;
+    }
+    audit_time_line_ad40(c);
+}
+
+fn audit_time_line_ad40(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[10]);
+    c.cmp(c.a[0], 0xA);
+    if c.cc(Cc::Hs) {
+        return audit_time_line_adf0(c);
+    }
+    c.a[11] = c.mov(c.a[11]);
+    if c.cc(Cc::Eq) {
+        return audit_time_line_adf0(c);
+    }
+    c.a[0] = c.clr();
+    if c.call(super::text::num_str_copy, 0xFFB7_ADE0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    audit_time_line_adf0(c);
+}
+
+fn audit_time_line_adf0(c: &mut Ctx) {
+    if c.call(super::text::num_str_copy, 0xFFB7_AE20) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFB7_B030);
+    if c.call(super::text::str_copy, 0xFFB7_AE80) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[9]);
+    c.cmp(c.a[0], 0xA);
+    if c.cc(Cc::Hs) {
+        return audit_time_line_af10(c);
+    }
+    c.a[0] = c.clr();
+    if c.call(super::text::num_str_copy, 0xFFB7_AF00) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[9]);
+    audit_time_line_af10(c);
+}
+
+fn audit_time_line_af10(c: &mut Ctx) {
+    if c.call(super::text::num_str_copy, 0xFFB7_AF40) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1, 2, 7, 9, 10, 11]);
+    c.a[8] = c.movi(0x010B_93F0);
+    super::pstk_call(c, 0xFFB7_AF90, 0xFFB7_9F10);  // audit_line_print
+}
+
+pub fn audit_time_line_c(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFB7_B020);
+}
+
+pub fn diag_ram_test_b(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    diag_ram_test_b_6630(c);
+}
+
+fn diag_ram_test_b_6630(c: &mut Ctx) {
+    c.b[2] = c.clr();
+    c.a[13] = c.ld(c.a[14], 0);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_c(c);
+    }
+    c.a[12] = c.ld(0x0105_BB10, 0);
+    c.a[12] = c.and(c.a[12], 0xFCFF);
+    c.a[8] = c.ld(c.a[14] + 0x10, 0);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6810(c);
+    }
+    c.cmp(c.a[8], 0x1);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_67a0(c);
+    }
+    c.cmp(c.a[8], 0x3);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_67e0(c);
+    }
+    c.a[12] = c.or(c.a[12], 0x200);
+    diag_ram_test_b_6810(c);
+}
+
+fn diag_ram_test_b_67a0(c: &mut Ctx) {
+    c.a[12] = c.or(c.a[12], 0x100);
+    diag_ram_test_b_6810(c);
+}
+
+fn diag_ram_test_b_67e0(c: &mut Ctx) {
+    c.a[12] = c.or(c.a[12], 0x300);
+    diag_ram_test_b_6810(c);
+}
+
+fn diag_ram_test_b_6810(c: &mut Ctx) {
+    c.st_(0x0105_BB10, 0, c.a[12]);
+    c.st_(0x01B0_0000, 0, c.a[12]);
+    c.a[8] = c.clr();
+    c.b[14] = c.movi(0x8000);
+    c.a[12] = c.ld(c.a[14] + 0x50, 1);
+    c.a[13] = c.ld(c.a[14] + 0x70, 1);
+    c.a[11] = c.ld(c.a[14] + 0x30, 0);
+    c.a[13] = c.sub(c.a[13], c.a[12]);
+    c.a[13] = c.divu_odd(c.a[11], c.a[13]);
+    c.a[13] = c.add(c.a[13], 0x1);
+    c.setf(8, false, 1);
+    diag_ram_test_b_6950(c);
+}
+
+fn diag_ram_test_b_6950(c: &mut Ctx) {
+    c.a[7] = c.ld(c.a[12], 1);
+    c.a[12] = c.add(c.a[12], c.a[11]);
+    c.a[8] = c.add(c.a[8], c.a[7]);
+    c.b[14] = c.b[14].wrapping_sub(1);
+    if c.b[14] != 0 {
+        return diag_ram_test_b_69f0(c);
+    }
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.b[14] = c.movi(0x8000);
+    diag_ram_test_b_69f0(c);
+}
+
+fn diag_ram_test_b_69f0(c: &mut Ctx) {
+    c.a[13] = c.a[13].wrapping_sub(1);
+    if c.a[13] != 0 {
+        return diag_ram_test_b_6950(c);
+    }
+    c.setf(32, false, 1);
+    c.a[7] = c.ld(c.a[14], 0);
+    c.a[7] = c.zext(c.a[7], 0);
+    c.a[8] = c.zext(c.a[8], 0);
+    c.cmp(c.a[8], c.a[7]);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6ad0(c);
+    }
+    c.a[4] = c.ld(c.a[14] + 0x40, 0);
+    c.b[1] = c.mov(c.a[4]);
+    c.b[2] = c.movk(0x1);
+    c.b[2] = c.sll(c.b[2], c.b[1] & 31);
+    c.b[0] = c.or(c.b[0], c.b[2]);
+    diag_ram_test_b_6ad0(c);
+}
+
+fn diag_ram_test_b_6ad0(c: &mut Ctx) {
+    c.st_(0x0187_FFB0, 0, c.a[0]);
+    c.a[10] = c.ld(c.a[14] + 0x90, 1);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6bf0(c);
+    }
+    c.a[11] = c.movk(0x1);
+    c.b[2] = c.mov(c.b[2]);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6b70(c);
+    }
+    c.a[11] = c.movk(0x2);
+    diag_ram_test_b_6b70(c);
+}
+
+fn diag_ram_test_b_6b70(c: &mut Ctx) {
+    c.a[9] = c.mov(c.b[5]);
+    c.a[13] = c.mov(c.b[0]);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_6BD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_ram_test_b_b(c: &mut Ctx) {
+    c.b[0] = c.mov(c.a[13]);
+    c.b[5] = c.mov(c.a[9]);
+    diag_ram_test_b_6bf0(c);
+}
+
+fn diag_ram_test_b_6bf0(c: &mut Ctx) {
+    c.a[14] = c.add(c.a[14], 0xB0);
+    c.a[13] = c.ld(0x0187_FFB0, 0);
+    c.a[8] = c.mov(c.a[13]);
+    c.a[13] = c.and(c.a[13], 0x4);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6ce0(c);
+    }
+    c.a[8] = c.and(c.a[8], 0x20);
+    if c.cc(Cc::Eq) {
+        return diag_ram_test_b_6ce0(c);
+    }
+    diag_ram_test_b_6630(c);
+}
+
+fn diag_ram_test_b_6ce0(c: &mut Ctx) {
+    c.a[12] = c.ld(0x0105_BB10, 0);
+    c.a[12] = c.and(c.a[12], 0xFCFF);
+    c.st_(0x0105_BB10, 0, c.a[12]);
+    c.st_(0x01B0_0000, 0, c.a[12]);
+    c.a[14] = c.clr();
+    c.a[14] = c.not(c.a[14]);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_6DD0;
+    c.jump = Some(r);
+}
+
+pub fn diag_ram_test_b_c(c: &mut Ctx) {
+    c.a[12] = c.ld(0x0105_BB10, 0);
+    c.a[12] = c.and(c.a[12], 0xFCFF);
+    c.st_(0x0105_BB10, 0, c.a[12]);
+    c.st_(0x01B0_0000, 0, c.a[12]);
+    c.a[14] = c.clr();
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_6EB0;
+    c.jump = Some(r);
+}
+
+pub fn diag_sound_test(c: &mut Ctx) {
+    c.st_(0x010B_ABC0, 1, c.b[6]);
+    c.a[0] = c.movi(0x0187_FF90);
+    c.a[1] = c.movi(0x30);
+    c.st_(c.a[0], 0, c.a[1]);
+    c.a[1] = c.movi(0x8);
+    diag_sound_test_c130(c);
+}
+
+fn diag_sound_test_c130(c: &mut Ctx) {
+    loop {
+        c.a[1] = c.a[1].wrapping_sub(1);
+        if c.a[1] != 0 {
+            continue;
+        }
+        c.a[1] = c.movi(0x20);
+        c.st_(c.a[0], 0, c.a[1]);
+        c.a[1] = c.movi(0x004C_4B40);
+        return diag_sound_test_c1a0(c);
+    }
+}
+
+fn diag_sound_test_c1a0(c: &mut Ctx) {
+    loop {
+        c.st_(0x0187_FFB0, 0, c.a[0]);
+        c.a[2] = c.ld(0x0187_FFC0, 0);
+        c.btst(c.a[2], 0xA);
+        if c.cc(Cc::Eq) {
+            return diag_sound_test_c300(c);
+        }
+        c.a[1] = c.a[1].wrapping_sub(1);
+        if c.a[1] != 0 {
+            continue;
+        }
+        c.a[10] = c.movi(0xFFBB_5140);
+        c.a[0] = c.movk(0x1);
+        c.a[11] = c.mov(c.a[0]);
+        c.a[11] = c.add(c.a[11], 0x1);
+        c.b[5] = c.movi(0xFFBA_4BD0);
+        let r = c.b[5];
+        c.b[5] = 0xFFBA_C2D0;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn diag_sound_test_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_c300(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0168_0000, 0);
+    c.a[0] = c.and(c.a[0], 0xFF);
+    c.cmp(c.a[0], 0x79);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_c450(c);
+    }
+    c.a[10] = c.movi(0xFFBB_5140);
+    c.a[0] = c.movk(0x1);
+    c.a[11] = c.mov(c.a[0]);
+    c.a[11] = c.add(c.a[11], 0x1);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_C430;
+    c.jump = Some(r);
+}
+
+pub fn diag_sound_test_c(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_c450(c: &mut Ctx) {
+    c.a[1] = c.movi(0x0098_9680);
+    diag_sound_test_c480(c);
+}
+
+fn diag_sound_test_c480(c: &mut Ctx) {
+    loop {
+        c.st_(0x0187_FFB0, 0, c.a[0]);
+        c.a[2] = c.ld(0x0187_FFC0, 0);
+        c.btst(c.a[2], 0xA);
+        if c.cc(Cc::Eq) {
+            return diag_sound_test_c5d0(c);
+        }
+        c.a[1] = c.a[1].wrapping_sub(1);
+        if c.a[1] != 0 {
+            continue;
+        }
+        c.a[10] = c.movi(0xFFBB_5140);
+        c.a[0] = c.movk(0x1);
+        c.a[11] = c.mov(c.a[0]);
+        c.a[11] = c.add(c.a[11], 0x1);
+        c.b[5] = c.movi(0xFFBA_4BD0);
+        let r = c.b[5];
+        c.b[5] = 0xFFBA_C5B0;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn diag_sound_test_d(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_c5d0(c: &mut Ctx) {
+    c.a[10] = c.movi(0xFFBB_5140);
+    c.a[0] = c.clr();
+    c.a[11] = c.mov(c.a[0]);
+    c.a[11] = c.add(c.a[11], 0x1);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_C670;
+    c.jump = Some(r);
+}
+
+pub fn diag_sound_test_e(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0168_0000, 0);
+    c.a[0] = c.and(c.a[0], 0xFF);
+    c.a[14] = c.mov(c.a[0]);
+    c.a[0] = c.clr();
+    c.a[0] = c.mov(c.a[0]);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_c730(c);
+    }
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_c730(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_ABA0, 1, c.a[0]);
+    c.a[14] = c.sub(c.a[14], 0x2);
+    c.st_(0x010B_AC00, 0, c.a[14]);
+    c.a[14] = c.clr();
+    c.st_(0x010B_AC10, 0, c.a[14]);
+    c.a[12] = c.movi(0xFFBB_5620);
+    diag_sound_test_c830(c);
+}
+
+fn diag_sound_test_c830(c: &mut Ctx) {
+    let a = c.a[12];
+    c.a[12] = c.a[12].wrapping_add(c.fsize(1));
+    c.a[10] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_ca10(c);
+    }
+    c.a[14] = c.ld(0x010B_AC10, 0);
+    c.a[11] = c.ld(0x010B_AC00, 0);
+    c.cmp(c.a[14], c.a[11]);
+    if c.cc(Cc::Ne) {
+        return diag_sound_test_c920(c);
+    }
+    c.a[11] = c.movk(0x2);
+    c.st_(0x010B_ABA0, 1, c.a[11]);
+    diag_sound_test_c930(c);
+}
+
+fn diag_sound_test_c920(c: &mut Ctx) {
+    c.a[11] = c.movk(0x1);
+    diag_sound_test_c930(c);
+}
+
+fn diag_sound_test_c930(c: &mut Ctx) {
+    c.a[14] = c.add(c.a[14], 0x1);
+    c.st_(0x010B_AC10, 0, c.a[14]);
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_C9B0;
+    c.jump = Some(r);
+}
+
+pub fn diag_sound_test_f(c: &mut Ctx) {
+    c.a[11] = c.ld(0x010B_ABA0, 1);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_c830(c);
+    }
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_ca10(c: &mut Ctx) {
+    c.a[12] = c.movi(0xFFBB_56C0);
+    diag_sound_test_ca40(c);
+}
+
+fn diag_sound_test_ca40(c: &mut Ctx) {
+    let a = c.a[12];
+    c.a[12] = c.a[12].wrapping_add(c.fsize(1));
+    c.a[10] = c.ld(a, 1);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_cbc0(c);
+    }
+    c.a[14] = c.ld(0x010B_AC00, 0);
+    c.cmp(c.a[14], 0x8);
+    if c.cc(Cc::Ne) {
+        return diag_sound_test_cb10(c);
+    }
+    c.a[11] = c.movk(0x2);
+    c.st_(0x010B_ABA0, 1, c.a[11]);
+    diag_sound_test_cb20(c);
+}
+
+fn diag_sound_test_cb10(c: &mut Ctx) {
+    c.a[11] = c.movk(0x1);
+    diag_sound_test_cb20(c);
+}
+
+fn diag_sound_test_cb20(c: &mut Ctx) {
+    c.b[5] = c.movi(0xFFBA_4BD0);
+    let r = c.b[5];
+    c.b[5] = 0xFFBA_CB60;
+    c.jump = Some(r);
+}
+
+pub fn diag_sound_test_g(c: &mut Ctx) {
+    c.a[11] = c.ld(0x010B_ABA0, 1);
+    if c.cc(Cc::Eq) {
+        return diag_sound_test_ca40(c);
+    }
+    c.a[0] = c.movk(0x1);
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_cbc0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    diag_sound_test_cbd0(c);
+}
+
+fn diag_sound_test_cbd0(c: &mut Ctx) {
+    c.a[1] = c.movi(0x000F_4240);
+    diag_sound_test_cc00(c);
+}
+
+fn diag_sound_test_cc00(c: &mut Ctx) {
+    loop {
+        c.st_(0x0187_FFB0, 0, c.a[2]);
+        c.a[1] = c.a[1].wrapping_sub(1);
+        if c.a[1] != 0 {
+            continue;
+        }
+        c.b[6] = c.ld(0x010B_ABC0, 1);
+        let r = c.b[6];
+        c.b[6] = 0xFFBA_CC80;
+        c.jump = Some(r);
+        return;
+    }
+}
+
+pub fn treasure_fight(c: &mut Ctx) {
+    c.st_(0x0106_2270, 0, c.a[0]);
+    if c.call(super::round::round_start_reset, 0xFF97_26D0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2290, 0, c.a[0]);
+    c.st_(0x0106_0A90, 0, c.a[0]);
+    c.st_(0x0106_1640, 0, c.a[0]);
+    super::pstk_call(c, 0xFF97_2770, 0xFF80_C1D0);  // round_setup_pcall
+}
+
+pub fn treasure_fight_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn kode_unlock_rd5a0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rd5a0_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rd5a0_c9f0(c);
+}
+
+fn kode_unlock_rd5a0_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_rd5a0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xA0);
+    if c.call(super::process::process_sleep, 0xFF98_D5F0) {
+        return;
+    }
+    kode_unlock_l(c);
+}
+
+pub fn kode_unlock_rd5f0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rd5f0_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rd5f0_c9f0(c);
+}
+
+fn kode_unlock_rd5f0_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_rd5f0_b(c: &mut Ctx) {
+    kode_unlock_l(c);
+}
+
+pub fn liukang_ff_lplk_r8510(c: &mut Ctx) {
+    if c.call(super::obj::fighter_grounded, 0xFFAA_8480) {
+        return;
+    }
+    if c.cc(Cc::Lo) {
+        return super::jump_ptr(c, 0xFFAA_82F0);  // liukang_air_fireball
+    }
+    c.a[10] = c.clr();
+    c.a[1] = c.movi(0x14);
+    if c.call(super::proj::move_begin_action_flip, 0xFFAA_84E0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(super::misc::char_sound_stub, 0xFFAA_8510) {
+        return;
+    }
+    liukang_ff_lplk_r8510_b(c);
+}
+
+pub fn liukang_ff_lplk_r8510_b(c: &mut Ctx) {
+    c.a[9] = c.movi(0x0004_0000);
+    super::pstk_call(c, 0xFFAA_8540, 0xFF9B_B1A0);  // char_anim_alt_play
+}
+
+pub fn cpu_run_until_r2d20(c: &mut Ctx) {
+    if c.call(super::cpu::run_begin, 0xFFB2_2C30) {
+        return;
+    }
+    if c.call(super::obj::face_opponent, 0xFFB2_2C60) {
+        return;
+    }
+    cpu_run_until_r2d20_2c60(c);
+}
+
+fn cpu_run_until_r2d20_2c60(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::process::process_sleep, 0xFFB2_2CB0) {
+        return;
+    }
+    super::cpu::cpu_run_until_slept(c);
+}
+
+pub fn cpu_run_until_r2d20_b(c: &mut Ctx) {
+    if c.call(super::cpu::cpu_react, 0xFFB2_2D40) {
+        return;
+    }
+    super::cpu::cpu_run_until_cond(c);
+}
+
+pub fn sindel_throw_rb8c0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFAB_B8C0) {
+        return;
+    }
+    sindel_throw_rb8c0_b(c);
+}
+
+pub fn sindel_throw_rb8c0_b(c: &mut Ctx) {
+    if c.call(super::throw::throw_begin, 0xFFAB_B8E0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    super::pstk_call(c, 0xFFAB_B8F0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn sindel_throw_rb8e0(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    if c.call(super::sound::char_sound, 0xFFAB_B8C0) {
+        return;
+    }
+    if c.call(super::throw::throw_begin, 0xFFAB_B8E0) {
+        return;
+    }
+    sindel_throw_rb8e0_b(c);
+}
+
+pub fn sindel_throw_rb8e0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x1);
+    super::pstk_call(c, 0xFFAB_B8F0, 0xFFAB_EAE0);  // throw_anim
+}
+
+pub fn cpu_air_kabal(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFFB2_F4D0);
+    super::pstk_call(c, 0xFFB2_F440, 0xFFAC_C540);  // jump_up_begin
+}
+
+pub fn cpu_air_kabal_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+pub fn react_kombo_17_re9c0(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xD);
+    if c.cc(Cc::Ne) {
+        return react_kombo_17_re9c0_e800(c);
+    }
+    if c.call(super::obj::flags_set_quarter_damage, 0xFFAD_E7F0) {
+        return;
+    }
+    react_kombo_17_re9c0_e830(c);
+}
+
+fn react_kombo_17_re9c0_e800(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_E830) {
+        return;
+    }
+    react_kombo_17_re9c0_e830(c);
+}
+
+fn react_kombo_17_re9c0_e830(c: &mut Ctx) {
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    c.cmp(c.a[10], 0x000E_DB00);
+    if c.cc(Cc::Ne) {
+        return react_kombo_17_re9c0_e8d0(c);
+    }
+    c.a[7] = c.clr();
+    react_kombo_17_re9c0_e8d0(c);
+}
+
+fn react_kombo_17_re9c0_e8d0(c: &mut Ctx) {
+    if c.call(super::react::hit_react_begin, 0xFFAD_E8F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_E930) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_E990) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_E9C0) {
+        return;
+    }
+    react_kombo_17_re9c0_b(c);
+}
+
+pub fn react_kombo_17_re9c0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_EA00) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAD_F1A0);
+}
+
+pub fn react_kombo_17_rea00(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[0] = c.ld(c.a[0] + 0x1F0, 0);
+    c.cmp(c.a[0], 0xD);
+    if c.cc(Cc::Ne) {
+        return react_kombo_17_rea00_e800(c);
+    }
+    if c.call(super::obj::flags_set_quarter_damage, 0xFFAD_E7F0) {
+        return;
+    }
+    react_kombo_17_rea00_e830(c);
+}
+
+fn react_kombo_17_rea00_e800(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_E830) {
+        return;
+    }
+    react_kombo_17_rea00_e830(c);
+}
+
+fn react_kombo_17_rea00_e830(c: &mut Ctx) {
+    c.a[6] = c.movk(0x4);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    c.cmp(c.a[10], 0x000E_DB00);
+    if c.cc(Cc::Ne) {
+        return react_kombo_17_rea00_e8d0(c);
+    }
+    c.a[7] = c.clr();
+    react_kombo_17_rea00_e8d0(c);
+}
+
+fn react_kombo_17_rea00_e8d0(c: &mut Ctx) {
+    if c.call(super::react::hit_react_begin, 0xFFAD_E8F0) {
+        return;
+    }
+    c.a[0] = c.movk(0x1);
+    if c.call(super::react::blood_effect, 0xFFAD_E930) {
+        return;
+    }
+    c.a[11] = c.movi(0x0006_0006);
+    if c.call(super::attack::shake_screen, 0xFFAD_E990) {
+        return;
+    }
+    if c.call(super::react::pick_random_inline2, 0xFFAD_E9C0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_EA00) {
+        return;
+    }
+    react_kombo_17_rea00_b(c);
+}
+
+pub fn react_kombo_17_rea00_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAD_F1A0);
+}
+
+pub fn sheeva_fat_a_pound_r8fc0(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[1] = c.ld(c.a[0] + 0xB0, 0);
+    c.a[1] = c.add(c.a[1], c.a[6]);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[2] = c.ld(c.a[0] + 0x130, 0);
+    c.a[2] = c.sub(c.a[2], c.a[6]);
+    c.st_(c.a[0] + 0x130, 0, c.a[2]);
+    c.a[11] = c.movi(0x0006_0008);
+    if c.call(super::attack::shake_screen, 0xFFA0_8F80) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound, 0xFFA0_8FC0) {
+        return;
+    }
+    sheeva_fat_a_pound_r8fc0_b(c);
+}
+
+pub fn sheeva_fat_a_pound_r8fc0_b(c: &mut Ctx) {
+    c.a[0] = c.movk(0x2);
+    if c.call(opp_sound_group, 0xFFA0_9000) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFA0_90C0);
+    if c.call(super::misc::call_as_opponent, 0xFFA0_9060) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA0_90B0) {
+        return;
+    }
+    super::finish::sheeva_fat_a_pound_b(c);
+}
+
+pub fn sheeva_fat_a_pound_r9000(c: &mut Ctx) {
+    c.mmfm_sp(&[10]);
+    c.a[0] = c.ld(c.a[13] + 0x140, 1);
+    c.a[1] = c.ld(c.a[0] + 0xB0, 0);
+    c.a[1] = c.add(c.a[1], c.a[6]);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[2] = c.ld(c.a[0] + 0x130, 0);
+    c.a[2] = c.sub(c.a[2], c.a[6]);
+    c.st_(c.a[0] + 0x130, 0, c.a[2]);
+    c.a[11] = c.movi(0x0006_0008);
+    if c.call(super::attack::shake_screen, 0xFFA0_8F80) {
+        return;
+    }
+    c.a[0] = c.movk(0x5);
+    if c.call(super::sound::char_sound, 0xFFA0_8FC0) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(opp_sound_group, 0xFFA0_9000) {
+        return;
+    }
+    sheeva_fat_a_pound_r9000_b(c);
+}
+
+pub fn sheeva_fat_a_pound_r9000_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFA0_90C0);
+    if c.call(super::misc::call_as_opponent, 0xFFA0_9060) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    if c.call(super::process::process_sleep, 0xFFA0_90B0) {
+        return;
+    }
+    super::finish::sheeva_fat_a_pound_b(c);
+}
+
+pub fn kode_unlock_rcaa0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rcaa0_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rcaa0_c9f0(c);
+}
+
+fn kode_unlock_rcaa0_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    kode_unlock_rcaa0_b(c);
+}
+
+pub fn kode_unlock_rcaa0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn react_scorpion_db_hp_r9070(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAD_9070) {
+        return;
+    }
+    react_scorpion_db_hp_r9070_b(c);
+}
+
+pub fn react_scorpion_db_hp_r9070_b(c: &mut Ctx) {
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_90A0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_9110) {
+        return;
+    }
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFAD_9170) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_91B0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn kode_unlock_rcaf0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rcaf0_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rcaf0_c9f0(c);
+}
+
+fn kode_unlock_rcaf0_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    kode_unlock_rcaf0_b(c);
+}
+
+pub fn kode_unlock_rcaf0_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn react_scorpion_db_hp_r91b0(c: &mut Ctx) {
+    if c.call(super::react::pick_random_inline2, 0xFFAD_9070) {
+        return;
+    }
+    if c.call(super::obj::flags_set_half_damage, 0xFFAD_90A0) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if c.call(super::react::hit_react_begin, 0xFFAD_9110) {
+        return;
+    }
+    c.a[11] = c.movi(0x0003_0003);
+    if c.call(super::attack::shake_screen, 0xFFAD_9170) {
+        return;
+    }
+    c.a[0] = c.movk(0x2);
+    if c.call(super::sound::sound_group_pick, 0xFFAD_91B0) {
+        return;
+    }
+    react_scorpion_db_hp_r91b0_b(c);
+}
+
+pub fn react_scorpion_db_hp_r91b0_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+pub fn bridge_sound_loop_r9730(c: &mut Ctx) {
+    c.a[0] = c.movi(0x5);
+    if c.call(super::sound::sound_call, 0xFF95_9730) {
+        return;
+    }
+    bridge_sound_loop_r9730_b(c);
+}
+
+pub fn bridge_sound_loop_r9730_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xC8);
+    if c.call(super::process::process_sleep, 0xFF95_9780) {
+        return;
+    }
+    super::stage::bridge_sound_loop_b(c);
+}
+
+pub fn char_jump_inline_r73b0(c: &mut Ctx) {
+    c.mmfm_sp(&[0]);
+    c.a[1] = c.ld(c.a[8] + 0x1F0, 0);
+    char_jump_inline_r73b0_72f0(c);
+}
+
+fn char_jump_inline_r73b0_72f0(c: &mut Ctx) {
+    loop {
+        c.a[2] = c.ld(c.a[0], 0);
+        if c.cc(Cc::Mi) {
+            return char_jump_inline_r73b0_7390(c);
+        }
+        c.cmp(c.a[2], c.a[1]);
+        if c.cc(Cc::Eq) {
+            return char_jump_inline_r73b0_7360(c);
+        }
+        c.a[0] = c.add(c.a[0], 0x30);
+        continue;
+    }
+}
+
+fn char_jump_inline_r73b0_7360(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[0] + 0x10, 1);
+    c.jump = Some(c.a[0]);
+}
+
+fn char_jump_inline_r73b0_7390(c: &mut Ctx) {
+    c.a[0] = c.add(c.a[0], 0x10);
+    c.jump = Some(c.a[0]);
+}
+
+pub fn char_jump_inline_r73b0_b(c: &mut Ctx) {
+    c.a[10] = c.movi(0x80);
+    super::pstk_call(c, 0xFFB2_73D0, 0xFFB2_74D0);  // cpu_block_hold
+}
+
+pub fn char_jump_inline_r73b0_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB2_7440, 0xFF82_0420);  // stand_up
+}
+
+pub fn char_jump_inline_r73b0_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFB3_A090);
+}
+
+pub fn kode_unlock_rcfb0(c: &mut Ctx) {
+    c.a[1] = c.movi(0xEDB0);
+    if c.call(super::cmos::adj_set, 0xFF98_C860) {
+        return;
+    }
+    if c.call(super::cmos::adj_fix_checksum, 0xFF98_C890) {
+        return;
+    }
+    if c.call(super::human::proc_stack_reset, 0xFF98_C8C0) {
+        return;
+    }
+    c.a[12] = c.a[12].wrapping_sub(c.fsize(1));
+    c.st_(c.a[12], 1, c.a[14]);
+    c.a[3] = c.movi(0x24CC);
+    if c.call(super::boot::sound_send, 0xFF98_C920) {
+        return;
+    }
+    if c.call(super::hud::screen_reset_hud, 0xFF98_C950) {
+        return;
+    }
+    if c.call(super::boot::vram_clear, 0xFF98_C980) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_C9D0) {
+        return;
+    }
+    kode_unlock_b(c);
+}
+
+fn kode_unlock_rcfb0_c9e0(c: &mut Ctx) {
+    c.a[11] = c.movk(0xE);
+    kode_unlock_rcfb0_c9f0(c);
+}
+
+fn kode_unlock_rcfb0_c9f0(c: &mut Ctx) {
+    c.sp = c.sp.wrapping_sub(c.fsize(1));
+    c.st_(c.sp, 1, c.a[11]);
+    if c.call(super::bg::stage_bg_load, 0xFF98_CA30) {
+        return;
+    }
+    c.mmfm_sp(&[11]);
+    c.a[0] = c.movi(0x0);
+    if c.call(super::sound::sound_call, 0xFF98_CAA0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1);
+    if c.call(super::sound::sound_call, 0xFF98_CAF0) {
+        return;
+    }
+    c.a[0] = c.movi(0x8);
+    if c.call(super::process::process_sleep, 0xFF98_CB40) {
+        return;
+    }
+    kode_unlock_c(c);
+}
+
+pub fn kode_unlock_rcfb0_b(c: &mut Ctx) {
+    if c.call(super::objlist::obj_insert_a8, 0xFF98_CFE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1F);
+    if c.call(super::combo::spawn_misc_proc, 0xFF98_D030) {
+        return;
+    }
+    c.a[11] = c.movi(0xC7);
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF99_4EA0);
+    if c.call(super::process::process_create, 0xFF98_D0D0) {
+        return;
+    }
+    c.a[0] = c.movi(0x40);
+    if c.call(super::process::process_sleep, 0xFF98_D120) {
+        return;
+    }
+    kode_unlock_g(c);
 }

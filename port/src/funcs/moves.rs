@@ -320,7 +320,7 @@ pub fn match_input_seq(c: &mut Ctx) {
     } else {
         super::input::press_hist_of_a8(c);
     }
-    c.st = c.pop();
+    c.popst();
     if !c.c() {
         c.a[11] = c.add(c.a[11], 0x60);
     }

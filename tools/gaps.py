@@ -2,7 +2,7 @@
 # gaps.py [MODULE] [FRAMES] [MAX]: run the native machine headless (`umk3 run FRAMES`) and, while it
 # stops at an address with no rewrite, translate the function containing it with asm2rs.py (that
 # address forced as an entry), add it to MODULE (default boot) with the decomp's addfn.py, rebuild,
-# and run again. Stops on a panic, a gap inside a function already rewritten (needs a hand), a
+# and run again. Extra `umk3 run` arguments (--inputs, --poke, --cmos-init) come from GAPS_RUN_ARGS. Stops on a panic, a gap inside a function already rewritten (needs a hand), a
 # translation with untranslated instructions (XXX), or after MAX rounds.
 import os, re, subprocess, sys
 
@@ -61,7 +61,11 @@ for r in range(rounds):
     if b.returncode:
         print(b.stderr[-4000:])
         sys.exit(1)
-    p = subprocess.run([os.path.join(root, 'target', 'release', 'umk3'), 'run', frames], cwd=root, capture_output=True, text=True)
+    try:
+        p = subprocess.run([os.path.join(root, 'target', 'release', 'umk3'), 'run', frames] + os.environ.get('GAPS_RUN_ARGS', '').split(), cwd=root, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        print('runaway: no stop in 600 s (a loop with no memory access?), needs a hand')
+        break
     out = p.stdout + p.stderr
     print(out.strip())
     m = re.search(r'no rewrite at ([0-9A-F]{8})', out)

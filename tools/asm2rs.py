@@ -339,6 +339,9 @@ class Fn:
             return [f'c.setc({"true" if mn == "SETC" else "false"});'], False
         if mn in ('DIVS', 'DIVU') and int(o[1][1:]) % 2 == 1:
             return [f'{R(o[1])} = c.{mn.lower()}_odd({R(o[0])}, {R(o[1])});'], False
+        if mn == 'DIVU':
+            nx = o[1][0] + str(int(o[1][1:]) + 1)
+            return [f'({R(o[1])}, {R(nx)}) = c.divu_even({R(o[0])}, {R(o[1])}, {R(nx)});'], False
         if mn in ('MPYS', 'MPYU'):
             d = int(o[1][1:])
             t = 'i64' if mn == 'MPYS' else 'u64'
@@ -349,8 +352,8 @@ class Fn:
         if mn == 'NOP':
             return [], False
         if mn in ('DINT', 'EINT'):
-            # Interrupts: the native machine runs the display interrupt between frames.
-            return [f'// {mn}'], False
+            # ST's IE: gates the display interrupt the native machine runs inside a rewrite.
+            return [f'c.{mn.lower()}();'], False
         # Graphics instructions (gsp.rs).
         if mn == 'LMO':
             return [f'{R(o[1])} = c.lmo({R(o[0])});'], False
@@ -370,7 +373,7 @@ class Fn:
         if mn == 'PUSHST':
             return ['c.push(c.st);'], False
         if mn == 'POPST':
-            return ['c.st = c.pop();'], False
+            return ['c.popst();'], False
         if mn in ('CALLA', 'CALLR'):
             t = num(o[0])
             if name_at.get(t) in NORETURN_INLINE:
@@ -471,6 +474,8 @@ class Fn:
             d = R(o[1])
             k = hx(num(o[0])) if o[0].endswith('h') or o[0].isdigit() else f'{R(o[0])} & 31'
             return [f'c.btst({d}, {k});'], False
+        if mn == 'EXGF':
+            return [f'{R(o[0])} = c.exgf({R(o[0])}, {o[1]});'], False
         if mn == 'SETF':
             return [f'c.setf({num(o[0])}, {"true" if o[1] == "1" else "false"}, {o[2]});'], False
         if mn in ('MOVE', 'MOVB'):

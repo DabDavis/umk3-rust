@@ -8,7 +8,12 @@
 pub trait Mem {
     fn rd(&mut self, a: u32) -> u16;
     fn wr(&mut self, a: u32, d: u16);
+    /// ST's interrupt enable changed (DINT, EINT, POPST).
+    fn set_ie(&mut self, _on: bool) {}
 }
+
+/// ST interrupt enable.
+pub const ST_IE: u32 = 1 << 21;
 
 pub const ST_N: u32 = 1 << 31;
 pub const ST_C: u32 = 1 << 30;
@@ -479,6 +484,30 @@ impl<'m> Ctx<'m> {
         let enc = (size & 0x1F) | if fe { 0x20 } else { 0 };
         let sh = if f == 0 { 0 } else { 6 };
         self.st = (self.st & !(0x3F << sh)) | (enc << sh);
+    }
+    /// EXGF Rd,F: field F's FE/FS bits swapped with Rd's low six bits
+    /// (Rd's other bits cleared); returns Rd's new value.
+    pub fn exgf(&mut self, rd: u32, f: u32) -> u32 {
+        let sh = if f == 0 { 0 } else { 6 };
+        let old = (self.st >> sh) & 0x3F;
+        self.st = (self.st & !(0x3F << sh)) | ((rd & 0x3F) << sh);
+        old
+    }
+    /// DINT.
+    pub fn dint(&mut self) {
+        self.st &= !ST_IE;
+        self.mem.set_ie(false);
+    }
+    /// EINT.
+    pub fn eint(&mut self) {
+        self.st |= ST_IE;
+        self.mem.set_ie(true);
+    }
+    /// POPST.
+    pub fn popst(&mut self) {
+        self.st = self.pop();
+        let on = self.st & ST_IE != 0;
+        self.mem.set_ie(on);
     }
     /// Size in bits of field `f` (1-32).
     pub fn fsize(&self, f: u32) -> u32 {
