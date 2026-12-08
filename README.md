@@ -46,6 +46,12 @@ jump (`c.jump = Some(pc)`) instead of a return. That makes three patterns:
   that does the rest of the caller.
 - **Calling ROM code**: push the return address and jump; the return address is a
   continuation, as above.
+- **Jumps that come back**: when a callee leaves by a jump (a tail jump to another
+  entry, or an inline-table picker that pops its return address and jumps to it),
+  `c.call` follows the jumps and returns through the registered entries itself, while
+  the return address is still on the stack and the same process runs, and the caller
+  goes on when control comes back to `ret`. A process switch, a display interrupt or
+  the main loop's idle wait hands control back to the trampoline.
 - **Processes**: `process_sleep` saves A7-A12 and jumps to the next process, so each
   point where a process resumes after sleeping is an entry. Process-stack calls (the
   `GETPC A7 / ADDI 60h,A7 / MOVE A7,-*A12` pattern, back with `EXGPC`) are pushed and
@@ -111,6 +117,10 @@ resolution:
 When a page was not erased and redrawn from blits alone (the CPU drew into
 it, or it builds up over frames), the window shows the CPU picture instead.
 F9 switches to the CPU picture (`--exact` starts with it), Tab fast-forwards.
+
+`umk3 run FRAMES --bot [--tower N]` plays headless with P1 driven from RAM (a port of
+the decomp's bot: it blocks, uppercuts, throws and always wins); on each of the four
+towers it beats Shao Kahn natively within 100000 frames.
 
 The native machine's beam position (what the game's random numbers read)
 counts the game code's memory accesses only, not the interrupt's drawing,

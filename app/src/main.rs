@@ -3,6 +3,7 @@
 //!
 //!   umk3 [play] [--prog F] [--gfx F] [--snd F] [--cmos F] [--wide [W:H]] [--exact]
 //!   umk3 run FRAMES [--wide [W:H]] [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
+//!            [--bot [--tower N]]  (P1 played from RAM: always wins; --tower picks the tower)
 //!
 //! The ROM images are the decomp's build/umk3_l12_prog.bin,
 //! build/umk3_l12_gfx.bin and build/umk3_snd.bin (tools/prep_rom.py,
@@ -17,6 +18,7 @@
 //!   F2 test   F3 service coin   Tab fast-forward   F9 GPU/CPU drawing   Esc quit
 
 mod audio;
+mod bot;
 mod input;
 mod listgpu;
 mod script;
@@ -190,9 +192,19 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             }
         }
     };
+    // --bot: P1 played from RAM (bot.rs), each frame after the inputs.
+    let bot = args.iter().any(|a| a == "--bot").then(|| {
+        let tower = arg(args, "--tower").and_then(|t| t.parse().ok()).unwrap_or(0);
+        std::rc::Rc::new(std::cell::RefCell::new(bot::Bot::new(tower)))
+    });
     let feed2 = feed.clone();
+    let bot2 = bot.clone();
     m.board.on_inner_frame = Some(Box::new(move |b| {
         feed2(b.frames - 1, &mut b.ports);
+        if let Some(bt) = &bot2 {
+            let done = b.frames - 1;
+            bt.borrow_mut().frame(b, done);
+        }
         b.frames < frames
     }));
     while m.board.frames < frames {
@@ -265,6 +277,10 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             ppm(&m, &format!("{p}.{f:06}.ppm"));
         }
         feed(m.board.frames - 1, &mut m.board.ports);
+        if let Some(bt) = &bot {
+            let done = m.board.frames - 1;
+            bt.borrow_mut().frame(&mut m.board, done);
+        }
     }
     let b = &m.board;
     println!(

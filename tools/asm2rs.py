@@ -163,7 +163,7 @@ class Fn:
         self.name = name
         # ASM2RS_PREFIX: another name for the blocks (a second copy of a function already
         # rewritten, made for a new entry into it; blocks already registered are not copied).
-        lname = os.environ.get('ASM2RS_PREFIX') or name.lower()
+        lname = os.environ.get('ASM2RS_PREFIX') or name.lower().replace('?', '_q')
         # collect the function's lines: from label up to next non-loc label
         i = next(k for k, x in enumerate(lines) if x[0] == 'L' and x[1] == name)
         self.items = []
@@ -374,6 +374,13 @@ class Fn:
             return ['c.push(c.st);'], False
         if mn == 'POPST':
             return ['c.popst();'], False
+        if mn == 'GETST':
+            return [f'{R(o[0])} = c.st;'], False
+        if mn == 'PUTST':
+            return [f'c.putst({R(o[0])});'], False
+        if mn == 'REV':
+            # the CPU's revision: 0008h on the TMS34010
+            return [f'{R(o[0])} = 0x8;'], False
         if mn in ('CALLA', 'CALLR'):
             t = num(o[0])
             if name_at.get(t) in NORETURN_INLINE:

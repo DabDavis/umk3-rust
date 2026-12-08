@@ -18,6 +18,15 @@ pub trait Mem {
     fn beam_count(&self) -> u64 {
         0
     }
+    /// Display interrupts taken so far (the native machine: a frame boundary).
+    fn irq_count(&self) -> u64 {
+        0
+    }
+    /// `pc` is where the host's trampoline ends a frame (the main loop's idle
+    /// wait): code there must run under the trampoline, not inside a call.
+    fn frame_end(&self, _pc: u32) -> bool {
+        false
+    }
 }
 
 /// ST interrupt enable.
@@ -517,6 +526,12 @@ impl<'m> Ctx<'m> {
         let on = self.st & ST_IE != 0;
         self.mem.set_ie(on);
     }
+    /// PUTST.
+    pub fn putst(&mut self, v: u32) {
+        self.st = v;
+        let on = self.st & ST_IE != 0;
+        self.mem.set_ie(on);
+    }
     /// Size in bits of field `f` (1-32).
     pub fn fsize(&self, f: u32) -> u32 {
         self.field(f).0
@@ -540,13 +555,42 @@ impl<'m> Ctx<'m> {
     /// once (its own `jump` is that one, and the return address is on the
     /// stack as the original has it).
     pub fn call(&mut self, f: fn(&mut Ctx), ret: u32) -> bool {
+        let (sp, a13, irqs) = (self.sp, self.a[13], self.mem.irq_count());
         self.push(ret);
         f(self);
-        if self.jump.is_some() {
-            return true;
+        if self.jump.is_none() {
+            self.sp = self.sp.wrapping_add(0x20);
+            return false;
         }
-        self.sp = self.sp.wrapping_add(0x20);
-        false
+        // The callee left by a jump. While `ret` is still on the stack (SP below
+        // where it was), follow the jumps and returns here, as the trampoline
+        // would, through registered entries: control usually comes back to `ret`
+        // (a tail jump to another entry that returns, or an inline-table picker
+        // that pops `ret` and jumps to it), and the caller goes on as its
+        // continuation at `ret` would. Anything else (the stack popped past
+        // `ret`: a process went to sleep; another process running (A13 changed),
+        // as under the process dispatcher's own call; a display interrupt came,
+        // or the main loop's idle wait is next: the frame is over for the
+        // trampoline; an address with no rewrite) is left to the trampoline.
+        let mut n = 0;
+        loop {
+            let pc = match self.jump.take() {
+                Some(pc) => pc,
+                None => self.pop(),
+            };
+            if pc == ret && self.sp == sp && self.a[13] == a13 {
+                return false;
+            }
+            n += 1;
+            let g = if self.sp < sp && self.a[13] == a13 && self.mem.irq_count() == irqs && !self.mem.frame_end(pc) && n < 100_000 { crate::funcs::find(pc) } else { None };
+            match g {
+                Some(g) => g(self),
+                None => {
+                    self.jump = Some(pc);
+                    return true;
+                }
+            }
+        }
     }
 
     /// ADDXY Rs,Rd: x (low word) and y (high word) added apart; N: x = 0,
