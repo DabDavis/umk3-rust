@@ -24,10 +24,13 @@ pub trait Mem {
     }
     /// `pc` is where the host's trampoline ends a frame (the main loop's idle
     /// wait): code there must run under the trampoline, not inside a call.
-    fn frame_end(&self, _pc: u32) -> bool {
-        false
+    fn frame_end(&self, pc: u32) -> bool {
+        pc == MAIN_IDLE
     }
 }
+
+/// process_main_idle: the main loop's wait for the next frame.
+pub const MAIN_IDLE: u32 = 0xFF96_9640;
 
 /// ST interrupt enable.
 pub const ST_IE: u32 = 1 << 21;
