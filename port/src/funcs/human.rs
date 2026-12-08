@@ -74,6 +74,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF82_75E0, human_smoke_hold_b),
     f!(0xFF82_52B0, human_kunglao_du),
     f!(0xFF82_5340, human_kunglao_du_b),
+    f!(0xFF82_0690, human_crouch_lp),
+    f!(0xFF82_0720, human_crouch_lp_b),
 ];
 
 const CROUCH_BLOCK: u32 = 0xFF82_0820;
@@ -982,4 +984,23 @@ pub fn human_kunglao_du(c: &mut Ctx) {
 
 pub fn human_kunglao_du_b(c: &mut Ctx) {
     super::jump_ptr(c, 0xFF82_5A10);
+}
+
+/// Human crouching low punch; then still crouching (stick down) or up.
+pub fn human_crouch_lp(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF82_6890, 0xFF82_06B0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF82_06B0, 0xFF9D_7290);
+}
+
+pub fn human_crouch_lp_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF82_30A0, 0xFF82_0740) {
+        return;
+    }
+    c.btst(c.a[0], 1);
+    if !c.z() {
+        return super::jump_ptr(c, 0xFF82_0090);
+    }
+    super::jump_ptr(c, 0xFF82_02E0)
 }

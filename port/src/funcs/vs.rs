@@ -37,6 +37,15 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA8_A2F0, vs_portrait_anim_2),
     f!(0xFFA8_A3D0, vs_portrait_anim_done),
     f!(0xFFA8_A400, vs_portrait_frame),
+    f!(0xFFA8_9470, vs_screen),
+    f!(0xFFA8_9790, vs_screen_b),
+    f!(0xFFA8_9B50, vs_screen_c),
+    f!(0xFFA8_9C00, vs_screen_d),
+    f!(0xFFA8_9C70, vs_screen_e),
+    f!(0xFFA8_9CF0, vs_screen_f),
+    f!(0xFFA8_9D90, vs_screen_g),
+    f!(0xFFA8_9E30, vs_screen_h),
+    f!(0xFFA8_9EE0, vs_screen_i),
 ];
 
 /// Process: the VS kode panel (FFD5D610 at y E9h) and its six digit
@@ -538,4 +547,125 @@ pub fn vs_portrait_frame(c: &mut Ctx) {
         return;
     }
     obj_insert_a8(c);
+}
+
+/// The VS screen (a process-stack call): one human player goes to the
+/// tower instead; CMOS stat 28h raised to the match count; the
+/// portraits, battle number, banner and kode icon processes, the
+/// background, fade in, the fighters, the VS sound; B0h frames; then
+/// the kode icons killed, the screen cleared.
+pub fn vs_screen(c: &mut Ctx) {
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        if super::call_ptr(c, 0xFF81_22A0, 0xFFA8_9500) {
+            return;
+        }
+        c.cmp(c.a[0], 1);
+        if c.z() {
+            return super::jump_ptr(c, 0xFFA8_1D90);
+        }
+        c.a[0] = c.movi(9);
+        if super::call_ptr(c, 0xFF9A_F290, 0xFFA8_95A0) {
+            return;
+        }
+    }
+    c.a[2] = c.ld(0x0106_22E0, 0);
+    c.a[0] = c.movi(0x28);
+    if super::call_ptr(c, 0xFFB9_0260, 0xFFA8_9620) {
+        return;
+    }
+    c.a[1] = c.sub(c.a[1], c.a[2]);
+    if c.cc(Cc::Mi) {
+        c.a[1] = c.neg(c.a[1]);
+        c.a[0] = c.movi(0x28);
+        if super::call_ptr(c, 0xFFB9_0640, 0xFFA8_96A0) {
+            return;
+        }
+    }
+    if super::call_ptr(c, 0xFF9B_6510, 0xFFA8_96D0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_2680, 0xFFA8_9740) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.call(process_sleep, 0xFFA8_9790);
+}
+
+pub fn vs_screen_b(c: &mut Ctx) {
+    let procs: [(u32, u32, u32); 5] = [
+        (0x100, 0xFFA8_A2F0, 0xFFA8_9810),
+        (0x100, 0xFFA8_A270, 0xFFA8_9890),
+        (0x100, 0xFFA8_A7B0, 0xFFA8_9910),
+        (0x100, 0xFFA8_9F10, 0xFFA8_9990),
+        (0x1E, 0xFFA9_34C0, 0xFFA8_9A10),
+    ];
+    for (id, entry, ret) in procs {
+        c.a[1] = c.movi(id);
+        c.a[7] = c.movi(entry);
+        if super::call_ptr(c, 0xFF96_9DD0, ret) {
+            return;
+        }
+    }
+    c.a[0] = c.movi(0xFF95_87A0);
+    if super::call_ptr(c, 0xFF94_80F0, 0xFFA8_9A70) || super::call_ptr(c, 0xFF94_7A90, 0xFFA8_9AA0) {
+        return;
+    }
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFA8_9B50);
+}
+
+pub fn vs_screen_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_26A0, 0xFFA8_9B80) {
+        return;
+    }
+    c.a[10] = c.clr();
+    super::pstk_call(c, 0xFFA8_9B90, 0xFF96_C630);
+}
+
+pub fn vs_screen_d(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFA8_9C00, 0xFFA9_2C40);
+}
+
+pub fn vs_screen_e(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB5_9430, 0xFFA8_9CA0) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFA8_9CF0);
+}
+
+pub fn vs_screen_f(c: &mut Ctx) {
+    c.a[3] = c.movi(0x35);
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFA8_9D40) {
+        return;
+    }
+    c.a[0] = c.movi(0xB0);
+    c.call(process_sleep, 0xFFA8_9D90);
+}
+
+pub fn vs_screen_g(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1E);
+    if super::call_ptr(c, 0xFF9B_6BC0, 0xFFA8_9DE0) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFFA8_9E30);
+}
+
+pub fn vs_screen_h(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_6460, 0xFFA8_9E60) || super::call_ptr(c, 0xFF96_AEB0, 0xFFA8_9E90) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(process_sleep, 0xFFA8_9EE0);
+}
+
+pub fn vs_screen_i(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFFA8_9F00);
 }

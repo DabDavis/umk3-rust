@@ -45,6 +45,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_A840, char_sound_as_2),
     f!(0xFFB5_A4F0, sound_call_half),
     f!(0xFFB5_A4B0, char_sound_half),
+    f!(0xFFA1_B040, sound_group_9),
+    f!(0xFFB5_9430, sound_send_clear),
 ];
 
 const SOUND_TABLE: u32 = 0xFFB5_4F60;
@@ -479,4 +481,19 @@ pub fn sound_call_half(c: &mut Ctx) {
 pub fn char_sound_half(c: &mut Ctx) {
     c.a[14] = c.movi(0xFFB5_A5F0);
     sound_half(c);
+}
+
+pub fn sound_group_9(c: &mut Ctx) {
+    c.a[0] = c.movk(9);
+    super::jump_ptr(c, 0xFFB5_6560);
+}
+
+/// Sound command 0 (all off) and the sound slots cleared.
+pub fn sound_send_clear(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 1]);
+    c.a[3] = c.clr();
+    if super::call_ptr(c, 0xFFB5_A110, 0xFFB5_9480) || super::call_ptr(c, 0xFFB5_94D0, 0xFFB5_94A0) {
+        return;
+    }
+    c.mmfm_sp(&[0, 1]);
 }

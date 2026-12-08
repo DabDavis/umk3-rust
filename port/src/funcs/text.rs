@@ -41,6 +41,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_5480, num_str_copy),
     f!(0xFFB6_2FE0, text_style_c),
     f!(0xFFB7_1690, text_block_print),
+    f!(0xFFB6_3040, text_style_d),
+    f!(0xFFB6_C830, text_draw_18001),
+    f!(0xFFB6_C750, text_draw_30001),
 ];
 
 /// Control-code argument lengths (bytes), one per code 1-1Fh.
@@ -1039,4 +1042,29 @@ pub fn text_block_print(c: &mut Ctx) {
         return;
     }
     text_print(c);
+}
+
+/// Text block FFB634B0 printed.
+pub fn text_style_d(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 9]);
+    c.a[8] = c.movi(0xFFB6_34B0);
+    if super::call_ptr(c, 0xFFB7_1630, 0xFFB6_3120) {
+        return;
+    }
+    c.mmfm_sp(&[8, 9]);
+    super::jump_ptr(c, 0xFFB6_C200);
+}
+
+/// Text drawing variants: flags A14 (18001h / 30001h), then the shared
+/// glyph loop (FFB6C980).
+pub fn text_draw_18001(c: &mut Ctx) {
+    c.a[4] = c.movi(0x8008);
+    c.a[14] = c.movi(0x1_8001);
+    super::jump_ptr(c, 0xFFB6_C980);
+}
+
+pub fn text_draw_30001(c: &mut Ctx) {
+    c.a[4] = c.movi(0x8008);
+    c.a[14] = c.movi(0x3_0001);
+    super::jump_ptr(c, 0xFFB6_C980);
 }

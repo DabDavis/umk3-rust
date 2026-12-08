@@ -155,6 +155,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAC_1940, babality_victim_b),
     f!(0xFFAC_1BC0, babality_victim_c),
     f!(0xFF9B_9740, approx_dist),
+    f!(0xFF9B_6510, screen_reset),
 ];
 
 use super::anim::anim_step;
@@ -2053,4 +2054,12 @@ pub fn approx_dist(c: &mut Ctx) {
     }
     c.a[7] = c.srl(c.a[7], 1);
     c.a[14] = c.add(c.a[14], c.a[7]);
+}
+
+/// Video reset, sound slots cleared, the transient processes killed.
+pub fn screen_reset(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF80_6050, 0xFF9B_6540) || super::call_ptr(c, 0xFFB5_94D0, 0xFF9B_6570) {
+        return;
+    }
+    process_kill_transient(c)
 }

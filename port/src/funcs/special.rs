@@ -253,6 +253,41 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA6_0D00, ice_clone_shake_b),
     f!(0xFFA6_0DF0, ice_clone_shake_c),
     f!(0xFFA6_0E70, ice_clone_touch),
+    f!(0xFFA5_A7B0, sektor_smoke_ff_lk),
+    f!(0xFFA5_A9E0, sektor_smoke_ff_lk_b),
+    f!(0xFFA5_AD40, sektor_smoke_ff_lk_c),
+    f!(0xFFA5_AFF0, sektor_smoke_ff_lk_d),
+    f!(0xFFA5_C290, sindel_bbf_hk),
+    f!(0xFFA5_C440, sindel_bbf_hk_b),
+    f!(0xFFA5_C620, sindel_bbf_hk_c),
+    f!(0xFFA5_CC60, sindel_bbf_hk_d),
+    f!(0xFFA5_CC70, sindel_fly_descend),
+    f!(0xFFA5_CC90, sindel_fly_descend_b),
+    f!(0xFFA5_CD80, sindel_fly_descend_c),
+    f!(0xFFA5_CE20, sindel_bbf_fast),
+    f!(0xFFA5_D060, sindel_bbf_accel),
+    f!(0xFFA5_D1D0, sindel_bbf_hold),
+    f!(0xFFA5_D290, sindel_bbf_hold_b),
+    f!(0xFFAB_FC60, ermac_bdb_hk),
+    f!(0xFFAB_FD40, ermac_bdb_hk_b),
+    f!(0xFFAB_FE60, ermac_bdb_hk_c),
+    f!(0xFFAB_FFA0, ermac_bdb_hk_d),
+    f!(0xFFAC_0080, ermac_bdb_hk_e),
+    f!(0xFFA5_1C50, ermac_db_hp),
+    f!(0xFFA9_E7F0, smoke_bb_lp),
+    f!(0xFFA9_ED50, spear_proc_smoke),
+    f!(0xFFB5_E080, robot_dizzy_sparks),
+    f!(0xFFA5_6430, air_cb_sheeva_du),
+    f!(0xFFA5_5000, sheeva_stomp),
+    f!(0xFFA5_5170, sheeva_stomp_b),
+    f!(0xFFA5_5470, sheeva_stomp_c),
+    f!(0xFFA5_5500, sheeva_stomp_d),
+    f!(0xFFA5_5580, sheeva_stomp_e),
+    f!(0xFFAC_99D0, nightwolf_bbb_hk),
+    f!(0xFFAC_9B00, nightwolf_bbb_hk_b),
+    f!(0xFFAC_9B80, nightwolf_bbb_hk_c),
+    f!(0xFFAC_9CE0, nightwolf_bbb_hk_d),
+    f!(0xFFAC_9CF0, force_reaction),
 ];
 
 /// Scorpion's teleport punch (D B HP): action 215h, a jump through the
@@ -4708,4 +4743,698 @@ fn box4(c: &mut Ctx, r: [u32; 4]) -> bool {
         || super::call_ptr(c, 0xFF9B_D380, r[1])
         || super::call_ptr(c, 0xFF9B_D500, r[2])
         || super::call_ptr(c, 0xFF9B_D670, r[3])
+}
+
+/// Smoke/Sektor teleport uppercut (action 208h): up (yvel 70000h,
+/// gravity B000h) until off the floor... then over the opponent, drop
+/// from the floor line (yvel -90000h), checking a hit while within 30h
+/// of the ground; then jump down and land.
+pub fn sektor_smoke_ff_lk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x208);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[1]);
+    if super::call_ptr(c, 0xFF9D_9240, 0xFFA5_A820) {
+        return;
+    }
+    c.a[0] = c.movk(7);
+    if super::call_ptr(c, 0xFFA6_1490, 0xFFA5_A850) {
+        return;
+    }
+    c.a[9] = c.movi(0xD);
+    if super::call_ptr(c, 0xFFA6_1370, 0xFFA5_A890)
+        || super::call_ptr(c, 0xFF9B_A150, 0xFFA5_A8C0)
+        || super::call_ptr(c, 0xFF9B_A590, 0xFFA5_A8F0)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0x7_0000);
+    let a = c.a[8] + 0x60;
+    c.st_(a, 1, c.a[0]);
+    c.a[0] = c.movi(0xB000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    ssf_sleep(c, 0xFFA5_A9E0);
+}
+
+fn ssf_sleep(c: &mut Ctx, ret: u32) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, ret);
+}
+
+pub fn sektor_smoke_ff_lk_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFA5_AA10) {
+        return;
+    }
+    c.cmp(c.a[0], 0);
+    if c.cc(Cc::Gt) {
+        return ssf_sleep(c, 0xFFA5_A9E0);
+    }
+    if super::call_ptr(c, 0xFF9B_86B0, 0xFFA5_AA70) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[13] + 0x140, 1);
+    c.a[1] = c.ld(c.a[1] + 0x40, 1);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.sra(c.a[1], 0x10);
+    c.a[0] = c.movi(0xFFFF_FFF0);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[1] = c.clr();
+    if super::call_ptr(c, 0xFF9B_CBA0, 0xFFA5_AB40) || super::call_ptr(c, 0xFF9B_3FB0, 0xFFA5_AB70) {
+        return;
+    }
+    c.a[1] = c.ld(super::sym::FLOOR_Y, 0);
+    let a = c.a[8] + 0xB0;
+    c.st_(a, 0, c.a[1]);
+    c.a[0] = c.movi(0xFFF7_0000);
+    let a = c.a[8] + 0x60;
+    c.st_(a, 1, c.a[0]);
+    c.a[0] = c.movi(0xFFFF_A000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    c.a[9] = c.movk(3);
+    if super::call_ptr(c, 0xFFA6_13A0, 0xFFA5_AC80) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    if super::call_ptr(c, 0xFF9B_BB00, 0xFFA5_ACC0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    let a = c.a[13] + 0x230;
+    c.st_(a, 0, c.a[0]);
+    ssf_sleep(c, 0xFFA5_AD40);
+}
+
+pub fn sektor_smoke_ff_lk_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFA5_AD70) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[1] = c.ld(c.a[13] + 0x200, 0);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[2] = c.sub(c.a[2], c.a[1]);
+    c.cmp(c.a[2], 0x30);
+    if !c.cc(Cc::Hi) {
+        if super::call_ptr(c, 0xFFA5_B050, 0xFFA5_AE20) {
+            return;
+        }
+    }
+    c.cmp(c.a[0], c.a[1]);
+    if c.cc(Cc::Gt) {
+        return ssf_sleep(c, 0xFFA5_AD40);
+    }
+    c.a[0] = c.movi(0xF000);
+    c.a[1] = c.ld(c.a[13] + 0x250, 0);
+    if !c.z() {
+        c.a[0] = c.movi(0xB000);
+    }
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.mov(c.a[1]);
+    c.a[3] = c.ld(c.a[13] + 0x1D0, 0);
+    c.a[6] = c.movi(0xFFA5_B020);
+    super::pstk_call(c, 0xFFA5_AF80, 0xFF9B_41F0);
+}
+
+pub fn sektor_smoke_ff_lk_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_C720);
+}
+
+/// Sindel's flight (action 203h): rise to C0h above the floor, then
+/// float under stick control (left/right accelerate by 8000h up to 8,
+/// up/down change the gravity, yvel kept within 3); BL lands her
+/// (sindel_bbf_fly). sindel_bbf_hold is the per-frame wait: called
+/// with CALLR, it moves the return address to the process stack.
+pub fn sindel_bbf_hk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x203);
+    if c.call(super::moves::move_begin_action_jmp2, 0xFFA5_C2D0) {
+        return;
+    }
+    c.a[9] = c.movk(2);
+    if super::call_ptr(c, 0xFFA6_13A0, 0xFFA5_C300) || super::call_ptr(c, 0xFF9B_07D0, 0xFFA5_C330) {
+        return;
+    }
+    c.a[0] = c.clr();
+    if c.call(sindel_bbf_anim, 0xFFA5_C360) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    if super::call_ptr(c, 0xFFA6_1490, 0xFFA5_C390) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_A000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    c.a[10] = c.movi(0x6_0000);
+    c.a[11] = c.movi(0xD0);
+    c.call(sindel_bbf_hold, 0xFFA5_C440);
+}
+
+pub fn sindel_bbf_hk_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFA5_C470) {
+        return;
+    }
+    c.cmp(c.a[0], 0xC0);
+    if c.cc(Cc::Lt) {
+        c.call(sindel_bbf_hold, 0xFFA5_C440);
+        return;
+    }
+    if super::call_ptr(c, 0xFF9A_ECE0, 0xFFA5_C4D0) {
+        return;
+    }
+    c.a[1] = c.movi(0x203);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[1]);
+    c.a[0] = c.clr();
+    if c.call(sindel_bbf_anim, 0xFFA5_C540) || super::call_ptr(c, 0xFF9B_9FC0, 0xFFA5_C570) {
+        return;
+    }
+    c.a[0] = c.movi(0x5000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    super::pstk_call(c, 0xFFA5_C5B0, 0xFFA5_CC70);
+}
+
+pub fn sindel_bbf_hk_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFA5_C650) {
+        return;
+    }
+    c.a[5] = c.mov(c.a[0]);
+    if super::call_ptr(c, 0xFF82_6DB0, 0xFFA5_C690) {
+        return;
+    }
+    if c.c() {
+        c.a[11] = c.movi(0x8000);
+        if c.call(sindel_bbf_accel, 0xFFA5_C6F0) || c.call(sindel_bbf_fast, 0xFFA5_C710) {
+            return;
+        }
+        return sindel_steer_y(c);
+    }
+    if super::call_ptr(c, 0xFF82_6C90, 0xFFA5_C750) {
+        return;
+    }
+    if c.c() {
+        c.a[11] = c.movi(0xFFFF_8000);
+        if c.call(sindel_bbf_accel, 0xFFA5_C7A0) || c.call(sindel_bbf_fast, 0xFFA5_C7C0) {
+            return;
+        }
+        return sindel_steer_y(c);
+    }
+    // neither: slow down by 1/16 (all of it when that is 0 or -1)
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    if !c.z() {
+        c.a[1] = c.mov(c.a[0]);
+        c.a[1] = c.sra(c.a[1], 4);
+        let all = if c.z() {
+            true
+        } else {
+            c.cmp(c.a[1], 0xFFFF_FFFF);
+            c.z()
+        };
+        if all {
+            c.a[1] = c.mov(c.a[0]);
+        }
+        c.a[0] = c.sub(c.a[0], c.a[1]);
+        if super::call_ptr(c, 0xFF82_2BA0, 0xFFA5_C8B0) {
+            return;
+        }
+    }
+    c.a[2] = c.ld(c.a[13] + 0x270, 0);
+    if c.z() {
+        return sindel_steer_y(c);
+    }
+    c.cmp(c.a[2], 3);
+    if c.z() {
+        return sindel_steer_y(c);
+    }
+    c.a[0] = c.movk(3);
+    c.cmp(c.a[2], 1);
+    if !c.z() {
+        c.a[0] = c.movk(4);
+        c.cmp(c.a[2], 2);
+        if !c.z() {
+            return sindel_steer_y(c);
+        }
+    }
+    if c.call(sindel_bbf_anim, 0xFFA5_C9B0) {
+        return;
+    }
+    sindel_steer_y(c)
+}
+
+/// FFA5C9B0: gravity from the stick and the height (A5), yvel clamped.
+fn sindel_steer_y(c: &mut Ctx) {
+    c.a[6] = c.movi(0x4000);
+    if super::call_ptr(c, 0xFF82_6C60, 0xFFA5_CA00) {
+        return;
+    }
+    if c.c() {
+        c.a[6] = c.movi(0xFFFF_4000);
+        c.cmp(c.a[5], 0xE0);
+        if !c.c() {
+            c.a[6] = c.movi(0x2000);
+        }
+    } else {
+        c.cmp(c.a[5], 0xD5);
+        if !c.cc(Cc::Hi) {
+            c.a[6] = c.movi(0xFFFF_D000);
+        } else {
+            c.cmp(c.a[5], 0xD8);
+            if c.c() {
+                c.call(sindel_bbf_hold, 0xFFA5_CC60);
+                return;
+            }
+            c.a[6] = c.movi(0x3000);
+        }
+    }
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[6]);
+    c.a[0] = c.ld(c.a[8] + 0x60, 1);
+    c.a[1] = c.movi(0x3_0000);
+    c.cmp(c.a[0], c.a[1]);
+    let mut clamp = c.cc(Cc::Gt);
+    if !clamp {
+        c.a[1] = c.neg(c.a[1]);
+        c.cmp(c.a[0], c.a[1]);
+        clamp = c.cc(Cc::Lt);
+    }
+    if clamp {
+        let a = c.a[8] + 0x60;
+        c.st_(a, 1, c.a[1]);
+    }
+    c.call(sindel_bbf_hold, 0xFFA5_CC60);
+}
+
+pub fn sindel_bbf_hk_d(c: &mut Ctx) {
+    sindel_bbf_hk_c(c)
+}
+
+/// Descend: wait while rising or above E0h, then gravity -6000h until
+/// |yvel| <= 10000h; back to the caller on the process stack.
+pub fn sindel_fly_descend(c: &mut Ctx) {
+    c.call(sindel_bbf_hold, 0xFFA5_CC90);
+}
+
+pub fn sindel_fly_descend_b(c: &mut Ctx) {
+    c.a[5] = c.ld(c.a[8] + 0x60, 1);
+    if c.cc(Cc::Mi) {
+        return sindel_fly_descend(c);
+    }
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFA5_CCF0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xE0);
+    if c.cc(Cc::Hi) {
+        return sindel_fly_descend(c);
+    }
+    c.a[6] = c.movi(0xFFFF_A000);
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[6]);
+    c.call(sindel_bbf_hold, 0xFFA5_CD80);
+}
+
+pub fn sindel_fly_descend_c(c: &mut Ctx) {
+    c.a[5] = c.ld(c.a[8] + 0x60, 1);
+    c.a[5] = c.abs(c.a[5]);
+    c.cmp(c.a[5], 0x1_0000);
+    if c.cc(Cc::Hi) {
+        c.call(sindel_bbf_hold, 0xFFA5_CD80);
+        return;
+    }
+    super::pstk_ret(c, 0xFFA5_CE10);
+}
+
+/// Moving fast (|xvel| >= 60000h) and not in pose 1/2: pose 1 when the
+/// opponent is on the side she is accelerating to, else 2.
+pub fn sindel_bbf_fast(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0x40, 1);
+    c.a[0] = c.abs(c.a[0]);
+    c.cmp(c.a[0], 0x6_0000);
+    if c.c() {
+        return;
+    }
+    c.a[1] = c.ld(c.a[13] + 0x270, 0);
+    c.cmp(c.a[1], 1);
+    if c.z() {
+        return;
+    }
+    c.cmp(c.a[1], 2);
+    if c.z() {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    c.a[6] = c.movi(0xFF9B_40D0);
+    c.mov(c.a[11]);
+    if !c.cc(Cc::Mi) {
+        c.a[6] = c.movi(0xFF9B_4120);
+    }
+    if super::call_ptr(c, c.a[6], 0xFFA5_CFB0) {
+        return;
+    }
+    if !c.c() {
+        c.a[0] = c.movk(2);
+    }
+    c.push(c.a[0]);
+    if super::call_ptr(c, 0xFF9B_3FB0, 0xFFA5_D010) {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.call(sindel_bbf_anim, 0xFFA5_D050);
+}
+
+/// xvel + A11 within -8..8 (80000h), as the wanted xvel.
+pub fn sindel_bbf_accel(c: &mut Ctx) {
+    c.a[0] = c.mov(c.a[11]);
+    c.a[1] = c.ld(c.a[8] + 0x40, 1);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.a[2] = c.movi(0xFFF8_0000);
+    c.cmp(c.a[1], c.a[2]);
+    if !c.cc(Cc::Gt) {
+        c.a[1] = c.mov(c.a[2]);
+    } else {
+        c.cmp(c.a[1], 0x8_0000);
+        if !c.cc(Cc::Lt) {
+            c.a[1] = c.movi(0x8_0000);
+        }
+    }
+    c.a[0] = c.mov(c.a[1]);
+    super::call_ptr(c, 0xFF82_2BA0, 0xFFA5_D1C0);
+}
+
+pub fn sindel_bbf_hold(c: &mut Ctx) {
+    c.a[0] = c.pop();
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[0]);
+    c.wl(a, v);
+    c.a[0] = c.movk(2);
+    c.st_(super::sym::PUSH_OFF_TIMER, 0, c.a[0]);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFA5_D290);
+}
+
+pub fn sindel_bbf_hold_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFA5_D2C0) {
+        return;
+    }
+    let a12 = c.a[12];
+    c.a[7] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    if super::call_ptr(c, 0xFF82_3120, 0xFFA5_D310) {
+        return;
+    }
+    if c.c() {
+        return sindel_bbf_fly(c);
+    }
+    super::jump_ptr(c, c.a[7]);
+}
+
+/// Ermac's slam (move 11Dh): anim, sound Fh, shake; 10h frames checking
+/// a hit (1Ah, not on bosses); a hit (B2 clear) holds 8 frames, a miss
+/// is action 62Ah for 30h; then the recover anim.
+pub fn ermac_bdb_hk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x11D);
+    if super::call_ptr(c, 0xFFAC_9F40, 0xFFAB_FCA0) {
+        return;
+    }
+    c.a[9] = c.movi(0x2_000C);
+    super::pstk_call(c, 0xFFAB_FCD0, 0xFF9B_B1A0);
+}
+
+pub fn ermac_bdb_hk_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0xF);
+    if super::call_ptr(c, 0xFFB5_A5F0, 0xFFAB_FD90) {
+        return;
+    }
+    c.a[11] = c.movi(0x3_0008);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAB_FDF0) {
+        return;
+    }
+    c.a[10] = c.movi(0x10);
+    ebdb_sleep(c);
+}
+
+fn ebdb_sleep(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAB_FE60);
+}
+
+pub fn ermac_bdb_hk_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB2_91E0, 0xFFAB_FE90) {
+        return;
+    }
+    if !c.c() {
+        c.a[0] = c.movi(0x1A);
+        if super::call_ptr(c, 0xFFAF_F400, 0xFFAB_FEF0) {
+            return;
+        }
+        if c.c() {
+            c.a[0] = c.movi(0x0106_2D50);
+            if super::call_ptr(c, 0xFF9B_84A0, 0xFFAC_0010) {
+                return;
+            }
+            c.mov(c.b[2]);
+            if c.z() {
+                c.a[0] = c.movi(8);
+                c.call(process_sleep, 0xFFAC_0080);
+                return;
+            }
+            return ebdb_miss(c);
+        }
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        return ebdb_sleep(c);
+    }
+    ebdb_miss(c)
+}
+
+/// FFABFF10
+fn ebdb_miss(c: &mut Ctx) {
+    c.a[0] = c.movi(0x62A);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movi(0x30);
+    c.call(process_sleep, 0xFFAB_FFA0);
+}
+
+pub fn ermac_bdb_hk_d(c: &mut Ctx) {
+    ermac_bdb_hk_e(c)
+}
+
+pub fn ermac_bdb_hk_e(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    c.a[9] = c.movi(0xC);
+    super::jump_ptr(c, 0xFF9B_B6A0);
+}
+
+/// Ermac's teleport: in the air a puff (spawn_misc 1Eh) first; no
+/// shadow; then Scorpion's teleport.
+pub fn ermac_db_hp(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_1510, 0xFFA5_1C80) {
+        return;
+    }
+    if !c.c() {
+        c.a[0] = c.movi(0x1E);
+        if super::call_ptr(c, 0xFFB3_B6C0, 0xFFA5_1CE0) {
+            return;
+        }
+    }
+    if super::call_ptr(c, 0xFF9B_0550, 0xFFA5_1D10) {
+        return;
+    }
+    scorpion_db_hp(c)
+}
+
+/// Human Smoke's spear: spear_throw with the smoke spear process.
+pub fn smoke_bb_lp(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFA9_ED50);
+    super::jump_ptr(c, 0xFFA9_E860);
+}
+
+pub fn spear_proc_smoke(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_FFB8);
+    c.a[1] = c.movi(0x15);
+    super::jump_ptr(c, 0xFFA9_EDC0);
+}
+
+/// Robot dizzy: the sparks process (spawn_misc 7) told whose they are.
+pub fn robot_dizzy_sparks(c: &mut Ctx) {
+    c.a[0] = c.movk(7);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFFB5_E0C0) {
+        return;
+    }
+    let a = c.a[0] + 0x230;
+    c.st_(a, 1, c.a[13]);
+}
+
+/// Sheeva's jump stomp in the air: push-off, attack 12h (13h on a boss);
+/// a hit drops the callback's and fighter_jump's returns and lands her
+/// at once (air_cb_sheeva_land).
+pub fn air_cb_sheeva_du(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_5570, 0xFFA5_6460) {
+        return;
+    }
+    c.a[0] = c.movi(0x12);
+    if super::call_ptr(c, 0xFFB2_91E0, 0xFFA5_6500) {
+        return;
+    }
+    if c.c() {
+        c.a[0] = c.movi(0x13);
+    }
+    if super::call_ptr(c, 0xFFAF_F400, 0xFFA5_6560) {
+        return;
+    }
+    if !c.c() {
+        return;
+    }
+    c.a[0] = c.pop();
+    c.a[0] = c.pop();
+    if super::call_ptr(c, 0xFF9B_2200, 0xFFA5_65F0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xD);
+    c.a[2] = c.mov(c.a[1]);
+    c.a[3] = c.mov(c.a[1]);
+    c.a[6] = c.movi(0xFFA5_6690);
+    // the callers' returns are gone: into fighter_jump by address
+    c.a[7] = c.add(0xFFA5_5940, 0x60);
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[7]);
+    c.wl(a, v);
+    c.jump = Some(0xFF9B_41F0);
+}
+
+/// Sheeva's ground stomp (move 118h): hop (yvel -A, gravity C000h),
+/// land shaking; a grounded non-boss opponent takes 19h and quakes
+/// (react_quake); recover after 10h (hit) or 1Ch.
+pub fn sheeva_stomp(c: &mut Ctx) {
+    c.a[1] = c.movi(0x118);
+    if super::call_ptr(c, 0xFF9D_9280, 0xFFA5_5050) {
+        return;
+    }
+    c.a[9] = c.clr();
+    if super::call_ptr(c, 0xFFA6_13A0, 0xFFA5_5080) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[2] = c.movi(0xC000);
+    c.a[3] = c.movk(2);
+    super::pstk_call(c, 0xFFA5_5100, 0xFF9B_41E0);
+}
+
+pub fn sheeva_stomp_b(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if super::call_ptr(c, 0xFFA6_1490, 0xFFA5_51A0) {
+        return;
+    }
+    c.a[11] = c.movi(0x8_0008);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFA5_5200) {
+        return;
+    }
+    c.a[11] = c.clr();
+    if super::call_ptr(c, 0xFF9B_1400, 0xFFA5_5240) {
+        return;
+    }
+    if !c.c() {
+        if super::call_ptr(c, 0xFFB2_91E0, 0xFFA5_5280) {
+            return;
+        }
+        if !c.c() {
+            c.a[0] = c.movi(0x19);
+            if super::call_ptr(c, 0xFF9B_2AA0, 0xFFA5_52E0) {
+                return;
+            }
+            c.a[7] = c.movi(0xFFAE_CE30);
+            if super::call_ptr(c, 0xFF9B_8B20, 0xFFA5_5340) {
+                return;
+            }
+            c.a[11] = c.movk(1);
+        }
+    }
+    c.a[0] = c.movi(0x621);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[9] = c.clr();
+    if super::call_ptr(c, 0xFFA6_13A0, 0xFFA5_53C0) || super::call_ptr(c, 0xFF9B_9FC0, 0xFFA5_53F0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFA5_5400, 0xFF9B_B540);
+}
+
+pub fn sheeva_stomp_c(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1C);
+    c.mov(c.a[11]);
+    if !c.z() {
+        c.a[0] = c.movi(0x10);
+    }
+    c.call(process_sleep, 0xFFA5_5500);
+}
+
+pub fn sheeva_stomp_d(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_A590, 0xFFA5_5530) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(process_sleep, 0xFFA5_5580);
+}
+
+pub fn sheeva_stomp_e(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFA6_13D0);
+}
+
+/// Nightwolf's reflector (move 402h): two plays of the shield anim,
+/// then action 60Eh, the shield deleted, the end of the anim.
+pub fn nightwolf_bbb_hk(c: &mut Ctx) {
+    c.a[1] = c.movi(0x402);
+    if super::call_ptr(c, 0xFFAC_9F40, 0xFFAC_9A10) {
+        return;
+    }
+    c.a[0] = c.movk(7);
+    if super::call_ptr(c, 0xFFAC_9E70, 0xFFAC_9A40) {
+        return;
+    }
+    c.a[9] = c.movk(3);
+    if super::call_ptr(c, 0xFFB0_2A90, 0xFFAC_9A80) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFAC_9A90, 0xFF9B_B540);
+}
+
+pub fn nightwolf_bbb_hk_b(c: &mut Ctx) {
+    c.a[0] = c.movk(5);
+    super::pstk_call(c, 0xFFAC_9B10, 0xFF9B_B540);
+}
+
+pub fn nightwolf_bbb_hk_c(c: &mut Ctx) {
+    c.a[1] = c.movi(0x60E);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[1]);
+    if super::call_ptr(c, 0xFF9B_5FB0, 0xFFAC_9BF0) {
+        return;
+    }
+    c.a[9] = c.movk(3);
+    if super::call_ptr(c, 0xFF9B_9F50, 0xFFAC_9C30) || super::call_ptr(c, 0xFF9B_9FC0, 0xFFAC_9C60) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    super::pstk_call(c, 0xFFAC_9C70, 0xFF9B_B540);
+}
+
+pub fn nightwolf_bbb_hk_d(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAC_9EE0);
+}
+
+/// Makes the opponent run reaction A10 (reaction_dispatch).
+pub fn force_reaction(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x170, 1);
+    let a = c.a[0] + 0x80;
+    c.st_(a, 1, c.a[10]);
+    c.a[7] = c.movi(0xFFAD_5BA0);
+    super::jump_ptr(c, 0xFF9B_8B20);
 }

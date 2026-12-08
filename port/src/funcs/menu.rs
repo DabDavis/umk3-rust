@@ -92,6 +92,57 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9A_B810, continue_slide_wait),
     f!(0xFF9A_BAD0, continue_count_start),
     f!(0xFF9A_BCA0, continue_count_tick),
+    f!(0xFFA6_F370, picker_move_to),
+    f!(0xFFA6_BA00, team_picker),
+    f!(0xFFA6_BD50, team_picker_boxes),
+    f!(0xFFA6_C6A0, team_picker_wait),
+    f!(0xFFA6_C760, team_picker_ready),
+    f!(0xFFA6_C770, team_picker_input),
+    f!(0xFFA6_C7C0, team_picker_input_b),
+    f!(0xFFA6_CD30, team_picker_chosen),
+    f!(0xFFA6_D330, team_picker_flash_b),
+    f!(0xFFA6_D400, team_picker_flash_c),
+    f!(0xFFA6_7C20, fighter_select),
+    f!(0xFFB9_29D0, mode_select_proc),
+    f!(0xFFB9_2A80, mode_select_proc_b),
+    f!(0xFFB9_2C80, select_mode_screen),
+    f!(0xFFB9_2DD0, select_mode_screen_b),
+    f!(0xFFB9_2E60, select_mode_screen_c),
+    f!(0xFFB9_2ED0, select_mode_screen_d),
+    f!(0xFFB9_3280, select_mode_screen_e),
+    f!(0xFFB9_3390, select_mode_screen_f),
+    f!(0xFFB9_33E0, select_mode_screen_g),
+    f!(0xFFA6_42F0, mode_select_setup),
+    f!(0xFFA6_4470, mode_select_setup_b),
+    f!(0xFFA6_4570, mode_select_setup_c),
+    f!(0xFFA6_4640, mode_select_setup_d),
+    f!(0xFFA6_4810, mode_select_setup_e),
+    f!(0xFFA6_48E0, mode_select_setup_f),
+    f!(0xFFB9_3940, select_mode_price),
+    f!(0xFFB9_3B10, select_mode_price_b),
+    f!(0xFFB5_E310, team_picker_enter),
+    f!(0xFF9C_1350, attract_screen_clear),
+    f!(0xFF9C_13E0, attract_screen_clear_b),
+    f!(0xFF9C_1450, attract_screen_clear_c),
+    f!(0xFF9C_1480, attract_screen_reset),
+    f!(0xFF9C_1780, attract_crash_check),
+    f!(0xFFB9_2B00, coin_attract_start),
+    f!(0xFF9B_FEC0, midway_presents),
+    f!(0xFF9B_FFA0, midway_presents_b),
+    f!(0xFF9C_0060, midway_presents_c),
+    f!(0xFF9C_0130, midway_presents_d),
+    f!(0xFF9C_01D0, midway_presents_e),
+    f!(0xFF9B_FB10, attract_presents),
+    f!(0xFF9B_FB90, attract_presents_b),
+    f!(0xFF9B_FCD0, attract_presents_c),
+    f!(0xFF9B_FD60, attract_presents_d),
+    f!(0xFF9B_FE50, attract_presents_e),
+    f!(0xFF9B_F300, attract_advisory),
+    f!(0xFF9B_F420, attract_advisory_b),
+    f!(0xFF9B_F4F0, attract_advisory_c),
+    f!(0xFF9B_F5E0, attract_advisory_d),
+    f!(0xFF9C_01F0, midway_presents_show),
+    f!(0xFF9C_0360, midway_presents_show_b),
 ];
 
 /// Game state 14h, then the screen (mode_select_setup, process stack).
@@ -1466,4 +1517,1031 @@ pub fn continue_count_tick(c: &mut Ctx) {
         return;
     }
     super::pstk_ret(c, 0xFF9A_BF50);
+}
+
+/// Fighter select: move the cursor (A1 slot, A2 direction table, A3/A4
+/// x/y step) skipping hidden fighters 8/9/A (Mileena, Ermac, classic
+/// Sub-Zero) unless unlocked; sets the slot's fighter, the sound, moves
+/// the cursor objects, then swaps the fighter shown.
+pub fn picker_move_to(c: &mut Ctx) {
+    const MILEENA: u32 = 0x0106_21E0;
+    const ERMAC: u32 = 0x0106_21F0;
+    const CSZ: u32 = 0x0106_2200;
+    c.a[0] = c.mov(c.a[1]);
+    if c.call(picker_slot_of, 0xFFA6_F3B0) {
+        return;
+    }
+    c.a[1] = c.mov(c.a[0]);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[1] = c.add(c.a[1], c.a[2]);
+    c.a[1] = c.ld(c.a[1], 0);
+    // is the target a hidden fighter that is locked?
+    let mut hidden = false;
+    for (flag, id) in [(MILEENA, 8), (ERMAC, 9), (CSZ, 0xA)] {
+        c.b[1] = c.ld(flag, 0);
+        if !c.z() {
+            continue;
+        }
+        c.a[6] = c.movk(id);
+        c.cmp(c.a[1], c.a[6]);
+        if c.z() {
+            hidden = true;
+            break;
+        }
+    }
+    if hidden {
+        pm_skip(c, MILEENA, ERMAC, CSZ);
+    }
+    pm_go(c);
+}
+
+/// FFA6F550: step over the locked fighter A6 in the table's direction.
+fn pm_skip(c: &mut Ctx, mileena: u32, ermac: u32, csz: u32) {
+    c.cmp(c.a[2], 0xFFA6_EDB0);
+    if c.z() {
+        c.a[4] = c.sll(c.a[4], 1);
+        c.a[1] = c.sub(c.a[1], 6);
+        return;
+    }
+    c.cmp(c.a[2], 0xFFA6_EF10);
+    if c.z() {
+        c.a[4] = c.sll(c.a[4], 1);
+        c.a[1] = c.add(c.a[1], 5);
+        return;
+    }
+    c.cmp(c.a[2], 0xFFA6_F070);
+    if c.z() {
+        c.a[14] = c.mov(c.a[3]);
+        for (flag, id, last) in [(csz, 0xA, false), (ermac, 9, false), (mileena, 8, true)] {
+            c.cmp(c.a[6], id);
+            if !c.z() {
+                if last {
+                    return;
+                }
+                continue;
+            }
+            c.b[1] = c.ld(flag, 0);
+            if !c.z() {
+                return;
+            }
+            c.a[3] = c.add(c.a[3], c.a[14]);
+            c.a[1] = c.mov(c.a[6]);
+            c.a[1] = c.dec(c.a[1], 1);
+            if !last {
+                c.a[6] = c.dec(c.a[6], 1);
+            }
+        }
+        // falls into the FFA6F1D0 test, which fails for this table
+        c.cmp(c.a[2], 0xFFA6_F1D0);
+        return;
+    }
+    c.cmp(c.a[2], 0xFFA6_F1D0);
+    if !c.z() {
+        return;
+    }
+    c.a[14] = c.mov(c.a[3]);
+    for (flag, id, last) in [(mileena, 8, false), (ermac, 9, false), (csz, 0xA, true)] {
+        c.cmp(c.a[6], id);
+        if !c.z() {
+            if last {
+                return;
+            }
+            continue;
+        }
+        c.b[1] = c.ld(flag, 0);
+        if !c.z() {
+            return;
+        }
+        c.a[3] = c.add(c.a[3], c.a[14]);
+        c.a[1] = c.mov(c.a[6]);
+        c.a[1] = c.inc(c.a[1], 1);
+        if !last {
+            c.a[6] = c.inc(c.a[6], 1);
+        }
+    }
+}
+
+/// FFA6FAD0
+fn pm_go(c: &mut Ctx) {
+    c.a[1] = c.sll(c.a[1], 5);
+    c.a[5] = c.mov(c.a[1]);
+    c.a[1] = c.sll(c.a[1], 1);
+    c.a[1] = c.add(c.a[1], c.a[5]);
+    c.a[1] = c.add(c.a[1], 0xFFA6_9E80);
+    c.a[1] = c.ld(c.a[1] + 0x40, 0);
+    c.a[5] = c.ld(c.a[13] + 0x2D0, 1);
+    let a5 = c.a[5];
+    c.st_(a5, 0, c.a[1]);
+    c.b[1] = c.movi(0xC);
+    c.b[2] = c.movi(0xD);
+    if c.call(picker_sound, 0xFFA6_FBF0) {
+        return;
+    }
+    c.a[7] = c.mov(c.a[8]);
+    loop {
+        let a7 = c.a[7];
+        c.a[5] = c.ld(a7 + 0x90, 0);
+        c.a[5] = c.add(c.a[5], c.a[3]);
+        c.st_(a7 + 0x90, 0, c.a[5]);
+        c.a[5] = c.ld(a7 + 0xB0, 0);
+        c.a[5] = c.add(c.a[5], c.a[4]);
+        c.st_(a7 + 0xB0, 0, c.a[5]);
+        c.a[7] = c.ld(a7 + 0x20, 1);
+        if c.z() {
+            break;
+        }
+    }
+    picker_fighter_swap(c)
+}
+
+/// Fighter select, one side (A13+310h: the side's setup block): the
+/// fighter shown (process), the cursor palette cycler, the box grid
+/// (one box object per slot from FFA6FF60, the cursor on top), a wait
+/// while the attract/demo processes Bh/Dh run (play mode 1), then the
+/// input loop: a direction moves to the next free slot (picker_move), a
+/// button picks (team_picker_chosen).
+pub fn team_picker(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[1] = c.ld(c.a[0] + 0x130, 0);
+    c.a[7] = c.ld(c.a[0] + 0xA0, 1);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA6_BA90) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.st_(a13 + 0x2F0, 1, c.a[0]);
+    let a0 = c.a[0];
+    c.mvm(a13 + 0x310, a0 + 0x310, 1);
+    for (src, dst) in [(0x40, 0x100), (0x60, 0x2D0), (0x80, 0x170)] {
+        c.a[0] = c.ld(a13 + 0x310, 1);
+        c.a[0] = c.ld(c.a[0] + src, 1);
+        c.st_(a13 + dst, 1, c.a[0]);
+    }
+    c.push(c.a[11]);
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x20, 1);
+    c.a[1] = c.movi(0x100);
+    c.a[7] = c.movi(0xFF9B_77F0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA6_BCD0) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.st_(a13 + 0x250, 1, c.a[0]);
+    c.a[11] = c.pop();
+    c.a[0] = c.ldb(a13 + 0x390);
+    if c.call(picker_box_image, 0xFFA6_BD50) {
+        return;
+    }
+    team_picker_boxes(c)
+}
+
+pub fn team_picker_boxes(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    c.a[11] = c.ld(c.a[0] + 0x100, 0);
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    c.a[4] = c.ld(c.a[0] + 0xC0, 1);
+    let a4 = c.a[4];
+    c.a[5] = c.ld(a4 + 0x20, 0);
+    c.a[6] = c.ld(a4 + 0x30, 0);
+    c.a[4] = c.ld(a4 + 0x40, 0);
+    c.a[5] = c.sub(c.a[5], 4);
+    c.a[6] = c.sub(c.a[6], 4);
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    c.a[2] = c.ld(c.a[0] + 0x110, 0);
+    c.st_(a13 + 0x290, 0, c.a[2]);
+    c.a[0] = c.ld(a13 + 0x2D0, 1);
+    let a0 = c.a[0];
+    c.st_(a0, 0, c.a[4]);
+    c.a[0] = c.movi(0xFFA6_FF60);
+    c.a[9] = c.ld(super::sym::OBJ_FREE, 1);
+    c.a[10] = c.mov(c.a[9]);
+    loop {
+        c.mmtm_sp(&[0, 5, 6]);
+        c.a[0] = c.mov(c.a[11]);
+        if super::call_ptr(c, 0xFF9B_2370, 0xFFA6_BFB0) || super::call_ptr(c, 0xFF9B_04F0, 0xFFA6_BFE0) {
+            return;
+        }
+        c.mmfm_sp(&[0, 5, 6]);
+        c.a[2] = c.ld(c.a[13] + 0x290, 0);
+        let a8 = c.a[8];
+        c.st_(a8 + 0x1C0, 0, c.a[2]);
+        let fs = c.fsize(0);
+        c.a[3] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(fs);
+        c.st_(a8 + 0x120, 0, c.a[3]);
+        c.a[2] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(fs);
+        c.st_(a8 + 0x130, 0, c.a[2]);
+        c.a[2] = c.sll(c.a[2], 0x10);
+        c.a[3] = c.or(c.a[3], c.a[2]);
+        let a9 = c.a[9];
+        c.st_(a9 + 0x20, 1, a8);
+        c.st_(a8 + 0x150, 0, c.a[11]);
+        c.a[1] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(fs);
+        c.a[1] = c.add(c.a[1], c.a[5]);
+        c.st_(a8 + 0x90, 0, c.a[1]);
+        c.a[1] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(fs);
+        c.a[1] = c.add(c.a[1], c.a[6]);
+        c.st_(a8 + 0xB0, 0, c.a[1]);
+        c.push(c.a[0]);
+        if super::call_ptr(c, 0xFF9B_6620, 0xFFA6_C1C0) {
+            return;
+        }
+        c.a[0] = c.pop();
+        c.a[9] = c.mov(c.a[8]);
+        c.cmp(c.a[0], 0xFFA7_0060);
+        if c.z() {
+            break;
+        }
+    }
+    // the cursor
+    c.a[5] = c.movi(0xFFD7_C370);
+    if super::call_ptr(c, 0xFF9B_30E0, 0xFFA6_C290) {
+        return;
+    }
+    c.a[0] = c.movi(0xFFDD_7450);
+    if super::call_ptr(c, 0xFF9B_7690, 0xFFA6_C2F0) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.a[2] = c.ld(a13 + 0x290, 0);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x1C0, 0, c.a[2]);
+    c.a[0] = c.ld(a13 + 0x310, 1);
+    c.a[5] = c.ld(c.a[0] + 0x120, 0);
+    c.a[1] = c.ld(a13 + 0x140, 1);
+    if super::call_ptr(c, 0xFF80_7AD0, 0xFFA6_C3C0) {
+        return;
+    }
+    let (a8, a9) = (c.a[8], c.a[9]);
+    c.st_(a9 + 0x20, 1, a8);
+    c.mvm(a9 + 0x150, a8 + 0x150, 0);
+    c.a[0] = c.ld(a9 + 0xB0, 0);
+    c.a[0] = c.add(c.a[0], c.a[5]);
+    c.st_(a8 + 0xB0, 0, c.a[0]);
+    c.a[0] = c.ld(a9 + 0x90, 0);
+    c.a[0] = c.sub(c.a[0], 0x1D);
+    c.st_(a8 + 0x90, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6660, 0xFFA6_C4F0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[0]);
+    c.a[8] = c.mov(c.a[10]);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.cmp(c.a[0], 1);
+    if c.z() {
+        c.a[10] = c.movi(0xB);
+        c.a[0] = c.ld(c.a[13] + 0x20, 0);
+        c.cmp(c.a[0], 0xC);
+        if c.z() {
+            return tp_wait(c);
+        }
+        c.a[10] = c.movi(0xD);
+        c.cmp(c.a[0], 0xE);
+        if c.z() {
+            return tp_wait(c);
+        }
+    }
+    tp_settle(c)
+}
+
+/// FFA6C650: wait for the process A10 to end.
+fn tp_wait(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFA6_C6A0);
+}
+
+pub fn team_picker_wait(c: &mut Ctx) {
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    c.a[0] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF96_A170, 0xFFA6_C700) {
+        return;
+    }
+    if !c.z() {
+        return tp_wait(c);
+    }
+    tp_settle(c)
+}
+
+/// FFA6C710
+fn tp_settle(c: &mut Ctx) {
+    c.a[0] = c.movi(0x20);
+    c.call(super::process::process_sleep, 0xFFA6_C760);
+}
+
+pub fn team_picker_ready(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    team_picker_input(c)
+}
+
+pub fn team_picker_input(c: &mut Ctx) {
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFA6_C7C0);
+}
+
+/// A frame of input: A10 is the repeat delay (Ch).
+pub fn team_picker_input_b(c: &mut Ctx) {
+    c.mov(c.a[10]);
+    if !c.z() {
+        c.a[10] = c.dec(c.a[10], 1);
+    }
+    c.a[0] = c.ld(0x0187_FF80, 1);
+    c.a[0] = c.not(c.a[0]);
+    c.a[2] = c.ld(c.a[13] + 0x310, 1);
+    c.a[2] = c.ld(c.a[2] + 0xE0, 1);
+    c.a[0] = c.and(c.a[0], c.a[2]);
+    if !c.z() {
+        // FFA6CD30 is also a process entry
+        c.jump = Some(0xFFA6_CD30);
+        return;
+    }
+    if super::call_ptr(c, 0xFF82_30A0, 0xFFA6_C8C0) {
+        return;
+    }
+    if c.z() {
+        return team_picker_input(c);
+    }
+    c.mov(c.a[10]);
+    if !c.z() {
+        return team_picker_input(c);
+    }
+    c.a[10] = c.movk(0xC);
+    c.a[1] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[1] = c.ld(c.a[1], 0);
+    // up, down, left, right: (taken table, return, move table, dx, dy)
+    let dirs: [(u32, u32, u32, u32, u32, u32); 4] = [
+        (0, 0xFFA6_EAF0, 0xFFA6_C9A0, 0xFFA6_EDB0, 0, 0xFFFF_FFC9),
+        (1, 0xFFA6_EB60, 0xFFA6_CAA0, 0xFFA6_EF10, 0, 0x37),
+        (2, 0xFFA6_EBE0, 0xFFA6_CBA0, 0xFFA6_F070, 0xFFFF_FFCF, 0),
+        (3, 0xFFA6_EC50, 0xFFA6_CCA0, 0xFFA6_F1D0, 0x31, 0),
+    ];
+    for (bit, taken, ret, table, dx, dy) in dirs {
+        c.btst(c.a[0], bit);
+        if c.z() {
+            continue;
+        }
+        c.a[2] = c.movi(taken);
+        if c.call(team_slot_taken, ret) {
+            return;
+        }
+        if !c.c() {
+            continue;
+        }
+        c.a[2] = c.movi(table);
+        if bit < 2 {
+            c.a[3] = c.clr();
+            c.a[4] = c.movi(dy);
+        } else {
+            c.a[3] = c.movi(dx);
+            c.a[4] = c.clr();
+        }
+        return super::jump_ptr(c, 0xFFA6_F330);
+    }
+    team_picker_input(c)
+}
+
+/// A pick: the announcer, the chosen fighter's box (1D0h = the fighter)
+/// lit (E0Eh), sound, the side's process told (team_picker_enter), a
+/// CMOS count; the box flashes 6 times, gets its palette, the grid goes;
+/// then by play mode.
+pub fn team_picker_chosen(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x2D0, 1);
+    c.a[2] = c.mov(c.a[0]);
+    c.a[0] = c.ld(c.a[0], 0);
+    c.mmtm_sp(&[0, 10]);
+    c.a[10] = c.mov(c.a[0]);
+    c.a[1] = c.movi(0x108);
+    c.a[7] = c.movi(0xFFA6_E670);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA6_CE20) {
+        return;
+    }
+    c.mmfm_sp(&[0, 10]);
+    c.a[0] = c.movi(5);
+    if super::call_ptr(c, 0xFF9B_2D00, 0xFFA6_CE90) {
+        return;
+    }
+    c.a[1] = c.ld(c.a[0] + 0x230, 1);
+    c.a[0] = c.ld(c.a[2], 0);
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 0, c.a[0]);
+    c.a[2] = c.mov(c.a[1]);
+    loop {
+        c.a[1] = c.mov(c.a[2]);
+        c.a[4] = c.ld(c.a[1] + 0x1D0, 0);
+        c.a[2] = c.ld(c.a[1] + 0x20, 1);
+        c.cmp(c.a[4], c.a[0]);
+        if c.z() {
+            break;
+        }
+    }
+    c.a[8] = c.mov(c.a[1]);
+    c.a[0] = c.movi(0xE0E);
+    let a8 = c.a[8];
+    c.st_(a8 + 0x150, 0, c.a[0]);
+    c.b[1] = c.movi(0xE);
+    c.b[2] = c.movi(0xF);
+    if c.call(picker_sound, 0xFFA6_D010) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x310, 1);
+    c.a[3] = c.ld(c.a[0] + 0x130, 0);
+    c.a[6] = c.ld(c.a[0] + 0x60, 1);
+    c.a[6] = c.ld(c.a[6], 0);
+    c.a[0] = c.mov(c.a[3]);
+    if super::call_ptr(c, 0xFF9B_2D00, 0xFFA6_D0C0) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFB5_E310);
+    if super::call_ptr(c, 0xFF9B_6980, 0xFFA6_D120) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[6]);
+    c.a[0] = c.add(c.a[0], 8);
+    if super::call_ptr(c, 0xFFB9_0750, 0xFFA6_D180) {
+        return;
+    }
+    c.a[11] = c.movk(6);
+    c.a[10] = c.movi(0xF04C);
+    c.a[9] = c.movi(0xF042);
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.cmp(c.a[0], 0xE);
+    if c.z() {
+        c.a[9] = c.movi(0x8042);
+    }
+    tp_flash(c);
+}
+
+/// FFA6D270: one flash (lit palette, 2 frames; own palette, 2 frames).
+fn tp_flash(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFDD_6A90);
+    let a8 = c.a[8];
+    c.st_(a8 + 0xF0, 0, c.a[10]);
+    super::pstk_call(c, 0xFFA6_D2C0, 0xFFA6_DDA0);
+}
+
+pub fn team_picker_flash_b(c: &mut Ctx) {
+    let a8 = c.a[8];
+    c.st_(a8 + 0xF0, 0, c.a[9]);
+    c.a[1] = c.ld(a8 + 0x1A0, 1);
+    c.a[0] = c.ld(c.a[1] + 0x70, 1);
+    super::pstk_call(c, 0xFFA6_D390, 0xFFA6_DDA0);
+}
+
+pub fn team_picker_flash_c(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return tp_flash(c);
+    }
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFA7_57F0);
+    c.a[0] = c.ld(c.a[0], 1);
+    if !c.z() && super::call_ptr(c, 0xFF9B_7690, 0xFFA6_D4C0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x290, 0);
+    if super::call_ptr(c, 0xFF9B_6B70, 0xFFA6_D510) {
+        return;
+    }
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(2);
+    c.push(0xFFA6_D580);
+    super::misc::switch_inline(c);
+}
+
+/// The fighter select screen: background, players' fighters cleared
+/// (-1), the portrait grid from FFA69E80 (hidden fighters' slots show
+/// FFD5C1C0 until unlocked), then the title by play mode.
+pub fn fighter_select(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_6510, 0xFFA6_7C50) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2120, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF81_4420, 0xFFA6_7CC0)
+        || super::call_ptr(c, 0xFFB5_9430, 0xFFA6_7CF0)
+        || super::call_ptr(c, 0xFF9B_2680, 0xFFA6_7D20)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFF95_8900);
+    if super::call_ptr(c, 0xFF94_80F0, 0xFFA6_7D80) || super::call_ptr(c, 0xFF94_7A90, 0xFFA6_7DB0) {
+        return;
+    }
+    c.a[0] = c.movi(0x7C00);
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.a[0] = c.movi(0xFF96_27E0);
+    c.st_(0x0105_D830, 1, c.a[0]);
+    c.a[0] = c.clr();
+    c.st_(0x0106_2150, 0, c.a[0]);
+    c.a[0] = c.not(c.a[0]);
+    for a in [0x0106_0A30, 0x0106_15E0, 0x0106_0980, 0x0106_0990] {
+        c.st_(a, 0, c.a[0]);
+    }
+    c.a[0] = c.movi(0xFFA6_9E80);
+    c.a[7] = c.mov(c.a[0]);
+    c.a[9] = c.ld(super::sym::OBJ_FREE, 1);
+    let a = c.a[13] + 0x230;
+    c.st_(a, 1, c.a[9]);
+    loop {
+        c.a[5] = c.ld(c.a[7], 1);
+        c.a[7] = c.a[7].wrapping_add(c.fsize(1));
+        if c.z() {
+            break;
+        }
+        c.cmp(c.a[5], 3);
+        if !c.cc(crate::ctx::Cc::Hi) {
+            c.a[6] = c.mov(c.a[5]);
+            c.a[5] = c.movi(0xFFD5_C1C0);
+            c.a[6] = c.dec(c.a[6], 1);
+            c.a[6] = c.sll(c.a[6], 6);
+            c.a[6] = c.add(c.a[6], 0xFFA6_A6E0);
+            c.a[14] = c.ld(c.a[6] + 0x20, 1);
+            c.a[14] = c.ld(c.a[14], 0);
+            if !c.z() {
+                c.a[5] = c.ld(c.a[6], 1);
+            }
+        }
+        c.push(c.a[7]);
+        if super::call_ptr(c, 0xFF9B_30A0, 0xFFA6_8170) {
+            return;
+        }
+        c.a[7] = c.pop();
+        let (a8, a9) = (c.a[8], c.a[9]);
+        c.st_(a9 + 0x20, 1, a8);
+        c.a[9] = c.mov(a8);
+        c.a[4] = c.ld(c.a[7], 1);
+        c.a[7] = c.a[7].wrapping_add(c.fsize(1));
+        if super::call_ptr(c, 0xFF9B_2560, 0xFFA6_8200) {
+            return;
+        }
+        c.a[4] = c.ld(c.a[7], 0);
+        c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+        let a8 = c.a[8];
+        c.st_(a8 + 0x1D0, 0, c.a[4]);
+        c.a[1] = c.movi(0xE0E);
+        c.st_(a8 + 0x150, 0, c.a[1]);
+        c.a[4] = c.ld(c.a[7], 0);
+        c.a[7] = c.a[7].wrapping_add(c.fsize(0));
+        if c.call(portrait_setup, 0xFFA6_82A0) || super::call_ptr(c, 0xFF9B_6660, 0xFFA6_82D0) {
+            return;
+        }
+    }
+    c.a[0] = c.clr();
+    let a = c.a[8] + 0x20;
+    c.st_(a, 1, c.a[0]);
+    c.a[0] = c.ld(0x0106_2FF0, 0);
+    c.a[1] = c.movk(2);
+    c.push(0xFFA6_8380);
+    super::misc::lookup_inline(c);
+}
+
+/// The select-mode screen as a process.
+pub fn mode_select_proc(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A8D0, 0, c.a[0]);
+    super::pstk_call(c, 0xFFB9_2A10, 0xFFB9_2C80);
+}
+
+pub fn mode_select_proc_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF96_9950);
+}
+
+/// The select-mode text (a process-stack call): title, price, credits
+/// line, the mode choices; unless free play, the per-side price lines
+/// (adjustments Bh/Ch: FFB945E8 for 1); a DSW bit 5 note; 80h frames.
+pub fn select_mode_screen(c: &mut Ctx) {
+    c.a[0] = c.ld(0x010B_A8D0, 0);
+    if c.z() {
+        c.a[0] = c.movk(1);
+        c.st_(0x010B_A8D0, 0, c.a[0]);
+    }
+    c.a[8] = c.movi(0xFFB9_38A0);
+    c.a[9] = c.movi(0xD_00C8);
+    super::pstk_call(c, 0xFFB9_2D60, 0xFFB6_2D70);
+}
+
+pub fn select_mode_screen_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_3940, 0xFFB9_2DF0) {
+        return;
+    }
+    super::pstk_call(c, 0xFFB9_2DF0, 0xFFB9_3450);
+}
+
+pub fn select_mode_screen_c(c: &mut Ctx) {
+    super::pstk_call(c, 0xFFB9_2E60, 0xFFB9_5600);
+}
+
+pub fn select_mode_screen_d(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_5B80, 0xFFB9_2EF0) {
+        return;
+    }
+    if !c.z() {
+        return select_mode_screen_e(c);
+    }
+    for (adj, line, mode) in [(0xB, 0x010B_AA48u32, 0x010B_AA28u32), (0xC, 0x010B_AA88, 0x010B_AA68)] {
+        c.a[14] = c.movi(0xFFB9_45E0);
+        c.st_(line, 1, c.a[14]);
+        c.a[0] = c.movi(adj);
+        if super::call_ptr(c, 0xFFB9_0B90, if adj == 0xB { 0xFFB9_2FB0 } else { 0xFFB9_3120 }) {
+            return;
+        }
+        c.st_(mode, 1, c.a[0]);
+        c.cmp(c.a[0], 1);
+        if c.z() {
+            c.a[14] = c.movi(0xFFB9_45E8);
+            c.st_(line, 1, c.a[14]);
+        }
+    }
+    c.a[8] = c.movi(0xFFB9_4210);
+    super::pstk_call(c, 0xFFB9_3210, 0xFFB7_1690);
+}
+
+pub fn select_mode_screen_e(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFBA_A5C0, 0xFFB9_32B0) {
+        return;
+    }
+    c.a[0] = c.and(c.a[0], 0x20);
+    if !c.z() {
+        c.a[8] = c.movi(0xFFB9_36E0);
+        return super::pstk_call(c, 0xFFB9_3320, 0xFFB7_1690);
+    }
+    select_mode_screen_f(c)
+}
+
+pub fn select_mode_screen_f(c: &mut Ctx) {
+    c.a[0] = c.movi(0x80);
+    c.call(super::process::process_sleep, 0xFFB9_33E0);
+}
+
+pub fn select_mode_screen_g(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x010B_A8D0, 0, c.a[0]);
+    super::pstk_ret(c, 0xFFB9_3440);
+}
+
+/// The mode select screen (a process-stack call): background 15h, the
+/// two mode lists with their titles (each list's objects moved from
+/// obj_list1 to its own list), the join labels and select-mode processes.
+pub fn mode_select_setup(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_6460, 0xFFA6_4320) {
+        return;
+    }
+    c.a[11] = c.movi(0x15);
+    if super::call_ptr(c, 0xFF94_7900, 0xFFA6_4370) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFA6_5090);
+    c.a[9] = c.movi(0x38_0045);
+    c.a[10] = c.movi(0x0105_DBD0);
+    super::pstk_call(c, 0xFFA6_4400, 0xFFA6_3EC0);
+}
+
+pub fn mode_select_setup_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFA6_5200);
+    c.a[9] = c.movi(0x4A_00C7);
+    c.a[10] = c.movi(0x0105_DBB0);
+    super::pstk_call(c, 0xFFA6_4500, 0xFFA6_3DB0);
+}
+
+pub fn mode_select_setup_c(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFA6_51E0);
+    c.a[9] = c.movi(0x32_00C7);
+    super::pstk_call(c, 0xFFA6_45D0, 0xFFB6_2D70);
+}
+
+/// FFA64640/FFA648E0: the text objects just made (obj_list1) appended
+/// to the list A0.
+fn ms_take_list(c: &mut Ctx, list: u32, ret: u32) -> bool {
+    c.a[14] = c.ld(super::sym::OBJ_LIST1, 1);
+    c.a[0] = c.clr();
+    c.st_(super::sym::OBJ_LIST1, 1, c.a[0]);
+    c.a[0] = c.movi(list);
+    super::call_ptr(c, 0xFF9A_E190, ret)
+}
+
+pub fn mode_select_setup_d(c: &mut Ctx) {
+    if ms_take_list(c, 0x0105_DBB0, 0xFFA6_4710) {
+        return;
+    }
+    c.a[8] = c.movi(0xFFA6_52E0);
+    c.a[9] = c.movi(0x4A_0148);
+    c.a[10] = c.movi(0x0105_DB90);
+    super::pstk_call(c, 0xFFA6_47A0, 0xFFA6_3DB0);
+}
+
+pub fn mode_select_setup_e(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFFA6_52C0);
+    c.a[9] = c.movi(0x32_0148);
+    super::pstk_call(c, 0xFFA6_4870, 0xFFB6_2D70);
+}
+
+pub fn mode_select_setup_f(c: &mut Ctx) {
+    if ms_take_list(c, 0x0105_DB90, 0xFFA6_49B0) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFA6_4AE0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA6_4A30) {
+        return;
+    }
+    c.a[1] = c.movi(0x28);
+    c.a[7] = c.movi(0xFFB9_29D0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFA6_4AB0) {
+        return;
+    }
+    super::pstk_ret(c, 0xFFA6_4AD0);
+}
+
+/// The price line: with credits enough for a start (adjustment 11h),
+/// FFB940C0 printed (A2 = 1); else the operator's custom message (CMOS
+/// page, EABCh marker, up to 3 lines).
+pub fn select_mode_price(c: &mut Ctx) {
+    c.a[2] = c.clr();
+    if super::call_ptr(c, 0xFFB9_5B80, 0xFFB9_3970) {
+        return;
+    }
+    if c.z() {
+        c.a[0] = c.movi(0x11);
+        if super::call_ptr(c, 0xFFB9_0B90, 0xFFB9_39D0) {
+            return;
+        }
+        if !c.z() {
+            c.a[1] = c.mov(c.a[0]);
+            if super::call_ptr(c, 0xFFB9_7B00, 0xFFB9_3A10) {
+                return;
+            }
+            if !c.z() {
+                c.cmp(c.a[0], c.a[1]);
+                if !c.c() {
+                    c.a[8] = c.movi(0xFFB9_40C0);
+                    if super::call_ptr(c, 0xFFB7_1630, 0xFFB9_3AA0) {
+                        return;
+                    }
+                    return super::pstk_call(c, 0xFFB9_3AA0, 0xFFB6_C200);
+                }
+            }
+        }
+    }
+    if super::call_ptr(c, 0xFFB9_10C0, 0xFFB9_3B70) {
+        return;
+    }
+    c.a[7] = c.movi(0x0140_8AE0);
+    if super::call_ptr(c, 0xFFB9_1B50, 0xFFB9_3BD0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xEABC);
+    if !c.z() {
+        return;
+    }
+    if super::call_ptr(c, 0xFFB9_45F0, 0xFFB9_3C30) {
+        return;
+    }
+    if c.z() {
+        return;
+    }
+    c.a[2] = c.movk(1);
+    c.a[0] = c.sll(c.a[0], 4);
+    c.a[0] = c.add(c.a[0], 0xFFB9_4590);
+    c.a[9] = c.ld(c.a[0], 0);
+    for (line, r1, r2) in [
+        (0x0140_8780u32, 0xFFB9_3CF0u32, 0xFFB9_3D20u32),
+        (0x0140_88A0, 0xFFB9_3D70, 0xFFB9_3DA0),
+        (0x0140_89C0, 0xFFB9_3DF0, 0xFFB9_3E20),
+    ] {
+        c.a[10] = c.movi(line);
+        if super::call_ptr(c, 0xFFB9_47B0, r1) {
+            return;
+        }
+        if !c.z() && super::call_ptr(c, 0xFFB9_3E40, r2) {
+            return;
+        }
+    }
+}
+
+pub fn select_mode_price_b(c: &mut Ctx) {
+    c.a[2] = c.movi(1);
+}
+
+/// The picked fighter's process: flag 20h off, move_begin keeping the
+/// gravity, then by character (6: FFB5F0B0, else FFB5E530).
+pub fn team_picker_enter(c: &mut Ctx) {
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x210, 0);
+    c.a[0] = c.and(c.a[0], 0xFFFF_FFDF);
+    c.st_(a13 + 0x210, 0, c.a[0]);
+    c.a[9] = c.ld(c.a[8] + 0x20, 1);
+    if super::call_ptr(c, 0xFF9D_92A0, 0xFFB5_E3D0) {
+        return;
+    }
+    let a8 = c.a[8];
+    c.st_(a8 + 0x20, 1, c.a[9]);
+    c.a[0] = c.ld(a8 + 0x1F0, 0);
+    c.cmp(c.a[0], 6);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFB5_F0B0);
+    }
+    super::jump_ptr(c, 0xFFB5_E530)
+}
+
+/// Attract: fade the screen out (20h), clear it, 6 frames.
+pub fn attract_screen_clear(c: &mut Ctx) {
+    c.a[10] = c.movi(0x20);
+    super::pstk_call(c, 0xFF9C_1370, 0xFF96_BC30);
+}
+
+pub fn attract_screen_clear_b(c: &mut Ctx) {
+    if c.call(attract_screen_reset, 0xFF9C_1400) {
+        return;
+    }
+    c.a[0] = c.movi(6);
+    c.call(super::process::process_sleep, 0xFF9C_1450);
+}
+
+pub fn attract_screen_clear_c(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF9C_1470);
+}
+
+pub fn attract_screen_reset(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF96_AEB0, 0xFF9C_14B0) || super::call_ptr(c, 0xFF9B_6510, 0xFF9C_14E0) {
+        return;
+    }
+    c.a[0] = c.clr();
+    c.st_(0x0106_2120, 0, c.a[0]);
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+}
+
+/// Called from the attract loop: adjustment 22h = EDB0h shows the
+/// system report; back to the caller by its address.
+pub fn attract_crash_check(c: &mut Ctx) {
+    c.a[5] = c.pop();
+    c.a[0] = c.movi(0x22);
+    if super::call_ptr(c, 0xFFB9_0B90, 0xFF9C_17F0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xEDB0);
+    if c.z() {
+        c.jump = Some(0xFFB6_1B70);
+        return;
+    }
+    c.jump = Some(c.a[5]);
+}
+
+/// A coin in attract: frame task on, HUD hidden, game variables reset,
+/// player 1 joins.
+pub fn coin_attract_start(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0105_D7E0, 0, c.a[0]);
+    c.st_(0x0105_D810, 0, c.a[0]);
+    c.a[0] = c.movk(1);
+    c.st_(super::sym::FRAME_TASK_ENABLE, 0, c.a[0]);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_2E10, 0xFFB9_2C10) || super::call_ptr(c, 0xFF81_3FA0, 0xFFB9_2C40) {
+        return;
+    }
+    c.a[4] = c.clr();
+    super::jump_ptr(c, 0xFF80_9570);
+}
+
+/// "Midway presents" (a process-stack call): the bitmap; skipped, the
+/// display restarts and back; else the sound, 100h + 140h frames, clear.
+pub fn midway_presents(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_32F0, 0, c.a[0]);
+    c.a[10] = c.movi(0xA0);
+    c.a[10] = c.clr();
+    super::pstk_call(c, 0xFF9B_FF30, 0xFF9C_01F0);
+}
+
+pub fn midway_presents_b(c: &mut Ctx) {
+    c.a[3] = c.ld(0x0106_32F0, 0);
+    if c.z() {
+        c.a[3] = c.movi(0x38);
+        if super::call_ptr(c, 0xFFB5_A110, 0xFF9C_00E0) {
+            return;
+        }
+        c.a[0] = c.movi(0x100);
+        c.call(super::process::process_sleep, 0xFF9C_0130);
+        return;
+    }
+    if super::call_ptr(c, 0xFF9B_2150, 0xFF9C_0010) {
+        return;
+    }
+    c.a[0] = c.movi(0x10);
+    c.call(super::process::process_sleep, 0xFF9C_0060);
+}
+
+pub fn midway_presents_c(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF9C_0080);
+}
+
+pub fn midway_presents_d(c: &mut Ctx) {
+    c.a[0] = c.movi(0x79);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFF9C_0180) {
+        return;
+    }
+    c.a[0] = c.movi(0x140);
+    c.call(super::process::process_sleep, 0xFF9C_01D0);
+}
+
+pub fn midway_presents_e(c: &mut Ctx) {
+    attract_screen_clear_b(c)
+}
+
+/// Attract "presents" title (a process-stack call): sound 8Eh, the
+/// text, fade in 10h, the display on, 2 frames of 1062160h set.
+pub fn attract_presents(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB5_9430, 0xFF9B_FB40) {
+        return;
+    }
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFF9B_FB90);
+}
+
+pub fn attract_presents_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x8E);
+    if super::call_ptr(c, 0xFFB5_8650, 0xFF9B_FBE0) || super::call_ptr(c, 0xFF9C_0E30, 0xFF9B_FC00) {
+        return;
+    }
+    c.a[9] = c.movi(0x70_00C8);
+    c.a[8] = c.movi(0xFF9C_03C0);
+    super::pstk_call(c, 0xFF9B_FC60, 0xFFB6_2D70);
+}
+
+pub fn attract_presents_c(c: &mut Ctx) {
+    c.a[10] = c.movi(0x10);
+    super::pstk_call(c, 0xFF9B_FCF0, 0xFF96_C630);
+}
+
+pub fn attract_presents_d(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9C_2120, 0xFF9B_FD90) || super::call_ptr(c, 0xFF9B_2150, 0xFF9B_FDC0) {
+        return;
+    }
+    c.a[0] = c.movk(1);
+    c.st_(0x0106_2160, 0, c.a[0]);
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFF9B_FE50);
+}
+
+pub fn attract_presents_e(c: &mut Ctx) {
+    c.a[0] = c.clr();
+    c.st_(0x0106_2160, 0, c.a[0]);
+    super::pstk_ret(c, 0xFF9B_FEB0);
+}
+
+/// The advisory screen: backdrop, text, fade in over 180h, then clear.
+pub fn attract_advisory(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9C_0E30, 0xFF9B_F320)
+        || super::call_ptr(c, 0xFF9C_2120, 0xFF9B_F350)
+        || super::call_ptr(c, 0xFF96_AEB0, 0xFF9B_F380)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFF9C_1570);
+    super::pstk_call(c, 0xFF9B_F3B0, 0xFF98_E940);
+}
+
+pub fn attract_advisory_b(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF9B_F600);
+    c.a[9] = c.movi(0x50_00C8);
+    super::pstk_call(c, 0xFF9B_F480, 0xFFB6_2FE0);
+}
+
+pub fn attract_advisory_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_26A0, 0xFF9B_F520) || super::call_ptr(c, 0xFF9B_2190, 0xFF9B_F550) {
+        return;
+    }
+    c.a[10] = c.movi(0x180);
+    super::pstk_call(c, 0xFF9B_F570, 0xFF96_C630);
+}
+
+pub fn attract_advisory_d(c: &mut Ctx) {
+    attract_screen_clear(c)
+}
+
+/// The display reset around the bitmap (bitmap_show).
+pub fn midway_presents_show(c: &mut Ctx) {
+    c.mmtm_sp(&[0, 10]);
+    if super::call_ptr(c, 0xFF9B_2150, 0xFF9C_0240)
+        || super::call_ptr(c, 0xFF80_6050, 0xFF9C_0270)
+        || super::call_ptr(c, 0xFF9C_2120, 0xFF9C_02A0)
+        || super::call_ptr(c, 0xFF9B_2150, 0xFF9C_02D0)
+    {
+        return;
+    }
+    c.mmfm_sp(&[0, 10]);
+    super::pstk_call(c, 0xFF9C_02F0, 0xFF96_B1F0);
+}
+
+pub fn midway_presents_show_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_2190, 0xFF9C_0390) {
+        return;
+    }
+    super::pstk_ret(c, 0xFF9C_03B0);
 }

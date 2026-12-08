@@ -132,6 +132,13 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_30F0, misc_pieces_right),
     f!(0xFFB5_3360, misc_pieces_fall_b),
     f!(0xFFB5_3440, misc_pieces_fall_c),
+    f!(0xFFB5_2320, trail_class_c),
+    f!(0xFFB0_EA00, blood_4f),
+    f!(0xFFB0_EAE0, blood_4f_b),
+    f!(0xFFB0_EDA0, blood_4f_drop),
+    f!(0xFFB5_19B0, shadow_trail_proc),
+    f!(0xFFB5_20F0, shadow_trail_proc_b),
+    f!(0xFFB5_2270, shadow_trail_proc_c),
 ];
 
 use super::create::obj_create;
@@ -2179,4 +2186,205 @@ pub fn misc_pieces_vel(c: &mut Ctx) {
     c.a[0] = c.add(c.a[0], c.a[3]);
     c.a[0] = c.neg(c.a[0]);
     c.a[1] = c.mov(c.a[0]);
+}
+
+/// A1 = 106h for a fighter (A11) of class 1, else 107h.
+pub fn trail_class_c(c: &mut Ctx) {
+    c.a[1] = c.movi(0x106);
+    c.a[0] = c.ld(c.a[11] + 0x1C0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[1] = c.movi(0x107);
+    }
+}
+
+/// Blood 4Fh: 4 more copies of this process 8 frames apart, then (as
+/// each copy) a spray of drops and two drop pieces.
+pub fn blood_4f(c: &mut Ctx) {
+    c.a[11] = c.movk(4);
+    blood_4f_spawn(c);
+}
+
+/// FFB0EA10
+fn blood_4f_spawn(c: &mut Ctx) {
+    c.a[1] = c.movi(0x201);
+    c.a[7] = c.movi(0xFFB0_EAF0);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFB0_EA90) {
+        return;
+    }
+    c.a[0] = c.movi(8);
+    c.call(super::process::process_sleep, 0xFFB0_EAE0);
+}
+
+pub fn blood_4f_b(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return blood_4f_spawn(c);
+    }
+    // FFB0EAF0 is also where the copies start
+    c.jump = Some(0xFFB0_EAF0);
+}
+
+pub fn blood_4f_drop(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB1_26B0, 0xFFB0_EDC0) {
+        return;
+    }
+    c.a[0] = c.movi(0x88_0000);
+    if super::call_ptr(c, 0xFFB1_0930, 0xFFB0_EE10) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFB1_0830);
+}
+
+/// Shadow trail of the fighter A8 (Noob/Smoke style): kills an older
+/// one, then every 3 frames a copy of the fighter's current frame (its
+/// own timer process, palette FFB52580 or FFB52990 for action 19h,
+/// growing z) while the fighter moves, at most 8; then deletes the
+/// copies 2 frames apart, oldest first, and ends.
+pub fn shadow_trail_proc(c: &mut Ctx) {
+    c.a[11] = c.mov(c.a[8]);
+    if c.call(trail_class_a, 0xFFB5_19E0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    if super::call_ptr(c, 0xFF9B_6BC0, 0xFFB5_1A40) || c.call(trail_class_a, 0xFFB5_1A60) {
+        return;
+    }
+    let a = c.a[13] + 0x20;
+    c.st_(a, 0, c.a[1]);
+    if c.call(trail_class_b, 0xFFB5_1AA0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    if super::call_ptr(c, 0xFF9B_6B70, 0xFFB5_1B00) {
+        return;
+    }
+    c.a[0] = c.clr();
+    let a13 = c.a[13];
+    c.st_(a13 + 0x230, 1, c.a[0]);
+    c.a[8] = c.ld(super::sym::OBJ_FREE, 1);
+    c.st_(a13 + 0x250, 1, c.a[8]);
+    c.a[7] = c.clr();
+    c.a[0] = c.movk(8);
+    trail_step(c);
+}
+
+/// FFB51BA0: one copy (A0 copies left).
+fn trail_step(c: &mut Ctx) {
+    let a = c.a[13] + 0x1D0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.ld(c.a[11] + 0x1F0, 0);
+    c.a[8] = c.mov(c.a[11]);
+    c.a[9] = c.clr();
+    if super::call_ptr(c, 0xFFB0_2AD0, 0xFFB5_1C30) {
+        return;
+    }
+    loop {
+        c.a[5] = c.ld(c.a[9], 1);
+        c.cmp(c.a[5], 8);
+        if !c.z() {
+            break;
+        }
+        c.a[9] = c.add(c.a[9], 0x60);
+    }
+    c.push(c.a[7]);
+    if c.call(trail_class_c, 0xFFB5_1CE0) {
+        return;
+    }
+    c.a[7] = c.movi(0xFFB5_2500);
+    if super::call_ptr(c, 0xFF96_9DD0, 0xFFB5_1D40) {
+        return;
+    }
+    c.a[6] = c.mov(c.a[0]);
+    c.a[6] = c.add(c.a[6], 0x100);
+    c.a[7] = c.movk(1);
+    if super::call_ptr(c, 0xFF9B_3A90, 0xFFB5_1DB0) || c.call(trail_class_b, 0xFFB5_1DD0) {
+        return;
+    }
+    let a = c.a[8] + 0x1C0;
+    c.st_(a, 0, c.a[1]);
+    c.a[0] = c.ld(c.a[11] + 0x1D0, 1);
+    if super::call_ptr(c, 0xFF9B_A1A0, 0xFFB5_1E40) {
+        return;
+    }
+    c.push(c.a[8]);
+    c.a[0] = c.mov(c.a[8]);
+    c.a[8] = c.mov(c.a[11]);
+    if super::call_ptr(c, 0xFF9B_CD40, 0xFFB5_1EA0) {
+        return;
+    }
+    c.a[8] = c.pop();
+    c.a[7] = c.pop();
+    c.mov(c.a[7]);
+    if !c.z() {
+        let a = c.a[7] + 0x20;
+        c.st_(a, 1, c.a[8]);
+    }
+    c.a[0] = c.movi(0xFFB5_2580);
+    c.a[1] = c.ld(c.a[11] + 0x1F0, 0);
+    c.cmp(c.a[1], 0x19);
+    if c.z() {
+        c.a[0] = c.movi(0xFFB5_2990);
+    }
+    if super::call_ptr(c, 0xFF9B_7690, 0xFFB5_2000) {
+        return;
+    }
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x230, 1);
+    c.a[0] = c.inc(c.a[0], 1);
+    c.st_(a13 + 0x230, 1, c.a[0]);
+    let a = c.a[8] + 0xC0;
+    c.st_(a, 1, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_6660, 0xFFB5_20A0) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(process_sleep, 0xFFB5_20F0);
+}
+
+pub fn shadow_trail_proc_b(c: &mut Ctx) {
+    c.a[7] = c.mov(c.a[8]);
+    c.a[0] = c.ld(c.a[11] + 0x40, 1);
+    if !c.z() {
+        c.a[0] = c.ld(c.a[13] + 0x1D0, 0);
+        c.a[0] = c.dec(c.a[0], 1);
+        if !c.z() {
+            return trail_step(c);
+        }
+        c.a[0] = c.clr();
+        let a = c.a[8] + 0x20;
+        c.st_(a, 1, c.a[0]);
+    }
+    c.a[8] = c.ld(c.a[13] + 0x250, 1);
+    trail_delete(c);
+}
+
+/// FFB521C0: delete the copy A8, the next 2 frames later.
+fn trail_delete(c: &mut Ctx) {
+    c.a[10] = c.ld(c.a[8] + 0x20, 1);
+    c.a[0] = c.mov(c.a[8]);
+    if super::call_ptr(c, 0xFF9B_6FF0, 0xFFB5_2220) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(process_sleep, 0xFFB5_2270);
+}
+
+pub fn shadow_trail_proc_c(c: &mut Ctx) {
+    c.a[8] = c.mov(c.a[10]);
+    if !c.z() {
+        return trail_delete(c);
+    }
+    if c.call(trail_class_c, 0xFFB5_22B0) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[1]);
+    if super::call_ptr(c, 0xFF9B_6BC0, 0xFFB5_22F0) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF96_9950);
 }

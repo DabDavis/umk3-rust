@@ -46,6 +46,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF81_D4D0, dip_options),
     f!(0xFFB7_C640, test_mode_wanted),
     f!(0xFF81_D4C0, credits_take_nop),
+    f!(0xFFB6_B260, streak_table_verify),
+    f!(0xFFB9_0880, adj_verify),
 ];
 
 const CMOS_UNLOCK: u32 = 0x0148_0000;
@@ -428,3 +430,28 @@ pub fn test_mode_wanted(c: &mut Ctx) {
 }
 
 pub fn credits_take_nop(_c: &mut Ctx) {}
+
+/// The win-streak table's checksum; bad: defaults.
+pub fn streak_table_verify(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB6_BB30, 0xFFB6_B280) {
+        return;
+    }
+    c.a[6] = c.mov(c.a[5]);
+    if super::call_ptr(c, 0xFFB6_BA30, 0xFFB6_B2B0) {
+        return;
+    }
+    c.cmp(c.a[6], c.a[5]);
+    if !c.z() {
+        super::call_ptr(c, 0xFFB6_B300, 0xFFB6_B2F0);
+    }
+}
+
+/// Adjustments valid: checksum, then the names (Z set when good).
+pub fn adj_verify(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_08E0, 0xFFB9_08A0) {
+        return;
+    }
+    if c.z() {
+        super::call_ptr(c, 0xFFB9_0EE0, 0xFFB9_08D0);
+    }
+}

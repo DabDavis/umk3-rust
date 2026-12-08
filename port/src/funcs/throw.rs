@@ -65,6 +65,17 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAB_C670, throw_victim_fly_9),
     f!(0xFFAB_C750, throw_victim_flown_9),
     f!(0xFFAB_6160, throw),
+    f!(0xFFAB_A9B0, sheeva_throw),
+    f!(0xFFAB_AA50, sheeva_throw_b),
+    f!(0xFFAB_AAA0, sheeva_throw_c),
+    f!(0xFFAB_AB70, sheeva_throw_d),
+    f!(0xFFAB_ABF0, sheeva_throw_e),
+    f!(0xFFAB_AC70, sheeva_throw_f),
+    f!(0xFFAB_ACF0, sheeva_throw_g),
+    f!(0xFFAB_ADC0, sheeva_throw_h),
+    f!(0xFFAB_CD00, sheeva_throw_victim),
+    f!(0xFFAB_CE70, sheeva_throw_victim_b),
+    f!(0xFFAB_CF80, sheeva_throw_victim_c),
 ];
 
 const PUSH_OFF_TIMER: u32 = 0x0106_2140;
@@ -549,4 +560,96 @@ pub fn throw_victim_flown_9(c: &mut Ctx) {
 pub fn throw(c: &mut Ctx) {
     c.a[0] = c.movi(0xFFAB_64C0);
     super::obj::char_jump(c);
+}
+
+/// Sheeva's throw: grab, steps both bodies (3, 4, 4, A frames), plays,
+/// hands the victim to sheeva_throw_victim, recovers.
+pub fn sheeva_throw(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAB_EB90, 0xFFAB_A9D0) {
+        return;
+    }
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_A9E0, 0xFFAB_EAE0);
+}
+
+pub fn sheeva_throw_b(c: &mut Ctx) {
+    c.a[0] = c.movi(3);
+    c.call(super::process::process_sleep, 0xFFAB_AAA0);
+}
+
+pub fn sheeva_throw_c(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAB_F630, 0xFFAB_AAC0)
+        || super::call_ptr(c, 0xFF82_6B30, 0xFFAB_AAF0)
+        || super::call_ptr(c, 0xFF9B_C5F0, 0xFFAB_AB20)
+    {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFFAB_AB70);
+}
+
+pub fn sheeva_throw_d(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_C5F0, 0xFFAB_ABA0) {
+        return;
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFFAB_ABF0);
+}
+
+pub fn sheeva_throw_e(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_C5F0, 0xFFAB_AC20) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.call(super::process::process_sleep, 0xFFAB_AC70);
+}
+
+pub fn sheeva_throw_f(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    super::pstk_call(c, 0xFFAB_AC80, 0xFF9B_C550);
+}
+
+pub fn sheeva_throw_g(c: &mut Ctx) {
+    c.a[7] = c.movi(0xFFAB_CD00);
+    if super::call_ptr(c, 0xFFAB_EA60, 0xFFAB_AD40) || super::call_ptr(c, 0xFF9B_A590, 0xFFAB_AD70) {
+        return;
+    }
+    c.a[0] = c.movi(0xA);
+    c.call(super::process::process_sleep, 0xFFAB_ADC0);
+}
+
+pub fn sheeva_throw_h(c: &mut Ctx) {
+    c.a[0] = c.movk(6);
+    super::jump_ptr(c, 0xFF9B_B540);
+}
+
+/// Thrown by Sheeva: lands, 23h damage (half), then flies (4, -A,
+/// gravity 8000h) and the shared victim landing.
+pub fn sheeva_throw_victim(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFAB_D220, 0xFFAB_CD20) || super::call_ptr(c, 0xFFAE_EC70, 0xFFAB_CD50) {
+        return;
+    }
+    c.a[10] = c.movi(0x23);
+    let a13 = c.a[13];
+    c.a[0] = c.ld(a13 + 0x370, 0);
+    c.a[0] = c.add(c.a[0], c.a[10]);
+    c.st_(a13 + 0x370, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF9B_2B50, 0xFFAB_CDF0) || super::call_ptr(c, 0xFF9A_FF10, 0xFFAB_CE20) {
+        return;
+    }
+    c.a[0] = c.movi(3);
+    c.call(super::process::process_sleep, 0xFFAB_CE70);
+}
+
+pub fn sheeva_throw_victim_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x4_0000);
+    c.a[1] = c.movi(0xFFF6_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(4);
+    super::pstk_call(c, 0xFFAB_CF10, 0xFF9B_41E0);
+}
+
+pub fn sheeva_throw_victim_c(c: &mut Ctx) {
+    c.a[10] = c.clr();
+    super::jump_ptr(c, 0xFFAB_D070);
 }

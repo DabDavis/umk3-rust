@@ -79,6 +79,10 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB5_EDF0, jax_victory),
     f!(0xFFB5_EED0, jax_victory_done),
     f!(0xFFB5_F820, kano_victory),
+    f!(0xFF9A_EBA0, opp_anim_step_a10),
+    f!(0xFF9B_9210, opp_char_anim_a11),
+    f!(0xFFB0_0F90, endurance_title),
+    f!(0xFFB0_1170, endurance_title_b),
 ];
 
 const ANIM_PLAY: u32 = 0xFF9B_B540;
@@ -1014,4 +1018,91 @@ pub fn jax_victory_done(c: &mut Ctx) {
 pub fn kano_victory(c: &mut Ctx) {
     c.a[10] = c.movk(4);
     super::jump_ptr(c, 0xFFB5_F8E0);
+}
+
+/// anim_step for the opponent's object A10 (A11 the script, kept).
+pub fn opp_anim_step_a10(c: &mut Ctx) {
+    c.mmtm_sp(&[8, 9, 13]);
+    c.a[13] = c.ld(c.a[13] + 0x170, 1);
+    c.a[9] = c.mov(c.a[11]);
+    c.a[8] = c.mov(c.a[10]);
+    if super::call_ptr(c, 0xFF9B_A590, 0xFF9A_EC30) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.mmfm_sp(&[8, 9, 13]);
+}
+
+/// opp_char_anim with the anim number in A11 (kept), A10 = opponent.
+pub fn opp_char_anim_a11(c: &mut Ctx) {
+    c.push(c.a[9]);
+    c.a[9] = c.mov(c.a[11]);
+    if super::call_ptr(c, 0xFF9B_92C0, 0xFF9B_9260) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[9]);
+    c.a[10] = c.ld(c.a[13] + 0x140, 1);
+    c.a[9] = c.pop();
+}
+
+/// Endurance (one human): the next pair's title, the partner taking
+/// over walks in from the side (its x moved 10h).
+pub fn endurance_title(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF81_22A0, 0xFFB0_0FC0) {
+        return;
+    }
+    if c.z() {
+        return;
+    }
+    c.cmp(c.a[0], 2);
+    if c.z() {
+        return;
+    }
+    if super::call_ptr(c, 0xFF81_3630, 0xFFB0_1030) {
+        return;
+    }
+    c.a[11] = c.mov(c.a[0]);
+    c.a[11] = c.dec(c.a[11], 1);
+    if super::call_ptr(c, 0xFF80_C9C0, 0xFFB0_1080) {
+        return;
+    }
+    if !c.c() {
+        return;
+    }
+    c.push(c.a[0]);
+    c.a[8] = c.movi(0xFFB0_19D0);
+    c.a[9] = c.movi(0xED_00C8);
+    pstk_call(c, 0xFFB0_1100, 0xFFB6_2FE0);
+}
+
+pub fn endurance_title_b(c: &mut Ctx) {
+    c.a[0] = c.pop();
+    c.a[0] = c.and(c.a[0], 0xFFFF_FF7F);
+    c.a[0] = c.sll(c.a[0], 5);
+    c.a[0] = c.add(c.a[0], 0xFFA8_8960);
+    c.a[0] = c.ld(c.a[0], 1);
+    c.a[1] = c.ld(c.a[13] + 0x190, 0);
+    c.a[1] = c.inc(c.a[1], 1);
+    c.a[1] = c.sll(c.a[1], 4);
+    c.a[0] = c.add(c.a[0], c.a[1]);
+    c.a[9] = c.ld(c.a[0], 0);
+    c.a[6] = c.movi(0xFFFF_FFF0);
+    c.a[7] = c.ld(super::sym::P2_OBJ, 1);
+    c.a[14] = c.movi(0xFFB0_15C0);
+    c.a[0] = c.ld(0x0106_09A0, 0);
+    c.cmp(c.a[0], 1);
+    if !c.z() {
+        c.a[6] = c.neg(c.a[6]);
+        c.a[7] = c.ld(super::sym::P1_OBJ, 1);
+        c.a[14] = c.movi(0xFFB0_16C0);
+    }
+    c.mmtm_sp(&[6, 7]);
+    if super::call_ptr(c, c.a[14], 0xFFB0_13F0) {
+        return;
+    }
+    c.mmfm_sp(&[6, 7]);
+    let a7 = c.a[7];
+    c.a[0] = c.ld(a7 + 0x90, 0);
+    c.a[0] = c.add(c.a[0], c.a[6]);
+    c.st_(a7 + 0x90, 0, c.a[0]);
 }

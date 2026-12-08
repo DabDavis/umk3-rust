@@ -235,6 +235,8 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9E_03E0, pre_jade_df_lk),
     f!(0xFF9E_F4C0, pre_kabal_bbb_rn),
     f!(0xFF9F_1B10, pre_kano_fdf_hklk),
+    f!(0xFF9F_84B0, kombo_cond_df),
+    f!(0xFF9D_1690, sonya_grab_check),
 ];
 
 const FRAME_COUNT: u32 = 0x0105_D800;
@@ -2402,4 +2404,37 @@ pub fn pre_kano_fdf_hklk(c: &mut Ctx) {
     chk!(c, since(c, 0x0106_2DB0, 0xFF9F_1B70, 0x40));
     chk!(c, since(c, 0x0106_2CB0, 0xFF9F_1C00, 0x28));
     c.setc(true);
+}
+
+/// Kombo condition: down-forward input (seq FF9E6B00, 10h frames).
+pub fn kombo_cond_df(c: &mut Ctx) {
+    let a = c.a[13] + 0x290;
+    c.st_(a, 1, c.a[13]);
+    c.a[0] = c.movi(0x10);
+    c.a[1] = c.movi(0x1000);
+    c.a[11] = c.movi(0xFF9E_6B00);
+    super::jump_ptr(c, 0xFF9C_D0B0);
+}
+
+/// Sonya's leg grab input: LP+BL... held exactly, the opponent not in
+/// 506h/600h, then down held.
+pub fn sonya_grab_check(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1_0020);
+    c.a[1] = c.movi(0x10_2000);
+    if super::call_ptr(c, 0xFF9D_6EC0, 0xFF9D_1710) {
+        return;
+    }
+    if !c.c() {
+        return super::jump_ptr(c, 0xFF9F_2080);
+    }
+    if super::call_ptr(c, 0xFF9A_FA50, 0xFF9D_1760) {
+        return;
+    }
+    for k in [0x506, 0x600] {
+        c.cmp(c.a[1], k);
+        if c.z() {
+            return super::jump_ptr(c, 0xFF9F_2080);
+        }
+    }
+    super::jump_ptr(c, 0xFF82_6E50)
 }

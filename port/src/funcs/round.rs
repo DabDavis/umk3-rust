@@ -122,6 +122,14 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF80_FD90, both_playing_check),
     f!(0xFF80_FE10, streak_initials_check),
     f!(0xFF82_7270, shang_round_start),
+    f!(0xFF80_9270, start_side_new),
+    f!(0xFF80_8AE0, start_press_attract),
+    f!(0xFF80_8C00, start_press_switch),
+    f!(0xFF80_94B0, start_continue_2on2),
+    f!(0xFF80_9520, start_continue_2on2_b),
+    f!(0xFF80_9570, player_join),
+    f!(0xFF80_97E0, player_join_b),
+    f!(0xFF80_9800, player_join_c),
 ];
 
 const FIGHT_LIVE: u32 = 0x0106_2150;
@@ -1947,4 +1955,121 @@ pub fn shang_round_start(c: &mut Ctx) {
     c.a[4] = c.ld(a, 0);
     c.a[4] = c.or(c.a[4], 0x200);
     c.st_(a, 0, c.a[4]);
+}
+
+/// A new player joins (a short start, else nothing): in game state 4
+/// FFA67A30, else FF809570.
+pub fn start_side_new(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_86F0, 0xFF80_92A0) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    c.a[0] = c.ld(0x0106_0960, 0);
+    c.cmp(c.a[0], 4);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFA6_7A30);
+    }
+    super::jump_ptr(c, 0xFF80_9570)
+}
+
+/// Start pressed in attract: credits taken, the screen reset, the game
+/// variables reset, then by the side's state.
+pub fn start_press_attract(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_86F0, 0xFF80_8B10) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFF96_9950);
+    }
+    c.mmtm_sp(&[2, 4]);
+    if super::call_ptr(c, 0xFF9B_6460, 0xFF80_8B90) || super::call_ptr(c, 0xFF9B_26A0, 0xFF80_8BC0) {
+        return;
+    }
+    c.mmfm_sp(&[2, 4]);
+    if super::call_ptr(c, 0xFF81_3FA0, 0xFF80_8C00) {
+        return;
+    }
+    start_press_switch(c)
+}
+
+pub fn start_press_switch(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[2], 0);
+    c.a[1] = c.movk(5);
+    c.push(0xFF80_8C50);
+    super::misc::switch_inline(c);
+}
+
+/// Start in a 2-on-2 continue: credits enough, else FF811BE0; the side
+/// (A2) in state 2, then joins.
+pub fn start_continue_2on2(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFFB9_89F0, 0xFF80_94E0) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFF81_1BE0);
+    }
+    c.mmtm_sp(&[2, 4]);
+    start_continue_2on2_b(c)
+}
+
+pub fn start_continue_2on2_b(c: &mut Ctx) {
+    c.mmfm_sp(&[2, 4]);
+    c.a[0] = c.movk(2);
+    let a2 = c.a[2];
+    c.st_(a2, 0, c.a[0]);
+    player_join(c)
+}
+
+/// A player joins (A4: 0 p1, else p2): match wins and rounds cleared,
+/// the HUD side idle, the mode select (a process-stack call, A2/A4 kept
+/// on the process stack), then the fighter select.
+pub fn player_join(c: &mut Ctx) {
+    c.a[0] = c.movi(5);
+    let a = c.a[13] + 0x20;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movi(0x0106_22F0);
+    c.a[1] = c.movi(0x0106_2310);
+    c.a[2] = c.movi(0x0106_09A0);
+    c.mov(c.a[4]);
+    if !c.z() {
+        c.a[0] = c.movi(0x0106_2300);
+        c.a[1] = c.movi(0x0106_2320);
+        c.a[2] = c.movi(0x0106_1550);
+    }
+    c.a[3] = c.clr();
+    let (a0, a1) = (c.a[0], c.a[1]);
+    c.st_(a0, 0, c.a[3]);
+    c.st_(a1, 0, c.a[3]);
+    if super::call_ptr(c, 0xFF9A_2560, 0xFF80_9750) {
+        return;
+    }
+    for r in [2, 4] {
+        c.a[12] = c.a[12].wrapping_sub(0x20);
+        let (a, v) = (c.a[12], c.a[r]);
+        c.wl(a, v);
+    }
+    super::pstk_call(c, 0xFF80_9770, 0xFFA6_14D0);
+}
+
+pub fn player_join_b(c: &mut Ctx) {
+    for r in [4, 2] {
+        let a12 = c.a[12];
+        c.a[r] = c.rl(a12);
+        c.a[12] = a12.wrapping_add(0x20);
+    }
+    player_join_c(c)
+}
+
+pub fn player_join_c(c: &mut Ctx) {
+    c.a[0] = c.movi(5);
+    let a = c.a[13] + 0x20;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movi(4);
+    c.st_(0x0106_0960, 0, c.a[0]);
+    if super::call_ptr(c, 0xFF81_4590, 0xFF80_98B0) {
+        return;
+    }
+    super::pstk_call(c, 0xFF80_98B0, 0xFFA6_7C20);
 }

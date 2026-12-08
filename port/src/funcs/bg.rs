@@ -45,6 +45,12 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF94_E9C0, level_change_music_5),
     f!(0xFF94_EAA0, level_change_sound),
     f!(0xFF94_EB60, level_change_sound_slept),
+    f!(0xFF95_2D70, stage_init_scorpion_lair),
+    f!(0xFF98_E940, gradient_backdrop),
+    f!(0xFF98_E9C0, gradient_backdrop_b),
+    f!(0xFF98_ED10, gradient_backdrop_c),
+    f!(0xFF94_7A10, bg_stream_proc),
+    f!(0xFF94_7A80, bg_stream_proc_b),
 ];
 
 /// Added to the window: 10608E0 to its top left, 1060900 to its bottom right.
@@ -1134,4 +1140,77 @@ pub fn level_change_sound(c: &mut Ctx) {
 
 pub fn level_change_sound_slept(c: &mut Ctx) {
     c.jump = Some(c.a[11]);
+}
+
+pub fn stage_init_scorpion_lair(c: &mut Ctx) {
+    c.a[6] = c.movi(0xFF95_2DC0);
+    super::jump_ptr(c, 0xFF96_2390);
+}
+
+/// A backdrop of horizontal bands (a process-stack call): palette A0,
+/// 1Fh bands brightening then 20h darkening, 2 px each, queued as
+/// blits; 4 frames.
+pub fn gradient_backdrop(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF96_8A30, 0xFF98_E970) {
+        return;
+    }
+    c.a[0] = c.movi(2);
+    c.call(super::process::process_sleep, 0xFF98_E9C0);
+}
+
+pub fn gradient_backdrop_b(c: &mut Ctx) {
+    c.a[3] = c.clr();
+    c.a[1] = c.movi(0x202);
+    c.a[10] = c.movi(0x1F);
+    loop {
+        if gb_band(c, 0xFF98_EAD0) {
+            return;
+        }
+        c.a[1] = c.add(c.a[1], 0x0101_0000);
+        c.a[3] = c.add(c.a[3], 0x2_0000);
+        c.a[10] = c.a[10].wrapping_sub(1);
+        if c.a[10] == 0 {
+            break;
+        }
+    }
+    c.a[3] = c.add(c.a[3], 0x84_0000);
+    c.a[10] = c.movi(0x20);
+    loop {
+        if gb_band(c, 0xFF98_EC50) {
+            return;
+        }
+        c.a[1] = c.sub(c.a[1], 0x0101_0000);
+        c.a[3] = c.add(c.a[3], 0x2_0000);
+        c.a[10] = c.a[10].wrapping_sub(1);
+        if c.a[10] == 0 {
+            break;
+        }
+    }
+    c.a[0] = c.movi(4);
+    c.call(super::process::process_sleep, 0xFF98_ED10);
+}
+
+fn gb_band(c: &mut Ctx, ret: u32) -> bool {
+    c.a[2] = c.movi(0x2_0180);
+    c.a[4] = c.movi(0x0200_0000);
+    c.a[5] = c.movi(0x800C);
+    super::call_ptr(c, 0xFF80_82E0, ret)
+}
+
+pub fn gradient_backdrop_c(c: &mut Ctx) {
+    super::pstk_ret(c, 0xFF98_ED30);
+}
+
+/// Background streaming every 8 frames.
+pub fn bg_stream_proc(c: &mut Ctx) {
+    c.a[10] = c.movk(8);
+    bg_stream_proc_b(c)
+}
+
+pub fn bg_stream_proc_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF94_7A90, 0xFF94_7A40) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.call(super::process::process_sleep, 0xFF94_7A80);
 }

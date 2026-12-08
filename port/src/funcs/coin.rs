@@ -48,6 +48,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB9_8B60, credits_take_start),
     f!(0xFFB9_3450, credits_line_draw),
     f!(0xFFB9_3610, credits_line_drawn),
+    f!(0xFFB9_7080, coin_units_add),
 ];
 
 /// Slot state bytes, slots 1-4 (byte 5 at COIN_SLOT5); +28h a debounce
@@ -844,4 +845,104 @@ pub fn credits_line_drawn(c: &mut Ctx) {
     c.a[12] = a.wrapping_add(0x20);
     c.st_(0x0105_DC30, 1, c.a[2]);
     super::pstk_ret(c, 0xFFB9_36D0);
+}
+
+/// A coin: if credits have room, add its units (A3 units, A4 bonus
+/// threshold from the adjustments) and turn whole credits (CMOS
+/// 1401AD0, coin units / A2) into credits; checksum.
+pub fn coin_units_add(c: &mut Ctx) {
+    let all: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    c.mmtm_sp(&all);
+    if super::call_ptr(c, 0xFFB9_7780, 0xFFB9_70C0) {
+        return;
+    }
+    if c.c() {
+        if cu_body(c) {
+            return;
+        }
+    }
+    c.mmfm_sp(&all);
+}
+
+/// FFB970D0..FFB97580; true if it ended in ROM.
+fn cu_body(c: &mut Ctx) -> bool {
+    if super::call_ptr(c, 0xFFB9_81C0, 0xFFB9_70F0)
+        || super::call_ptr(c, 0xFFB9_7940, 0xFFB9_7110)
+        || super::call_ptr(c, 0xFFB9_7C20, 0xFFB9_7130)
+    {
+        return true;
+    }
+    c.mov(c.a[3]);
+    if !c.z() && super::call_ptr(c, 0xFFB9_7E20, 0xFFB9_7170) {
+        return true;
+    }
+    c.mov(c.a[4]);
+    if !c.z() {
+        c.a[7] = c.movi(0x0140_1AF0);
+        if super::call_ptr(c, 0xFFB9_1B50, 0xFFB9_71F0) {
+            return true;
+        }
+        c.a[0] = c.add(c.a[0], c.a[8]);
+        if super::call_ptr(c, 0xFFB9_1EA0, 0xFFB9_7230) {
+            return true;
+        }
+        c.a[0] = c.sub(c.a[0], c.a[4]);
+        if c.c() {
+            return super::call_ptr(c, 0xFFB9_80E0, 0xFFB9_7580);
+        }
+        c.a[0] = c.clr();
+        if super::call_ptr(c, 0xFFB9_1EA0, 0xFFB9_7290) {
+            return true;
+        }
+    }
+    c.a[6] = c.clr();
+    c.a[10] = c.clr();
+    c.a[8] = c.clr();
+    c.a[7] = c.movi(0x0140_1AD0);
+    if super::call_ptr(c, 0xFFB9_1B50, 0xFFB9_7320) {
+        return true;
+    }
+    c.a[9] = c.mov(c.a[0]);
+    c.mov(c.a[3]);
+    if !c.z() {
+        let (q, r) = c.divu_even(c.a[3], c.a[8], c.a[9]);
+        c.a[8] = q;
+        c.a[9] = r;
+        c.a[0] = c.mov(c.a[9]);
+        if super::call_ptr(c, 0xFFB9_1EA0, 0xFFB9_73A0) {
+            return true;
+        }
+        c.a[6] = c.mov(c.a[8]);
+        c.a[10] = c.mov(c.a[8]);
+    }
+    c.a[8] = c.clr();
+    if super::call_ptr(c, 0xFFB9_7CC0, 0xFFB9_73F0) {
+        return true;
+    }
+    c.a[9] = c.mov(c.a[0]);
+    c.mov(c.a[2]);
+    if !c.z() {
+        let (q, r) = c.divu_even(c.a[2], c.a[8], c.a[9]);
+        c.a[8] = q;
+        c.a[9] = r;
+        c.a[0] = c.mov(c.a[9]);
+        if super::call_ptr(c, 0xFFB9_7D70, 0xFFB9_7460) {
+            return true;
+        }
+        c.a[6] = c.add(c.a[6], c.a[8]);
+    }
+    c.a[1] = c.mov(c.a[6]);
+    c.a[0] = c.movi(7);
+    if super::call_ptr(c, 0xFFB9_0640, 0xFFB9_74D0) || super::call_ptr(c, 0xFFB9_7B20, 0xFFB9_74F0) {
+        return true;
+    }
+    c.a[0] = c.add(c.a[0], c.a[6]);
+    if super::call_ptr(c, 0xFFB9_75B0, 0xFFB9_7520) {
+        return true;
+    }
+    c.mov(c.a[10]);
+    if !c.z() && super::call_ptr(c, 0xFFB9_7820, 0xFFB9_7560) {
+        return true;
+    }
+    super::call_ptr(c, 0xFFB9_80E0, 0xFFB9_7580)
 }

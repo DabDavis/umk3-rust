@@ -38,6 +38,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF96_EB70, fade_pstk_ret),
     f!(0xFF9B_77F0, pal_cycle_proc),
     f!(0xFF9B_79F0, pal_cycle_next),
+    f!(0xFF96_8290, pal_queue_flush),
 ];
 
 const SLOTS: u32 = 0x5A;
@@ -499,4 +500,72 @@ pub fn pal_cycle_next(c: &mut Ctx) {
         c.a[8] = c.mov(c.a[11]);
     }
     pal_cycle_step(c);
+}
+
+/// Display interrupt: copy the queued palettes into palette RAM
+/// (1880000h + index * 10h). Each entry: source (long), index (word),
+/// count of colours (word, copied 1, 2, 4 then 8 at a time). The read
+/// pointer lives at PAL_QUEUE_END, the ring wraps there.
+pub fn pal_queue_flush(c: &mut Ctx) {
+    c.a[0] = c.ld(PAL_QUEUE_END, 1);
+    c.a[1] = c.ld(PAL_QUEUE_WRITE, 1);
+    c.cmp(c.a[1], c.a[0]);
+    if c.z() {
+        return;
+    }
+    c.a[5] = c.movi(0x0188_0000);
+    let (f0, f1) = (c.fsize(0), c.fsize(1));
+    loop {
+        c.a[2] = c.ld(c.a[0], 1);
+        c.a[0] = c.a[0].wrapping_add(f1);
+        c.a[3] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(f0);
+        c.a[4] = c.ld(c.a[0], 0);
+        c.a[0] = c.a[0].wrapping_add(f0);
+        c.a[3] = c.zext(c.a[3], 0);
+        c.a[3] = c.sll(c.a[3], 4);
+        c.a[3] = c.add(c.a[3], c.a[5]);
+        c.a[4] = c.srl(c.a[4], 1);
+        if c.c() {
+            pq_copy(c, f0);
+        }
+        c.a[4] = c.srl(c.a[4], 1);
+        if c.c() {
+            pq_copy(c, f1);
+        }
+        c.a[4] = c.srl(c.a[4], 1);
+        if c.c() {
+            pq_copy(c, f1);
+            pq_copy(c, f1);
+        }
+        if !c.z() {
+            loop {
+                for _ in 0..4 {
+                    pq_copy(c, f1);
+                }
+                c.a[4] = c.a[4].wrapping_sub(1);
+                if c.a[4] == 0 {
+                    break;
+                }
+            }
+        }
+        c.cmp(c.a[0], PAL_QUEUE_END);
+        if !c.cc(Cc::Lt) {
+            c.a[0] = c.movi(PAL_QUEUE);
+        }
+        c.cmp(c.a[1], c.a[0]);
+        if c.z() {
+            break;
+        }
+    }
+    c.st_(PAL_QUEUE_END, 1, c.a[0]);
+}
+
+/// MOVE *A2+,*A3+ of `w` bits (no flags).
+fn pq_copy(c: &mut Ctx, w: u32) {
+    let v = c.rf(c.a[2], w);
+    let a3 = c.a[3];
+    c.wf(a3, w, v);
+    c.a[2] = c.a[2].wrapping_add(w);
+    c.a[3] = c.a[3].wrapping_add(w);
 }

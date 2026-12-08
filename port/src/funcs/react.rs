@@ -235,6 +235,39 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAD_BA30, react_cyrax_bb_lk_d),
     f!(0xFFAD_BA50, react_3e_tick),
     f!(0xFFAD_BAA0, react_3e_tick_b),
+    f!(0xFFAD_8EB0, react_reptile_bf_lk),
+    f!(0xFFAD_8FE0, react_reptile_bf_lk_b),
+    f!(0xFFAE_A2C0, react_nightwolf_charge),
+    f!(0xFFAE_A500, react_nightwolf_charge_b),
+    f!(0xFFAD_C930, react_shang_fbb_lk),
+    f!(0xFFAD_CB40, react_shang_fbb_lk_b),
+    f!(0xFFAD_81C0, clamp_to_ground),
+    f!(0xFFAD_9780, react_kitana_bbb_hp),
+    f!(0xFFAD_99F0, react_kitana_bbb_hp_b),
+    f!(0xFFAD_9BE0, react_kitana_bbb_hp_c),
+    f!(0xFFAD_8250, react_csubzero_db_lk),
+    f!(0xFFAD_8710, react_csubzero_db_lk_b),
+    f!(0xFFAD_8800, react_csubzero_db_lk_c),
+    f!(0xFFAD_8880, react_csubzero_db_lk_tick),
+    f!(0xFFAD_8900, react_csubzero_db_lk_tick_b),
+    f!(0xFFAD_C690, react_nightwolf_df_hp),
+    f!(0xFFAD_C910, react_nightwolf_df_hp_b),
+    f!(0xFFAE_AA50, react_sonya_kitana_207),
+    f!(0xFFAE_ACA0, react_sonya_kitana_207_b),
+    f!(0xFFAD_EA10, react_kunglao_fdf_rn),
+    f!(0xFFAD_ED00, react_kunglao_fdf_rn_b),
+    f!(0xFFAD_9D20, opp_obj_f0_clear),
+    f!(0xFFAD_A340, react_kabal_bbb_rn),
+    f!(0xFFAD_A560, react_kabal_bbb_rn_b),
+    f!(0xFFAD_89D0, side_x07_find),
+    f!(0xFFAD_8D20, react_mileena_ff_air),
+    f!(0xFFAE_D1A0, react_sonya_bbd_hk),
+    f!(0xFFAE_D2D0, react_sonya_bbd_hk_b),
+    f!(0xFFAD_A030, spear_victim_hit),
+    f!(0xFFAC_BDE0, jump_attack_grab_pos),
+    f!(0xFFAE_B1F0, block_low_punch_proc),
+    f!(0xFFAD_5BA0, reaction_dispatch),
+    f!(0xFFAE_D6B0, ice_clone_touch_proc),
 ];
 
 /// Collapsing (+210h bit 6), or the round won by the other side (not
@@ -3128,4 +3161,585 @@ pub fn react_3e_tick_b(c: &mut Ctx) {
         return;
     }
     super::pstk_ret(c, 0xFFAD_BAF0);
+}
+
+/// Hit by Reptile's slide: grounded goes neutral at once; in the air
+/// stance anim for 14h frames first.
+pub fn react_reptile_bf_lk(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_1510, 0xFFAD_8EE0) {
+        return;
+    }
+    if c.c() {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_8F50) || super::call_ptr(c, 0xFFB0_3210, 0xFFAD_8F80) {
+        return;
+    }
+    c.a[10] = c.movk(0x14);
+    c.a[0] = c.movi(1);
+    c.call(super::process::process_sleep, 0xFFAD_8FE0);
+}
+
+pub fn react_reptile_bf_lk_b(c: &mut Ctx) {
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFAD_9010) {
+        return;
+    }
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] != 0 {
+        c.a[0] = c.movi(1);
+        c.call(super::process::process_sleep, 0xFFAD_8FE0);
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Hit by Nightwolf's charge: shake, a sound, knocked back flying
+/// (4, -3, gravity 6000h).
+pub fn react_nightwolf_charge(c: &mut Ctx) {
+    c.a[6] = c.movk(3);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAE_A310) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAE_A370) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_A3B0) || super::call_ptr(c, 0xFFB5_8140, 0xFFAE_A3E0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_0000);
+    c.a[1] = c.movi(0xFFFD_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_A490, 0xFF9B_41E0);
+}
+
+pub fn react_nightwolf_charge_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+/// Hit by Shang's ground flame: thrown up (-3, -9, gravity 6000h).
+pub fn react_shang_fbb_lk(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(1);
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_C980) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_C9C0)
+        || super::call_ptr(c, 0xFF9B_3FB0, 0xFFAD_C9F0)
+        || super::call_ptr(c, 0xFF9B_C6F0, 0xFFAD_CA20)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFD_0000);
+    c.a[1] = c.movi(0xFFF7_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_CAD0, 0xFF9B_41E0);
+}
+
+pub fn react_shang_fbb_lk_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1220);
+}
+
+/// Not below the ground line.
+pub fn clamp_to_ground(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[8] + 0xB0, 0);
+    c.a[1] = c.ld(c.a[13] + 0x200, 0);
+    c.cmp(c.a[1], c.a[0]);
+    if !c.cc(crate::ctx::Cc::Gt) {
+        let a = c.a[8] + 0xB0;
+        c.st_(a, 0, c.a[1]);
+    }
+}
+
+/// Lifted by Kitana's fan (action 624h, half damage): shaken, rising
+/// slowly while low, drifting 2 away, wobbling for 40h frames.
+pub fn react_kitana_bbb_hp(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_97D0) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_A4A0, 0xFFAD_9820) {
+        return;
+    }
+    c.a[1] = c.movi(0x624);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[1]);
+    if super::call_ptr(c, 0xFF9A_FF10, 0xFFAD_9890) {
+        return;
+    }
+    c.a[6] = c.clr();
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFAD_98D0) {
+        return;
+    }
+    c.cmp(c.a[0], 0xA8);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[6] = c.movi(0xFFFF_0000);
+    }
+    let a = c.a[8] + 0x60;
+    c.st_(a, 1, c.a[6]);
+    c.a[0] = c.movk(4);
+    c.a[1] = c.movk(3);
+    c.a[2] = c.movk(8);
+    super::pstk_call(c, 0xFFAD_9980, 0xFF9B_87F0);
+}
+
+pub fn react_kitana_bbb_hp_b(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFAD_9A30) {
+        return;
+    }
+    c.cmp(c.a[0], 0xF0);
+    if !c.cc(crate::ctx::Cc::Hi) {
+        c.a[6] = c.movi(0xFFFF_0000);
+    }
+    let a = c.a[8] + 0x60;
+    c.st_(a, 1, c.a[6]);
+    c.a[0] = c.movi(0x2_0000);
+    if super::call_ptr(c, 0xFFAD_9D20, 0xFFAD_9B00) {
+        return;
+    }
+    if !c.c() {
+        c.a[0] = c.neg(c.a[0]);
+    }
+    if super::call_ptr(c, 0xFF82_2BA0, 0xFFAD_9B50) {
+        return;
+    }
+    c.a[10] = c.movk(3);
+    c.a[9] = c.movk(4);
+    c.a[11] = c.movi(0x40);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_9BE0);
+}
+
+pub fn react_kitana_bbb_hp_c(c: &mut Ctx) {
+    c.a[10] = c.a[10].wrapping_sub(1);
+    if c.a[10] == 0 {
+        c.a[10] = c.movk(3);
+        c.a[9] = c.neg(c.a[9]);
+        c.a[0] = c.mov(c.a[9]);
+        c.a[1] = c.mov(c.a[9]);
+        if super::call_ptr(c, 0xFF9B_CBA0, 0xFFAD_9C60) {
+            return;
+        }
+    }
+    if super::call_ptr(c, 0xFF9B_4840, 0xFFAD_9C90) {
+        return;
+    }
+    c.cmp(c.a[0], 0xF0);
+    if !c.cc(crate::ctx::Cc::Ls) {
+        c.a[0] = c.clr();
+        let a = c.a[8] + 0x60;
+        c.st_(a, 1, c.a[0]);
+    }
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        c.a[0] = c.movi(1);
+        c.call(process_sleep, 0xFFAD_9BE0);
+        return;
+    }
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// Frozen on classic Sub-Zero's ice (action 628h, 50h frames, 38h for
+/// proc flag 0 clear... ): slides between A10 and A11 (x) at 1 until
+/// the time runs out (react_to_neutral). Without proc flag 0 only when
+/// the ice (side_x07_find) is more than 20h along.
+pub fn react_csubzero_db_lk(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_82A0) || super::call_ptr(c, 0xFF9B_15F0, 0xFFAD_82D0) {
+        return;
+    }
+    if !c.c() {
+        if super::call_ptr(c, 0xFFAD_89D0, 0xFFAD_8300) {
+            return;
+        }
+        if c.z() {
+            return super::jump_ptr(c, 0xFF9C_D3D0);
+        }
+        c.a[1] = c.ld(c.a[0] + 0x60, 1);
+        c.cmp(c.a[1], 0x20);
+        if !c.cc(crate::ctx::Cc::Hi) {
+            return super::jump_ptr(c, 0xFF9C_D3D0);
+        }
+    }
+    c.a[1] = c.movi(0x26);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[1]);
+    if super::call_ptr(c, 0xFF9B_0190, 0xFFAD_8420) || super::call_ptr(c, 0xFF9B_D1D0, 0xFFAD_8450) {
+        return;
+    }
+    c.a[0] = c.movi(0x628);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFAD_84E0) {
+        return;
+    }
+    c.a[14] = c.movi(0x50);
+    if super::call_ptr(c, 0xFF9B_15F0, 0xFFAD_8530) {
+        return;
+    }
+    if !c.c() {
+        c.a[14] = c.movi(0x38);
+    }
+    let a = c.a[13] + 0x310;
+    c.st_(a, 0, c.a[14]);
+    c.a[0] = c.movk(8);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_85C0) {
+        return;
+    }
+    c.a[0] = c.movk(4);
+    if super::call_ptr(c, 0xFF9B_BB00, 0xFFAD_8600) {
+        return;
+    }
+    c.a[2] = c.ld(c.a[8] + 0x90, 0);
+    c.a[3] = c.mov(c.a[2]);
+    c.a[2] = c.sub(c.a[2], c.a[10]);
+    c.a[3] = c.sub(c.a[3], c.a[11]);
+    c.a[2] = c.abs(c.a[2]);
+    c.a[3] = c.abs(c.a[3]);
+    c.cmp(c.a[3], c.a[2]);
+    if c.c() {
+        return csz_slide_back(c);
+    }
+    csz_slide_fwd(c)
+}
+
+/// FFAD8690: toward A11.
+fn csz_slide_fwd(c: &mut Ctx) {
+    c.a[0] = c.movi(0x1_0000);
+    if super::call_ptr(c, 0xFF82_2BA0, 0xFFAD_86F0) {
+        return;
+    }
+    c.call(react_csubzero_db_lk_tick, 0xFFAD_8710);
+}
+
+/// FFAD8780: toward A10.
+fn csz_slide_back(c: &mut Ctx) {
+    c.a[0] = c.movi(0xFFFF_0000);
+    if super::call_ptr(c, 0xFF82_2BA0, 0xFFAD_87E0) {
+        return;
+    }
+    c.call(react_csubzero_db_lk_tick, 0xFFAD_8800);
+}
+
+pub fn react_csubzero_db_lk_b(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[8] + 0x90, 0);
+    c.a[2] = c.sub(c.a[2], c.a[11]);
+    c.a[2] = c.abs(c.a[2]);
+    c.cmp(c.a[2], 5);
+    if c.cc(crate::ctx::Cc::Hi) {
+        c.call(react_csubzero_db_lk_tick, 0xFFAD_8710);
+        return;
+    }
+    csz_slide_back(c)
+}
+
+pub fn react_csubzero_db_lk_c(c: &mut Ctx) {
+    c.a[2] = c.ld(c.a[8] + 0x90, 0);
+    c.a[2] = c.sub(c.a[2], c.a[10]);
+    c.a[2] = c.abs(c.a[2]);
+    c.cmp(c.a[2], 5);
+    if c.cc(crate::ctx::Cc::Hi) {
+        c.call(react_csubzero_db_lk_tick, 0xFFAD_8800);
+        return;
+    }
+    csz_slide_fwd(c)
+}
+
+/// A frame (the CALLR return moved to the process stack): anim, count
+/// down 310h; at 0 back to neutral.
+pub fn react_csubzero_db_lk_tick(c: &mut Ctx) {
+    c.a[0] = c.pop();
+    c.a[12] = c.a[12].wrapping_sub(0x20);
+    let (a, v) = (c.a[12], c.a[0]);
+    c.wl(a, v);
+    c.a[0] = c.movi(1);
+    c.call(process_sleep, 0xFFAD_8900);
+}
+
+pub fn react_csubzero_db_lk_tick_b(c: &mut Ctx) {
+    let a12 = c.a[12];
+    c.a[14] = c.rl(a12);
+    c.a[12] = a12.wrapping_add(0x20);
+    if super::call_ptr(c, 0xFF9B_BCB0, 0xFFAD_8950) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x310, 0);
+    c.a[0] = c.dec(c.a[0], 1);
+    if c.z() {
+        return super::jump_ptr(c, 0xFFAF_2300);
+    }
+    let a = c.a[13] + 0x310;
+    c.st_(a, 0, c.a[0]);
+    super::jump_ptr(c, c.a[14]);
+}
+
+/// Hit by Nightwolf's hatchet uppercut: blood, a sound, half damage,
+/// knocked up (1, -8, gravity 6000h).
+pub fn react_nightwolf_df_hp(c: &mut Ctx) {
+    c.a[0] = c.movk(1);
+    if super::call_ptr(c, 0xFFB0_DF70, 0xFFAD_C6D0) {
+        return;
+    }
+    c.a[0] = c.movk(9);
+    if super::call_ptr(c, 0xFFB5_A6C0, 0xFFAD_C710) || super::call_ptr(c, 0xFF9A_FF10, 0xFFAD_C740) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.clr();
+    c.a[7] = c.movi(0xFFAE_B2B0);
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_C7B0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_C7F0) {
+        return;
+    }
+    c.a[0] = c.movi(0x1_0000);
+    c.a[1] = c.movi(0xFFF8_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_C8A0, 0xFF9B_41E0);
+}
+
+pub fn react_nightwolf_df_hp_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1220);
+}
+
+/// Hit by Sonya/Kitana's air dive (207h): shake, knocked away (5, -5,
+/// gravity 8000h).
+pub fn react_sonya_kitana_207(c: &mut Ctx) {
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAE_AA90) || super::call_ptr(c, 0xFFB5_8140, 0xFFAE_AAC0) {
+        return;
+    }
+    c.a[11] = c.movi(0x8_0008);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAE_AB20) {
+        return;
+    }
+    c.a[6] = c.movk(1);
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAE_AB70) {
+        return;
+    }
+    c.a[0] = c.movi(0x5_0000);
+    c.a[1] = c.movi(0xFFFB_0000);
+    c.a[2] = c.movi(0x8000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_AC30, 0xFF9B_41E0);
+}
+
+pub fn react_sonya_kitana_207_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1370);
+}
+
+/// Hit by Kung Lao's dive kick (action 62Bh, half damage): blood,
+/// shake, knocked up (2, -C, gravity 6000h).
+pub fn react_kunglao_fdf_rn(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.movk(4);
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_EA60) || super::call_ptr(c, 0xFF9A_FF10, 0xFFAD_EA90) {
+        return;
+    }
+    c.a[0] = c.movi(0x62B);
+    let a = c.a[13] + 0x1F0;
+    c.st_(a, 0, c.a[0]);
+    c.a[0] = c.movk(1);
+    if super::call_ptr(c, 0xFFB0_DF70, 0xFFAD_EB10) {
+        return;
+    }
+    c.a[11] = c.movi(0x6_0006);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAD_EB70) || super::call_ptr(c, 0xFFB5_8140, 0xFFAD_EBA0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_EBE0) {
+        return;
+    }
+    c.a[0] = c.movi(0x2_0000);
+    c.a[1] = c.movi(0xFFF4_0000);
+    c.a[2] = c.movi(0x6000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAD_EC90, 0xFF9B_41E0);
+}
+
+pub fn react_kunglao_fdf_rn_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1220);
+}
+
+/// C: the opponent's object flag bit 4 (flipped) clear.
+pub fn opp_obj_f0_clear(c: &mut Ctx) {
+    c.a[4] = c.ld(c.a[13] + 0x140, 1);
+    c.a[4] = c.ld(c.a[4] + 0xF0, 0);
+    c.btst(c.a[4], 4);
+    let z = c.z();
+    c.setc(z);
+}
+
+/// Hit by Kabal's spin: blood 9, a sound, the spin anim, shake; then
+/// neutral.
+pub fn react_kabal_bbb_rn(c: &mut Ctx) {
+    c.a[6] = c.clr();
+    c.a[5] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_A390) {
+        return;
+    }
+    c.a[0] = c.movk(9);
+    if super::call_ptr(c, 0xFFB0_DF70, 0xFFAD_A3D0) {
+        return;
+    }
+    c.a[0] = c.movk(2);
+    if super::call_ptr(c, 0xFFB5_6560, 0xFFAD_A410) {
+        return;
+    }
+    c.a[9] = c.movi(0x20);
+    if super::call_ptr(c, 0xFF9B_9F90, 0xFFAD_A460) {
+        return;
+    }
+    c.a[11] = c.movi(0x3_000C);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAD_A4C0) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_000D);
+    super::pstk_call(c, 0xFFAD_A4F0, 0xFF9B_B840);
+}
+
+pub fn react_kabal_bbb_rn_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_2300);
+}
+
+/// The other side's process 707h/807h (classic Sub-Zero's ice).
+pub fn side_x07_find(c: &mut Ctx) {
+    c.a[0] = c.movi(0x807);
+    c.a[1] = c.ld(c.a[8] + 0x1C0, 0);
+    c.cmp(c.a[1], 1);
+    if !c.z() {
+        c.a[0] = c.movi(0x707);
+    }
+    c.a[1] = c.clr();
+    c.a[1] = c.not(c.a[1]);
+    super::jump_ptr(c, 0xFF96_A170);
+}
+
+/// Hit by Mileena's roll in the air (360h = 218h): knocked hard, shake,
+/// then the push-back reaction.
+pub fn react_mileena_ff_air(c: &mut Ctx) {
+    c.a[0] = c.movi(0x218);
+    let a = c.a[13] + 0x360;
+    c.st_(a, 0, c.a[0]);
+    if super::call_ptr(c, 0xFFB5_8140, 0xFFAD_8D90) {
+        return;
+    }
+    c.a[5] = c.movi(0xFFAE_BFD0);
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_8E00) || super::call_ptr(c, 0xFFAF_2330, 0xFFAD_8E30) {
+        return;
+    }
+    c.a[11] = c.movi(0x4_0004);
+    if super::call_ptr(c, 0xFFB5_3F20, 0xFFAD_8E90) {
+        return;
+    }
+    super::jump_ptr(c, 0xFFAE_E310);
+}
+
+/// Released from Sonya's leg grab: flung (4, -6, gravity A000h).
+pub fn react_sonya_bbd_hk(c: &mut Ctx) {
+    c.a[0] = c.movi(0x4_0000);
+    c.a[1] = c.movi(0xFFFA_0000);
+    c.a[2] = c.movi(0xA000);
+    c.a[3] = c.movk(5);
+    c.a[9] = c.movi(0x1E);
+    super::pstk_call(c, 0xFFAE_D260, 0xFF9B_41E0);
+}
+
+pub fn react_sonya_bbd_hk_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFFAF_1220);
+}
+
+/// Hit by the spear: the reaction start, then pushed back by 4.
+pub fn spear_victim_hit(c: &mut Ctx) {
+    c.a[5] = c.clr();
+    c.a[6] = c.clr();
+    c.a[7] = c.clr();
+    if super::call_ptr(c, 0xFFAE_B880, 0xFFAD_A080) {
+        return;
+    }
+    c.a[0] = c.movi(0x4_0000);
+    super::jump_ptr(c, 0xFFAE_E340);
+}
+
+/// Air grab: (the opponent flagged 4 unless 230h), both on the ground,
+/// moved onto the opponent, flipped, 40h back.
+pub fn jump_attack_grab_pos(c: &mut Ctx) {
+    c.a[0] = c.ld(c.a[13] + 0x230, 0);
+    if c.z() {
+        c.a[0] = c.movi(0xFF9B_0190);
+        if super::call_ptr(c, 0xFF9B_9050, 0xFFAC_BE70) {
+            return;
+        }
+    }
+    if super::call_ptr(c, 0xFF9B_D1D0, 0xFFAC_BEA0)
+        || super::call_ptr(c, 0xFF9B_86B0, 0xFFAC_BED0)
+        || super::call_ptr(c, 0xFF9B_C6F0, 0xFFAC_BF00)
+    {
+        return;
+    }
+    c.a[0] = c.movi(0xFFFF_FFC0);
+    c.a[1] = c.clr();
+    super::call_ptr(c, 0xFF9B_CBA0, 0xFFAC_BF60);
+}
+
+/// Blocking a low punch: pushed back 3,3.
+pub fn block_low_punch_proc(c: &mut Ctx) {
+    c.a[0] = c.movi(0x3_0000);
+    c.a[1] = c.movi(0x3_0000);
+    c.a[7] = c.clr();
+    super::jump_ptr(c, 0xFFAF_1C00);
+}
+
+/// Process entry for a forced reaction: A10 indexes reaction_table.
+pub fn reaction_dispatch(c: &mut Ctx) {
+    c.a[10] = c.sll(c.a[10], 5);
+    c.a[10] = c.add(c.a[10], 0xFFAD_5C00);
+    c.a[10] = c.ld(c.a[10], 1);
+    super::jump_ptr(c, c.a[10]);
+}
+
+/// Touching Sub-Zero's ice clone: frost (spawn_misc 3), sound, then
+/// frozen like by the ice ball.
+pub fn ice_clone_touch_proc(c: &mut Ctx) {
+    c.a[0] = c.movk(3);
+    if super::call_ptr(c, 0xFFB3_B6C0, 0xFFAE_D6F0) {
+        return;
+    }
+    c.a[0] = c.movk(5);
+    if super::call_ptr(c, 0xFFB5_A6C0, 0xFFAE_D730) {
+        return;
+    }
+    react_subzero_df_hp(c)
 }

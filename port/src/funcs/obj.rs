@@ -126,6 +126,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_CA70, obj_to_floor),
     f!(0xFF9B_0F00, dir_from_far_wall),
     f!(0xFF9B_2AA0, damage_opponent),
+    f!(0xFF9B_8F60, opp_nudge_xy),
 ];
 
 // object fields
@@ -1282,4 +1283,12 @@ pub fn damage_opponent(c: &mut Ctx) {
         return;
     }
     c.mmfm_sp(&[8, 10]);
+}
+
+/// opp_nudge by A0 = y:x (x low word).
+pub fn opp_nudge_xy(c: &mut Ctx) {
+    c.a[1] = c.mov(c.a[0]);
+    c.a[0] = c.zext(c.a[0], 0);
+    c.a[1] = c.srl(c.a[1], 0x10);
+    super::jump_ptr(c, 0xFF9B_8EA0);
 }
