@@ -14,6 +14,7 @@
 
 pub mod ctx;
 pub mod funcs;
+pub mod native;
 
 pub use ctx::{Ctx, Mem};
 

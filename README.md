@@ -69,9 +69,15 @@ the coin switches' debounce, text widths and number formatting, the HUD's fixed
 blits, the text formatter, round announcements and the FIGHT/FINISH HIM banners,
 screen fades, the select screen's fighters and the tower climb, coins and credits,
 each character's throws, the CPU's answer picking, and pieces of the mode select
-and tower screens. The rest (most move scripts, many of the CPU's per-character
-answers, the rest of the renderer: its blit queue is fed to the blitter by the DMA
-interrupt) is still ROM. With the `port` feature, `umk3 run ...
+and tower screens. Since then the rest of the game code that any recorded run
+reaches has been drafted with `tools/asm2rs.py` (a translator from the decomp's
+listing into this style) and checked the same way: every fatality, animality,
+friendship, babality and stage fatality, the kombat kodes, Shao Kahn and Motaro,
+the stages' set-up and animations, the attract mode, the 2-on-2 and tournament
+flow, the hidden shooter game, and the operator test menus and diagnostics. What is
+left in ROM is the renderer (its blit queue is fed to the blitter by the DMA
+interrupt), the interrupt handlers, the power-up reset, the diagnostics that draw
+pixels themselves, and code no run reaches. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
 ## Checking against the original

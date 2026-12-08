@@ -15,6 +15,15 @@ pub mod coin;
 pub mod cpu;
 pub mod fade;
 pub mod fighter;
+pub mod test;
+pub mod diag;
+pub mod game;
+pub mod attract;
+pub mod stage;
+pub mod realm;
+pub mod boss;
+pub mod kode;
+pub mod finish;
 pub mod floor;
 pub mod fx;
 pub mod combo;
@@ -54,7 +63,7 @@ pub mod special;
 pub mod vs;
 
 /// Every module's table.
-pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS, layers::FUNCS, round::FUNCS, buttons::FUNCS, picture::FUNCS, text::FUNCS, coin::FUNCS, fighter::FUNCS, normals::FUNCS, throw::FUNCS, menu::FUNCS, spear::FUNCS, proj::FUNCS, special::FUNCS, vs::FUNCS, boot::FUNCS];
+pub static ALL: &[&[Func]] = &[random::FUNCS, obj::FUNCS, process::FUNCS, objlist::FUNCS, anim::FUNCS, palette::FUNCS, sound::FUNCS, cmos::FUNCS, hit::FUNCS, jump::FUNCS, play::FUNCS, input::FUNCS, push::FUNCS, camera::FUNCS, stats::FUNCS, image::FUNCS, moves::FUNCS, fx::FUNCS, human::FUNCS, combo::FUNCS, attack::FUNCS, air::FUNCS, cpu::FUNCS, react::FUNCS, fade::FUNCS, floor::FUNCS, bg::FUNCS, tower::FUNCS, hud::FUNCS, render::FUNCS, create::FUNCS, objfx::FUNCS, misc::FUNCS, animcmd::FUNCS, specials::FUNCS, layers::FUNCS, round::FUNCS, buttons::FUNCS, picture::FUNCS, text::FUNCS, coin::FUNCS, fighter::FUNCS, normals::FUNCS, throw::FUNCS, menu::FUNCS, spear::FUNCS, proj::FUNCS, special::FUNCS, vs::FUNCS, boot::FUNCS, finish::FUNCS, test::FUNCS, diag::FUNCS, kode::FUNCS];
 
 /// The rewrite whose entry is `addr`, if any.
 pub fn find(addr: u32) -> Option<fn(&mut crate::Ctx)> {

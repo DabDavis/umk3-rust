@@ -1564,7 +1564,7 @@ pub fn round_result_draw_slept(c: &mut Ctx) {
 /// The stage's sound (table FF813480), unless finisher kind FFFFh.
 pub fn stage_sound_send(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_2130, 0);
-    c.cmp(c.a[0], 0xFFFF);
+    c.cmp(c.a[0], 0xFFFF_FFFF);
     if c.z() {
         return;
     }

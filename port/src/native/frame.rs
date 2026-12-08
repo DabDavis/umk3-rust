@@ -1,0 +1,492 @@
+//! The frame's drawing, done natively: what the display interrupt's
+//! `frame_task` (FF8049B0), the object walk (FF804000-FF8045C0) and the DMA
+//! interrupt (FF8045D0) do together, without the interrupts.
+//!
+//! On the board, `frame_task` pushes one 6-long entry per visible object
+//! onto a queue below 101F700 and kicks the blitter (TRAP 1); the DMA
+//! interrupt copies each entry into the blitter's registers as the
+//! previous blit finishes. Blits the processes queued at 102D6F0 are
+//! written straight into the registers whenever the blitter is idle, the
+//! HUD's fixed blits go on the queue last, and when the queue runs dry the
+//! DMA interrupt redraws the fighters' shadows (`video_init_regs`).
+//!
+//! Here the queue pushes still go to RAM (the floor's hook pushes its rows
+//! the same way), and the queue is drained at once into a [`Capture`],
+//! which records every blit started (the 18 blitter registers at the
+//! COMMAND write). Order: world layers (the shadows right after the floor,
+//! or else before the fighters' layer), the processes' blits, the HUD:
+//! what an infinitely fast blitter would do. (The board's shadows land
+//! wherever its queue first runs dry; often the floor's rows then cover
+//! them.)
+
+use crate::ctx::{Cc, Ctx, Mem};
+
+/// Blitter registers 01A00000-01A000FF (and the mirror 01A80000).
+const DMA: u32 = 0x01A0_0000;
+const DMA_STATUS: u32 = 0x01A0_0010;
+const DMA_COMMAND: usize = 1;
+const DMA_CONFIG: usize = 15;
+/// Blits queued by processes: 5 longs each, pushed downward from 102D6F0;
+/// the pointer (also where the DMA queue starts, see blit_regs_init).
+const BLIT_QUEUE_PTR: u32 = 0x0101_F700;
+const BLIT_QUEUE_LOCK: u32 = 0x0101_F720;
+const BLIT_QUEUE_BASE: u32 = 0x0102_D6F0;
+const FRAME_HOOK: u32 = 0x0105_D850;
+const PAGE_Y: u32 = 0x0105_D7C0;
+const WORLD_LAYERS: u32 = 0x0105_D830;
+const CLIP_UL: u32 = 0x0106_08E0;
+const CLIP_LR: u32 = 0x0106_0900;
+const FREEZE: u32 = 0x0106_2170;
+const HUD_ON: u32 = 0x0106_2120;
+const HUD_BLITS: u32 = 0x0105_F2F0;
+const SHADOWS_ON: u32 = 0x0105_F350;
+/// Private stack for the frame's calls (kept out of game RAM).
+const STACK_TOP: u32 = 0x0F00_0000;
+const STACK_WORDS: usize = 0x400;
+
+/// One blit: the 18 blitter registers when it was started (MAME's
+/// DMA_* numbering: 0 LRSKIP, 1 COMMAND, 2/3 OFFSET, 4/5 X/YSTART,
+/// 6/7 WIDTH/HEIGHT, 8 PALETTE, 9 COLOR, 10/11 SCALE, 12-17 clips/CONFIG).
+pub type Blit = [u16; 18];
+
+/// Memory for the frame code: game memory, except that the blitter's
+/// registers are kept here (a COMMAND write with bit 15 records a blit),
+/// its status always reads idle, the CPU's interrupt registers are
+/// ignored, and 0F000000+ is a private stack.
+pub struct Capture<'a> {
+    pub mem: &'a mut dyn Mem,
+    pub regs: [u16; 18],
+    pub blits: Vec<Blit>,
+    stack: Vec<u16>,
+}
+
+impl<'a> Capture<'a> {
+    pub fn new(mem: &'a mut dyn Mem, regs: [u16; 18]) -> Self {
+        Capture { mem, regs, blits: Vec::new(), stack: vec![0; STACK_WORDS] }
+    }
+
+    fn reg(&self, a: u32) -> usize {
+        const MAP: [[usize; 16]; 2] =
+            [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 14, 15], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]];
+        let bank = (self.regs[DMA_CONFIG] >> 5) as usize & 1;
+        MAP[bank][((a & !0x0008_0000) - DMA) as usize >> 4 & 15]
+    }
+}
+
+fn is_dma(a: u32) -> bool {
+    (0x01A0_0000..0x01A0_0100).contains(&a) || (0x01A8_0000..0x01A8_0100).contains(&a)
+}
+
+impl Mem for Capture<'_> {
+    fn rd(&mut self, a: u32) -> u16 {
+        if (STACK_TOP - (STACK_WORDS as u32) * 16..STACK_TOP).contains(&a) {
+            return self.stack[((a - (STACK_TOP - STACK_WORDS as u32 * 16)) >> 4) as usize];
+        }
+        if a & !0x0008_0000 == DMA_STATUS {
+            return 0;
+        }
+        if is_dma(a) {
+            return self.regs[self.reg(a)];
+        }
+        self.mem.rd(a)
+    }
+
+    fn wr(&mut self, a: u32, d: u16) {
+        if (STACK_TOP - (STACK_WORDS as u32) * 16..STACK_TOP).contains(&a) {
+            self.stack[((a - (STACK_TOP - STACK_WORDS as u32 * 16)) >> 4) as usize] = d;
+            return;
+        }
+        if is_dma(a) {
+            let r = self.reg(a);
+            self.regs[r] = d;
+            if r == DMA_COMMAND && d & 0x8000 != 0 {
+                self.blits.push(self.regs);
+            }
+            return;
+        }
+        if (0xC000_0000..0xC000_0200).contains(&a) {
+            // The CPU's I/O registers (interrupt enables): not used here.
+            return;
+        }
+        self.mem.wr(a, d)
+    }
+}
+
+/// One frame's drawing: runs `frame_task` natively on `mem` (object
+/// positions and scrolls move as on the board) and returns the blits, with
+/// the blitter registers left in `regs`. Err(pc) if it reached code that
+/// has no rewrite.
+pub fn frame(mem: &mut dyn Mem, regs: &mut [u16; 18]) -> Result<Vec<Blit>, u32> {
+    let mut cap = Capture::new(mem, *regs);
+    let r = {
+        let mut c = Ctx::new([0; 15], [0; 15], STACK_TOP - 0x40, 0, &mut cap);
+        c.setf(16, true, 0);
+        c.setf(32, false, 1);
+        frame_task(&mut c);
+        match c.jump {
+            Some(pc) => Err(pc),
+            None => Ok(()),
+        }
+    };
+    *regs = cap.regs;
+    r.map(|_| cap.blits)
+}
+
+/// Calls a code pointer that must have a rewrite.
+fn call(c: &mut Ctx, addr: u32) -> bool {
+    match crate::funcs::find(addr) {
+        Some(f) => c.call(f, 0),
+        None => {
+            c.jump = Some(addr);
+            true
+        }
+    }
+}
+
+fn frame_task(c: &mut Ctx) {
+    // The frame hook (world_scroll, dark_scroll, ...).
+    c.a[0] = c.ld(FRAME_HOOK, 1);
+    if !c.z() {
+        let h = c.a[0];
+        if call(c, h) {
+            return;
+        }
+    }
+    // The fighters kept inside the world.
+    c.a[0] = c.ld(0x0105_F480, 0);
+    c.a[0] = c.add(c.a[0], 0x3A);
+    c.a[1] = c.ld(0x0105_F490, 0);
+    c.a[1] = c.add(c.a[1], 0x15F);
+    c.a[4] = c.clr();
+    for p in [0x0106_09D0, 0x0106_1580] {
+        c.a[2] = c.ld(p, 1);
+        if !c.z() && c.call(crate::funcs::push::fighter_clamp_x, 0) {
+            return;
+        }
+    }
+    // Layer scrolls: 4 layers' x += xvel, then 5 more.
+    for (vel, pos, n) in [(0x0105_D8B0u32, 0x0105_D9D0u32, 4u32), (0x0105_D930, 0x0105_DA50, 5)] {
+        for i in 0..n {
+            let v = c.rl(vel + i * 0x20);
+            let x = c.rl(pos + i * 0x20).wrapping_add(v);
+            c.wl(pos + i * 0x20, x);
+        }
+    }
+    // (the ROM's MOVE A0,@scroll_xvel after ADD A0,A1: scroll_x is not
+    // moved here, scroll_xvel is rewritten as it was)
+    c.a[0] = c.ld(0x0105_D9B0, 1);
+    c.a[1] = c.ld(0x0105_DAD0, 1);
+    c.a[1] = c.add(c.a[1], c.a[0]);
+    c.st_(0x0105_D9B0, 1, c.a[0]);
+    c.a[7] = c.ld(0x0105_D870, 1);
+    c.a[4] = c.ld(0x0105_D890, 1);
+    c.a[4] = c.add(c.a[4], c.a[7]);
+    c.st_(0x0105_D890, 1, c.a[4]);
+    if c.call(crate::funcs::boot::blit_regs_init, 0) {
+        return;
+    }
+    c.a[5] = c.ld(PAGE_Y, 1);
+    c.b[4] = c.ld(WORLD_LAYERS, 1);
+    if !c.z() {
+        c.a[14] = c.ld(CLIP_UL, 1);
+        c.b[0] = c.ld(FREEZE, 0);
+        'layers: loop {
+            c.a[3] = c.mov(c.b[4]);
+            loop {
+                let a = c.a[3];
+                c.a[3] = a.wrapping_add(0x20);
+                c.a[0] = c.ld(a, 1);
+                if c.z() {
+                    break 'layers;
+                }
+                if c.cc(Cc::Mi) {
+                    // A display-list hook (floor_draw, dl_y_scroll, ...).
+                    let a = c.a[3];
+                    c.a[3] = a.wrapping_add(0x20);
+                    c.a[2] = c.ld(a, 1);
+                    let h = c.a[2];
+                    if call(c, h) {
+                        return;
+                    }
+                    if h == FLOOR_DRAW && !shadows_done(c) {
+                        // The floor's rows, then the shadows on it.
+                        drain(c);
+                        shadows(c);
+                    }
+                    continue;
+                }
+                // A0 = the object list's head, then the layer's x.
+                let a = c.a[3];
+                c.a[3] = a.wrapping_add(0x20);
+                c.a[13] = c.ld(a, 1);
+                c.a[13] = c.ld(c.a[13], 0);
+                c.a[4] = c.movx(c.a[13], c.a[4]);
+                c.a[13] = c.ld(CLIP_LR, 1);
+                c.b[4] = c.mov(c.a[3]);
+                // The shadows go under the fighters: without a floor, drawn
+                // before the layer that holds them. (The board draws them
+                // whenever its DMA queue runs dry, which is about there.)
+                if !shadows_done(c) && holds_fighter(c, c.a[0]) {
+                    drain(c);
+                    shadows(c);
+                }
+                objects(c);
+                break;
+            }
+        }
+    }
+    drain(c);
+    // The processes' blits (written straight into the registers).
+    c.sp = c.sp.wrapping_sub(0x20);
+    c.st_(c.sp, 1, c.a[1]);
+    c.a[0] = c.ld(BLIT_QUEUE_LOCK, 0);
+    if c.z() {
+        c.a[2] = c.ld(BLIT_QUEUE_PTR, 1);
+        c.a[1] = c.movi(BLIT_QUEUE_BASE);
+        c.st_(BLIT_QUEUE_PTR, 1, c.a[1]);
+        c.a[1] = c.add(c.a[1], 0xA0);
+        loop {
+            c.a[1] = c.sub(c.a[1], 0x140);
+            c.cmp(c.a[1], c.a[2]);
+            if !c.cc(Cc::Hs) {
+                break;
+            }
+            let p = c.a[1];
+            c.a[12] = c.rl(p);
+            c.a[11] = c.rl(p + 0x20);
+            c.a[10] = c.rl(p + 0x40);
+            c.a[9] = c.rl(p + 0x60);
+            c.a[8] = c.rl(p + 0x80);
+            c.a[1] = p + 0xA0;
+            c.a[10] = c.addxy(c.a[10], c.a[5]);
+            c.a[12] = c.rl_(c.a[12], 0x10);
+            let entry = [0x0100_0100, c.a[8], c.a[9], c.a[10], c.a[11], c.a[12]];
+            start(c, entry);
+        }
+    }
+    c.mmfm_sp(&[1]);
+    // The HUD's fixed blits.
+    c.a[0] = c.ld(HUD_ON, 0);
+    if !c.z() {
+        c.a[9] = c.clr();
+        c.a[0] = c.ld(HUD_BLITS, 1);
+        loop {
+            let p = c.a[0];
+            c.a[8] = c.rl(p);
+            c.a[7] = c.rl(p + 0x20);
+            c.a[6] = c.rl(p + 0x40);
+            c.a[4] = c.rl(p + 0x60);
+            c.a[3] = c.rl(p + 0x80);
+            c.a[2] = c.rl(p + 0xA0);
+            c.a[0] = p + 0xC0;
+            c.cmpxy(c.a[9], c.a[4]);
+            if !c.cc(Cc::Mi) {
+                c.a[6] = c.add(c.a[6], c.a[5]);
+                for r in [2, 3, 4, 6, 7, 8] {
+                    c.a[1] = c.a[1].wrapping_sub(0x20);
+                    let (a, v) = (c.a[1], c.a[r]);
+                    c.wl(a, v);
+                }
+                c.b[13] = c.inc(c.b[13], 1);
+            }
+            c.cmp(c.a[0], HUD_BLITS);
+            if !c.cc(Cc::Lo) {
+                break;
+            }
+        }
+        drain(c);
+    }
+    if !shadows_done(c) {
+        shadows(c);
+    }
+}
+
+const FLOOR_DRAW: u32 = 0xFF80_0000;
+
+/// Whether the object list at `head` holds P1's or P2's object.
+fn holds_fighter(c: &mut Ctx, head: u32) -> bool {
+    let p1 = c.rl(0x0106_09D0);
+    let p2 = c.rl(0x0106_1580);
+    let mut o = c.rl(head);
+    let mut n = 0;
+    while o != 0 && n < 1000 {
+        if o == p1 || o == p2 {
+            return true;
+        }
+        o = c.rl(o);
+        n += 1;
+    }
+    false
+}
+
+/// Set while this frame's shadows are drawn (a private flag in the stack area).
+fn shadows_done(c: &mut Ctx) -> bool {
+    c.rl(STACK_TOP - 0x20) == 1
+}
+
+/// The DMA interrupt with its queue empty: the blitter's registers reset
+/// and the fighters' shadows drawn (video_init_regs), once a frame.
+fn shadows(c: &mut Ctx) {
+    c.wl(STACK_TOP - 0x20, 1);
+    c.a[0] = c.ld(SHADOWS_ON, 0);
+    if c.z() {
+        return;
+    }
+    let save = (c.a, c.b, c.st);
+    c.a[5] = c.ld(PAGE_Y, 1);
+    c.a[4] = c.ld(0x0105_D890, 1);
+    if c.call(crate::funcs::boot::video_init_regs, 0) {
+        return;
+    }
+    (c.a, c.b, c.st) = save;
+}
+
+/// Starts a blit from a queue entry (the 6 longs as pushed: A6, A8, A9,
+/// A10, A11, A12 = registers 10/11, 8/9, 6/7, 4/5, 2/3, 0/1; COMMAND last,
+/// as the DMA interrupt writes them).
+fn start(c: &mut Ctx, e: [u32; 6]) {
+    let mut a = DMA + 0xC0;
+    for v in e {
+        a -= 0x20;
+        c.wl(a, v);
+    }
+}
+
+/// The DMA interrupt's work: every entry on the queue (B14 down to A1),
+/// oldest first.
+fn drain(c: &mut Ctx) {
+    while c.b[14] != c.a[1] {
+        let mut e = [0; 6];
+        for v in e.iter_mut() {
+            c.b[14] = c.b[14].wrapping_sub(0x20);
+            *v = c.rl(c.b[14]);
+        }
+        start(c, e);
+    }
+    c.b[13] = 0;
+}
+
+/// The object walk (blit_list_next, FF8045A0, and its body at FF804000):
+/// A0 = the list head, A4 = the layer's scroll (y:x), A5 = the page's y,
+/// A13/A14 = the clip corners (y:x), B0 = frozen (no velocities), A1 =
+/// the queue pointer. Each visible object (or each part of a multi-part
+/// one) is pushed as a queue entry.
+fn objects(c: &mut Ctx) {
+    'next: loop {
+        c.a[0] = c.ld(c.a[0], 1);
+        if c.z() {
+            return;
+        }
+        // Position += velocity (unless frozen).
+        let o = c.a[0];
+        c.a[12] = c.rl(o + 0x40);
+        c.a[11] = c.rl(o + 0x60);
+        c.a[9] = c.rl(o + 0x80);
+        c.a[8] = c.rl(o + 0xA0);
+        c.b[0] = c.mov(c.b[0]);
+        if c.z() {
+            c.a[9] = c.add(c.a[9], c.a[12]);
+            c.a[8] = c.add(c.a[8], c.a[11]);
+            let (x, y) = (c.a[9], c.a[8]);
+            c.wl(o + 0xA0, y);
+            c.wl(o + 0x80, x);
+        }
+        c.a[10] = c.mov(c.a[8]);
+        c.a[9] = c.srl(c.a[9], 0x10);
+        c.a[10] = c.movx(c.a[9], c.a[10]);
+        c.a[12] = c.rl(o + 0xE0);
+        c.a[11] = c.rl(o + 0x100);
+        c.a[9] = c.rl(o + 0x120);
+        c.a[8] = c.rl(o + 0x140);
+        c.a[7] = c.rl(o + 0x160);
+        c.a[6] = c.rl(o + 0x180);
+        c.a[3] = o + 0x1A0;
+        if !c.btst(c.a[7], 0) {
+            c.a[10] = c.subxy(c.a[10], c.a[4]);
+        }
+        c.a[3] = c.clr();
+        let multi = c.btst(c.a[7], 1);
+        if multi {
+            if c.btst(c.a[7], 5) {
+                continue 'next;
+            }
+            c.a[3] = c.ld(o + 0x1A0, 1);
+            c.b[3] = c.mov(c.a[10]);
+        }
+        loop {
+            if multi {
+                // The next part: image, size, flags (high half of A12), offset.
+                c.a[10] = c.mov(c.b[3]);
+                let p = c.a[3];
+                c.a[11] = c.ld(p, 1);
+                if c.z() {
+                    continue 'next;
+                }
+                c.a[9] = c.ld(p + 0x20, 1);
+                c.a[2] = c.ld(p + 0x40, 0);
+                c.a[2] = c.sll(c.a[2], 0x10);
+                c.a[12] = c.and(c.a[12], 0x803F_FFFF);
+                c.a[12] = c.or(c.a[12], c.a[2]);
+                c.a[2] = c.ld(p + 0x50, 1);
+                c.a[3] = p + 0x70;
+                c.a[10] = c.subxy(c.a[10], c.a[2]);
+            }
+            // Clip: wholly outside the window -> skipped.
+            c.a[2] = c.mov(c.a[10]);
+            c.a[2] = c.addxy(c.a[2], c.a[9]);
+            c.a[2] = c.subxy(c.a[2], c.a[14]);
+            let out = c.cc(Cc::Lo) || c.cc(Cc::Vs) || {
+                c.b[1] = c.mov(c.a[2]);
+                c.a[2] = c.mov(c.a[10]);
+                c.a[2] = c.subxy(c.a[2], c.a[13]);
+                c.cc(Cc::Hi) || c.cc(Cc::Ge)
+            };
+            if out {
+                c.a[10] = c.addxy(c.a[10], c.a[5]);
+                c.a[3] = c.mov(c.a[3]);
+                if !c.z() {
+                    continue;
+                }
+                continue 'next;
+            }
+            // Flipped images start from the far edge.
+            c.a[2] = c.clr();
+            if c.btst(c.a[12], 0x14) {
+                c.a[2] = c.movx(c.a[9], c.a[2]);
+                c.a[2] = c.sub(c.a[2], 1);
+            }
+            if c.btst(c.a[12], 0x15) {
+                c.a[2] = c.movy(c.a[9], c.a[2]);
+                c.a[2] = c.sub(c.a[2], 0x1_0000);
+            }
+            c.a[10] = c.addxy(c.a[10], c.a[2]);
+            c.a[10] = c.addxy(c.a[10], c.a[5]);
+            for r in [6, 8, 9, 10, 11, 12] {
+                c.a[1] = c.a[1].wrapping_sub(0x20);
+                let (a, v) = (c.a[1], c.a[r]);
+                c.wl(a, v);
+            }
+            c.b[13] = c.inc(c.b[13], 1);
+            if !c.btst(c.a[7], 1) {
+                c.a[5] = c.ld(PAGE_Y, 1);
+                continue 'next;
+            }
+        }
+    }
+}
+
+/// Whether the display interrupt erases the back page this frame.
+pub const ERASE_ON: u32 = 0x0106_2160;
+
+/// The display interrupt's page erase (display_irq_dma, FF81E8E0): with
+/// the CPU's shift-register transfers, the blank row at 1FE000 (VRAM row
+/// 510) is copied over the 254 rows of the page at `page_y` (105D7C0).
+/// `vram`: 512 entries a row, as the blitter draws.
+pub fn erase_page(vram: &mut [u16], page_y: u32) {
+    let y0 = (page_y >> 16) as usize & 0x1FF;
+    let blank: Vec<u16> = vram[510 * 512..511 * 512].to_vec();
+    for r in 0..254 {
+        let y = (y0 + r) & 0x3FF;
+        vram[y * 512..y * 512 + 512].copy_from_slice(&blank);
+    }
+}

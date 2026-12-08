@@ -17,6 +17,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA8_6F90, tower_proj_x_add2),
     f!(0xFFA8_70A0, tower_proj_x_sub),
     f!(0xFFA8_7120, tower_proj_x_sub2),
+    f!(0xFFA8_7110, tower_proj_x_none),
     f!(0xFFA8_71B0, tower_slot_create),
     f!(0xFFA8_3A10, tower_column),
     f!(0xFFA8_4910, tower_centre),
@@ -207,6 +208,9 @@ pub fn tower_proj_x_sub(c: &mut Ctx) {
 }
 
 /// A2 -= 2 steps.
+/// The projection table's "no change" entry (a lone RETS).
+pub fn tower_proj_x_none(_c: &mut Ctx) {}
+
 pub fn tower_proj_x_sub2(c: &mut Ctx) {
     proj_step(c);
     c.a[2] = c.sub(c.a[2], c.a[1]);
