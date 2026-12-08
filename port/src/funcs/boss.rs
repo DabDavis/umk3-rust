@@ -449,10 +449,9 @@ pub fn kahn_leap_g(c: &mut Ctx) {
 }
 
 pub fn kahn_leap_h(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_7820) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_78D0);  // kahn_taunt
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_7820);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// distance bands 60h / 90h / E0h, random lists of kahn_* moves
@@ -534,10 +533,9 @@ fn kahn_think_5830(c: &mut Ctx) {
 }
 
 fn kahn_think_58d0(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_5900) {
-        return;
-    }
-    kahn_think_5990(c);
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_5900);
+    return super::cpu::jump_random_inline(c);
 }
 
 fn kahn_think_5990(c: &mut Ctx) {
@@ -548,17 +546,15 @@ fn kahn_think_5990(c: &mut Ctx) {
     if c.cc(Cc::Ne) {
         return kahn_think_5aa0(c);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_5A10) {
-        return;
-    }
-    kahn_think_5aa0(c);
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_5A10);
+    return super::cpu::jump_random_inline(c);
 }
 
 fn kahn_think_5aa0(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_5AD0) {
-        return;
-    }
-    kahn_think_5c00(c);
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_5AD0);
+    return super::cpu::jump_random_inline(c);
 }
 
 fn kahn_think_5c00(c: &mut Ctx) {
@@ -569,17 +565,15 @@ fn kahn_think_5c00(c: &mut Ctx) {
     if c.cc(Cc::Ne) {
         return kahn_think_5d10(c);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_5C80) {
-        return;
-    }
-    kahn_think_5d10(c);
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_5C80);
+    return super::cpu::jump_random_inline(c);
 }
 
 fn kahn_think_5d10(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_5D40) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_5E30);  // boss_taunt
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_5D40);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// walks in at 8.0 (anim 19h), attack 3 each frame until it hits (seen, Kahn fight)
@@ -739,10 +733,9 @@ pub fn motaro_far_novice(c: &mut Ctx) {
     if c.cc(Cc::Lo) {
         return super::jump_ptr(c, 0xFFB1_4CF0);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_46B0) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_4700);  // motaro_close
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_46B0);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// reaction_table 63h = hit reaction 61h: Motaro attack 1 (boss_attack_1, 30h damage): blood x2, big shake (dx ~40h)
@@ -1391,10 +1384,9 @@ fn motaro_think_4240(c: &mut Ctx) {
 }
 
 fn motaro_think_4350(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_4380) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_4450);  // motaro_far_warrior
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_4380);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// 0-2Ah except 14h (FFB1B6D0)
@@ -1524,10 +1516,9 @@ pub fn motaro_react_kombo_d(c: &mut Ctx) {
     if c.cc(Cc::Lo) {
         return super::jump_ptr(c, 0xFFB2_0B00);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_F400) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_F450);  // boss_react_hit
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_F400);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// anim 1Ah, then jumps away (x 1, yvel -6, FFB18D10)
@@ -2141,10 +2132,9 @@ pub fn motaro_vs_jump_attack(c: &mut Ctx) {
     if c.cc(Cc::Hi) {
         return super::jump_ptr(c, 0xFFB2_0B30);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_E050) {
-        return;
-    }
-    motaro_vs_jump_attack_e0a0(c);
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_E050);
+    return super::cpu::jump_random_inline(c);
 }
 
 fn motaro_vs_jump_attack_e0a0(c: &mut Ctx) {
@@ -2464,10 +2454,9 @@ pub fn motaro_far_master(c: &mut Ctx) {
     if c.cc(Cc::Lo) {
         return super::jump_ptr(c, 0xFFB1_4CF0);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_45D0) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_4620);  // motaro_far_novice
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_45D0);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// cpu_wait_until_2 condition: opponent action 620h -> FFB20920 else FFB20940
@@ -2491,10 +2480,9 @@ pub fn motaro_far_warrior(c: &mut Ctx) {
     if c.cc(Cc::Lo) {
         return super::jump_ptr(c, 0xFFB1_4CF0);
     }
-    if c.call(super::cpu::jump_random_inline, 0xFFB1_44F0) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB1_4540);  // motaro_far_master
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB1_44F0);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// every 2xxh

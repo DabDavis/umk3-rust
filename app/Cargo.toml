@@ -1,0 +1,12 @@
+[package]
+name = "umk3"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "UMK3 run natively: the rewritten game code, drawn with wgpu"
+
+[dependencies]
+umk3-port = { path = "../port" }
+wgpu = "31"
+winit = "0.30"
+pollster = "0.4"

@@ -29,6 +29,26 @@ for l in open(B + 'umk3_l12.flow.asm'):
     m = re.match(r'^([0-9A-F]{8}):\s+(.*)$', l)
     if m and ' DW ' not in l and not m.group(2).startswith('DW'):
         lines.append(('I', int(m.group(1), 16), m.group(2).split(';')[0].strip(), m.group(2)))
+# ASM2RS_ENTRIES=ADDR,..: make these addresses entries too (return addresses the native
+# trampoline reaches, e.g. after a call into the main loop or a sleeping function).
+_force = {int(x, 16) for x in os.environ.get('ASM2RS_ENTRIES', '').replace(',', ' ').split()}
+# The instruction after an EXGPC (a register-linkage call: the callee returns with EXGPC
+# to it) starts a block, which becomes an entry.
+_prev = None
+for x in lines:
+    if x[0] == 'I':
+        if _prev is not None and _prev[0] == 'I' and re.match(r'EXGPC\b', _prev[2]):
+            _force.add(x[1])
+    _prev = x
+if _force:
+    _l2 = []
+    for x in lines:
+        if x[0] == 'I' and x[1] in _force and not (_l2 and _l2[-1][0] == 'L'):
+            _l2.append(('L', f'loc_{x[1]:08X}', '...'))
+        elif x[0] == 'I' and x[1] in _force and _l2 and _l2[-1][0] == 'L':
+            _l2[-1] = ('L', _l2[-1][1], _l2[-1][2] + ' ...')
+        _l2.append(x)
+    lines = _l2
 sym = {}  # label -> addr
 for i, x in enumerate(lines):
     if x[0] == 'L' and i + 1 < len(lines) and lines[i + 1][0] == 'I':
@@ -48,6 +68,10 @@ for f in glob.glob(P + '*.rs'):
     pubs = set(re.findall(r'pub fn (\w+)', s))
     for a, n in re.findall(r'f!\(0x([0-9A-F_]+), (\w+)\)', s):
         rw[int(a.replace('_', ''), 16)] = (mod, n, n in pubs)
+
+
+# Called with an inline table after the CALLA; they never return to the call site.
+NORETURN_INLINE = {'switch_inline', 'jump_random_inline', 'jump_inline_table'}
 
 
 def hx(v):
@@ -137,7 +161,9 @@ class Fn:
     def __init__(self, mod, name):
         self.mod = mod
         self.name = name
-        lname = name.lower()
+        # ASM2RS_PREFIX: another name for the blocks (a second copy of a function already
+        # rewritten, made for a new entry into it; blocks already registered are not copied).
+        lname = os.environ.get('ASM2RS_PREFIX') or name.lower()
         # collect the function's lines: from label up to next non-loc label
         i = next(k for k, x in enumerate(lines) if x[0] == 'L' and x[1] == name)
         self.items = []
@@ -201,9 +227,11 @@ class Fn:
             if ext:
                 n = f'{lname}_{letter}'
                 letter = chr(ord(letter) + 1)
-                while n in sym:
+                while n in sym and letter <= 'z':
                     n = f'{lname}_{letter}'
                     letter = chr(ord(letter) + 1)
+                if letter > chr(ord('z') + 1) or n in sym:
+                    n = f'{lname}_at_{b[1] & 0xFFFF:04x}'
                 self.entries.append((b[1], n))
             else:
                 n = f'{lname}_{b[1] & 0xFFFF:04x}'
@@ -320,8 +348,39 @@ class Fn:
             return [f'let p = c.{mn.lower()}({R(o[0])}, {R(o[1])});', f'{R(o[1])} = (p >> 32) as u32;', f'{R(nx)} = p as u32;'], False
         if mn == 'NOP':
             return [], False
+        if mn in ('DINT', 'EINT'):
+            # Interrupts: the native machine runs the display interrupt between frames.
+            return [f'// {mn}'], False
+        # Graphics instructions (gsp.rs).
+        if mn == 'LMO':
+            return [f'{R(o[1])} = c.lmo({R(o[0])});'], False
+        if mn == 'CVXYL':
+            return [f'{R(o[1])} = c.cvxyl({R(o[0])});'], False
+        if mn == 'DRAV':
+            return [f'{R(o[1])} = c.drav({R(o[0])}, {R(o[1])});'], False
+        if mn == 'FILL' and ops == 'XY':
+            return ['c.fill_xy();'], False
+        if mn == 'PIXBLT' and ops == 'B,XY':
+            return ['c.pixblt_b_xy();'], False
+        m_ = re.match(r'^([AB]\d+),\*([AB]\d+),XY$', ops)
+        if mn == 'PIXT' and m_:
+            return [f'c.pixt_xy({R(m_.group(2))}, {R(m_.group(1))});'], False
+        if mn == 'MODU':
+            return [f'{R(o[1])} = c.modu({R(o[0])}, {R(o[1])});'], False
+        if mn == 'PUSHST':
+            return ['c.push(c.st);'], False
+        if mn == 'POPST':
+            return ['c.st = c.pop();'], False
         if mn in ('CALLA', 'CALLR'):
-            return self.call(num(o[0]), after), False
+            t = num(o[0])
+            if name_at.get(t) in NORETURN_INLINE:
+                # an inline table follows: the callee pops its address and never comes back
+                r = rw.get(t)
+                fn_ = (f'super::{r[0]}::{r[1]}' if r[0] != self.mod else r[1]) if r else None
+                if fn_:
+                    return [f'c.push({hx(after)});', f'return {fn_}(c);'], True
+                return [f'c.push({hx(after)});', f'return super::jump_ptr(c, {hx(t)});'], True
+            return self.call(t, after), False
         if mn == 'CALL':
             return [f'if super::call_ptr(c, {R(o[0])}, {hx(after)}) {{', '    return;', '}'], False
         if mn in ('JA', 'JR', 'JAUC', 'JRUC'):
@@ -484,7 +543,7 @@ class Fn:
 
 mod = sys.argv[1]
 for nm in sys.argv[2:]:
-    if sym.get(nm) in rw:
+    if sym.get(nm) in rw and not os.environ.get('ASM2RS_PREFIX'):
         print('skip (registered)', nm, file=sys.stderr)
         continue
     print(Fn(mod, nm).emit())

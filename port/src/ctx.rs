@@ -649,4 +649,18 @@ impl<'m> Ctx<'m> {
         self.put(ST_Z, v == 0);
         v
     }
+
+    /// MODU Rs,Rd: Rd mod Rs (as MAME: N cleared, Z from the result, V and
+    /// Rd kept on a 0 divisor).
+    pub fn modu(&mut self, s: u32, d: u32) -> u32 {
+        self.put(ST_N, false);
+        self.put(ST_V, false);
+        if s == 0 {
+            self.put(ST_V, true);
+            return d;
+        }
+        let v = d % s;
+        self.put(ST_Z, v == 0);
+        v
+    }
 }

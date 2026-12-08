@@ -13,6 +13,7 @@
 //! Nothing here contains ROM data: tables are read from ROM through `Mem`.
 
 pub mod ctx;
+pub mod gsp;
 pub mod funcs;
 pub mod native;
 

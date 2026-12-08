@@ -8922,20 +8922,18 @@ pub fn text_draw_38001(c: &mut Ctx) {
 pub fn start_random_select(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_2FF0, 0);
     c.a[1] = c.movk(0x2);
-    if c.call(super::misc::switch_inline, 0xFF80_8D80) {
-        return;
-    }
-    super::jump_ptr(c, 0xFF80_8DE0);  // random_select_normal
+    // CALLA switch_inline: an inline table follows; the call does not come back here.
+    c.push(0xFF80_8D80);
+    return super::misc::switch_inline(c);
 }
 
 /// START from side state 2 (lost; was start_side_2): by play_mode (start_continue_normal, start_continue_2on2, tournament_proc)
 pub fn start_continue(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_2FF0, 0);
     c.a[1] = c.movk(0x2);
-    if c.call(super::misc::switch_inline, 0xFF80_93D0) {
-        return;
-    }
-    super::jump_ptr(c, 0xFF80_9430);  // start_continue_normal
+    // CALLA switch_inline: an inline table follows; the call does not come back here.
+    c.push(0xFF80_93D0);
+    return super::misc::switch_inline(c);
 }
 
 /// cyrax_bb_hk's A11: cyrax_aim_xvel halved, then cyrax_bomb_aim's body
@@ -8984,10 +8982,9 @@ pub fn unref_sabotage_sleep(c: &mut Ctx) {
 pub fn two_on_two_start(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_2290, 0);
     c.a[1] = c.movk(0x5);
-    if c.call(super::misc::switch_inline, 0xFF80_A720) {
-        return;
-    }
-    super::jump_ptr(c, 0xFF80_A7C0);  // team_round_second
+    // CALLA switch_inline: an inline table follows; the call does not come back here.
+    c.push(0xFF80_A720);
+    return super::misc::switch_inline(c);
 }
 
 /// the part of react_common after hit_count_inc (+360h into the hit history ...)
@@ -9135,10 +9132,9 @@ pub fn cpu_vs_throw_leap_land(c: &mut Ctx) {
 
 /// jump_random_inline of four
 pub fn cpu_air_shang(c: &mut Ctx) {
-    if c.call(super::cpu::jump_random_inline, 0xFFB2_EFA0) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFB2_F030);  // cpu_air_shang_nightwolf
+    // CALLA jump_random_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFB2_EFA0);
+    return super::cpu::jump_random_inline(c);
 }
 
 /// JR FFB25FE0

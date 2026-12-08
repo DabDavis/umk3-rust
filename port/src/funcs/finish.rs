@@ -2471,10 +2471,9 @@ pub fn treasures(c: &mut Ctx) {
     c.st_(c.a[13] + 0x20, 0, c.a[0]);
     c.a[0] = c.ld(0x0106_2FF0, 0);
     c.a[1] = c.movk(0x2);
-    if c.call(super::misc::switch_inline, 0xFF96_FB60) {
-        return;
-    }
-    super::jump_ptr(c, 0xFF96_FBC0);  // treasures_side
+    // CALLA switch_inline: an inline table follows; the call does not come back here.
+    c.push(0xFF96_FB60);
+    return super::misc::switch_inline(c);
 }
 
 /// round_end 1: P1 is the player (p1_state 1), else P2
@@ -16338,10 +16337,9 @@ fn mode_cost_x8_25c0(c: &mut Ctx) {
 pub fn mode_cost_x8_g(c: &mut Ctx) {
     c.a[0] = c.ld(0x0106_2FF0, 0);
     c.a[1] = c.movk(0x2);
-    if c.call(super::misc::switch_inline, 0xFFA6_2670) {
-        return;
-    }
-    super::jump_ptr(c, 0xFFA6_26D0);  // mode_confirm_normal
+    // CALLA switch_inline: an inline table follows; the call does not come back here.
+    c.push(0xFFA6_2670);
+    return super::misc::switch_inline(c);
 }
 
 /// mode select confirm by play_mode (switch at FFA62640): 0
