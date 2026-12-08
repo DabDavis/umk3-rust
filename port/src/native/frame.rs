@@ -44,6 +44,26 @@ const SHADOWS_ON: u32 = 0x0105_F350;
 const STACK_TOP: u32 = 0x0F00_0000;
 const STACK_WORDS: usize = 0x400;
 
+thread_local! {
+    /// Queue entries pushed this frame (their lowest address) and whose
+    /// they are (see [`tag_entry`]).
+    static TAGS: std::cell::RefCell<std::collections::HashMap<u32, u64>> = Default::default();
+    /// The tag of the blits started now.
+    static CUR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Names the queue entry just pushed at `addr` (its lowest address):
+/// `tag` says what it draws, the same each frame (an object and its
+/// part, a floor row), so a renderer can follow it from frame to frame.
+pub fn tag_entry(addr: u32, tag: u64) {
+    TAGS.with(|t| t.borrow_mut().insert(addr, tag));
+}
+
+/// Tags of the fighters' shadows (n-th shadow blit of the frame).
+const TAG_SHADOW: u64 = 0x5AD0 << 48;
+/// Floor rows: `TAG_FLOOR | rows left`.
+pub const TAG_FLOOR: u64 = 0xF100 << 48;
+
 /// One blit: the 18 blitter registers when it was started (MAME's
 /// DMA_* numbering: 0 LRSKIP, 1 COMMAND, 2/3 OFFSET, 4/5 X/YSTART,
 /// 6/7 WIDTH/HEIGHT, 8 PALETTE, 9 COLOR, 10/11 SCALE, 12-17 clips/CONFIG).
@@ -55,14 +75,21 @@ pub type Blit = [u16; 18];
 /// ignored, and 0F000000+ is a private stack.
 pub struct Capture<'a> {
     pub mem: &'a mut dyn Mem,
+    /// Pixels added on each side of the object walk's clip window (wide
+    /// screen; the game's RAM keeps its own window).
+    pub widen: u16,
     pub regs: [u16; 18],
     pub blits: Vec<Blit>,
+    /// Each blit's tag (0: none; see [`tag_entry`]), made unique within
+    /// the frame by its occurrence count in the top byte.
+    pub tags: Vec<u64>,
+    seen: std::collections::HashMap<u64, u64>,
     stack: Vec<u16>,
 }
 
 impl<'a> Capture<'a> {
     pub fn new(mem: &'a mut dyn Mem, regs: [u16; 18]) -> Self {
-        Capture { mem, regs, blits: Vec::new(), stack: vec![0; STACK_WORDS] }
+        Capture { mem, widen: 0, regs, blits: Vec::new(), tags: Vec::new(), seen: Default::default(), stack: vec![0; STACK_WORDS] }
     }
 
     fn reg(&self, a: u32) -> usize {
@@ -88,6 +115,15 @@ impl Mem for Capture<'_> {
         if is_dma(a) {
             return self.regs[self.reg(a)];
         }
+        if self.widen != 0 {
+            // The window's x halves (signed: the walk compares with SUBXY).
+            if a == CLIP_UL {
+                return self.mem.rd(a).wrapping_sub(self.widen);
+            }
+            if a == CLIP_LR {
+                return self.mem.rd(a).wrapping_add(self.widen);
+            }
+        }
         self.mem.rd(a)
     }
 
@@ -101,6 +137,13 @@ impl Mem for Capture<'_> {
             self.regs[r] = d;
             if r == DMA_COMMAND && d & 0x8000 != 0 {
                 self.blits.push(self.regs);
+                let mut t = CUR.with(|c| c.get());
+                if t != 0 {
+                    let n = self.seen.entry(t).or_insert(0);
+                    t ^= *n << 56;
+                    *n += 1;
+                }
+                self.tags.push(t);
             }
             return;
         }
@@ -116,8 +159,13 @@ impl Mem for Capture<'_> {
 /// positions and scrolls move as on the board) and returns the blits, with
 /// the blitter registers left in `regs`. Err(pc) if it reached code that
 /// has no rewrite.
-pub fn frame(mem: &mut dyn Mem, regs: &mut [u16; 18]) -> Result<Vec<Blit>, u32> {
+/// `widen`: pixels added to each side of the window objects are culled
+/// against (0: the game's own window).
+pub fn frame(mem: &mut dyn Mem, regs: &mut [u16; 18], widen: u16) -> Result<(Vec<Blit>, Vec<u64>), u32> {
+    TAGS.with(|t| t.borrow_mut().clear());
+    CUR.with(|c| c.set(0));
     let mut cap = Capture::new(mem, *regs);
+    cap.widen = widen;
     let r = {
         let mut c = Ctx::new([0; 15], [0; 15], STACK_TOP - 0x40, 0, &mut cap);
         c.setf(16, true, 0);
@@ -129,7 +177,8 @@ pub fn frame(mem: &mut dyn Mem, regs: &mut [u16; 18]) -> Result<Vec<Blit>, u32> 
         }
     };
     *regs = cap.regs;
-    r.map(|_| cap.blits)
+    CUR.with(|c| c.set(0));
+    r.map(|_| (cap.blits, cap.tags))
 }
 
 /// Calls a code pointer that must have a rewrite.
@@ -335,7 +384,10 @@ fn shadows(c: &mut Ctx) {
     let save = (c.a, c.b, c.st);
     c.a[5] = c.ld(PAGE_Y, 1);
     c.a[4] = c.ld(0x0105_D890, 1);
-    if c.call(crate::funcs::boot::video_init_regs, 0) {
+    CUR.with(|c| c.set(TAG_SHADOW));
+    let jumped = c.call(crate::funcs::boot::video_init_regs, 0);
+    CUR.with(|c| c.set(0));
+    if jumped {
         return;
     }
     (c.a, c.b, c.st) = save;
@@ -361,7 +413,10 @@ fn drain(c: &mut Ctx) {
             c.b[14] = c.b[14].wrapping_sub(0x20);
             *v = c.rl(c.b[14]);
         }
+        let t = TAGS.with(|t| t.borrow_mut().remove(&c.b[14])).unwrap_or(0);
+        CUR.with(|c| c.set(t));
         start(c, e);
+        CUR.with(|c| c.set(0));
     }
     c.b[13] = 0;
 }
@@ -466,6 +521,7 @@ fn objects(c: &mut Ctx) {
                 let (a, v) = (c.a[1], c.a[r]);
                 c.wl(a, v);
             }
+            tag_entry(c.a[1], (o as u64) << 32 | c.a[3] as u64);
             c.b[13] = c.inc(c.b[13], 1);
             if !c.btst(c.a[7], 1) {
                 c.a[5] = c.ld(PAGE_Y, 1);

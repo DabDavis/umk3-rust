@@ -37,6 +37,8 @@ enum PixOp {
 
 /// One blit's parameters (MAME's dma_state).
 struct State {
+    /// Entries per destination row (VRAM: 512).
+    stride: usize,
     offset: u32,
     xpos: i32,
     ypos: i32,
@@ -70,9 +72,15 @@ fn extract(rom: &[u8], o: u32, mask: u32) -> u32 {
 /// (MAME's layout: 512 entries per row). Returns the pixel count MAME uses
 /// for the blit's duration (41 ns each).
 pub fn execute(regs: &[u16; 18], rom: &[u8], vram: &mut [u16]) -> u32 {
+    execute_to(regs, rom, vram, 512)
+}
+
+/// [`execute`] into a buffer of `stride` entries a row (512 rows).
+pub fn execute_to(regs: &[u16; 18], rom: &[u8], vram: &mut [u16], stride: usize) -> u32 {
     let command = regs[COMMAND];
     let bpp = (command >> 12) & 7;
     let mut s = State {
+        stride,
         offset: 0,
         xpos: regs[XSTART] as i32 & XPOSMASK,
         ypos: regs[YSTART] as i32 & YPOSMASK,
@@ -200,7 +208,7 @@ fn draw(s: &State, base: &[u8], vram: &mut [u16], bpp: u32, xflip: bool, skip: b
             if (width >> 8) > s.width - s.endskip {
                 width = (s.width - s.endskip) << 8;
             }
-            let row = (sy * 512) as usize;
+            let row = sy as usize * s.stride;
             if !scale && ix < width && span(base, vram, row, sx, o, (width - ix + 0xff) >> 8, s, bpp, mask, xflip, zval, nonzero, pal, color) {
                 // drawn
             } else {
@@ -400,7 +408,7 @@ fn draw_ref(s: &State, base: &[u8], vram: &mut [u16], bpp: u32, xflip: bool, ski
             if (width >> 8) > s.width - s.endskip {
                 width = (s.width - s.endskip) << 8;
             }
-            let row = (sy * 512) as usize;
+            let row = sy as usize * s.stride;
             while ix < width {
                 if sx >= s.leftclip && sx <= s.rightclip {
                     let pixel = extract(base, o, mask) as u16;
@@ -499,6 +507,7 @@ mod tests {
         for _ in 0..30_000 {
             let edge = r.upto(4) == 0;
             let s = State {
+                stride: 512,
                 offset: if edge { 4096 * 8 - r.upto(4000) as u32 } else { r.upto(8000) as u32 },
                 xpos: if edge { r.upto(1024) } else { r.upto(600) },
                 ypos: r.upto(512),

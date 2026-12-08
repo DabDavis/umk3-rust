@@ -1,0 +1,571 @@
+//! The picture drawn from the display list on the GPU: at the window's
+//! resolution, and at the display's refresh rate with the sprites moved
+//! smoothly between the game's frames.
+//!
+//! The game thread ([`Prep`]) turns the shown page's blits
+//! ([`umk3_port::native::list`]) into sprites in an atlas texture (each
+//! decoded once, with the blitter's own code, as palette indexes) and a
+//! list of quads, cut where the blitter's clip window and its wrap-around
+//! cut them. The window thread ([`ListGpu`]) draws the quads; the palette
+//! is looked up per pixel, so fades cost nothing. Quads keep their blit's
+//! tag (what it draws: an object's part, a floor row), and the window
+//! draws each one between where it was in the previous game frame and
+//! where it is now, by how far the display is between the two.
+//!
+//! Only pages that were erased and then only blitted ([`DisplayList::complete`]):
+//! otherwise the window shows the CPU's picture.
+//!
+//! [`DisplayList::complete`]: umk3_port::native::list::DisplayList::complete
+
+use std::collections::HashMap;
+use umk3_port::native::draw::{BOTCLIP, LEFTCLIP, RIGHTCLIP, TOPCLIP, XSTART, YSTART};
+use umk3_port::native::list::{self, Scratch};
+use umk3_port::native::machine::{Board, HEIGHT, WIDTH};
+
+/// The atlas: ATLAS x ATLAS palette indexes (R16Uint).
+pub const ATLAS: u32 = 2048;
+
+/// One quad: where in the picture (pixels), its size, where in the atlas.
+#[derive(Clone, Copy, Debug)]
+pub struct Quad {
+    pub tag: u64,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub ax: f32,
+    pub ay: f32,
+}
+
+/// A game frame for the window.
+pub struct FrameData {
+    pub n: u64,
+    pub quads: Vec<Quad>,
+    /// Palette RAM (32768 entries, xRRRRRGGGGGBBBBB).
+    pub palette: Vec<u16>,
+    /// The erase colour (a palette index) and the columns it covers.
+    pub blank: u16,
+    pub blank_x: (f32, f32),
+    /// The picture's size.
+    pub width: u32,
+}
+
+/// Changes to the atlas, in order.
+pub enum Upload {
+    /// Start over (the atlas was full).
+    Reset,
+    Rect { x: u32, y: u32, w: u32, h: u32, px: Vec<u16> },
+}
+
+#[derive(Clone, Copy)]
+struct Entry {
+    ax: u32,
+    ay: u32,
+    w: u32,
+    h: u32,
+    dx: i32,
+    dy: i32,
+}
+
+/// The game thread's side: sprite cache and atlas packing.
+#[derive(Default)]
+pub struct Prep {
+    cache: HashMap<[u16; 13], Option<Entry>>,
+    scratch: Scratch,
+    /// Shelf packer: x, y and height of the current shelf.
+    shelf: (u32, u32, u32),
+}
+
+impl Prep {
+    fn place(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+        let (mut x, mut y, mut sh) = self.shelf;
+        if x + w > ATLAS {
+            (x, y, sh) = (0, y + sh, 0);
+        }
+        if y + h > ATLAS || w > ATLAS {
+            return None;
+        }
+        self.shelf = (x + w, y, sh.max(h));
+        Some((x, y))
+    }
+
+    fn reset(&mut self, ups: &mut Vec<Upload>) {
+        self.cache.clear();
+        self.shelf = (0, 0, 0);
+        ups.clear();
+        ups.push(Upload::Reset);
+    }
+
+    /// The shown page as quads, or None when the list is not the whole
+    /// picture (then the CPU's picture is to be shown). New sprites are
+    /// added to `ups`.
+    pub fn prepare(&mut self, b: &Board, ups: &mut Vec<Upload>) -> Option<FrameData> {
+        let l = &b.shown;
+        if !l.complete() {
+            return None;
+        }
+        let (c0, row0) = b.list_origin();
+        let margin = b.wide.as_ref().map_or(0, |w| w.margin) as f32;
+        let mut quads = Vec::with_capacity(l.blits.len() + 8);
+        let mut tries = 0;
+        let mut i = 0;
+        while i < l.blits.len() {
+            let blit = &l.blits[i];
+            let key = list::key(blit);
+            let e = match self.cache.get(&key) {
+                Some(e) => *e,
+                None => {
+                    let e = match list::decode(blit, &b.gfx, &mut self.scratch) {
+                        None => None,
+                        Some(s) => match self.place(s.w, s.h) {
+                            Some((ax, ay)) => {
+                                ups.push(Upload::Rect { x: ax, y: ay, w: s.w, h: s.h, px: s.px });
+                                Some(Entry { ax, ay, w: s.w, h: s.h, dx: s.dx, dy: s.dy })
+                            }
+                            None if tries == 0 => {
+                                // Full: start over with only this frame's sprites.
+                                tries += 1;
+                                self.reset(ups);
+                                quads.clear();
+                                i = 0;
+                                continue;
+                            }
+                            None => None,
+                        },
+                    };
+                    self.cache.insert(key, e);
+                    e
+                }
+            };
+            if let Some(e) = e {
+                cut(blit, l.tags[i], e, c0 as i32, row0 as i32, &mut quads);
+            }
+            i += 1;
+        }
+        Some(FrameData {
+            n: b.frames,
+            quads,
+            palette: b.palette.clone(),
+            blank: l.blank,
+            blank_x: (margin, margin + WIDTH as f32),
+            width: b.picture_width() as u32,
+        })
+    }
+}
+
+/// The parts of `blit`'s sprite the blitter draws: its columns wrap at
+/// 1024 and rows at 512, then the clip window (inclusive) applies.
+fn cut(blit: &[u16; 18], tag: u64, e: Entry, c0: i32, row0: i32, out: &mut Vec<Quad>) {
+    let x = (blit[XSTART] as i32 & 0x3ff) + e.dx;
+    let y = (blit[YSTART] as i32 & 0x1ff) + e.dy;
+    let (l, r) = (blit[LEFTCLIP] as i32 & 0x3ff, blit[RIGHTCLIP] as i32 & 0x3ff);
+    let (t, bt) = (blit[TOPCLIP] as i32 & 0x1ff, blit[BOTCLIP] as i32 & 0x1ff);
+    // Runs of the sprite's columns (offset in the sprite, start, length)
+    // in wrapped coordinates, cut by the clip.
+    let runs = |start: i32, len: i32, size: i32, lo: i32, hi: i32| {
+        let mut v = Vec::with_capacity(2);
+        let s = start.rem_euclid(size);
+        let first = len.min(size - s);
+        for (off, a, n) in [(0, s, first), (first, 0, len - first)] {
+            if n <= 0 {
+                continue;
+            }
+            let (a0, a1) = (a.max(lo), (a + n).min(hi + 1));
+            if a1 > a0 {
+                v.push((off + a0 - a, a0, a1 - a0));
+            }
+        }
+        v
+    };
+    for (ox, ax, nx) in runs(x, e.w as i32, 1024, l, r) {
+        for (oy, ay, ny) in runs(y, e.h as i32, 512, t, bt) {
+            let px = (ax - c0 + 512).rem_euclid(1024) - 512;
+            let py = (ay - row0 + 256).rem_euclid(512) - 256;
+            out.push(Quad {
+                tag,
+                x: px as f32,
+                y: py as f32,
+                w: nx as f32,
+                h: ny as f32,
+                ax: (e.ax as i32 + ox) as f32,
+                ay: (e.ay as i32 + oy) as f32,
+            });
+        }
+    }
+}
+
+const SHADER: &str = r#"
+struct U { pic: vec2<f32>, blank: u32, srgb: u32 };
+@group(0) @binding(0) var atlas: texture_2d<u32>;
+@group(0) @binding(1) var pal: texture_2d<u32>;
+@group(0) @binding(2) var<uniform> u: U;
+
+struct VIn {
+    @location(0) pos: vec2<f32>,
+    @location(1) size: vec2<f32>,
+    @location(2) src: vec2<f32>,
+};
+struct VOut {
+    @builtin(position) p: vec4<f32>,
+    @location(0) local: vec2<f32>,
+    @location(1) @interpolate(flat) src: vec2<f32>,
+    @location(2) @interpolate(flat) size: vec2<f32>,
+};
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32, v: VIn) -> VOut {
+    let c = vec2<f32>(f32(i & 1u), f32((i >> 1u) & 1u));
+    let pic = v.pos + c * v.size;
+    var o: VOut;
+    o.p = vec4<f32>(pic.x / u.pic.x * 2.0 - 1.0, 1.0 - pic.y / u.pic.y * 2.0, 0.0, 1.0);
+    o.local = c * v.size;
+    o.src = v.src;
+    o.size = v.size;
+    return o;
+}
+
+fn lin(c: f32) -> f32 {
+    if c <= 0.04045 { return c / 12.92; }
+    return pow((c + 0.055) / 1.055, 2.4);
+}
+
+@fragment
+fn fs(i: VOut) -> @location(0) vec4<f32> {
+    var v: u32;
+    if i.src.x < 0.0 {
+        v = u.blank;
+    } else {
+        let t = vec2<i32>(i.src + clamp(floor(i.local), vec2<f32>(0.0), i.size - 1.0));
+        v = textureLoad(atlas, t, 0).r;
+        if v == 0xffffu { discard; }
+    }
+    let c = textureLoad(pal, vec2<i32>(i32(v & 255u), i32((v >> 8u) & 127u)), 0).r;
+    let f = vec3<u32>((c >> 10u) & 31u, (c >> 5u) & 31u, c & 31u);
+    let e = vec3<f32>(f32((f.x << 3u) | (f.x >> 2u)), f32((f.y << 3u) | (f.y >> 2u)), f32((f.z << 3u) | (f.z >> 2u))) / 255.0;
+    if u.srgb == 0u { return vec4<f32>(e, 1.0); }
+    return vec4<f32>(lin(e.x), lin(e.y), lin(e.z), 1.0);
+}
+"#;
+
+/// Quads in the instance buffer at most.
+const MAX_QUADS: u64 = 8192;
+
+/// The window thread's side.
+pub struct ListGpu {
+    atlas: wgpu::Texture,
+    pal: wgpu::Texture,
+    uniform: wgpu::Buffer,
+    inst: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+    pipeline: wgpu::RenderPipeline,
+    /// The last two game frames (previous, current).
+    prev: Option<FrameData>,
+    cur: Option<FrameData>,
+    /// Where each tag was in the previous frame.
+    prev_pos: HashMap<u64, (f32, f32)>,
+    /// The target is sRGB: colours are converted to linear.
+    srgb: bool,
+}
+
+impl ListGpu {
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let tex = |label, w, h| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::R16Uint,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+        };
+        let atlas = tex("atlas", ATLAS, ATLAS);
+        let pal = tex("palette", 256, 128);
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("list uniform"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let inst = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("quads"),
+            size: MAX_QUADS * 24,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let utex = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Uint,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[
+                utex(0),
+                utex(1),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
+                    count: None,
+                },
+            ],
+        });
+        let av = atlas.create_view(&wgpu::TextureViewDescriptor::default());
+        let pv = pal.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&pv) },
+                wgpu::BindGroupEntry { binding: 2, resource: uniform.as_entire_binding() },
+            ],
+        });
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], ..Default::default() });
+        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2];
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("list"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[Some(wgpu::VertexBufferLayout { array_stride: 24, step_mode: wgpu::VertexStepMode::Instance, attributes: &attrs })],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), targets: &[Some(format.into())], compilation_options: Default::default() }),
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        ListGpu { atlas, pal, uniform, inst, bind, pipeline, prev: None, cur: None, prev_pos: HashMap::new(), srgb: format.remove_srgb_suffix() != format }
+    }
+
+    /// Atlas changes from the game thread, in order.
+    pub fn upload(&mut self, queue: &wgpu::Queue, ups: Vec<Upload>) {
+        for u in ups {
+            if let Upload::Rect { x, y, w, h, px } = u {
+                let bytes: Vec<u8> = px.iter().flat_map(|v| v.to_le_bytes()).collect();
+                queue.write_texture(
+                    wgpu::TexelCopyTextureInfo { texture: &self.atlas, mip_level: 0, origin: wgpu::Origin3d { x, y, z: 0 }, aspect: wgpu::TextureAspect::All },
+                    &bytes,
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 2), rows_per_image: Some(h) },
+                    wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                );
+            }
+        }
+    }
+
+    /// A new game frame (None: the list was not the whole picture).
+    pub fn frame(&mut self, f: Option<FrameData>) {
+        match f {
+            Some(f) => {
+                self.prev_pos.clear();
+                if let Some(c) = &self.cur {
+                    for q in &c.quads {
+                        if q.tag != 0 {
+                            self.prev_pos.entry(q.tag).or_insert((q.x, q.y));
+                        }
+                    }
+                }
+                self.prev = self.cur.take();
+                self.cur = Some(f);
+            }
+            None => {
+                self.prev = None;
+                self.cur = None;
+            }
+        }
+    }
+
+    /// Whether there is a frame to draw.
+    pub fn ready(&self) -> bool {
+        self.cur.is_some()
+    }
+
+    /// Draws the current frame, each tagged quad `t` (0..1) of the way
+    /// from where it was in the previous frame (jumps of more than 64
+    /// pixels are not smoothed).
+    pub fn draw(&self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass, t: f32) {
+        let Some(f) = &self.cur else { return };
+        let bytes: Vec<u8> = f.palette.iter().flat_map(|v| v.to_le_bytes()).collect();
+        queue.write_texture(
+            self.pal.as_image_copy(),
+            &bytes,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(512), rows_per_image: Some(128) },
+            wgpu::Extent3d { width: 256, height: 128, depth_or_array_layers: 1 },
+        );
+        let mut u = Vec::with_capacity(16);
+        for v in [f.width as f32, HEIGHT as f32] {
+            u.extend_from_slice(&v.to_le_bytes());
+        }
+        u.extend_from_slice(&(f.blank as u32).to_le_bytes());
+        u.extend_from_slice(&(self.srgb as u32).to_le_bytes());
+        queue.write_buffer(&self.uniform, 0, &u);
+        // The erase colour first, then the quads.
+        let mut data: Vec<f32> = vec![f.blank_x.0, 0.0, f.blank_x.1 - f.blank_x.0, HEIGHT as f32, -1.0, -1.0];
+        // Each tag's offset (first quad of the tag decides it).
+        let mut off: HashMap<u64, (f32, f32)> = HashMap::new();
+        for q in &f.quads {
+            let (mut x, mut y) = (q.x, q.y);
+            if q.tag != 0 {
+                let d = *off.entry(q.tag).or_insert_with(|| match self.prev_pos.get(&q.tag) {
+                    Some(&(px, py)) if (q.x - px).abs() <= 64.0 && (q.y - py).abs() <= 64.0 => ((px - q.x) * (1.0 - t), (py - q.y) * (1.0 - t)),
+                    _ => (0.0, 0.0),
+                });
+                x += d.0;
+                y += d.1;
+            }
+            data.extend_from_slice(&[x, y, q.w, q.h, q.ax, q.ay]);
+            if data.len() as u64 >= MAX_QUADS * 6 {
+                break;
+            }
+        }
+        let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_le_bytes()).collect();
+        queue.write_buffer(&self.inst, 0, &bytes);
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind, &[]);
+        pass.set_vertex_buffer(0, self.inst.slice(..));
+        pass.draw(0..4, 0..(data.len() / 6) as u32);
+    }
+}
+
+/// Picture size of the current frame.
+impl ListGpu {
+    pub fn width(&self) -> Option<u32> {
+        self.cur.as_ref().map(|f| f.width)
+    }
+}
+
+/// The quads drawn on the CPU (what the shader does, at 1:1, no
+/// interpolation), with the atlas built from `ups`: RGBA like
+/// Board::scanout. For checking the list against the CPU's picture.
+pub fn raster(f: &FrameData, atlas: &mut Vec<u16>, ups: &[Upload], out: &mut [u8]) {
+    if atlas.len() != (ATLAS * ATLAS) as usize {
+        *atlas = vec![list::NONE; (ATLAS * ATLAS) as usize];
+    }
+    for u in ups {
+        if let Upload::Rect { x, y, w, h, px } = u {
+            for j in 0..*h {
+                let d = ((y + j) * ATLAS + x) as usize;
+                atlas[d..d + *w as usize].copy_from_slice(&px[(j * w) as usize..][..*w as usize]);
+            }
+        }
+    }
+    for p in out.chunks_mut(4) {
+        p.copy_from_slice(&[0, 0, 0, 255]);
+    }
+    let c8 = |v: u16| ((v & 31) << 3 | (v & 31) >> 2) as u8;
+    let w = f.width as i32;
+    let mut put = |x: i32, y: i32, v: u16| {
+        if x >= 0 && y >= 0 && x < w && y < HEIGHT as i32 {
+            let c = f.palette[(v & 0x7fff) as usize];
+            out[((y * w + x) * 4) as usize..][..4].copy_from_slice(&[c8(c >> 10), c8(c >> 5), c8(c), 255]);
+        }
+    };
+    for y in 0..HEIGHT as i32 {
+        for x in f.blank_x.0 as i32..f.blank_x.1 as i32 {
+            put(x, y, f.blank);
+        }
+    }
+    for q in &f.quads {
+        for j in 0..q.h as i32 {
+            for i in 0..q.w as i32 {
+                let v = atlas[((q.ay as i32 + j) * ATLAS as i32 + q.ax as i32 + i) as usize];
+                if v != list::NONE {
+                    put(q.x as i32 + i, q.y as i32 + j, v);
+                }
+            }
+        }
+    }
+}
+
+/// Applies `ups` to a CPU atlas (see [`raster`]).
+pub fn raster_atlas_only(atlas: &mut Vec<u16>, ups: &[Upload]) {
+    if atlas.len() != (ATLAS * ATLAS) as usize {
+        *atlas = vec![list::NONE; (ATLAS * ATLAS) as usize];
+    }
+    for u in ups {
+        if let Upload::Rect { x, y, w, h, px } = u {
+            for j in 0..*h {
+                let d = ((y + j) * ATLAS + x) as usize;
+                atlas[d..d + *w as usize].copy_from_slice(&px[(j * w) as usize..][..*w as usize]);
+            }
+        }
+    }
+}
+
+/// Draws `fd` with [`ListGpu`] into an offscreen RGBA8 texture at 1:1 and
+/// reads it back (headless check of the GPU path).
+pub fn offscreen(fd: FrameData, ups: Vec<Upload>, state: &mut Option<(wgpu::Device, wgpu::Queue, ListGpu)>) -> Result<Vec<u8>, String> {
+    if state.is_none() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).map_err(|e| e.to_string())?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("check"),
+            required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            ..Default::default()
+        }))
+        .map_err(|e| e.to_string())?;
+        let l = ListGpu::new(&device, wgpu::TextureFormat::Rgba8Unorm);
+        *state = Some((device, queue, l));
+    }
+    let (device, queue, l) = state.as_mut().unwrap();
+    let (w, h) = (fd.width, HEIGHT as u32);
+    l.upload(queue, ups);
+    l.frame(Some(fd));
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    let row = (w * 4).div_ceil(256) * 256;
+    let buf = device.create_buffer(&wgpu::BufferDescriptor { label: None, size: (row * h) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        l.draw(queue, &mut pass, 1.0);
+    }
+    enc.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(h) } },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    queue.submit([enc.finish()]);
+    let slice = buf.slice(..);
+    slice.map_async(wgpu::MapMode::Read, |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+    let data = slice.get_mapped_range().map_err(|e| format!("{e:?}"))?;
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        out.extend_from_slice(&data[(y * row) as usize..][..(w * 4) as usize]);
+    }
+    Ok(out)
+}

@@ -466,7 +466,7 @@ pub fn bg_layer_stream(c: &mut Ctx) {
     c.a[3] = c.addxy(c.a[3], c.a[0]);
     c.a[0] = c.ld(WIN_ADD_BR, 1);
     c.a[4] = c.addxy(c.a[4], c.a[0]);
-    c.a[0] = c.movi(0x8_0028);
+    c.a[0] = c.movi(0x8_0028 + crate::native::stream_extra());
     c.a[3] = c.subxy(c.a[3], c.a[0]);
     c.a[4] = c.addxy(c.a[4], c.a[0]);
     c.b[4] = c.mov(c.a[8]);
@@ -484,6 +484,7 @@ pub fn bg_layer_stream(c: &mut Ctx) {
 /// x and y words, A7; a list head of 1 is skipped, FF966980 ends), one
 /// object list each from obj_list0 down.
 pub fn bg_stream(c: &mut Ctx) {
+    crate::native::note_stream();
     c.a[1] = c.movi(0xFF94_7CD0);
     c.a[8] = c.movi(0x0105_DC10);
     loop {

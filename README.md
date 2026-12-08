@@ -80,6 +80,42 @@ interrupt), the interrupt handlers, the power-up reset, the diagnostics that dra
 pixels themselves, and code no run reaches. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
+## Display
+
+The window (`umk3`, or `umk3 play`) runs the game on its own thread at the
+board's 54.7 Hz and draws at the display's refresh rate, at the window's
+resolution:
+
+- **Display list on the GPU.** Each frame's blits (the shown page's, with
+  what each one draws: an object and its part, a floor row, a shadow) are
+  kept by `port/src/native/list.rs`. `app/src/listgpu.rs` decodes each
+  distinct blit once into an atlas texture (palette indexes, with the
+  blitter's own code, so flips, scaling and transparency are as drawn) and
+  draws the frame as quads, looking the palette up per pixel. At 1:1 it is
+  pixel for pixel the CPU picture (`UMK3_LISTCHECK=1 UMK3_GPUCHECK=1 umk3 run
+  N --every K` compares both, the second offscreen through wgpu).
+- **Smooth motion.** Between two game frames, each tagged sprite is drawn
+  between its two positions by how far the display is between them (one
+  game frame of delay; jumps over 64 pixels are not smoothed). The game's
+  timing is untouched.
+- **Wide screen** (`--wide`, 16:9; `--wide 21:9` etc.). The board's pixels
+  are not square (400 columns fill a 4:3 tube), so 16:9 is 534 columns: 67
+  more each side. Each frame, before the real drawing, a throwaway pass on a
+  copy-on-write view of RAM streams the background layers' blocks with a
+  window that much wider and runs the object walk with a wider clip; its
+  blits make the wide picture, and its writes are dropped. The game itself
+  is not changed: every decomp input script makes the same sound log wide
+  and not. Layers whose art is only 400 pixels wide, and screens drawn for
+  400 columns, leave black at the sides.
+
+When a page was not erased and redrawn from blits alone (the CPU drew into
+it, or it builds up over frames), the window shows the CPU picture instead.
+F9 switches to the CPU picture (`--exact` starts with it), Tab fast-forwards.
+
+The native machine's beam position (what the game's random numbers read)
+counts the game code's memory accesses only, not the interrupt's drawing,
+so how the picture is made never changes the game.
+
 ## Sound
 
 The DCS sound board's program (ADSP-2105 code: the sound ROM's boot page 1 and the

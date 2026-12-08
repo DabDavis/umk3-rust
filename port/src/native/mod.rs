@@ -11,6 +11,34 @@
 
 pub mod draw;
 pub mod frame;
+pub mod list;
 pub mod machine;
 pub mod dcs;
 pub mod dcs_prog;
+
+thread_local! {
+    static STREAM_EXTRA: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static STREAMS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times the game itself has run bg_stream (on this thread).
+pub fn streams() -> u64 {
+    STREAMS.with(|c| c.get())
+}
+
+pub(crate) fn note_stream() {
+    if stream_extra() == 0 {
+        STREAMS.with(|c| c.set(c.get() + 1));
+    }
+}
+
+/// Pixels background layers stream beyond their usual window (each
+/// side): 0 for the game itself; the wide-screen pass
+/// (machine::Board's) sets it while it streams on a throwaway copy.
+pub fn stream_extra() -> u32 {
+    STREAM_EXTRA.with(|c| c.get())
+}
+
+pub(crate) fn set_stream_extra(n: u32) {
+    STREAM_EXTRA.with(|c| c.set(n));
+}

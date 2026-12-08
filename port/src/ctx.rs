@@ -10,6 +10,14 @@ pub trait Mem {
     fn wr(&mut self, a: u32, d: u16);
     /// ST's interrupt enable changed (DINT, EINT, POPST).
     fn set_ie(&mut self, _on: bool) {}
+    /// Accesses from here until `uncounted(false)` do not move the native
+    /// machine's beam (its random numbers): work whose amount depends on
+    /// the display (background streaming in wide screen).
+    fn uncounted(&mut self, _on: bool) {}
+    /// The native machine's beam counter (debugging).
+    fn beam_count(&self) -> u64 {
+        0
+    }
 }
 
 /// ST interrupt enable.

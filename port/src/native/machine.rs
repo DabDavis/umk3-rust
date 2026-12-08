@@ -75,6 +75,94 @@ const DMA_COMMAND: usize = 1;
 const DMA_PALETTE: usize = 8;
 const DMA_CONFIG: usize = 15;
 
+/// A picture wider than the board's, `margin` more columns each side.
+/// The game itself is not changed: each frame, before the real drawing,
+/// [`Board::wide_pass`] runs the background streaming (with a wider
+/// window) and the frame's object walk (with a wider clip) on a
+/// throwaway copy-on-write view of RAM, and its blits are drawn here,
+/// `margin` pixels to the right, with clips at the screen's edges opened.
+/// The game's direct blits and the CPU's VRAM writes are copied here too.
+pub struct Wide {
+    pub margin: usize,
+    /// 1024 entries a row, 512 rows (both pages), as VRAM's rows.
+    pub buf: Vec<u16>,
+    /// The game's bg_stream count when last seen, and the frame it changed.
+    streams: u64,
+    streamed_at: u64,
+}
+
+impl Wide {
+    pub const STRIDE: usize = 1024;
+    pub fn new(margin: usize) -> Self {
+        Wide { margin: margin.min(300), buf: vec![0; Self::STRIDE * 512], streams: 0, streamed_at: 0 }
+    }
+    /// The picture's width.
+    pub fn width(&self) -> usize {
+        WIDTH + 2 * self.margin
+    }
+    /// Not drawn by anything (the margins of an erased page): black.
+    pub const NONE: u16 = 0xffff;
+
+    /// A blit as drawn into the wide picture.
+    pub fn widen(&self, regs: &[u16; 18]) -> [u16; 18] {
+        use draw::{COMMAND, HEIGHT, LEFTCLIP, OFFSETHI, OFFSETLO, RIGHTCLIP, WIDTH as W, XSTART};
+        let m = self.margin as u16;
+        let mut r = *regs;
+        // A floor row (floor_rows: one line, the screen's width, from an
+        // image three screens wide): start it `margin` earlier, wider.
+        if r[HEIGHT] == 1 && r[W] == WIDTH as u16 {
+            let bpp = match (r[COMMAND] >> 12) & 7 {
+                0 => 8,
+                b => b as u32,
+            };
+            let off = (r[OFFSETLO] as u32 | (r[OFFSETHI] as u32) << 16).wrapping_sub(bpp * m as u32);
+            (r[OFFSETLO], r[OFFSETHI]) = (off as u16, (off >> 16) as u16);
+            r[W] += 2 * m;
+            r[XSTART] = r[XSTART].wrapping_sub(m) & 0x3ff;
+        }
+        r[XSTART] = r[XSTART].wrapping_add(m) & 0x3ff;
+        let (l, rt) = (r[LEFTCLIP] & 0x3ff, r[RIGHTCLIP] & 0x3ff);
+        r[LEFTCLIP] = if l == 0 { 0 } else { l + m };
+        r[RIGHTCLIP] = if rt >= WIDTH as u16 - 1 { 0x3ff } else { rt + m };
+        r
+    }
+
+    fn blit(&mut self, regs: &[u16; 18], gfx: &[u8]) {
+        let r = self.widen(regs);
+        draw::execute_to(&r, gfx, &mut self.buf, Self::STRIDE);
+    }
+}
+
+/// Stack for the wide pass's calls (outside the board; kept in the overlay).
+const OVERLAY_STACK: u32 = 0x0D00_0000;
+
+/// Copy-on-write view of the board for [`Board::wide_pass`].
+struct Overlay<'a> {
+    board: &'a mut Board,
+    writes: std::collections::HashMap<u32, u16>,
+    /// Accesses so far; past OVERLAY_MAX the pass is given up.
+    n: u64,
+}
+
+/// Accesses after which the wide pass is taken to have run away.
+const OVERLAY_MAX: u64 = 2_000_000;
+
+impl Mem for Overlay<'_> {
+    fn rd(&mut self, a: u32) -> u16 {
+        self.n += 1;
+        if self.n > OVERLAY_MAX {
+            panic!("wide pass: runaway reading {a:08X}");
+        }
+        match self.writes.get(&a) {
+            Some(&v) => v,
+            None => self.board.rd(a),
+        }
+    }
+    fn wr(&mut self, a: u32, d: u16) {
+        self.writes.insert(a, d);
+    }
+}
+
 /// MAME's midway_serial_pic_device simulation: clocks out 16 bytes
 /// encoding a serial number, game number and date.
 pub struct SerialPic {
@@ -200,6 +288,14 @@ pub struct Board {
     cmos_write_enable: bool,
     /// 512 x 1024 pixels: colour index (low byte) and palette (high byte).
     pub vram: Vec<u16>,
+    /// The wide-screen picture, if wanted.
+    pub wide: Option<Wide>,
+    /// Keep display lists ([`Board::shown`]) for a renderer of its own.
+    pub lists: bool,
+    /// The blits of the page on screen (with `lists`).
+    pub shown: super::list::DisplayList,
+    /// The blits of the page being drawn.
+    building: super::list::DisplayList,
     /// xRGB-555.
     pub palette: Vec<u16>,
     pub rom: Vec<u16>,
@@ -219,7 +315,13 @@ pub struct Board {
     /// it while a Ctx holds the board).
     pub irqs: std::rc::Rc<std::cell::Cell<u64>>,
     in_irq: bool,
+    /// Accesses by the game's code outside the interrupt (the beam
+    /// position, random numbers, comes from it); the interrupt's work
+    /// (drawing, palette transfers) is not counted, so how the picture is
+    /// made (wide screen, say) does not change the game.
     accesses: u64,
+    /// Mem::uncounted: game code whose work depends on the display.
+    quiet: bool,
     since_irq: u64,
     /// Accesses since the frame began; past STUCK_ACCESSES the code is
     /// taken to be waiting for something that will not come.
@@ -232,10 +334,11 @@ pub struct Board {
     /// ST's interrupt enable as the code last set it (DINT / EINT /
     /// POPST); the display interrupt runs inside a rewrite only while set.
     ie: bool,
-    /// Called for each frame that goes by inside a run_frame, with the
-    /// frame count and the input ports: sets the inputs; false stops
-    /// the run (run_frame reports a Stop::Panic "stopped").
-    pub on_inner_frame: Option<Box<dyn FnMut(u64, &mut [u16; 4]) -> bool>>,
+    /// Called for each frame that goes by inside a run_frame (`frames`
+    /// already counts it), with the board: sets the inputs, may show the
+    /// picture or take the samples; false stops the run (run_frame
+    /// reports a Stop::Panic "stopped").
+    pub on_inner_frame: Option<Box<dyn FnMut(&mut Board) -> bool>>,
     /// frame_task reached code without a rewrite (address, times).
     pub frame_missing: Vec<(u32, u64)>,
     /// Blits drawn last frame.
@@ -260,6 +363,10 @@ impl Board {
             cmos: vec![0xffff; 0x6_0000 / 16],
             cmos_write_enable: false,
             vram: vec![0; 512 * 1024],
+            wide: None,
+            lists: false,
+            shown: Default::default(),
+            building: Default::default(),
             palette: vec![0; 0x8_0000 / 16],
             rom: prog.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(),
             gfx,
@@ -274,6 +381,7 @@ impl Board {
             irqs: Default::default(),
             in_irq: false,
             accesses: 0,
+            quiet: false,
             since_irq: 0,
             frame_accesses: 0,
             frames: 0,
@@ -309,10 +417,15 @@ impl Board {
     /// Counts an access by the main code; runs the display interrupt in
     /// between when the code has gone a frame's worth without one.
     fn tick(&mut self) {
-        self.accesses += 1;
+        // Work whose amount depends on the display (Mem::uncounted)
+        // neither moves the beam nor brings the next interrupt nearer.
+        if self.quiet {
+            return;
+        }
         if self.in_irq {
             return;
         }
+        self.accesses += 1;
         self.frame_accesses += 1;
         if self.frame_accesses == STUCK_ACCESSES && self.on_inner_frame.is_none() {
             // Unwinds to run_frame, which reports where.
@@ -320,9 +433,10 @@ impl Board {
         }
         if self.frame_accesses % INLINE_IRQ_ACCESSES == 0 {
             self.frames += 1;
-            let n = self.frames;
-            if let Some(f) = self.on_inner_frame.as_mut() {
-                if !f(n, &mut self.ports) {
+            if let Some(mut f) = self.on_inner_frame.take() {
+                let go = f(self);
+                self.on_inner_frame = Some(f);
+                if !go {
                     panic!("stopped");
                 }
             }
@@ -353,6 +467,12 @@ impl Board {
             self.vram[o] = (self.vram[o] & 0xff) | (d & 0xff) << 8;
             self.vram[o + 1] = (self.vram[o + 1] & 0xff) | (d & 0xff00);
         }
+        self.building.pure = false;
+        if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
+            let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
+            w.buf[at] = self.vram[o];
+            w.buf[at + 1] = self.vram[o + 1];
+        }
     }
 
     fn dma_reg(&self, a: u32) -> usize {
@@ -368,6 +488,13 @@ impl Board {
         self.dma[r] = d;
         if r == DMA_COMMAND && d & 0x8000 != 0 {
             draw::execute(&self.dma, &self.gfx, &mut self.vram);
+            if let Some(w) = self.wide.as_mut() {
+                w.blit(&self.dma, &self.gfx);
+            }
+            if self.lists {
+                let b = self.wide.as_ref().map_or(self.dma, |w| w.widen(&self.dma));
+                self.building.push(b, 0);
+            }
             self.dma[DMA_COMMAND] &= 0x7fff;
             self.blits += 1;
         }
@@ -392,6 +519,11 @@ impl Board {
     pub fn display_irq(&mut self) {
         self.in_irq = true;
         self.since_irq = 0;
+        // The page drawn since the last interrupt goes on screen.
+        if self.lists {
+            self.shown = std::mem::take(&mut self.building);
+        }
+        self.building.pure = true;
         // A frame of sound goes with each frame of picture.
         self.sound.frame();
         // Palette entry 3Fh of palette 0 from 105D7E0.
@@ -414,9 +546,26 @@ impl Board {
         }
         self.dma_write(0x01A0_00C0, b3 as u16);
         self.dma_write(0x01A0_00D0, (b3 >> 16) as u16);
+        self.building.erased = self.ram_w(frame::ERASE_ON) != 0;
         if self.ram_w(frame::ERASE_ON) != 0 {
             let y = self.ram_l(PAGE_Y);
             frame::erase_page(&mut self.vram, y);
+            self.building.blank = self.vram[510 * 512];
+            if let Some(w) = self.wide.as_mut() {
+                let blank = &self.vram[510 * 512..511 * 512];
+                let y0 = (y >> 16) as usize & 0x1ff;
+                // The page's 400 columns start at its x (PAGE_Y's low word).
+                let x0 = (y & 0x1ff) as usize;
+                for r in 0..254 {
+                    let row = &mut w.buf[((y0 + r) & 0x1ff) * Wide::STRIDE..][..Wide::STRIDE];
+                    for (c, d) in row.iter_mut().enumerate() {
+                        *d = match (c + Wide::STRIDE - w.margin - x0) % Wide::STRIDE {
+                            x if x < WIDTH => blank[(x0 + x) & 0x1ff],
+                            _ => Wide::NONE,
+                        };
+                    }
+                }
+            }
         }
         if let Some(pc) = self.irq_call(PAL_QUEUE_FLUSH) {
             self.note_missing(pc);
@@ -427,15 +576,32 @@ impl Board {
         self.set_ram_w(FRAME_COUNT, n);
         self.switch_events();
         if self.ram_w(FRAME_TASK_ON) != 0 {
+            let (wide, wide_tags) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
             let mut regs = self.dma;
-            let r = frame::frame(self, &mut regs);
+            let r = frame::frame(self, &mut regs, 0);
             // Every blit is done at once: the blitter is idle.
             regs[DMA_COMMAND] &= 0x7fff;
             match r {
-                Ok(blits) => {
+                Ok((blits, tags)) => {
                     self.dma = regs;
                     for b in &blits {
                         draw::execute(b, &self.gfx, &mut self.vram);
+                    }
+                    if let Some(w) = self.wide.as_mut() {
+                        for b in &wide {
+                            w.blit(b, &self.gfx);
+                        }
+                    }
+                    if self.lists {
+                        if let Some(w) = &self.wide {
+                            for (b, &t) in wide.iter().zip(&wide_tags) {
+                                self.building.push(w.widen(b), t);
+                            }
+                        } else {
+                            for (b, &t) in blits.iter().zip(&tags) {
+                                self.building.push(*b, t);
+                            }
+                        }
                     }
                     self.blits = blits.len();
                 }
@@ -547,15 +713,105 @@ impl Board {
         }
     }
 
-    /// The displayed picture (WIDTH x HEIGHT) as RGBA8, from the TMS34010's
-    /// display registers as MAME's scanline update reads them.
+    /// The wide picture's blits for this frame (see [`Wide`]): background
+    /// blocks streamed with a window `margin` wider each side, then the
+    /// object walk with its clip window as much wider, all on a
+    /// copy-on-write view of memory whose writes are then dropped. Runs
+    /// before the real frame, so the walk moves objects as that will.
+    fn wide_pass(&mut self) -> (Vec<frame::Blit>, Vec<u64>) {
+        let frames = self.frames;
+        let Some(w) = self.wide.as_mut() else { return Default::default() };
+        let margin = w.margin;
+        // Stream only while the game streams too (its process runs every
+        // 8 frames while a stage is up; between stages the layer tables
+        // are not to be trusted).
+        let n = super::streams();
+        if n != w.streams {
+            (w.streams, w.streamed_at) = (n, frames);
+        }
+        let stream = frames.saturating_sub(w.streamed_at) <= 16;
+        let mut regs = self.dma;
+        // No beam, interrupt or stale-word accounting for the pass.
+        self.quiet = true;
+        let blits = {
+            let mut ov = Overlay { board: self, writes: std::collections::HashMap::new(), n: 0 };
+            super::set_stream_extra(margin as u32);
+            let streamed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if stream {
+                    let mut c = Ctx::new([0; 15], [0; 15], OVERLAY_STACK, 0, &mut ov);
+                    // The game's field sizes: 0 = 16 bits sign-extended, 1 = 32.
+                    c.setf(16, true, 0);
+                    c.setf(32, false, 1);
+                    crate::funcs::bg::bg_stream(&mut c);
+                }
+            }));
+            super::set_stream_extra(0);
+            if let Err(e) = &streamed {
+                if std::env::var_os("UMK3_WIDEDBG").is_some() {
+                    eprintln!("wide pass: {:?}", e.downcast_ref::<String>());
+                }
+            }
+            if streamed.is_ok() {
+                frame::frame(&mut ov, &mut regs, margin as u16).unwrap_or_default()
+            } else {
+                Default::default()
+            }
+        };
+        self.quiet = false;
+        blits
+    }
+
+    /// Where the picture's top left is in the display list's coordinates
+    /// (VRAM's, or the wide buffer's, columns and rows), from the display
+    /// registers as [`Board::scanout`] reads them.
+    pub fn list_origin(&self) -> (u32, u32) {
+        let io = &self.io;
+        let mut adr = io[io::DPYSTRT];
+        for vcount in io[io::VEBLNK] as usize..io[io::VSBLNK] as usize {
+            let mut dpyadr = adr;
+            if io[io::DPYCTL] & 0x0400 == 0 {
+                dpyadr ^= 0xfffc;
+            }
+            if vcount == VIS_Y.0 {
+                let row = (dpyadr >> 4) as u32 & 0x1ff;
+                let col = ((((dpyadr & 0x007c) << 4) | (io[io::DPYTAP] & 0x3fff)) as usize) << 1;
+                let c0 = (col + VIS_X.0).wrapping_sub(io[io::HEBLNK] as usize) & 0x1ff;
+                return (c0 as u32, row);
+            }
+            adr = if adr & 3 == 0 {
+                ((adr & 0xfffc).wrapping_sub(io[io::DPYCTL] & 0x03fc)) | (io[io::DPYSTRT] & 3)
+            } else {
+                (adr & 0xfffc) | (adr.wrapping_sub(1) & 3)
+            };
+        }
+        (0, 0)
+    }
+
+    /// The picture's width: WIDTH, or the wide picture's.
+    pub fn picture_width(&self) -> usize {
+        self.wide.as_ref().map_or(WIDTH, |w| w.width())
+    }
+
+    /// The displayed picture ([`Board::picture_width`] x HEIGHT) as RGBA8,
+    /// from the TMS34010's display registers as MAME's scanline update
+    /// reads them. With [`Board::wide`], from the wide picture: the same
+    /// rows, `margin` more columns each side.
     pub fn scanout(&self, out: &mut [u8]) {
         out.fill(0);
         let io = &self.io;
         if io[io::DPYCTL] & 0x8000 == 0 {
             return;
         }
+        let width = self.picture_width();
         let c8 = |v: u16| ((v & 31) << 3 | (v & 31) >> 2) as u8;
+        let put = |p: &mut [u8], v: u16| {
+            if v == Wide::NONE {
+                p.copy_from_slice(&[0, 0, 0, 255]);
+                return;
+            }
+            let c = self.palette[(v & 0x7fff) as usize];
+            p.copy_from_slice(&[c8(c >> 10), c8(c >> 5), c8(c), 255]);
+        };
         let mut adr = io[io::DPYSTRT];
         for vcount in io[io::VEBLNK] as usize..io[io::VSBLNK] as usize {
             let mut dpyadr = adr;
@@ -563,16 +819,28 @@ impl Board {
                 dpyadr ^= 0xfffc;
             }
             if (VIS_Y.0..VIS_Y.1).contains(&vcount) {
-                let row = ((dpyadr >> 4) as usize) << 9 & 0x3fe00;
+                let rown = (dpyadr >> 4) as usize & 0x1ff;
+                let row = rown << 9;
                 let mut col = ((((dpyadr & 0x007c) << 4) | (io[io::DPYTAP] & 0x3fff)) as usize) << 1;
-                let line = &mut out[(vcount - VIS_Y.0) * WIDTH * 4..][..WIDTH * 4];
-                for x in io[io::HEBLNK] as usize..io[io::HSBLNK] as usize {
-                    if (VIS_X.0..VIS_X.1).contains(&x) {
-                        let c = self.palette[(self.vram[row + (col & 0x1ff)] & 0x7fff) as usize];
-                        let p = &mut line[(x - VIS_X.0) * 4..][..4];
-                        p.copy_from_slice(&[c8(c >> 10), c8(c >> 5), c8(c), 255]);
+                let line = &mut out[(vcount - VIS_Y.0) * width * 4..][..width * 4];
+                if let Some(w) = &self.wide {
+                    // The column at the screen's left edge, then the
+                    // wide row from `margin` before it.
+                    let (heb, hsb) = (io[io::HEBLNK] as usize, io[io::HSBLNK] as usize);
+                    if heb <= VIS_X.0 && hsb >= VIS_X.1 {
+                        let c0 = (col + VIS_X.0 - heb) & 0x1ff;
+                        let wrow = &w.buf[rown * Wide::STRIDE..][..Wide::STRIDE];
+                        for (i, p) in line.chunks_mut(4).enumerate() {
+                            put(p, wrow[(c0 + i) & 0x3ff]);
+                        }
                     }
-                    col += 1;
+                } else {
+                    for x in io[io::HEBLNK] as usize..io[io::HSBLNK] as usize {
+                        if (VIS_X.0..VIS_X.1).contains(&x) {
+                            put(&mut line[(x - VIS_X.0) * 4..][..4], self.vram[row + (col & 0x1ff)]);
+                        }
+                        col += 1;
+                    }
                 }
             }
             adr = if adr & 3 == 0 {
@@ -588,12 +856,18 @@ impl Mem for Board {
     fn set_ie(&mut self, on: bool) {
         self.ie = on;
     }
+    fn uncounted(&mut self, on: bool) {
+        self.quiet = on;
+    }
+    fn beam_count(&self) -> u64 {
+        self.accesses
+    }
     fn rd(&mut self, a: u32) -> u16 {
         self.tick();
         match a {
             0x0100_0000..=0x013F_FFFF => {
                 let i = ((a - 0x0100_0000) >> 4) as usize;
-                if (POOL..POOL_END).contains(&a) && self.stale[i / 64] & 1 << (i % 64) != 0 {
+                if !self.quiet && (POOL..POOL_END).contains(&a) && self.stale[i / 64] & 1 << (i % 64) != 0 {
                     self.stale_read(a, i);
                 }
                 self.ram[i]
@@ -678,6 +952,7 @@ impl Mem for Board {
             0x0160_0000..=0x0160_001F => self.security.write(d & 0xff),
             0x0168_0000..=0x0168_001F => {
                 self.sound.log.push((self.frames, d as u8));
+
                 self.sound.write(d & 0xff)
             }
             IRQ_STACK_BASE..IRQ_STACK_TOP => self.irq_stack[((a - IRQ_STACK_BASE) >> 4) as usize] = d,
@@ -756,8 +1031,10 @@ impl Machine {
             self.history.push(pc);
             if std::env::var_os("UMK3_TRACE").is_some() {
                 let sp = c.sp;
+                c.mem.uncounted(true);
                 let top = c.rl(sp);
-                eprintln!("trace {pc:08X} a8 {:08X} a13 {:08X} sp {sp:08X} [{top:08X}]", c.a[8], c.a[13]);
+                c.mem.uncounted(false);
+                eprintln!("trace {pc:08X} a8 {:08X} a13 {:08X} sp {sp:08X} [{top:08X}] n {}", c.a[8], c.a[13], c.mem.beam_count());
             }
             c.jump = None;
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut c)));

@@ -97,6 +97,7 @@ pub fn floor_rows(c: &mut Ctx) {
                 let (a, v) = (c.a[1], c.a[r]);
                 c.wl(a, v);
             }
+            crate::native::frame::tag_entry(c.a[1], crate::native::frame::TAG_FLOOR | c.b[4] as u64);
             c.b[13] = c.inc(c.b[13], 1);
             c.a[8] = c.mov(c.b[1]);
             c.a[8] = c.add(c.a[8], c.a[12]);
