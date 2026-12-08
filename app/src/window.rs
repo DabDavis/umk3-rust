@@ -343,6 +343,7 @@ struct App {
     pw: usize,
     gpu: Option<Gpu>,
     keys: HashSet<KeyCode>,
+    pads: input::Pads,
     rgba: Vec<u8>,
     /// Frame number of the picture last uploaded.
     shown: u64,
@@ -359,7 +360,7 @@ impl App {
     }
 
     fn keys_changed(&self) {
-        let [a, b, c] = input::ports(self.pad(&input::P1), self.pad(&input::P2), self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F3));
+        let [a, b, c] = input::ports(self.pad(&input::P1) | self.pads.bits(0), self.pad(&input::P2) | self.pads.bits(1), self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F3));
         self.shared.ports.store(a as u64 | (b as u64) << 16 | (c as u64) << 32, Ordering::Relaxed);
         self.shared.fast.store(self.keys.contains(&KeyCode::Tab), Ordering::Relaxed);
     }
@@ -451,6 +452,9 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if self.pads.poll() {
+            self.keys_changed();
+        }
         self.present();
         if !self.stopped_shown && self.shared.stopped.lock().unwrap().is_some() {
             self.stopped_shown = true;
@@ -504,6 +508,7 @@ pub fn play(opts: Opts) -> ExitCode {
         shared: shared.clone(),
         gpu: None,
         keys: HashSet::new(),
+        pads: input::Pads::new(),
         rgba: vec![0; pw * HEIGHT * 4],
         pw,
         shown: 0,

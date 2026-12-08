@@ -118,6 +118,13 @@ When a page was not erased and redrawn from blits alone (the CPU drew into
 it, or it builds up over frames), the window shows the CPU picture instead.
 F9 switches to the CPU picture (`--exact` starts with it), Tab fast-forwards.
 
+Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
+5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.
+Game controllers (gilrs; the first connected plays P1, the second P2): d-pad or
+left stick, Y HP, X LP, B HK, A LK, right bumper/trigger block, left bumper/trigger
+run, Start, Back/Select coin. `cargo run --release -p umk3 --example pads` lists
+the controllers gilrs sees.
+
 `umk3 run FRAMES --bot [--tower N]` plays headless with P1 driven from RAM (a port of
 the decomp's bot: it blocks, uppercuts, throws and always wins); on each of the four
 towers it beats Shao Kahn natively within 100000 frames.
