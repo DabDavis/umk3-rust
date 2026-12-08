@@ -23,6 +23,9 @@ pub struct DisplayList {
     pub blits: Vec<Blit>,
     /// Each blit's tag (0: none).
     pub tags: Vec<u64>,
+    /// How far each blit's object moved on screen this frame, when known
+    /// ([`frame::motion`](super::frame::motion)).
+    pub motion: Vec<Option<(i16, i16)>>,
     /// The page was erased before the blits.
     pub erased: bool,
     /// Nothing else (the CPU) wrote into the page.
@@ -38,8 +41,13 @@ impl DisplayList {
     }
 
     pub fn push(&mut self, b: Blit, tag: u64) {
+        self.push_moving(b, tag, None);
+    }
+
+    pub fn push_moving(&mut self, b: Blit, tag: u64, motion: Option<(i16, i16)>) {
         self.blits.push(b);
         self.tags.push(tag);
+        self.motion.push(motion);
     }
 }
 

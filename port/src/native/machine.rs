@@ -142,6 +142,9 @@ struct Overlay<'a> {
     writes: std::collections::HashMap<u32, u16>,
     /// Accesses so far; past OVERLAY_MAX the pass is given up.
     n: u64,
+    /// VIDEO_CONTROL as the pass set it: it banks the graphics ROM's CPU
+    /// reads (the shadows' row skips read the images through it).
+    control: Option<u16>,
 }
 
 /// Accesses after which the wide pass is taken to have run away.
@@ -153,12 +156,18 @@ impl Mem for Overlay<'_> {
         if self.n > OVERLAY_MAX {
             panic!("wide pass: runaway reading {a:08X}");
         }
+        if let (Some(ctl), 0x0200_0000..=0x06FF_FFFF) = (self.control, a) {
+            return self.board.gfx_word(a, ctl);
+        }
         match self.writes.get(&a) {
             Some(&v) => v,
             None => self.board.rd(a),
         }
     }
     fn wr(&mut self, a: u32, d: u16) {
+        if let 0x01B0_0000..=0x01B0_001F = a {
+            self.control = Some(d);
+        }
         self.writes.insert(a, d);
     }
 }
@@ -482,6 +491,13 @@ impl Board {
         MAP[bank][((a & !0x0008_0000) - 0x01A0_0000) as usize >> 4 & 15]
     }
 
+    /// The graphics ROM as the CPU reads it (0200_0000-06FF_FFFF), banked
+    /// by VIDEO_CONTROL bits 8-9.
+    fn gfx_word(&self, a: u32, control: u16) -> u16 {
+        let o = 0x80_0000 * ((control as usize >> 8) & 3) + ((a - 0x0200_0000) >> 4) as usize * 2;
+        self.gfx.get(o..o + 2).map_or(0xffff, |b| u16::from_le_bytes([b[0], b[1]]))
+    }
+
     /// A blitter register write; a COMMAND with bit 15 draws at once.
     fn dma_write(&mut self, a: u32, d: u16) {
         let r = self.dma_reg(a);
@@ -576,9 +592,10 @@ impl Board {
         self.set_ram_w(FRAME_COUNT, n);
         self.switch_events();
         if self.ram_w(FRAME_TASK_ON) != 0 {
-            let (wide, wide_tags) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
+            let ((wide, wide_tags), wide_motion) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
             let mut regs = self.dma;
             let r = frame::frame(self, &mut regs, 0);
+            let motion = frame::motion();
             // Every blit is done at once: the blitter is idle.
             regs[DMA_COMMAND] &= 0x7fff;
             match r {
@@ -594,12 +611,12 @@ impl Board {
                     }
                     if self.lists {
                         if let Some(w) = &self.wide {
-                            for (b, &t) in wide.iter().zip(&wide_tags) {
-                                self.building.push(w.widen(b), t);
+                            for ((b, &t), &m) in wide.iter().zip(&wide_tags).zip(&wide_motion) {
+                                self.building.push_moving(w.widen(b), t, m);
                             }
                         } else {
-                            for (b, &t) in blits.iter().zip(&tags) {
-                                self.building.push(*b, t);
+                            for ((b, &t), &m) in blits.iter().zip(&tags).zip(&motion) {
+                                self.building.push_moving(*b, t, m);
                             }
                         }
                     }
@@ -718,7 +735,7 @@ impl Board {
     /// object walk with its clip window as much wider, all on a
     /// copy-on-write view of memory whose writes are then dropped. Runs
     /// before the real frame, so the walk moves objects as that will.
-    fn wide_pass(&mut self) -> (Vec<frame::Blit>, Vec<u64>) {
+    fn wide_pass(&mut self) -> ((Vec<frame::Blit>, Vec<u64>), Vec<Option<(i16, i16)>>) {
         let frames = self.frames;
         let Some(w) = self.wide.as_mut() else { return Default::default() };
         let margin = w.margin;
@@ -734,9 +751,11 @@ impl Board {
         // No beam, interrupt or stale-word accounting for the pass.
         self.quiet = true;
         let blits = {
-            let mut ov = Overlay { board: self, writes: std::collections::HashMap::new(), n: 0 };
+            let mut ov = Overlay { board: self, writes: std::collections::HashMap::new(), n: 0, control: None };
             super::set_stream_extra(margin as u32);
-            let streamed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // Any panic (the access limit) gives the pass up: this frame then
+            // has no extra scenery. The object walk too: it shares the limit.
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 if stream {
                     let mut c = Ctx::new([0; 15], [0; 15], OVERLAY_STACK, 0, &mut ov);
                     // The game's field sizes: 0 = 16 bits sign-extended, 1 = 32.
@@ -744,17 +763,18 @@ impl Board {
                     c.setf(32, false, 1);
                     crate::funcs::bg::bg_stream(&mut c);
                 }
+                super::set_stream_extra(0);
+                frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default()
             }));
             super::set_stream_extra(0);
-            if let Err(e) = &streamed {
-                if std::env::var_os("UMK3_WIDEDBG").is_some() {
-                    eprintln!("wide pass: {:?}", e.downcast_ref::<String>());
+            match r {
+                Ok(b) => b,
+                Err(e) => {
+                    if std::env::var_os("UMK3_WIDEDBG").is_some() {
+                        eprintln!("wide pass: {:?}", e.downcast_ref::<String>());
+                    }
+                    Default::default()
                 }
-            }
-            if streamed.is_ok() {
-                frame::frame(&mut ov, &mut regs, margin as u16).unwrap_or_default()
-            } else {
-                Default::default()
             }
         };
         self.quiet = false;
@@ -887,10 +907,7 @@ impl Mem for Board {
             0x01B0_0000..=0x01B0_001F => self.control,
             0x0160_0000..=0x0160_001F => self.security.read(),
             0x0168_0000..=0x0168_001F => self.sound.read(),
-            0x0200_0000..=0x06FF_FFFF => {
-                let o = 0x80_0000 * ((self.control as usize >> 8) & 3) + ((a - 0x0200_0000) >> 4) as usize * 2;
-                self.gfx.get(o..o + 2).map_or(0xffff, |b| u16::from_le_bytes([b[0], b[1]]))
-            }
+            0x0200_0000..=0x06FF_FFFF => self.gfx_word(a, self.control),
             0x0180_0000..=0x0187_FFFF => match ((a - 0x0180_0000) >> 4) % 8 {
                 n @ 0..=3 => self.ports[n as usize],
                 4 => (self.security.status as u16) << 12 | self.sound.control(),

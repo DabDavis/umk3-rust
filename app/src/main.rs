@@ -179,6 +179,9 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     let mut atlas = Vec::new();
     // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.
     let gpucheck = std::env::var_os("UMK3_GPUCHECK").is_some();
+    let t0check = std::env::var_os("UMK3_T0CHECK").is_some();
+    let mut prev_pic: Option<Vec<u8>> = None;
+    let mut prev_quads: Option<Vec<listgpu::Quad>> = None;
     let mut gpu = None;
     let mut all_ups: Vec<listgpu::Upload> = Vec::new();
     // Inputs take effect once their frame has gone by, whether the frame
@@ -245,6 +248,67 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                 listgpu::raster(&fd, &mut atlas, &ups, &mut b);
                 let n = a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count();
                 println!("listcheck frame {f}: {} quads, {n} pixels differ", fd.quads.len());
+                // UMK3_LISTDUMP=FRAME: that frame's blits (tag, position, size).
+                if std::env::var("UMK3_LISTDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
+                    for (b, t) in m.board.shown.blits.iter().zip(&m.board.shown.tags) {
+                        println!("  blit {t:016X} x {} y {} w {} h {} cmd {:04X} regs {:04X?}", b[4] & 0x3ff, b[5] & 0x1ff, b[6], b[7], b[1], b);
+                    }
+                }
+                // UMK3_T0CHECK=1 (with --every 1): this frame's list moved
+                // back by its motion against the previous frame's picture
+                // (unmoved / by motion / by the tags' old positions).
+                if t0check {
+                    if let (Some(pp), Some(pq)) = (&prev_pic, &prev_quads) {
+                        let mut pos: std::collections::HashMap<u64, listgpu::Quad> = Default::default();
+                        for q in pq.iter().filter(|q| q.tag != 0) {
+                            pos.entry(q.tag).or_insert(*q);
+                        }
+                        let mut res = Vec::new();
+                        for mode in 0..3 {
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
+                            let off = listgpu::offsets(&fd.quads, pq);
+                            for q in g.quads.iter_mut() {
+                                if q.tag == 0 || mode == 0 {
+                                    continue;
+                                }
+                                let d = if mode == 1 {
+                                    off.get(&q.tag).copied().unwrap_or((0.0, 0.0))
+                                } else {
+                                    match pos.get(&q.tag) {
+                                        Some(p) if (q.x - p.x).abs() <= 64.0 && (q.y - p.y).abs() <= 64.0 => (p.x - q.x, p.y - q.y),
+                                        _ => (0.0, 0.0),
+                                    }
+                                };
+                                q.x += d.0;
+                                q.y += d.1;
+                            }
+                            let mut c = vec![0u8; w * HEIGHT * 4];
+                            listgpu::raster(&g, &mut atlas, &[], &mut c);
+                            res.push(pp.chunks(4).zip(c.chunks(4)).filter(|(x, y)| x != y).count());
+                        }
+                        println!("t0check frame {f}: {} {} {}", res[0], res[1], res[2]);
+                        // UMK3_THALF=1 (with --ppm): the window's picture half-way
+                        // from the previous frame (OUT.FRAME.half.ppm).
+                        if let (Some(p), true) = (&ppm_out, std::env::var_os("UMK3_THALF").is_some()) {
+                            let off = listgpu::offsets(&fd.quads, pq);
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
+                            for q in g.quads.iter_mut() {
+                                let d = off.get(&q.tag).copied().unwrap_or((0.0, 0.0));
+                                q.x = (q.x + d.0 * 0.5).floor();
+                                q.y = (q.y + d.1 * 0.5).floor();
+                            }
+                            let mut c = vec![0u8; w * HEIGHT * 4];
+                            listgpu::raster(&g, &mut atlas, &[], &mut c);
+                            let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                            for px in c.chunks(4) {
+                                out.extend_from_slice(&px[..3]);
+                            }
+                            std::fs::write(format!("{p}.{f:06}.half.ppm"), out).ok();
+                        }
+                    }
+                    prev_pic = Some(a.clone());
+                    prev_quads = Some(fd.quads.clone());
+                }
                 if gpucheck {
                     let fd2 = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
                     match listgpu::offscreen(fd2, std::mem::take(&mut all_ups), &mut gpu) {

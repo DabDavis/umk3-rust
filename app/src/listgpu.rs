@@ -29,6 +29,8 @@ pub const ATLAS: u32 = 2048;
 #[derive(Clone, Copy, Debug)]
 pub struct Quad {
     pub tag: u64,
+    /// How far it moved on screen this game frame, when known.
+    pub motion: Option<(f32, f32)>,
     pub x: f32,
     pub y: f32,
     pub w: f32,
@@ -138,7 +140,8 @@ impl Prep {
                 }
             };
             if let Some(e) = e {
-                cut(blit, l.tags[i], e, c0 as i32, row0 as i32, &mut quads);
+                let m = l.motion.get(i).copied().flatten().map(|(x, y)| (x as f32, y as f32));
+                cut(blit, l.tags[i], m, e, c0 as i32, row0 as i32, &mut quads);
             }
             i += 1;
         }
@@ -153,9 +156,87 @@ impl Prep {
     }
 }
 
+/// Where quad `q` (the first of its tag) was in the previous frame,
+/// relative to now: the same image (same atlas place) where the tag's
+/// first quad `prev` was; a new image moved back by its object's motion
+/// (an animation frame's own offset is not motion); without a motion
+/// (floor rows, shadows) where a quad of the same size was; none for
+/// jumps of more than 64 pixels.
+pub fn back(q: &Quad, prev: Option<&Quad>) -> (f32, f32) {
+    let d = match (prev, q.motion) {
+        (Some(p), _) if (p.w, p.h, p.ax, p.ay) == (q.w, q.h, q.ax, q.ay) => (p.x - q.x, p.y - q.y),
+        (_, Some((mx, my))) => (-mx, -my),
+        // No motion known (floor rows, shadows): the same size will do.
+        (Some(p), None) if (p.w, p.h) == (q.w, q.h) => (p.x - q.x, p.y - q.y),
+        _ => (0.0, 0.0),
+    };
+    if d.0.abs() <= 64.0 && d.1.abs() <= 64.0 {
+        d
+    } else {
+        (0.0, 0.0)
+    }
+}
+
+/// Shadow rows (frame.rs TAG_SHADOW, occurrence count in the top byte).
+fn is_shadow(tag: u64) -> bool {
+    tag & 0x00FF_FFFF_FFFF_FFFF == 0x00D0_0000_0000_0000
+}
+
+/// A fighter's shadow: a run of one-row quads on consecutive rows. Its
+/// first quad's index, its quads' count, and its centre.
+fn shadow_groups(quads: &[Quad]) -> Vec<(usize, usize, f32, f32)> {
+    let mut v: Vec<(usize, usize, f32, f32)> = Vec::new();
+    let mut last_y = f32::MIN;
+    for (i, q) in quads.iter().enumerate() {
+        if !is_shadow(q.tag) {
+            continue;
+        }
+        match v.last_mut() {
+            Some(g) if g.0 + g.1 == i && (q.y - last_y).abs() <= 1.0 => g.1 += 1,
+            _ => v.push((i, 1, 0.0, 0.0)),
+        }
+        last_y = q.y;
+    }
+    for g in &mut v {
+        let qs = &quads[g.0..g.0 + g.1];
+        let w: f32 = qs.iter().map(|q| q.w).sum();
+        g.2 = qs.iter().map(|q| (q.x + q.w / 2.0) * q.w).sum::<f32>() / w.max(1.0);
+        g.3 = qs.iter().map(|q| q.y).sum::<f32>() / g.1 as f32;
+    }
+    v
+}
+
+/// For each tag of `cur`: where its quads were in `prev` relative to now
+/// ([`back`]); a shadow's rows all move as the nearest shadow did.
+pub fn offsets(cur: &[Quad], prev: &[Quad]) -> HashMap<u64, (f32, f32)> {
+    let mut first: HashMap<u64, &Quad> = HashMap::new();
+    for q in prev {
+        if q.tag != 0 && !is_shadow(q.tag) {
+            first.entry(q.tag).or_insert(q);
+        }
+    }
+    let mut off = HashMap::new();
+    for q in cur {
+        if q.tag != 0 && !is_shadow(q.tag) && !off.contains_key(&q.tag) {
+            off.insert(q.tag, back(q, first.get(&q.tag).copied()));
+        }
+    }
+    let before = shadow_groups(prev);
+    for g in shadow_groups(cur) {
+        let near = before.iter().map(|b| (b.2 - g.2, b.3 - g.3)).filter(|d| d.0.abs() <= 64.0 && d.1.abs() <= 64.0).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+        let d = near.unwrap_or((0.0, 0.0));
+        // Whole pixels: the rows' widths change with the pose.
+        let d = (d.0.round(), d.1.round());
+        for q in &cur[g.0..g.0 + g.1] {
+            off.insert(q.tag, d);
+        }
+    }
+    off
+}
+
 /// The parts of `blit`'s sprite the blitter draws: its columns wrap at
 /// 1024 and rows at 512, then the clip window (inclusive) applies.
-fn cut(blit: &[u16; 18], tag: u64, e: Entry, c0: i32, row0: i32, out: &mut Vec<Quad>) {
+fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32, row0: i32, out: &mut Vec<Quad>) {
     let x = (blit[XSTART] as i32 & 0x3ff) + e.dx;
     let y = (blit[YSTART] as i32 & 0x1ff) + e.dy;
     let (l, r) = (blit[LEFTCLIP] as i32 & 0x3ff, blit[RIGHTCLIP] as i32 & 0x3ff);
@@ -183,6 +264,7 @@ fn cut(blit: &[u16; 18], tag: u64, e: Entry, c0: i32, row0: i32, out: &mut Vec<Q
             let py = (ay - row0 + 256).rem_euclid(512) - 256;
             out.push(Quad {
                 tag,
+                motion,
                 x: px as f32,
                 y: py as f32,
                 w: nx as f32,
@@ -261,8 +343,8 @@ pub struct ListGpu {
     /// The last two game frames (previous, current).
     prev: Option<FrameData>,
     cur: Option<FrameData>,
-    /// Where each tag was in the previous frame.
-    prev_pos: HashMap<u64, (f32, f32)>,
+    /// Each tag's offset to where it was in the previous frame ([`offsets`]).
+    back: HashMap<u64, (f32, f32)>,
     /// The target is sRGB: colours are converted to linear.
     srgb: bool,
 }
@@ -349,7 +431,7 @@ impl ListGpu {
             multiview_mask: None,
             cache: None,
         });
-        ListGpu { atlas, pal, uniform, inst, bind, pipeline, prev: None, cur: None, prev_pos: HashMap::new(), srgb: format.remove_srgb_suffix() != format }
+        ListGpu { atlas, pal, uniform, inst, bind, pipeline, prev: None, cur: None, back: HashMap::new(), srgb: format.remove_srgb_suffix() != format }
     }
 
     /// Atlas changes from the game thread, in order.
@@ -371,14 +453,7 @@ impl ListGpu {
     pub fn frame(&mut self, f: Option<FrameData>) {
         match f {
             Some(f) => {
-                self.prev_pos.clear();
-                if let Some(c) = &self.cur {
-                    for q in &c.quads {
-                        if q.tag != 0 {
-                            self.prev_pos.entry(q.tag).or_insert((q.x, q.y));
-                        }
-                    }
-                }
+                self.back = offsets(&f.quads, self.cur.as_ref().map_or(&[][..], |c| &c.quads));
                 self.prev = self.cur.take();
                 self.cur = Some(f);
             }
@@ -416,17 +491,9 @@ impl ListGpu {
         // The erase colour first, then the quads.
         let mut data: Vec<f32> = vec![f.blank_x.0, 0.0, f.blank_x.1 - f.blank_x.0, HEIGHT as f32, -1.0, -1.0];
         // Each tag's offset (first quad of the tag decides it).
-        let mut off: HashMap<u64, (f32, f32)> = HashMap::new();
         for q in &f.quads {
-            let (mut x, mut y) = (q.x, q.y);
-            if q.tag != 0 {
-                let d = *off.entry(q.tag).or_insert_with(|| match self.prev_pos.get(&q.tag) {
-                    Some(&(px, py)) if (q.x - px).abs() <= 64.0 && (q.y - py).abs() <= 64.0 => ((px - q.x) * (1.0 - t), (py - q.y) * (1.0 - t)),
-                    _ => (0.0, 0.0),
-                });
-                x += d.0;
-                y += d.1;
-            }
+            let d = self.back.get(&q.tag).copied().unwrap_or((0.0, 0.0));
+            let (x, y) = (q.x + d.0 * (1.0 - t), q.y + d.1 * (1.0 - t));
             data.extend_from_slice(&[x, y, q.w, q.h, q.ax, q.ay]);
             if data.len() as u64 >= MAX_QUADS * 6 {
                 break;

@@ -50,6 +50,23 @@ thread_local! {
     static TAGS: std::cell::RefCell<std::collections::HashMap<u32, u64>> = Default::default();
     /// The tag of the blits started now.
     static CUR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How far the queue entries' objects moved on screen this frame
+    /// (pixels, x/y), by entry address; and the blits' (see [`motion`]).
+    static MOVES: std::cell::RefCell<std::collections::HashMap<u32, (i16, i16)>> = Default::default();
+    static CUR_MOVE: std::cell::Cell<Option<(i16, i16)>> = const { std::cell::Cell::new(None) };
+    static MOTION: std::cell::RefCell<Vec<Option<(i16, i16)>>> = Default::default();
+    /// Each object layer's scroll (y:x) when last drawn, by list head, and
+    /// whether this frame keeps them (not the wide screen's throwaway pass).
+    static SCROLLS: std::cell::RefCell<std::collections::HashMap<u32, u32>> = Default::default();
+    static KEEP_SCROLLS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// For each blit of the last [`frame`] call: how far what it draws moved
+/// on screen this frame (its velocity, less its layer's scrolling), when
+/// known (objects; not floor rows or shadows). A renderer drawing between
+/// two game frames moves it back by part of this.
+pub fn motion() -> Vec<Option<(i16, i16)>> {
+    MOTION.with(|m| m.borrow().clone())
 }
 
 /// Names the queue entry just pushed at `addr` (its lowest address):
@@ -144,6 +161,7 @@ impl Mem for Capture<'_> {
                     *n += 1;
                 }
                 self.tags.push(t);
+                MOTION.with(|m| m.borrow_mut().push(CUR_MOVE.with(|c| c.get())));
             }
             return;
         }
@@ -163,7 +181,11 @@ impl Mem for Capture<'_> {
 /// against (0: the game's own window).
 pub fn frame(mem: &mut dyn Mem, regs: &mut [u16; 18], widen: u16) -> Result<(Vec<Blit>, Vec<u64>), u32> {
     TAGS.with(|t| t.borrow_mut().clear());
+    MOVES.with(|t| t.borrow_mut().clear());
+    MOTION.with(|t| t.borrow_mut().clear());
+    KEEP_SCROLLS.with(|k| k.set(widen == 0));
     CUR.with(|c| c.set(0));
+    CUR_MOVE.with(|c| c.set(None));
     let mut cap = Capture::new(mem, *regs);
     cap.widen = widen;
     let r = {
@@ -414,9 +436,12 @@ fn drain(c: &mut Ctx) {
             *v = c.rl(c.b[14]);
         }
         let t = TAGS.with(|t| t.borrow_mut().remove(&c.b[14])).unwrap_or(0);
+        let m = MOVES.with(|t| t.borrow_mut().remove(&c.b[14]));
         CUR.with(|c| c.set(t));
+        CUR_MOVE.with(|c| c.set(m));
         start(c, e);
         CUR.with(|c| c.set(0));
+        CUR_MOVE.with(|c| c.set(None));
     }
     c.b[13] = 0;
 }
@@ -427,6 +452,17 @@ fn drain(c: &mut Ctx) {
 /// the queue pointer. Each visible object (or each part of a multi-part
 /// one) is pushed as a queue entry.
 fn objects(c: &mut Ctx) {
+    // How far this layer scrolled since it was last drawn (y:x).
+    let (head, scroll) = (c.a[0], c.a[4]);
+    let last = SCROLLS.with(|s| {
+        let mut s = s.borrow_mut();
+        let last = s.get(&head).copied();
+        if KEEP_SCROLLS.with(|k| k.get()) {
+            s.insert(head, scroll);
+        }
+        last
+    });
+    let dscroll = last.map(|l| ((scroll as u16).wrapping_sub(l as u16) as i16, ((scroll >> 16) as u16).wrapping_sub((l >> 16) as u16) as i16));
     'next: loop {
         c.a[0] = c.ld(c.a[0], 1);
         if c.z() {
@@ -438,6 +474,7 @@ fn objects(c: &mut Ctx) {
         c.a[11] = c.rl(o + 0x60);
         c.a[9] = c.rl(o + 0x80);
         c.a[8] = c.rl(o + 0xA0);
+        let (x0, y0) = (c.a[9], c.a[8]);
         c.b[0] = c.mov(c.b[0]);
         if c.z() {
             c.a[9] = c.add(c.a[9], c.a[12]);
@@ -446,6 +483,18 @@ fn objects(c: &mut Ctx) {
             c.wl(o + 0xA0, y);
             c.wl(o + 0x80, x);
         }
+        // Moved on screen: by its velocity, and against the scrolling
+        // unless it is fixed to the screen (flags bit 0).
+        let fixed = c.rl(o + 0x160) & 1 != 0;
+        let moved = match (dscroll, fixed) {
+            (None, false) => None,
+            (d, _) => {
+                let (sx, sy) = if fixed { (0, 0) } else { d.unwrap() };
+                let dx = ((c.a[9] >> 16) as i16).wrapping_sub((x0 >> 16) as i16).wrapping_sub(sx);
+                let dy = ((c.a[8] >> 16) as i16).wrapping_sub((y0 >> 16) as i16).wrapping_sub(sy);
+                Some((dx, dy))
+            }
+        };
         c.a[10] = c.mov(c.a[8]);
         c.a[9] = c.srl(c.a[9], 0x10);
         c.a[10] = c.movx(c.a[9], c.a[10]);
@@ -522,6 +571,9 @@ fn objects(c: &mut Ctx) {
                 c.wl(a, v);
             }
             tag_entry(c.a[1], (o as u64) << 32 | c.a[3] as u64);
+            if let Some(m) = moved {
+                MOVES.with(|t| t.borrow_mut().insert(c.a[1], m));
+            }
             c.b[13] = c.inc(c.b[13], 1);
             if !c.btst(c.a[7], 1) {
                 c.a[5] = c.ld(PAGE_Y, 1);

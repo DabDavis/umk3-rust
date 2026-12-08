@@ -242,10 +242,10 @@ struct Shared {
     stopped: Mutex<Option<String>>,
     /// Draw from the display list (F9 toggles).
     use_list: AtomicBool,
-    /// Atlas changes not yet taken by the window, in order.
-    uploads: Mutex<Vec<crate::listgpu::Upload>>,
-    /// The latest game frame's list (frame number; None: not drawable).
-    list: Mutex<Option<(u64, Option<crate::listgpu::FrameData>)>>,
+    /// Atlas changes not yet taken by the window, in order, and the latest
+    /// game frame's list (frame number; None: not drawable). One lock, so
+    /// the window never takes a list without the sprites it uses.
+    list: Mutex<(Vec<crate::listgpu::Upload>, Option<(u64, Option<crate::listgpu::FrameData>)>)>,
 }
 
 /// The game thread's per-frame work, done for frames that end between
@@ -274,8 +274,9 @@ impl Pacer {
         if self.shared.use_list.load(Ordering::Relaxed) && (!fast || b.frames % 8 == 0) {
             let mut ups = Vec::new();
             let f = self.prep.prepare(b, &mut ups);
-            self.shared.uploads.lock().unwrap().extend(ups);
-            *self.shared.list.lock().unwrap() = Some((b.frames, f));
+            let mut l = self.shared.list.lock().unwrap();
+            l.0.extend(ups);
+            l.1 = Some((b.frames, f));
         }
         // Fast-forward: show every 8th frame, do not wait.
         if !fast || b.frames % 8 == 0 {
@@ -378,9 +379,12 @@ impl App {
                 g.upload(&self.rgba);
             }
         }
-        let ups = std::mem::take(&mut *self.shared.uploads.lock().unwrap());
+        let (ups, list) = {
+            let mut l = self.shared.list.lock().unwrap();
+            (std::mem::take(&mut l.0), l.1.take())
+        };
         g.list.upload(&g.queue, ups);
-        if let Some((n, f)) = self.shared.list.lock().unwrap().take() {
+        if let Some((n, f)) = list {
             if n != self.list_n {
                 self.list_n = n;
                 self.list_at = Instant::now();
@@ -476,13 +480,21 @@ pub fn play(opts: Opts) -> ExitCode {
         picture: Mutex::new((0, vec![0; pw * HEIGHT * 4])),
         stopped: Mutex::new(None),
         use_list: AtomicBool::new(!opts.exact),
-        uploads: Mutex::new(Vec::new()),
-        list: Mutex::new(None),
+        list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();
     let game = {
         let (opts, shared) = (Arc::new(opts), shared.clone());
-        std::thread::Builder::new().name("game".into()).stack_size(64 << 20).spawn(move || run_game(opts, shared, tx))
+        std::thread::Builder::new().name("game".into()).stack_size(64 << 20).spawn(move || {
+            // A panic that gets out of the game (not a rewrite's: those are
+            // Stops) still says why, in the terminal and the title.
+            let s2 = shared.clone();
+            if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_game(opts, shared, tx))) {
+                let msg = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+                eprintln!("game thread panicked: {msg}");
+                *s2.stopped.lock().unwrap_or_else(|p| p.into_inner()) = Some(msg);
+            }
+        })
     };
     let game = match game {
         Ok(g) => g,
