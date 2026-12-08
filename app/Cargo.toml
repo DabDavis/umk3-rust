@@ -10,3 +10,4 @@ umk3-port = { path = "../port" }
 wgpu = "31"
 winit = "0.30"
 pollster = "0.4"
+cpal = "0.15"

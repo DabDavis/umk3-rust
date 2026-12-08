@@ -213,6 +213,8 @@ struct App {
     rgba: Vec<u8>,
     next: Instant,
     frame: u64,
+    /// Sound output (None: no device, or no sound ROM).
+    audio: Option<crate::audio::Audio>,
     stopped: bool,
     error: Option<String>,
 }
@@ -236,6 +238,10 @@ impl App {
                 }
             }
             self.frame += 1;
+            let s = std::mem::take(&mut self.machine.board.sound.samples);
+            if let Some(a) = self.audio.as_mut() {
+                a.push(&s, umk3_port::native::dcs::SAMPLE_RATE as f64);
+            }
             // CMOS to disk every 5 s or so.
             if self.frame % 274 == 0 {
                 crate::save_cmos(&self.machine, &self.opts);
@@ -335,6 +341,11 @@ pub fn play(opts: Opts) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let audio = if machine.board.sound.dcs.is_some() {
+        crate::audio::Audio::open().map_err(|e| eprintln!("sound: {e}")).ok()
+    } else {
+        None
+    };
     let el = match EventLoop::new() {
         Ok(el) => el,
         Err(e) => {
@@ -350,6 +361,7 @@ pub fn play(opts: Opts) -> ExitCode {
         rgba: vec![0; WIDTH * HEIGHT * 4],
         next: Instant::now(),
         frame: 0,
+        audio,
         stopped: false,
         error: None,
     };

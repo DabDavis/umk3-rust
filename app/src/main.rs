@@ -1,12 +1,14 @@
 //! umk3: the game run natively (umk3-port's rewrites, no emulated CPU),
 //! in a wgpu window, or headless.
 //!
-//!   umk3 [play] [--prog F] [--gfx F] [--cmos F]
-//!   umk3 run FRAMES [--ppm OUT] [--every N] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
+//!   umk3 [play] [--prog F] [--gfx F] [--snd F] [--cmos F]
+//!   umk3 run FRAMES [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
 //!
-//! The ROM images are the decomp's build/umk3_l12_prog.bin and
-//! build/umk3_l12_gfx.bin (tools/prep_rom.py, prep_gfx.py); defaults are
-//! ../umk3/build/ or $UMK3_PROG / $UMK3_GFX. With --cmos F the CMOS
+//! The ROM images are the decomp's build/umk3_l12_prog.bin,
+//! build/umk3_l12_gfx.bin and build/umk3_snd.bin (tools/prep_rom.py,
+//! prep_gfx.py, prep_snd.py); defaults are ../umk3/build/ or $UMK3_PROG /
+//! $UMK3_GFX / $UMK3_SND. Without the sound ROM the game runs silent
+//! (`--snd none` to choose that). With --cmos F the CMOS
 //! (settings, audits, high scores) is loaded from F and saved back to it.
 //!
 //! Keys (cabinet layout: top row HP BL HK, bottom row LP RN LK):
@@ -14,6 +16,7 @@
 //!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
 //!   F2 test   F3 service coin   Tab fast-forward   Esc quit
 
+mod audio;
 mod input;
 mod script;
 mod window;
@@ -24,6 +27,8 @@ use umk3_port::native::machine::{Board, Machine, Stop, HEIGHT, WIDTH};
 pub struct Opts {
     pub prog: String,
     pub gfx: String,
+    /// The sound ROM ("none": silent).
+    pub snd: String,
     /// CMOS loaded at start and saved back.
     pub cmos: Option<String>,
     /// CMOS loaded at start only (headless default: the decomp's play_cmos.bin).
@@ -38,6 +43,12 @@ pub fn load(o: &Opts) -> Result<Machine, String> {
     let prog = std::fs::read(&o.prog).map_err(|e| format!("{}: {e}", o.prog))?;
     let gfx = std::fs::read(&o.gfx).map_err(|e| format!("{}: {e}", o.gfx))?;
     let mut board = Board::new(&prog, gfx);
+    if o.snd != "none" {
+        match std::fs::read(&o.snd) {
+            Ok(rom) => board.sound.dcs = Some(Box::new(umk3_port::native::dcs::Dcs::new(rom))),
+            Err(e) => eprintln!("{}: {e} (no sound)", o.snd),
+        }
+    }
     if let Some(p) = o.cmos.as_ref().or(o.cmos_init.as_ref()) {
         if let Ok(d) = std::fs::read(p) {
             for (w, c) in board.cmos.iter_mut().zip(d.chunks(2)) {
@@ -83,6 +94,25 @@ fn ppm(m: &Machine, path: &str) {
         out.extend_from_slice(&p[..3]);
     }
     std::fs::write(path, out).unwrap_or_else(|e| eprintln!("{path}: {e}"));
+}
+
+/// 16-bit mono WAV at the DCS sample rate.
+fn wav(samples: &[i16], path: &str) {
+    let rate = umk3_port::native::dcs::SAMPLE_RATE;
+    let len = samples.len() as u32 * 2;
+    let mut w = Vec::with_capacity(44 + len as usize);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32.to_le_bytes(), [1, 0, 1, 0], rate.to_le_bytes(), (rate * 2).to_le_bytes(), [2, 0, 16, 0]] {
+        w.extend_from_slice(&v);
+    }
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&len.to_le_bytes());
+    for v in samples {
+        w.extend_from_slice(&v.to_le_bytes());
+    }
+    std::fs::write(path, w).unwrap_or_else(|e| eprintln!("{path}: {e}"));
 }
 
 fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[String]) -> ExitCode {
@@ -149,7 +179,14 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
         m.pc,
         b.frame_missing
     );
-    println!("sound commands: {}", b.sound.commands.len());
+    println!("sound commands: {}, samples: {}", b.sound.commands.len(), b.sound.samples.len());
+    if let Some(p) = arg(args, "--sndlog") {
+        let t: String = b.sound.log.iter().map(|(f, b)| format!("{f} {b:02X}\n")).collect();
+        std::fs::write(&p, t).unwrap_or_else(|e| eprintln!("{p}: {e}"));
+    }
+    if let Some(p) = arg(args, "--wav") {
+        wav(&b.sound.samples, &p);
+    }
     if let Some(p) = &ppm_out {
         ppm(&m, &format!("{p}.ppm"));
     }
@@ -163,6 +200,7 @@ fn main() -> ExitCode {
     let o = Opts {
         prog: arg(&args, "--prog").or(std::env::var("UMK3_PROG").ok()).unwrap_or(build("umk3_l12_prog.bin")),
         gfx: arg(&args, "--gfx").or(std::env::var("UMK3_GFX").ok()).unwrap_or(build("umk3_l12_gfx.bin")),
+        snd: arg(&args, "--snd").or(std::env::var("UMK3_SND").ok()).unwrap_or(build("umk3_snd.bin")),
         cmos: arg(&args, "--cmos"),
         cmos_init: None,
     };

@@ -16,7 +16,7 @@
 //! [`INLINE_IRQ_ACCESSES`] memory accesses with no interrupt, the next
 //! access runs it in between, as the board would.
 
-use super::{draw, frame};
+use super::{dcs, draw, frame};
 use crate::ctx::{Ctx, Mem};
 
 /// TMS34010 I/O registers (word index of C0000000 + 10h n).
@@ -126,40 +126,70 @@ impl SerialPic {
     }
 }
 
-/// The DCS sound board's latches as the main CPU sees them: commands are
-/// taken at once (and kept for a sound engine to play); 03E7h (the boot
-/// check) answers 0002h.
+/// The DCS sound board's latches as the main CPU sees them. With the sound
+/// ROM loaded ([`SoundLatch::dcs`]) the native board ([`dcs::Dcs`]) takes
+/// the bytes, answers, and makes the samples; without it, commands are only
+/// recorded and 03E7h (the version query) answers 0002h.
 #[derive(Default)]
 pub struct SoundLatch {
     output: Option<u16>,
     pending_hi: Option<u8>,
     /// Commands received since the last `take_commands`.
     pub commands: Vec<u16>,
+    /// The sound board, if the sound ROM was loaded.
+    pub dcs: Option<Box<dcs::Dcs>>,
+    /// Samples owed to the frame clock (fractional).
+    owed: f64,
+    /// Samples made so far and not yet taken (see `frame`).
+    pub samples: Vec<i16>,
+    /// Every byte written, with the frame count then.
+    pub log: Vec<(u64, u8)>,
 }
 
 impl SoundLatch {
     /// Bit 11: input latch empty (always), bit 10: output latch empty.
-    fn control(&self) -> u16 {
+    fn control(&mut self) -> u16 {
+        if let Some(d) = self.dcs.as_mut() {
+            return d.status();
+        }
         0x0800 | if self.output.is_none() { 0x0400 } else { 0 }
     }
     fn read(&mut self) -> u16 {
+        if let Some(d) = self.dcs.as_mut() {
+            return d.read_latch() & 0xff;
+        }
         self.output.take().unwrap_or(0) & 0xff
     }
     fn write(&mut self, d: u16) {
         let b = d as u8;
+        if let Some(dcs) = self.dcs.as_mut() {
+            dcs.write_latch(b);
+        }
         let Some(hi) = self.pending_hi.take() else {
             self.pending_hi = Some(b);
             return;
         };
         let cmd = (hi as u16) << 8 | b as u16;
         self.commands.push(cmd);
-        if cmd == 0x03e7 {
+        if cmd == 0x03e7 && self.dcs.is_none() {
             self.output = Some(0x0002);
         }
     }
     fn reset(&mut self) {
         self.output = None;
         self.pending_hi = None;
+        if let Some(d) = self.dcs.as_mut() {
+            d.reset();
+        }
+    }
+    /// One frame's worth of samples (31250 Hz on the 54.7 Hz frame clock)
+    /// into `samples`.
+    pub fn frame(&mut self) {
+        let Some(d) = self.dcs.as_mut() else { return };
+        self.owed += dcs::SAMPLE_RATE as f64 * FRAME_SECONDS;
+        let n = self.owed as usize;
+        self.owed -= n as f64;
+        d.render(&mut self.samples, n);
     }
 }
 
@@ -362,6 +392,8 @@ impl Board {
     pub fn display_irq(&mut self) {
         self.in_irq = true;
         self.since_irq = 0;
+        // A frame of sound goes with each frame of picture.
+        self.sound.frame();
         // Palette entry 3Fh of palette 0 from 105D7E0.
         self.palette[0x3f] = self.ram_w(0x0105_D7E0);
         // Page flip: show the page drawn last frame, draw into the other.
@@ -644,7 +676,10 @@ impl Mem for Board {
                 }
             }
             0x0160_0000..=0x0160_001F => self.security.write(d & 0xff),
-            0x0168_0000..=0x0168_001F => self.sound.write(d & 0xff),
+            0x0168_0000..=0x0168_001F => {
+                self.sound.log.push((self.frames, d as u8));
+                self.sound.write(d & 0xff)
+            }
             IRQ_STACK_BASE..IRQ_STACK_TOP => self.irq_stack[((a - IRQ_STACK_BASE) >> 4) as usize] = d,
             0xC000_0000..=0xC000_01FF => self.io[Self::io_index(a)] = d,
             _ => {}

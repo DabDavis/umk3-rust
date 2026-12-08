@@ -80,6 +80,23 @@ interrupt), the interrupt handlers, the power-up reset, the diagnostics that dra
 pixels themselves, and code no run reaches. With the `port` feature, `umk3 run ...
 --bot --native --recomp` plays a whole tower, Motaro included, on the rewrites.
 
+## Sound
+
+The DCS sound board's program (ADSP-2105 code: the sound ROM's boot page 1 and the
+two overlays it loads into program RAM) is translated to Rust by `tools/adsp2rs.py`
+into `port/src/native/dcs_prog.rs`: one function over its basic blocks, each
+instruction written out on the board state in `port/src/native/dcs.rs` (whose
+arithmetic follows MAME's ADSP-21xx core, BSD-3-Clause, Aaron Giles). Nothing is
+interpreted. The program decodes half of its 480-sample DAC buffer, then spins until
+the DAC has left the other half; those spins are where the translated code returns.
+The host plays the half the DAC is in and resumes it, one frame's worth (571 samples
+at 31250 Hz) per display interrupt. A byte from the main CPU runs the IRQ2 handler at
+once. `tools/adsp2dis.py` disassembles the program.
+
+`umk3 run N --wav OUT` writes the sound of a headless run, and the window plays it
+through cpal. The sound ROM is the decomp's `build/umk3_snd.bin` (`--snd F`,
+`--snd none` for silence).
+
 ## Checking against the original
 
 Clone both repos side by side:
@@ -127,6 +144,12 @@ writes each rewrite's average cycle count, and `UMK3_NATIVE_CYCLES=F` makes repl
 mode charge those.
 
 `tools/status.py NATCHECK_OUTPUT > STATUS.md` writes the status table.
+
+`umk3 dcscheck build/umk3_snd.bin LATCHLOG` checks the sound board: the translated
+program and the decomp's ADSP-2105 interpreter, driven the same way by the command
+bytes of a latch log (`UMK3_LATCHLOG=F umk3 run ... --snd ...` writes one), are
+compared in full (registers, stacks, all RAM, samples) after every command and every
+half buffer.
 
 ## Status
 
