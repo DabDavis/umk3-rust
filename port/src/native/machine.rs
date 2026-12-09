@@ -89,12 +89,15 @@ pub struct Wide {
     /// The game's bg_stream count when last seen, and the frame it changed.
     streams: u64,
     streamed_at: u64,
+    /// For measuring blits (see [`Wide::extent`]).
+    scratch: super::list::Scratch,
+    extents: std::collections::HashMap<[u16; 13], Option<(i32, i32)>>,
 }
 
 impl Wide {
     pub const STRIDE: usize = 1024;
     pub fn new(margin: usize) -> Self {
-        Wide { margin: margin.min(300), buf: vec![0; Self::STRIDE * 512], streams: 0, streamed_at: 0 }
+        Wide { margin: margin.min(300), buf: vec![0; Self::STRIDE * 512], streams: 0, streamed_at: 0, scratch: Default::default(), extents: Default::default() }
     }
     /// The picture's width.
     pub fn width(&self) -> usize {
@@ -131,6 +134,141 @@ impl Wide {
         let r = self.widen(regs);
         draw::execute_to(&r, gfx, &mut self.buf, Self::STRIDE);
     }
+}
+
+/// bg_layer_table: 8 x (block flags base, &scroll_y, &layer_x, &module list).
+const BG_LAYER_TABLE: u32 = 0xFF94_7CD0;
+/// A layer's block flags: the byte at base - 8 + block index (bit 7 =
+/// spawned; one bit address apart), at most C80h of them.
+const BG_FLAGS_LEN: u32 = 0xC80;
+/// The 4:3 picture's left column in blit coordinates (the page's x offset).
+const PAGE_X: i32 = 0x38;
+
+/// Scenery past a layer's art: where a background layer's art ends in the
+/// wide picture's margins (or within [`MIRROR_SLACK`] of the 4:3 edge:
+/// some art ends in a few clear columns), its blits near that end are
+/// drawn again mirrored about it (x-flipped, clipped to the outside), right
+/// after themselves so the layers keep their order. Far layers are often
+/// exactly one screen wide and never scroll, so the margins would
+/// otherwise be bare. Gaps the 4:3 picture shows are left alone.
+/// Blits are in the game's columns (before [`Wide::widen`]).
+/// [`mirror_layers`] reads which layer each blit is (game memory);
+/// [`mirror_apply`] adds the blits (graphics ROM).
+const MIRROR_SLACK: i32 = 4;
+
+fn mirror_layers(mem: &mut dyn Mem, tags: &[u64]) -> Vec<Option<u8>> {
+    let rl = |m: &mut dyn Mem, a: u32| m.rd(a) as u32 | (m.rd(a + 16) as u32) << 16;
+    // Each layer's flag bytes (one per block, from base - 8).
+    let mut flags = [0u32; 8];
+    for (i, f) in flags.iter_mut().enumerate() {
+        *f = rl(mem, BG_LAYER_TABLE + i as u32 * 0x80).wrapping_sub(8);
+    }
+    tags.iter()
+        .map(|&t| {
+            if t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 {
+                return None;
+            }
+            // A background block's object holds its flag byte's address.
+            let obj = ((t >> 32) as u32 & 0x00FF_FFFF) | 0x0100_0000;
+            let s = rl(mem, obj + 0x20);
+            flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s)).map(|i| i as u8)
+        })
+        .collect()
+}
+
+/// A blit column as a signed number (the 1024 columns wrap).
+fn col(x: u16) -> i32 {
+    let x = (x & 0x3ff) as i32;
+    if x >= 0x200 { x - 0x400 } else { x }
+}
+
+impl Wide {
+    /// The columns blit `b` draws (from x to x + w), as measured once.
+    fn extent(&mut self, b: &frame::Blit, gfx: &[u8]) -> Option<(i32, i32)> {
+        let key = super::list::key(b);
+        if self.extents.len() > 8192 {
+            self.extents.clear();
+        }
+        let e = *self.extents.entry(key).or_insert_with(|| super::list::decode(b, gfx, &mut self.scratch).map(|s| (s.dx, s.w as i32)));
+        e.map(|(dx, w)| (col(b[draw::XSTART]) + dx, col(b[draw::XSTART]) + dx + w))
+    }
+}
+
+fn mirror_apply(
+    w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
+) {
+    use draw::{COMMAND, LEFTCLIP, RIGHTCLIP, XSTART};
+    if layer.iter().all(Option::is_none) {
+        return;
+    }
+    let margin = w.margin as i32;
+    let (view_l, view_r) = (PAGE_X - margin, PAGE_X + WIDTH as i32 + margin);
+    let (blits, tags) = out;
+    let span: Vec<Option<(i32, i32)>> = blits.iter().zip(layer).map(|(b, l)| l.and_then(|_| w.extent(b, gfx))).collect();
+    // Where each layer's art ends.
+    let mut ends: [Option<(i32, i32)>; 8] = [None; 8];
+    for (l, s) in layer.iter().zip(&span) {
+        if let (Some(l), Some((x0, x1))) = (l, s) {
+            let e = &mut ends[*l as usize];
+            *e = Some(e.map_or((*x0, *x1), |(a, b)| (a.min(*x0), b.max(*x1))));
+        }
+    }
+    // Mirrored about an end in the margins (or just inside the 4:3 edge).
+    let ends: Vec<(Option<i32>, Option<i32>)> = ends
+        .iter()
+        .map(|e| match e {
+            Some((l, r)) => (
+                Some(*l).filter(|&l| l > view_l && l <= PAGE_X + MIRROR_SLACK),
+                Some(*r).filter(|&r| r < view_r && r >= PAGE_X + WIDTH as i32 - MIRROR_SLACK),
+            ),
+            None => (None, None),
+        })
+        .collect();
+    if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+        eprintln!("mirror: ends {ends:?}");
+    }
+    let mut nb = Vec::with_capacity(blits.len());
+    let mut nt = Vec::with_capacity(blits.len());
+    let mut nm = Vec::with_capacity(blits.len());
+    for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
+        nb.push(*b);
+        nt.push(t);
+        let mo = motion.get(i).copied().flatten();
+        nm.push(mo);
+        let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
+        let bx = col(b[XSTART]);
+        for (e, left) in [(ends[l as usize].0, true), (ends[l as usize].1, false)] {
+            let Some(e) = e else { continue };
+            // The gap past the end, and the blits within as much of it.
+            let gap = if left { e - view_l } else { view_r - e };
+            let near = if left { x0 < e + gap && x1 > e } else { x1 > e - gap && x0 < e };
+            if !near {
+                continue;
+            }
+            let mut m = *b;
+            m[XSTART] = ((2 * e - 1 - bx) & 0x3ff) as u16;
+            m[COMMAND] ^= 0x10;
+            // Clips in the game's columns ([`Wide::widen`] opens 0 and
+            // WIDTH-1 and up, so edges there cannot be kept).
+            if left {
+                if !(1..WIDTH as i32 - 1).contains(&(e - 1)) {
+                    continue;
+                }
+                (m[LEFTCLIP], m[RIGHTCLIP]) = (0, (e - 1) as u16);
+            } else {
+                if !(1..0x3ff).contains(&e) {
+                    continue;
+                }
+                (m[LEFTCLIP], m[RIGHTCLIP]) = (e as u16, 0x3ff);
+            }
+            nb.push(m);
+            nt.push(t ^ if left { 0x8000_0000 } else { 0x4000_0000 });
+            nm.push(mo.map(|(dx, dy)| (-dx, dy)));
+        }
+    }
+    *blits = nb;
+    *tags = nt;
+    *motion = nm;
 }
 
 /// Stack for the wide pass's calls (outside the board; kept in the overlay).
@@ -575,9 +713,11 @@ impl Board {
                 for r in 0..254 {
                     let row = &mut w.buf[((y0 + r) & 0x1ff) * Wide::STRIDE..][..Wide::STRIDE];
                     for (c, d) in row.iter_mut().enumerate() {
+                        // The margins get the erase colour too (a stage's
+                        // backdrop colour shows through its sky's gaps).
                         *d = match (c + Wide::STRIDE - w.margin - x0) % Wide::STRIDE {
                             x if x < WIDTH => blank[(x0 + x) & 0x1ff],
-                            _ => Wide::NONE,
+                            _ => blank[x0 & 0x1ff],
                         };
                     }
                 }
@@ -748,6 +888,7 @@ impl Board {
         }
         let stream = frames.saturating_sub(w.streamed_at) <= 16;
         let mut regs = self.dma;
+        let no_mirror = std::env::var_os("UMK3_NOMIRROR").is_some();
         // No beam, interrupt or stale-word accounting for the pass.
         self.quiet = true;
         let blits = {
@@ -764,7 +905,9 @@ impl Board {
                     crate::funcs::bg::bg_stream(&mut c);
                 }
                 super::set_stream_extra(0);
-                frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default()
+                let (b, mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
+                let info = if no_mirror { Vec::new() } else { mirror_layers(&mut ov, &b.1) };
+                (b, mo, info)
             }));
             super::set_stream_extra(0);
             match r {
@@ -778,7 +921,11 @@ impl Board {
             }
         };
         self.quiet = false;
-        blits
+        let (mut out, mut motion, info) = blits;
+        if let Some(w) = self.wide.as_mut() {
+            mirror_apply(w, &info, &self.gfx, &mut out, &mut motion);
+        }
+        (out, motion)
     }
 
     /// Where the picture's top left is in the display list's coordinates

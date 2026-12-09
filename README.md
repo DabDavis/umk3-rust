@@ -111,8 +111,12 @@ resolution:
   window that much wider and runs the object walk with a wider clip; its
   blits make the wide picture, and its writes are dropped. The game itself
   is not changed: every decomp input script makes the same sound log wide
-  and not. Layers whose art is only 400 pixels wide, and screens drawn for
-  400 columns, leave black at the sides.
+  and not. Where a background layer's art ends in the margins (far layers
+  are often exactly 400 pixels wide and never scroll), its blocks near that
+  end are drawn again mirrored about it, so the sides show scenery rather
+  than black, without stretching; the margins also get the erase (backdrop)
+  colour. `UMK3_NOMIRROR=1` turns the mirroring off. Screens drawn for 400
+  columns without layers still leave black at the sides.
 
 When a page was not erased and redrawn from blits alone (the CPU drew into
 it, or it builds up over frames), the window shows the CPU picture instead.

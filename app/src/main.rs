@@ -248,6 +248,15 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                 listgpu::raster(&fd, &mut atlas, &ups, &mut b);
                 let n = a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count();
                 println!("listcheck frame {f}: {} quads, {n} pixels differ", fd.quads.len());
+                // UMK3_LISTPPM=PREFIX: both pictures of a frame that differs.
+                if let (Some(p), true) = (std::env::var_os("UMK3_LISTPPM"), n > 0) {
+                    for (s, px) in [("cpu", &a), ("list", &b)] {
+                        let mut d = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                        d.extend(px.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
+                        let path = format!("{}.{f}.{s}.ppm", p.to_string_lossy());
+                        std::fs::write(&path, d).unwrap_or_else(|e| eprintln!("{path}: {e}"));
+                    }
+                }
                 // UMK3_LISTDUMP=FRAME: that frame's blits (tag, position, size).
                 if std::env::var("UMK3_LISTDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
                     for (b, t) in m.board.shown.blits.iter().zip(&m.board.shown.tags) {

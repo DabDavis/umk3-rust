@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use umk3_port::native::draw::{BOTCLIP, LEFTCLIP, RIGHTCLIP, TOPCLIP, XSTART, YSTART};
 use umk3_port::native::list::{self, Scratch};
-use umk3_port::native::machine::{Board, HEIGHT, WIDTH};
+use umk3_port::native::machine::{Board, HEIGHT};
 
 /// The atlas: ATLAS x ATLAS palette indexes (R16Uint).
 pub const ATLAS: u32 = 2048;
@@ -107,7 +107,6 @@ impl Prep {
             return None;
         }
         let (c0, row0) = b.list_origin();
-        let margin = b.wide.as_ref().map_or(0, |w| w.margin) as f32;
         let mut quads = Vec::with_capacity(l.blits.len() + 8);
         let mut tries = 0;
         let mut i = 0;
@@ -141,7 +140,7 @@ impl Prep {
             };
             if let Some(e) = e {
                 let m = l.motion.get(i).copied().flatten().map(|(x, y)| (x as f32, y as f32));
-                cut(blit, l.tags[i], m, e, c0 as i32, row0 as i32, &mut quads);
+                cut(blit, l.tags[i], m, e, c0 as i32, row0 as i32, b.picture_width() as i32, &mut quads);
             }
             i += 1;
         }
@@ -150,7 +149,8 @@ impl Prep {
             quads,
             palette: b.palette.clone(),
             blank: l.blank,
-            blank_x: (margin, margin + WIDTH as f32),
+            // The erase colour over the margins too (see Board::display_irq).
+            blank_x: (0.0, b.picture_width() as f32),
             width: b.picture_width() as u32,
         })
     }
@@ -236,7 +236,9 @@ pub fn offsets(cur: &[Quad], prev: &[Quad]) -> HashMap<u64, (f32, f32)> {
 
 /// The parts of `blit`'s sprite the blitter draws: its columns wrap at
 /// 1024 and rows at 512, then the clip window (inclusive) applies.
-fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32, row0: i32, out: &mut Vec<Quad>) {
+#[allow(clippy::too_many_arguments)]
+fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32, row0: i32, width: i32, out: &mut Vec<Quad>) {
+    let slack = (1024 - width).max(0) / 2;
     let x = (blit[XSTART] as i32 & 0x3ff) + e.dx;
     let y = (blit[YSTART] as i32 & 0x1ff) + e.dy;
     let (l, r) = (blit[LEFTCLIP] as i32 & 0x3ff, blit[RIGHTCLIP] as i32 & 0x3ff);
@@ -260,7 +262,9 @@ fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32
     };
     for (ox, ax, nx) in runs(x, e.w as i32, 1024, l, r) {
         for (oy, ay, ny) in runs(y, e.h as i32, 512, t, bt) {
-            let px = (ax - c0 + 512).rem_euclid(1024) - 512;
+            // Columns wrap at 1024: the picture's own (up to `width`)
+            // and the rest split between its sides.
+            let px = (ax - c0 + slack).rem_euclid(1024) - slack;
             let py = (ay - row0 + 256).rem_euclid(512) - 256;
             out.push(Quad {
                 tag,
