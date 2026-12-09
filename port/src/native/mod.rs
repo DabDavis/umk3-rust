@@ -15,10 +15,22 @@ pub mod list;
 pub mod machine;
 pub mod dcs;
 pub mod dcs_prog;
+pub mod still;
 
 thread_local! {
     static STREAM_EXTRA: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static STREAMS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static BITMAPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times the game has started drawing its compressed full-screen
+/// picture (bitmap_show, the title screen; on this thread).
+pub fn bitmaps() -> u64 {
+    BITMAPS.with(|c| c.get())
+}
+
+pub(crate) fn note_bitmap() {
+    BITMAPS.with(|c| c.set(c.get() + 1));
 }
 
 /// How many times the game itself has run bg_stream (on this thread).

@@ -847,6 +847,11 @@ pub struct Board {
     pub shown: super::list::DisplayList,
     /// The blits of the page being drawn.
     building: super::list::DisplayList,
+    /// The title's still picture ([`super::still`]), with `lists` or `wide`.
+    pub still: super::still::Still,
+    /// The CPU's writes into VRAM so far, and as last seen by the still.
+    vram_writes: u64,
+    still_writes: u64,
     /// xRGB-555.
     pub palette: Vec<u16>,
     pub rom: Vec<u16>,
@@ -918,6 +923,9 @@ impl Board {
             lists: false,
             shown: Default::default(),
             building: Default::default(),
+            still: Default::default(),
+            vram_writes: 0,
+            still_writes: 0,
             palette: vec![0; 0x8_0000 / 16],
             rom: prog.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(),
             gfx,
@@ -1019,6 +1027,7 @@ impl Board {
             self.vram[o + 1] = (self.vram[o + 1] & 0xff) | (d & 0xff00);
         }
         self.building.pure = false;
+        self.vram_writes += 1;
         if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
             let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
             w.buf[at] = self.vram[o];
@@ -1185,8 +1194,65 @@ impl Board {
             self.set_ram_w(0x0105_BB10, v);
             self.control = v;
         }
+        self.still_frame();
         self.irqs.set(self.irqs.get() + 1);
         self.in_irq = false;
+    }
+
+    /// The title's still picture ([`super::still`]): taken once its page
+    /// is drawn; while the shown page is exactly it, the display list is
+    /// the still and its margins' patches, and the wide picture's margins
+    /// get the patches too.
+    fn still_frame(&mut self) {
+        if self.wide.is_none() && !self.lists {
+            return;
+        }
+        let wrote = self.vram_writes != self.still_writes;
+        self.still_writes = self.vram_writes;
+        // bitmap_skipped: a coin cut the picture short.
+        let skipped = self.ram_w(0x0106_32F0) != 0;
+        let (c0, row0) = self.list_origin();
+        let margin = self.wide.as_ref().map_or(0, |w| w.margin);
+        let vram = &self.vram;
+        let page = || {
+            let mut px = Vec::with_capacity(WIDTH * HEIGHT);
+            for j in 0..HEIGHT {
+                let row = (row0 as usize + j) & 0x1ff;
+                px.extend((0..WIDTH).map(|i| vram[row * 512 + ((c0 as usize + i) & 0x1ff)]));
+            }
+            px
+        };
+        if !self.still.frame(super::bitmaps(), wrote, skipped, margin, &self.palette, page) {
+            return;
+        }
+        let blank = self.still.page[(HEIGHT - 1) * WIDTH];
+        if let Some(w) = self.wide.as_mut() {
+            // The margins: the erase colour, then the patches.
+            for j in 0..HEIGHT {
+                let row = ((row0 as usize + j) & 0x1ff) * Wide::STRIDE;
+                for x in (0..w.margin).chain(w.margin + WIDTH..w.width()) {
+                    w.buf[row + ((c0 as usize + x) & 0x3ff)] = blank;
+                }
+            }
+            for (x, y, s, _) in &self.still.parts[1..] {
+                for j in 0..s.h as i32 {
+                    let row = ((row0 as i32 + y + j) & 0x1ff) as usize * Wide::STRIDE;
+                    for i in 0..s.w as i32 {
+                        let v = s.px[(j * s.w as i32 + i) as usize];
+                        if v != super::list::NONE {
+                            w.buf[row + ((c0 as i32 + x + i) & 0x3ff) as usize] = v;
+                        }
+                    }
+                }
+            }
+        }
+        if self.lists {
+            let l = &mut self.shown;
+            l.erased = true;
+            l.pure = true;
+            l.blank = blank;
+            l.pics = self.still.pics(c0, row0);
+        }
     }
 
     fn note_missing(&mut self, pc: u32) {

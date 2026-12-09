@@ -186,20 +186,31 @@ impl Prep {
                 }
             }
         }
-        let mut quads = Vec::with_capacity(l.blits.len() + 8);
+        let mut quads = Vec::with_capacity(l.blits.len() + l.pics.len() + 8);
         let mut tries = 0;
         let mut i = 0;
-        while i < l.blits.len() {
-            let blit = &l.blits[i];
-            let key = list::key(blit);
+        // The pictures (under the blits), then the blits.
+        let np = l.pics.len();
+        let pic_blits: Vec<[u16; 18]> = l.pics.iter().map(pic_blit).collect();
+        while i < np + l.blits.len() {
+            let (blit, tag, pic) = if i < np { (&pic_blits[i], 0, Some(&l.pics[i])) } else { (&l.blits[i - np], l.tags[i - np], None) };
+            let key = match pic {
+                // (No blit has COMMAND FFFFh: key()'s is masked to 7FFFh.)
+                Some(p) => [0xffff, 0xffff, p.hash as u16, (p.hash >> 16) as u16, (p.hash >> 32) as u16, (p.hash >> 48) as u16, p.sprite.w as u16, p.sprite.h as u16, 0, 0, 0, 0, 0],
+                None => list::key(blit),
+            };
             let e = match self.cache.get(&key) {
                 Some(e) => *e,
                 None => {
-                    let e = match list::decode(blit, &b.gfx, &mut self.scratch) {
+                    let s = match pic {
+                        Some(p) => Some(p.sprite.as_ref().clone()),
+                        None => list::decode(blit, &b.gfx, &mut self.scratch),
+                    };
+                    let e = match s {
                         None => None,
                         Some(s) => {
                             let (w, h, dx, dy) = (s.w, s.h, s.dx, s.dy);
-                            let (aw, ah, px, vpal) = self.picture(b, key, blit, l.tags[i], s);
+                            let (aw, ah, px, vpal) = self.picture(b, key, blit, tag, s);
                             match self.place(aw, ah) {
                             Some((ax, ay)) => {
                                 ups.push(Upload::Rect { x: ax, y: ay, w: aw, h: ah, px });
@@ -222,8 +233,8 @@ impl Prep {
                 }
             };
             if let Some(e) = e {
-                let m = l.motion.get(i).copied().flatten().map(|(x, y)| (x as f32, y as f32));
-                cut(blit, l.tags[i], m, e, c0 as i32, row0 as i32, b.picture_width() as i32, &mut quads);
+                let m = if pic.is_some() { None } else { l.motion.get(i - np).copied().flatten().map(|(x, y)| (x as f32, y as f32)) };
+                cut(blit, tag, m, e, c0 as i32, row0 as i32, b.picture_width() as i32, &mut quads);
             }
             i += 1;
         }
@@ -237,6 +248,17 @@ impl Prep {
             width: b.picture_width() as u32,
         })
     }
+}
+
+/// A blit's registers placing a display list picture ([`list::Pic`]):
+/// its position, no flips, the clip window wide open.
+fn pic_blit(p: &list::Pic) -> [u16; 18] {
+    let mut b = [0u16; 18];
+    b[XSTART] = p.x;
+    b[YSTART] = p.y;
+    b[RIGHTCLIP] = 0x3ff;
+    b[BOTCLIP] = 0x1ff;
+    b
 }
 
 /// Where quad `q` (the first of its tag) was in the previous frame,

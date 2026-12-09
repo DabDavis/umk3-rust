@@ -32,6 +32,20 @@ pub struct DisplayList {
     pub pure: bool,
     /// What the erase filled the page with (a palette index).
     pub blank: u16,
+    /// Pictures not drawn by blits, under the blits (the title screen's
+    /// still picture and its wide-screen margins: [`super::still`]).
+    pub pics: Vec<Pic>,
+}
+
+/// A picture in the display list that no blit draws: its pixels, and its
+/// top left in the list's columns and rows.
+#[derive(Clone)]
+pub struct Pic {
+    pub x: u16,
+    pub y: u16,
+    pub sprite: std::sync::Arc<Sprite>,
+    /// FNV-1a of its size and pixels.
+    pub hash: u64,
 }
 
 impl DisplayList {

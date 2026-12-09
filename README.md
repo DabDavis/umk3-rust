@@ -126,6 +126,15 @@ resolution:
   does not get mirror copies that the real next pillar then replaces.
   `UMK3_NOMIRROR=1` turns the mirroring off. Screens drawn for 400
   columns without layers still leave black at the sides.
+  The title screen (the skeleton pile, a compressed picture the CPU writes
+  straight into VRAM) gets more skeletons in its margins: blocks cut from
+  the parts of the picture the logo does not cover, in a staggered grid,
+  joined to each other and to the picture's edge along the path where
+  they differ least (image quilting), so the pile runs on without boxes
+  or mirror twins. They are the picture's own colour indexes, so its
+  fades apply. The finished page is also given to the display list as a
+  picture of its own (`port/src/native/still.rs`), so the title is drawn
+  by the GPU path and vector mode smooths it and its margins, in 4:3 too.
 - **Vector mode** (`--vector`, F8 in the window and the browser). Each
   sprite, the first time it is drawn, is made smooth on a worker thread
   from the player's own ROM (crate `vector/`; nothing is shipped): its

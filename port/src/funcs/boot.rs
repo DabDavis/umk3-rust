@@ -3803,6 +3803,8 @@ pub fn attract_presents_rfbe0_b(c: &mut Ctx) {
 }
 
 pub fn bitmap_show(c: &mut Ctx) {
+    // (For renderers: the page about to be drawn is a still picture.)
+    crate::native::note_bitmap();
     c.a[1] = c.mov(c.a[0]);
     c.a[0] = c.sll(c.a[0], 0x5);
     c.a[1] = c.sll(c.a[1], 0x4);
