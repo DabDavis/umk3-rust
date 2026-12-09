@@ -97,6 +97,8 @@ pub struct Wide {
     cut: i32,
     layer_buf: Vec<u16>,
     axes: std::collections::HashMap<(u8, bool, u64), i32>,
+    /// The fighter select's medallion blit, as last seen ([`select_margins`]).
+    medallion: Option<frame::Blit>,
 }
 
 impl Wide {
@@ -112,6 +114,7 @@ impl Wide {
             cut: std::env::var("UMK3_EDGECUT").ok().and_then(|v| v.parse().ok()).unwrap_or(40).clamp(0, 64),
             layer_buf: vec![0; 1024 * 512],
             axes: Default::default(),
+            medallion: None,
         }
     }
     /// The picture's width.
@@ -189,6 +192,8 @@ struct LayerInfo {
     /// Each layer's blocks as (x0, x1, y0, y1) in blit columns and rows
     /// (rows mod 512), when known.
     blocks: [Option<Vec<(i32, i32, i32, i32)>>; 8],
+    /// Each layer's module (its art's address): what a mirror axis is kept for.
+    module: [u32; 8],
 }
 
 fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin: i32) -> LayerInfo {
@@ -201,6 +206,7 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
     // (50h bits an entry, +0 width).
     let mut flags = [0u32; 8];
     let mut art: [Option<Vec<(i32, i32, i32, i32)>>; 8] = Default::default();
+    let mut modules = [0u32; 8];
     for i in 0..8 {
         let t = BG_LAYER_TABLE + i as u32 * 0x80;
         flags[i] = rl(mem, t).wrapping_sub(8);
@@ -241,8 +247,9 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
             v.push((x, x + w, y, y + h));
         }
         art[i] = Some(v);
+        modules[i] = module;
     }
-    let mut info = LayerInfo::default();
+    let mut info = LayerInfo { module: modules, ..Default::default() };
     // Layer to blit columns: the commonest offset among a layer's
     // unflipped blits from their blocks' places in the module.
     let mut ks: Vec<std::collections::HashMap<(i32, i32), u32>> = vec![Default::default(); 8];
@@ -316,6 +323,19 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
     use draw::{HEIGHT as H, XSTART, YSTART};
     let m = w.margin as i32;
     let (blits, tags) = out;
+    // Every blit's columns and rows, measured before any is moved: a picture
+    // with another laid edge to edge against its inner side is a tile of a
+    // bigger one (the mode select's marble), not a corner piece.
+    let ext: Vec<Option<(i32, i32, i32, i32)>> = blits
+        .iter()
+        .map(|b| w.extent(b, gfx).map(|(x0, x1)| (x0, x1, (b[YSTART] & 0x1ff) as i32, (b[YSTART] & 0x1ff) as i32 + (b[H] & 0x3ff) as i32)))
+        .collect();
+    let tiled = |i: usize, inner: i32, left: bool| {
+        let (_, _, y0, y1) = ext[i].unwrap();
+        ext.iter().enumerate().any(|(j, e)| {
+            j != i && e.is_some_and(|(a0, a1, b0, b1)| (if left { (a0 - inner).abs() <= 1 } else { (a1 - inner).abs() <= 1 }) && b0 < y1 && y0 < b1 && b1 - b0 >= 16)
+        })
+    };
     for (i, b) in blits.iter_mut().enumerate() {
         let t = tags[i];
         // (Not background layers, floor rows, shadows (D0h below the
@@ -332,9 +352,9 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
         }
         let Some((x0, x1)) = w.extent(b, gfx) else { continue };
         // (Some are placed a few columns short of the edge: snapped to it.)
-        let dx = if (x0 - PAGE_X).abs() <= 6 {
+        let dx = if (x0 - PAGE_X).abs() <= 6 && !tiled(i, x1, true) {
             PAGE_X - m - x0
-        } else if (x1 - (PAGE_X + WIDTH as i32)).abs() <= 6 {
+        } else if (x1 - (PAGE_X + WIDTH as i32)).abs() <= 6 && !tiled(i, x0, false) {
             PAGE_X + WIDTH as i32 + m - x1
         } else {
             continue;
@@ -358,13 +378,29 @@ fn mirror_apply(
     let (view_l, view_r) = (PAGE_X - margin, PAGE_X + WIDTH as i32 + margin);
     let (blits, tags) = out;
     let span: Vec<Option<(i32, i32)>> = blits.iter().zip(layer).map(|(b, l)| l.and_then(|_| w.extent(b, gfx))).collect();
-    // Where each layer's art ends.
-    let mut ends: [Option<(i32, i32)>; 8] = [None; 8];
+    // Where each layer's art ends: its module's first and last columns
+    // (all its blocks, streamed in or not), so the end, and the mirror
+    // about it, move with the layer and nothing else. (Measured from the
+    // blits drawn, the end jumped as blocks streamed in and out.) A layer
+    // that draws past its module's end (wraps round) is not mirrored there;
+    // one whose module is unknown keeps the drawn ends.
+    let mut drawn: [Option<(i32, i32)>; 8] = [None; 8];
     for (l, s) in layer.iter().zip(&span) {
         if let (Some(l), Some((x0, x1))) = (l, s) {
-            let e = &mut ends[*l as usize];
+            let e = &mut drawn[*l as usize];
             *e = Some(e.map_or((*x0, *x1), |(a, b)| (a.min(*x0), b.max(*x1))));
         }
+    }
+    let mut ends: [Option<(i32, i32)>; 8] = [None; 8];
+    for l in 0..8 {
+        let Some((d0, d1)) = drawn[l] else { continue };
+        ends[l] = match info.blocks[l].as_ref().filter(|v| !v.is_empty()) {
+            Some(v) => {
+                let (a, b) = (v.iter().map(|b| b.0).min().unwrap(), v.iter().map(|b| b.1).max().unwrap());
+                Some((if d0 < a - MIRROR_SLACK { i32::MIN } else { a }, if d1 > b + MIRROR_SLACK { i32::MAX } else { b }))
+            }
+            None => Some((d0, d1)),
+        };
     }
     // Mirrored about an end in the margins (or just inside the 4:3 edge),
     // where the layer's art really ends: no block of it lies wholly past
@@ -389,6 +425,8 @@ fn mirror_apply(
     // mirrored. Nearer ones, as the lava's spaced pillars, are not.)
     const NEXT: i32 = 256;
     let beyond = |l: usize, e: i32, left: bool| match &info.blocks[l] {
+        // (A module's own end has none of its blocks past it.)
+        Some(v) if !v.is_empty() => false,
         None => false,
         Some(v) => rows_at(l, e).any(|(r0, r1)| {
             v.iter().any(|&(x0, x1, y0, y1)| (if left { x1 <= e + 1 && e - x1 < NEXT } else { x0 >= e - 1 && x0 - e < NEXT }) && overlaps(r0, r1, y0, y1))
@@ -412,7 +450,8 @@ fn mirror_apply(
         .iter()
         .enumerate()
         .map(|(li, &(l, r))| {
-            let mut pick = |e: Option<i32>, left: bool| e.map(|e| w.pick_axis(li as u8, left, e, blits, layer, &span, gfx, palette));
+            let module = info.module[li];
+            let mut pick = |e: Option<i32>, left: bool| e.map(|e| w.pick_axis(li as u8, module, left, e, blits, layer, &span, gfx, palette));
             (pick(l, true), pick(r, false))
         })
         .collect();
@@ -481,19 +520,22 @@ fn mirror_apply(
 }
 
 impl Wide {
-    /// The mirror axis for layer `li`'s end `e` (see [`mirror_apply`]):
+    /// The mirror axis for layer `li`'s end `e` (see [`mirror_apply`]),
+    /// moved in only as far as the 4:3 picture's edge:
     /// the layer's art near the end is drawn alone and each column up to
     /// `self.cut` in is scored by how much the art changes across the
     /// columns beside it (nearer ones count more), plus a little for each
-    /// column cut. Kept while the art near the end is the same.
+    /// column cut. Picked once for the layer's module and side (`module`
+    /// 0: unknown, then kept while the art near the end is the same), so it
+    /// stays put as the screen shakes and blocks stream.
     #[allow(clippy::too_many_arguments)]
     fn pick_axis(
-        &mut self, li: u8, left: bool, e: i32, blits: &[frame::Blit], layer: &[Option<u8>], span: &[Option<(i32, i32)>],
+        &mut self, li: u8, module: u32, left: bool, e: i32, blits: &[frame::Blit], layer: &[Option<u8>], span: &[Option<(i32, i32)>],
         gfx: &[u8], palette: &[u16],
     ) -> i32 {
         use std::hash::{Hash, Hasher};
         const NEAR: i32 = 20;
-        if self.cut == 0 {
+        if self.cut == 0 || (left && e >= PAGE_X) || (!left && e <= PAGE_X + WIDTH as i32) {
             return e;
         }
         let reach = self.cut + NEAR + 2;
@@ -508,7 +550,7 @@ impl Wide {
             super::list::key(&blits[i]).hash(&mut h);
             (span[i].unwrap().0 - e, blits[i][draw::YSTART]).hash(&mut h);
         }
-        let k = (li, left, h.finish());
+        let k = (li, left, if module != 0 { module as u64 } else { h.finish() });
         if let Some(&d) = self.axes.get(&k) {
             return e + if left { d } else { -d };
         }
@@ -546,8 +588,11 @@ impl Wide {
         let rows: Vec<usize> = (0..512).filter(|&y| (0..reach).any(|j| px(if left { e + j } else { e - 1 - j }, y).is_some())).collect();
         let (y0, y1) = (rows.first().copied().unwrap_or(0), rows.last().map_or(0, |y| y + 1));
         let n = (y1 - y0).max(1) as i64;
+        // Never into the 4:3 picture: the game's own picture stays whole
+        // (the mode select's boxes end right at its edges).
+        let max_d = self.cut.min(if left { (PAGE_X - e).max(0) } else { (e - (PAGE_X + WIDTH as i32)).max(0) });
         let mut best = (i64::MAX, 0);
-        for d in 0..=self.cut {
+        for d in 0..=max_d {
             // Axis between columns: art kept on one side, mirrored onto the other.
             let a = if left { e + d } else { e - d };
             let mut score = 0i64;
@@ -563,6 +608,70 @@ impl Wide {
         }
         self.axes.insert(k, best.1);
         e + if left { best.1 } else { -best.1 }
+    }
+}
+
+/// The fighter select's hidden-fighter portrait (the dragon medallion):
+/// its picture's address in the graphics ROM, as OFFSETHI:OFFSETLO.
+const MEDALLION: u32 = 0x05AC_1D7B;
+/// A portrait's size on the fighter select (48 x 52).
+const PORTRAIT: (u16, u16) = (0x30, 0x34);
+
+/// The fighter select's margins (rev 1.2's portrait grid on screen):
+/// a column of hidden-fighter medallions in each margin, one a grid row,
+/// where the mirrored background would show the red pieces the original
+/// keeps behind its end portraits (those mirrored copies are dropped).
+/// A start on a wider roster's look; the medallion is the one last seen.
+fn select_margins(w: &mut Wide, out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    use draw::{COMMAND, HEIGHT as H, OFFSETHI, OFFSETLO, WIDTH as W, XSTART, YSTART};
+    let (blits, tags) = out;
+    let portrait = |b: &frame::Blit| (b[W], b[H]) == PORTRAIT;
+    let mut rows: Vec<u16> = blits.iter().filter(|b| portrait(b)).map(|b| b[YSTART] & 0x1ff).collect();
+    if rows.len() < 20 {
+        return;
+    }
+    if let Some(b) = blits.iter().find(|b| portrait(b) && (b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16) == MEDALLION) {
+        w.medallion = Some(*b);
+    }
+    let Some(med) = w.medallion else { return };
+    rows.sort_unstable();
+    rows.dedup();
+    // The red backing pieces (narrower than a portrait) that reach out of
+    // the 4:3 picture go.
+    let outside = |b: &frame::Blit| {
+        let x = col(b[XSTART]);
+        let (x0, x1) = if b[COMMAND] & 0x10 != 0 { (x - b[W] as i32 + 1, x + 1) } else { (x, x + b[W] as i32) };
+        x0 < PAGE_X || x1 > PAGE_X + WIDTH as i32
+    };
+    let keep: Vec<bool> = blits.iter().map(|b| !(outside(b) && b[W] < PORTRAIT.0 && b[H] > 16 && b[H] < 0x60)).collect();
+    let mut k = keep.iter();
+    blits.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    tags.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    motion.retain(|_| *k.next().unwrap());
+    // Where the mirrored background has the top row's end cells (the
+    // mirror of its outermost portraits, which the original fills): there,
+    // one column a side, every row.
+    let top = rows[0];
+    let xs: Vec<i32> = blits.iter().filter(|b| portrait(b) && b[YSTART] & 0x1ff == top && b[COMMAND] & 0x10 == 0).map(|b| col(b[XSTART])).collect();
+    let (Some(&lo), Some(&hi)) = (xs.iter().min(), xs.iter().max()) else { return };
+    let pw = PORTRAIT.0 as i32;
+    for (side, x) in [(0u64, 2 * PAGE_X - lo - pw), (1, 2 * (PAGE_X + WIDTH as i32) - hi - pw)] {
+        for (r, &y) in rows.iter().enumerate() {
+            // (The top row's cell is 58 rows by 54 columns, the portrait 48
+            // by 52 with clear edge columns: copies moved 3 and 6 under it fill the cell, as the
+            // original's end portraits do.)
+            let ds: &[(i32, i32)] = if r == 0 { &[(-6, -3), (6, -3), (-6, 3), (6, 3), (0, -3), (0, 3), (-6, 0), (6, 0), (-3, 0), (3, 0), (0, 0)] } else { &[(0, 0)] };
+            for (k, &(dx, dy)) in ds.iter().enumerate() {
+                let mut b = med;
+                b[XSTART] = ((x + dx) & 0x3ff) as u16;
+                b[YSTART] = (med[YSTART] & !0x1ff) | ((y as i32 + dy) as u16 & 0x1ff);
+                blits.push(b);
+                tags.push(0x2000_0000 | side << 8 | (k as u64) << 4 | r as u64 | 0x00FF_0000_0000_0000);
+                motion.push(None);
+            }
+        }
     }
 }
 
@@ -1220,6 +1329,7 @@ impl Board {
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
+            select_margins(w, &mut out, &mut motion);
         }
         (out, motion)
     }
