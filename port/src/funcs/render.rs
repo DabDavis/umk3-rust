@@ -54,6 +54,7 @@ fn blit_wait(c: &mut Ctx) {
 /// draw direction in VIDEO_CONTROL.
 pub fn fighter_shadow(c: &mut Ctx) {
     let a8 = c.a[8];
+    crate::native::frame::shadow_owner(a8);
     c.a[0] = c.ld(a8.wrapping_add(OBJ_FLAGS), 0);
     if !c.btst(c.a[0], 4) {
         return;

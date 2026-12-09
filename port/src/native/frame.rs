@@ -76,8 +76,19 @@ pub fn tag_entry(addr: u32, tag: u64) {
     TAGS.with(|t| t.borrow_mut().insert(addr, tag));
 }
 
-/// Tags of the fighters' shadows (n-th shadow blit of the frame).
+/// Tags of the fighters' shadows: `TAG_SHADOW | the fighter's object`
+/// (made unique by the occurrence count in the top byte).
 const TAG_SHADOW: u64 = 0x5AD0 << 48;
+
+/// fighter_shadow is drawing `obj`'s shadow: its rows' tags name it, so a
+/// renderer can move the shadow with its fighter.
+pub fn shadow_owner(obj: u32) {
+    CUR.with(|c| {
+        if c.get() >> 48 == TAG_SHADOW >> 48 {
+            c.set(TAG_SHADOW | obj as u64);
+        }
+    });
+}
 /// Floor rows: `TAG_FLOOR | rows left`.
 pub const TAG_FLOOR: u64 = 0xF100 << 48;
 /// Set in an object's tag (bit 0 of its address, always 0) when it is a

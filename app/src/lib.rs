@@ -402,6 +402,12 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                             }
                             (v[0].chunks(4).zip(v[1].chunks(4)).map(|(x, y)| x != y).collect::<Vec<bool>>(), v.swap_remove(0))
                         };
+                        // UMK3_SHADOWDUMP=1: each frame's shadow offsets.
+                        if std::env::var_os("UMK3_SHADOWDUMP").is_some() {
+                            let mut v: Vec<String> = fd.quads.iter().filter(|q| (q.tag >> 32) & 0xFF_FFFF == 0xD0_0000).map(|q| { let d = off.get(&q.tag).copied().unwrap_or_default(); format!("{:X}:{},{}", q.tag as u32, d.0, d.1) }).collect();
+                            v.dedup();
+                            println!("shadows {f}: {}", v.join(" "));
+                        }
                         if std::env::var("UMK3_GAPDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
                             for q in &fd.quads {
                                 let d = off.get(&q.tag).copied().unwrap_or((0.0, 0.0));

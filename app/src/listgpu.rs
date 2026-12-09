@@ -506,7 +506,7 @@ pub fn between(quads: &[Quad], back: &HashMap<u64, (f32, f32)>, s: f32) -> Vec<Q
 
 /// Shadow rows (frame.rs TAG_SHADOW, occurrence count in the top byte).
 fn is_shadow(tag: u64) -> bool {
-    tag & 0x00FF_FFFF_FFFF_FFFF == 0x00D0_0000_0000_0000
+    (tag >> 32) & 0xFF_FFFF == 0xD0_0000
 }
 
 /// A fighter's shadow: a run of one-row quads on consecutive rows. Its
@@ -548,8 +548,34 @@ pub fn offsets(cur: &[Quad], prev: &[Quad]) -> HashMap<u64, (f32, f32)> {
             off.insert(q.tag, back(q, first.get(&q.tag).copied()));
         }
     }
+    // A shadow moves across as its fighter (the object its tag names)
+    // does, and up and down as the scenery under it (the floor) does; the
+    // shadow's own shape changes with the pose, so its centre would wobble.
+    let ground_dy = |off: &HashMap<u64, (f32, f32)>, i: usize, q: &Quad| {
+        let (x, y) = (q.x + q.w / 2.0, q.y + 0.5);
+        cur[..i].iter().rev().find(|g| umk3_port::native::frame::is_scenery(g.tag) && x >= g.x && x < g.x + g.w && y >= g.y && y < g.y + g.h).and_then(|g| off.get(&g.tag)).map(|d| d.1)
+    };
+    let mut owner_dx: HashMap<u32, Option<f32>> = HashMap::new();
+    let mut left: Vec<bool> = cur.iter().map(|q| is_shadow(q.tag)).collect();
+    for (i, q) in cur.iter().enumerate() {
+        let obj = q.tag as u32 & 0x00FF_FFFE;
+        if !left[i] || obj == 0 {
+            continue;
+        }
+        let dx = *owner_dx.entry(obj).or_insert_with(|| {
+            cur.iter().find(|f| f.tag != 0 && !is_shadow(f.tag) && (f.tag >> 32) as u32 & 0x00FF_FFFE == obj).and_then(|f| off.get(&f.tag)).map(|d| d.0)
+        });
+        if let (Some(dx), Some(dy)) = (dx, ground_dy(&off, i, q)) {
+            off.insert(q.tag, (dx, dy));
+            left[i] = false;
+        }
+    }
+    // Otherwise as the nearest shadow did.
     let before = shadow_groups(prev);
     for g in shadow_groups(cur) {
+        if !left[g.0] {
+            continue;
+        }
         let near = before.iter().map(|b| (b.2 - g.2, b.3 - g.3)).filter(|d| d.0.abs() <= 64.0 && d.1.abs() <= 64.0).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
         let d = near.unwrap_or((0.0, 0.0));
         // Whole pixels: the rows' widths change with the pose.
