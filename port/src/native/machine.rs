@@ -745,7 +745,7 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
     // the grid tall: their top edge showed as a line. Only mirror copies:
     // the fighter beside the grid reaches a column past the 4:3 picture
     // in some poses, and Kitana's left part is that narrow and tall.)
-    let frame_col = |b: &frame::Blit, t: u64| t & 0xC000_0000 != 0 && outside(b) && b[W] <= PORTRAIT.0 && b[H] >= 0x60 && b[W] < 0x80;
+    let frame_col = |b: &frame::Blit, t: u64| t & 0xC000_0000 != 0 && outside(b) && b[W] <= PORTRAIT.1 && b[H] >= 0x60 && b[W] < 0x80;
     // The holes: side, page, rows, columns.
     let mut holes: Vec<(bool, u16, u16, u16, i32, i32)> = vec![];
     for ((b, &t), &k) in blits.iter().zip(tags.iter()).zip(&keep) {
@@ -778,6 +778,8 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
     // Reflecting the rows above and below into it showed a step where
     // they met: the marble shades from top to bottom.)
     let mut over_marble: Vec<(usize, frame::Blit, u64)> = vec![];
+    // The holes filled with the strip beside them (side, page, top row).
+    let mut strip_holes: Vec<(bool, u16, u16)> = vec![];
     let mut patch = (vec![], vec![]);
     for &(l, page, y0, y1, x0, x1) in &holes {
         let over = blits
@@ -870,6 +872,7 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
         if len < 4 {
             continue;
         }
+        strip_holes.push((l, page, y0));
         let x = col(b[XSTART]);
         let a = if l { inner - len } else { inner + len };
         let copies = [(if l { x - 2 * len } else { x + 2 * len }, false, if l { (0, inner - 1) } else { (inner, 0x3ff) }), (2 * inner - 1 - x, true, if l { (a, inner - 1) } else { (inner, a - 1) })];
@@ -921,6 +924,136 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
             over_marble.push((at, c, t ^ 0x2000_0000 ^ 0x300 ^ (y0 as u64) << 12));
         }
     }
+    // Margins wider than the marble's art (21:9): past the grid's 4:3
+    // columns the art behind the portraits is empty, so the mirrored marble
+    // runs out partway across the margin. Each band of rows where it does
+    // (from the 4:3 edge outwards, its drawn columns end at the same column)
+    // is filled from that end to past the screen's edge with the marble it
+    // has there, reflected about the end, that again (moved, not flipped),
+    // and so on: the same rows, so the same shading, without seams. (Not the
+    // rows of the holes above, filled their own way.)
+    const REACH: i32 = 360;
+    // Every marble piece's drawn pixels (column, row), to leave alone what
+    // another piece draws past where this one ends.
+    // (Mirror_apply's corner copies too, flipped or not: decode gives the
+    // pixels as drawn; within their clips.)
+    let pieces: Vec<(i32, i32, super::list::Sprite, frame::Blit)> = blits
+        .iter()
+        .filter(|b| b[W] >= 0x80)
+        .filter_map(|b| {
+            let sp = super::list::decode(b, gfx, &mut super::list::Scratch::default())?;
+            Some((col(b[XSTART]) + sp.dx, (b[YSTART] & 0x1ff) as i32 + sp.dy, sp, *b))
+        })
+        .collect();
+    let drawn = |c: i32, y: i32| {
+        pieces.iter().any(|(x, top, sp, b)| {
+            let rr = y - top;
+            let lc = if b[LEFTCLIP] & 0x3ff == 0 { i32::MIN } else { clip_dec(b[LEFTCLIP]) };
+            let rc = if b[RIGHTCLIP] & 0x3ff == 0x3ff { i32::MAX } else { clip_dec(b[RIGHTCLIP]) };
+            (0..sp.h as i32).contains(&rr)
+                && ((b[TOPCLIP] & 0x1ff) as i32..=(b[BOTCLIP] & 0x1ff) as i32).contains(&y)
+                && (lc..=rc).contains(&c)
+                && [c - x, c + 0x400 - x, c - 0x400 - x].into_iter().any(|i| (0..sp.w as i32).contains(&i) && sp.px[(rr as u32 * sp.w + i as u32) as usize] != super::list::NONE)
+        })
+    };
+    for at in 0..blits.len() {
+        let (b, t) = (blits[at], tags[at]);
+        if t & 0xC000_0000 == 0 || t & 0x2000_0000 != 0 || b[W] < 0x80 {
+            continue;
+        }
+        let l = left(t);
+        let Some(sp) = super::list::decode(&b, gfx, &mut super::list::Scratch::default()) else { continue };
+        let edge = if l { PAGE_X } else { PAGE_X + WIDTH as i32 };
+        // (XSTART wraps at 400h: the right side's pieces can start past 200h.)
+        let at_edge = if l { edge - 1 } else { edge };
+        let Some(x) = [col(b[XSTART]), col(b[XSTART]) + 0x400].into_iter().find(|&x| (0..sp.w as i32).contains(&(at_edge - x - sp.dx))) else { continue };
+        let start = x + sp.dx;
+        let page = b[YSTART] & 0x100;
+        let opaque = |rr: u32, c: i32| {
+            let i = c - start;
+            (0..sp.w as i32).contains(&i) && sp.px[(rr * sp.w + i as u32) as usize] != super::list::NONE
+        };
+        // Each row's end: the first column (outwards from the 4:3 edge) not drawn.
+        let mut bands: Vec<(i32, i32, i32, i32, i32)> = vec![];
+        for rr in 0..sp.h {
+            let y = (b[YSTART] & 0x1ff) as i32 + sp.dy + rr as i32;
+            if y < (b[TOPCLIP] & 0x1ff) as i32 || y > (b[BOTCLIP] & 0x1ff) as i32 {
+                continue;
+            }
+            // In a hole's rows: filled with the strip beside it, that strip's
+            // copies carried on past the two the fill drew (the strip ends at
+            // the hole); filled from above, as far as the screen's edge
+            // already: nothing.
+            // (Its strip ends at the hole's inner edge, as the fill took it.)
+            let (s, k0, end) = match holes.iter().find(|h| h.0 == l && h.1 == page && (h.2 as i32..h.3 as i32).contains(&y)) {
+                Some(h) if strip_holes.contains(&(l, page, h.2)) => (edge, 2, Some(if l { h.5 - 1 } else { h.4 })),
+                Some(_) => continue,
+                None => (edge, 0, None),
+            };
+            let mut c = if l { s - 1 } else { s };
+            let mut n = 0;
+            while n < REACH && opaque(rr, c) {
+                c += if l { -1 } else { 1 };
+                n += 1;
+            }
+            // (An end past REACH, or too near the edge to take from: none.)
+            let e = if let Some(end) = end { end } else if n >= REACH || n < 8 || drawn(c, y) { i32::MIN } else { c };
+            match bands.last_mut() {
+                Some(bd) if bd.0 == e && bd.1 == s && bd.3 == y && bd.4 == k0 => bd.3 = y + 1,
+                _ => bands.push((e, s, y, y + 1, k0)),
+            }
+        }
+        // A few rows reaching further than the band beside them (the art
+        // below the grid, mirrored: lighter): that band's end, so its fill
+        // covers them alike.
+        for i in 0..bands.len() {
+            let (e, s, r0, r1, k0) = bands[i];
+            if k0 != 0 || r1 - r0 >= 16 || e == i32::MIN {
+                continue;
+            }
+            let near = [i.checked_sub(1), Some(i + 1)].into_iter().flatten().filter_map(|j| bands.get(j)).find(|n| n.0 != i32::MIN && n.1 == s && n.3 - n.2 >= 16 && (n.3 == r0 || n.2 == r1));
+            if let Some(n) = near {
+                if (if l { n.0 > e } else { n.0 < e }) {
+                    bands[i].0 = n.0;
+                }
+            }
+        }
+        for (e, s, r0, r1, k0) in bands {
+            if e == i32::MIN {
+                continue;
+            }
+            // The marble there: from the end to the 4:3 edge (or the hole).
+            let len = if l { s - 1 - e } else { e - s };
+            let mut k = k0;
+            while k * len < REACH {
+                // Columns of this copy: outwards from the end.
+                let (c0, c1) = if l { (e - (k + 1) * len + 1, e - k * len) } else { (e + k * len, e + (k + 1) * len - 1) };
+                let mut c = b;
+                if k % 2 == 0 {
+                    // Reflected about the axis at the end, moved out k / 2
+                    // periods (2 len): its axis k / 2 lengths.
+                    let a = if l { e + 1 - (k / 2) * len } else { e + (k / 2) * len };
+                    c[XSTART] = ((2 * a - 1 - x) & 0x3ff) as u16;
+                    c[COMMAND] ^= 0x10;
+                } else {
+                    let d = (k + 1) * len;
+                    c[XSTART] = ((if l { x - d } else { x + d }) & 0x3ff) as u16;
+                }
+                (c[TOPCLIP], c[BOTCLIP]) = (r0 as u16, (r1 - 1) as u16);
+                // (A column the clip cannot name: one more, overlapping the
+                // copy drawn before it; past the reach, open.)
+                // (Starting past the columns a clip can name: off the
+                // screen, and an open clip would draw it over everything.)
+                let (inner, outer) = if l { (c1, c0) } else { (c0, c1) };
+                let Some(ic) = clip_col(inner, !l).or_else(|| clip_col(inner + 1, !l)) else { break };
+                let oc = clip_col(outer, l).or_else(|| clip_col(outer + 1, l)).unwrap_or(if l { 0 } else { 0x3ff });
+                let (lc, rc) = if l { (oc, ic) } else { (ic, oc) };
+                (c[LEFTCLIP], c[RIGHTCLIP]) = (lc, rc);
+                over_marble.push((at, c, t ^ 0x2000_0000 ^ 0x1000_0000 ^ (k as u64) << 8 ^ (r0 as u64) << 12));
+                k += 1;
+            }
+        }
+    }
     // Over their pieces (later ones first, so the earlier indexes hold).
     // (Each piece's copies in order after it.)
     over_marble.reverse();
@@ -934,6 +1067,49 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
     blits.splice(0..0, patch.0);
     tags.splice(0..0, patch.1);
     motion.splice(0..0, std::iter::repeat(None).take(n));
+    // The margins' top half: their bottom half (the marble pieces and
+    // their fills in rows MID.., below the holes) reflected about the
+    // screen's middle (between rows MID - 1 and MID: YSTART at 2 MID - 1 -
+    // YSTART, flipped upside down), so the margins show no hole, strip or
+    // band, and no seam where the two halves meet. Over the top half's
+    // pieces and fills, before the portraits; in the margins' columns only.
+    const MID: i32 = 127;
+    let mut flipped = (vec![], vec![]);
+    let mut last = None;
+    for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
+        if t & 0xC000_0000 == 0 || b[W] < 0x80 {
+            continue;
+        }
+        let page = (b[YSTART] & 0x100) as i32;
+        let y = (b[YSTART] & 0xff) as i32;
+        // Its rows (in its page), as drawn: within its clips.
+        let (r0, r1) = if b[COMMAND] & 0x20 != 0 { (y - b[H] as i32 + 1, y + 1) } else { (y, y + b[H] as i32) };
+        let r0 = r0.max((b[TOPCLIP] & 0x1ff) as i32 - page).max(MID);
+        let r1 = r1.min((b[BOTCLIP] & 0x1ff) as i32 - page + 1).min(2 * MID);
+        if r0 >= r1 {
+            continue;
+        }
+        last = Some(i);
+        let mut c = *b;
+        c[COMMAND] ^= 0x20;
+        c[YSTART] = ((2 * MID - 1 - y + page) & 0x1ff) as u16 | (b[YSTART] & !0x1ff);
+        (c[TOPCLIP], c[BOTCLIP]) = ((2 * MID - r1 + page) as u16, (2 * MID - 1 - r0 + page) as u16);
+        if left(t) {
+            let rc = if b[RIGHTCLIP] & 0x3ff == 0x3ff { PAGE_X - 1 } else { clip_dec(b[RIGHTCLIP]).min(PAGE_X - 1) };
+            c[RIGHTCLIP] = clip_col(rc, false).unwrap_or((PAGE_X - 1) as u16);
+        } else {
+            let lc = if b[LEFTCLIP] & 0x3ff == 0 { PAGE_X + WIDTH as i32 } else { clip_dec(b[LEFTCLIP]).max(PAGE_X + WIDTH as i32) };
+            c[LEFTCLIP] = clip_col(lc, true).unwrap_or((PAGE_X + WIDTH as i32) as u16);
+        }
+        flipped.0.push(c);
+        flipped.1.push(t ^ 0x2000_0000 ^ 0x0800_0000);
+    }
+    if let Some(i) = last {
+        let n = flipped.0.len();
+        blits.splice(i + 1..i + 1, flipped.0);
+        tags.splice(i + 1..i + 1, flipped.1);
+        motion.splice(i + 1..i + 1, std::iter::repeat(None).take(n));
+    }
 }
 
 /// The mode select's wall: four 200 x 128 pictures (top left, top right,
