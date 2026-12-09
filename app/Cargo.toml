@@ -10,6 +10,7 @@ umk3-port = { path = "../port" }
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl"] }
 miniz_oxide = "0.8"
 gilrs = "0.11"
+umk3-vector = { path = "../vector" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = "31"

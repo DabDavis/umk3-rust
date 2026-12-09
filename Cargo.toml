@@ -1,4 +1,4 @@
 [workspace]
-members = ["port", "app", "web"]
+members = ["port", "app", "web", "vector"]
 default-members = ["port", "app"]
 resolver = "3"

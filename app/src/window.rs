@@ -39,6 +39,8 @@ struct Shared {
     stopped: Mutex<Option<String>>,
     /// Draw from the display list (F9 toggles).
     use_list: AtomicBool,
+    /// Vector mode (F8 toggles).
+    vector: AtomicBool,
     /// Atlas changes not yet taken by the window, in order, and the latest
     /// game frame's list (frame number; None: not drawable). One lock, so
     /// the window never takes a list without the sprites it uses.
@@ -70,6 +72,7 @@ impl Pacer {
         let fast = self.shared.fast.load(Ordering::Relaxed);
         if self.shared.use_list.load(Ordering::Relaxed) && (!fast || b.frames % 8 == 0) {
             let mut ups = Vec::new();
+            self.prep.set_vector(self.shared.vector.load(Ordering::Relaxed), &mut ups);
             let f = self.prep.prepare(b, &mut ups);
             let mut l = self.shared.list.lock().unwrap();
             l.0.extend(ups);
@@ -117,8 +120,15 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
         None
     };
     machine.board.lists = true;
+    let prep = match crate::prep_for(&opts) {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return;
+        }
+    };
     let _ = ready.send(Ok(()));
-    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep: Default::default() }));
+    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep }));
     let inner = pacer.clone();
     machine.board.on_inner_frame = Some(Box::new(move |b| inner.borrow_mut().frame_done(b)));
     loop {
@@ -241,6 +251,10 @@ impl ApplicationHandler for App {
                             if k == KeyCode::Escape {
                                 el.exit();
                             }
+                            if k == KeyCode::F8 && !event.repeat {
+                                let v = !self.shared.vector.load(Ordering::Relaxed);
+                                self.shared.vector.store(v, Ordering::Relaxed);
+                            }
                             if k == KeyCode::F9 && !event.repeat {
                                 let v = !self.shared.use_list.load(Ordering::Relaxed);
                                 self.shared.use_list.store(v, Ordering::Relaxed);
@@ -283,6 +297,7 @@ pub fn play(opts: Opts) -> ExitCode {
         picture: Mutex::new((0, vec![0; pw * HEIGHT * 4])),
         stopped: Mutex::new(None),
         use_list: AtomicBool::new(!opts.exact),
+        vector: AtomicBool::new(opts.vector),
         list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();

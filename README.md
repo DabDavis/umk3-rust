@@ -126,10 +126,21 @@ resolution:
   does not get mirror copies that the real next pillar then replaces.
   `UMK3_NOMIRROR=1` turns the mirroring off. Screens drawn for 400
   columns without layers still leave black at the sides.
+- **Vector mode** (`--vector`, F8 in the window and the browser). Each
+  sprite, the first time it is drawn, is made smooth on a worker thread
+  from the player's own ROM (crate `vector/`; nothing is shipped): its
+  outline traced as curves, softened where it is dither, over an
+  edge-directed 4x upscale of its inside. The result is stored as palette
+  index pairs with a mix and a distance to the outline, so fades and
+  palette swaps still apply, and the shader cuts the outline at the
+  window's own resolution (crisp at any size). Outline along a sprite's
+  border stays on it, so background tiles and a fighter's parts meet
+  without seams. Results are kept per sprite in memory and, with
+  `--vector-cache DIR`, on disk; the plain sprite shows until its result is in.
 
 When a page was not erased and redrawn from blits alone (the CPU drew into
 it, or it builds up over frames), the window shows the CPU picture instead.
-F9 switches to the CPU picture (`--exact` starts with it), Tab fast-forwards.
+F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, Tab fast-forwards.
 
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
 5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.

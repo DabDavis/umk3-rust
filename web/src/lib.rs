@@ -109,6 +109,7 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         rgba: vec![0; pw * HEIGHT * 4],
         prep: Default::default(),
         use_list: !exact,
+        vector: false,
         last: now(),
         acc: 0.0,
         list_at: now(),
@@ -133,6 +134,9 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
             if down {
                 if code == "F9" && !e.repeat() {
                     g.use_list = !g.use_list;
+                }
+                if code == "F8" && !e.repeat() {
+                    g.vector = !g.vector;
                 }
                 g.keys.insert(code);
             } else {
@@ -234,6 +238,8 @@ struct Game {
     rgba: Vec<u8>,
     prep: listgpu::Prep,
     use_list: bool,
+    /// Vector mode (F8): sprites made smooth as they are first seen.
+    vector: bool,
     /// The page's clock (ms) at the last animation frame, and board time owed (s).
     last: f64,
     acc: f64,
@@ -320,6 +326,7 @@ impl Game {
             if i + 1 == steps {
                 if self.use_list {
                     let mut ups = Vec::new();
+                    self.prep.set_vector(self.vector, &mut ups);
                     let f = self.prep.prepare(b, &mut ups);
                     g.list.upload(&g.queue, ups);
                     g.list.frame(f);

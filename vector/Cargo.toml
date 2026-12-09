@@ -1,0 +1,9 @@
+[package]
+name = "umk3-vector"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Sprite vectorizing for UMK3 HD mode: traced silhouettes over smooth interiors"
+
+[dependencies]
+png = "0.17"

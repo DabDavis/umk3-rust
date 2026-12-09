@@ -4,6 +4,8 @@
 //!   umk3 [play] [--zip umk3.zip[,mk3.zip]] [--prog F] [--gfx F] [--snd F] [--cmos F] [--wide [W:H]] [--exact]
 //!   umk3 run FRAMES [--wide [W:H]] [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
 //!            [--bot [--tower N]]  (P1 played from RAM: always wins; --tower picks the tower)
+//!            [--hd K]  (with --ppm/--every: the display list drawn K times larger, OUT.FRAME.hd.ppm)
+//!   both: [--vector] (vector mode: traced outlines, smooth insides; window: F8) [--vector-cache DIR] (keep them)
 //!
 //! The ROM images are the decomp's build/umk3_l12_prog.bin,
 //! build/umk3_l12_gfx.bin and build/umk3_snd.bin (tools/prep_rom.py,
@@ -15,7 +17,7 @@
 //! Keys (cabinet layout: top row HP BL HK, bottom row LP RN LK):
 //!   P1  arrows move    Q HP  W BL  E HK   A LP  S RN  D LK   5 coin  1 start
 //!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
-//!   F2 test   F3 service coin   Tab fast-forward   F9 GPU/CPU drawing   Esc quit
+//!   F2 test   F3 service coin   Tab fast-forward   F8 vector mode   F9 GPU/CPU drawing   Esc quit
 
 #[cfg(not(target_arch = "wasm32"))]
 mod audio;
@@ -23,6 +25,8 @@ pub mod bot;
 pub mod gpu;
 pub mod input;
 pub mod listgpu;
+pub mod sprite;
+pub mod vecmode;
 pub mod roms;
 pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
@@ -46,6 +50,19 @@ pub struct Opts {
     pub wide: usize,
     /// Window: start with the CPU's picture (F9 switches).
     pub exact: bool,
+    /// Vector mode at start (see [`vecmode`]).
+    pub vector: bool,
+    /// Where vector mode keeps its results.
+    pub vector_cache: Option<String>,
+}
+
+/// The display-list preparer with `o`'s vector mode.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prep_for(o: &Opts) -> Result<listgpu::Prep, String> {
+    let mut prep = listgpu::Prep::default();
+    prep.vector = Some(vecmode::VecMode::new(o.vector_cache.as_ref().map(std::path::PathBuf::from)));
+    prep.vector_on = o.vector;
+    Ok(prep)
 }
 
 impl Opts {
@@ -212,9 +229,23 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     // UMK3_LISTCHECK=1: each --every frame, the display list drawn on the
     // CPU (listgpu::raster) against the picture: differing pixels.
     let listcheck = std::env::var_os("UMK3_LISTCHECK").is_some();
-    m.board.lists = listcheck;
-    let mut prep = listgpu::Prep::default();
+    let mut prep = match prep_for(o) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut atlas = Vec::new();
+    // --hd K (with --ppm, --every): the display list drawn K times larger
+    // (OUT.FRAME.hd.ppm), vector mode's pictures in it.
+    let hd: u32 = arg(args, "--hd").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let listmode = prep.vector_on || hd > 0;
+    // Headless: vector results made at once (no plain first frames).
+    if let Some(v) = prep.vector.as_mut() {
+        v.sync = true;
+    }
+    m.board.lists = listcheck || listmode;
     // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.
     let gpucheck = std::env::var_os("UMK3_GPUCHECK").is_some();
     let t0check = std::env::var_os("UMK3_T0CHECK").is_some();
@@ -385,6 +416,22 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             } else {
                 listgpu::raster_atlas_only(&mut atlas, &ups);
             }
+        } else if listmode {
+            let mut ups = Vec::new();
+            let fd = prep.prepare(&m.board, &mut ups);
+            match (fd, &ppm_out) {
+                (Some(fd), Some(p)) if hd > 0 && every > 0 && f % every == 0 => {
+                    let (w, h) = (fd.width as usize * hd as usize, HEIGHT * hd as usize);
+                    let mut c = vec![0u8; w * h * 4];
+                    listgpu::raster_k(&fd, &mut atlas, &ups, hd, &mut c);
+                    let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
+                    for px in c.chunks(4) {
+                        out.extend_from_slice(&px[..3]);
+                    }
+                    std::fs::write(format!("{p}.{f:06}.hd.ppm"), out).ok();
+                }
+                _ => listgpu::raster_atlas_only(&mut atlas, &ups),
+            }
         }
         if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0) {
             ppm(&m, &format!("{p}.{f:06}.ppm"));
@@ -405,6 +452,9 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
         b.frame_missing
     );
     println!("sound commands: {}, samples: {}", b.sound.commands.len(), b.sound.samples.len());
+    if listmode {
+        println!("atlas resets: {}", prep.resets);
+    }
     if let Some(p) = arg(args, "--sndlog") {
         let t: String = b.sound.log.iter().map(|(f, b)| format!("{f} {b:02X}\n")).collect();
         std::fs::write(&p, t).unwrap_or_else(|e| eprintln!("{p}: {e}"));
@@ -433,6 +483,8 @@ pub fn cli() -> ExitCode {
         cmos: arg(&args, "--cmos"),
         cmos_init: None,
         exact: args.iter().any(|a| a == "--exact"),
+        vector: args.iter().any(|a| a == "--vector"),
+        vector_cache: arg(&args, "--vector-cache"),
         wide: match wide_margin(&args) {
             Ok(m) => m,
             Err(e) => {
