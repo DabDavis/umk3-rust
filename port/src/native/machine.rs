@@ -97,8 +97,9 @@ pub struct Wide {
     cut: i32,
     layer_buf: Vec<u16>,
     axes: std::collections::HashMap<(u8, bool, u64), i32>,
-    /// The fighter select's medallion blit, as last seen ([`select_margins`]).
-    medallion: Option<frame::Blit>,
+    /// The mode select's margin strips' sources, for a margin width
+    /// ([`mode_margins`]).
+    mode_from: Option<(i32, [Vec<i32>; 2])>,
 }
 
 impl Wide {
@@ -114,7 +115,7 @@ impl Wide {
             cut: std::env::var("UMK3_EDGECUT").ok().and_then(|v| v.parse().ok()).unwrap_or(40).clamp(0, 64),
             layer_buf: vec![0; 1024 * 512],
             axes: Default::default(),
-            medallion: None,
+            mode_from: None,
         }
     }
     /// The picture's width.
@@ -150,10 +151,11 @@ impl Wide {
         }
         r[XSTART] = r[XSTART].wrapping_add(m) & 0x3ff;
         let (l, rt) = (r[LEFTCLIP] & 0x3ff, r[RIGHTCLIP] & 0x3ff);
-        r[LEFTCLIP] = if l == 0 { 0 } else { l + m };
-        // (The game's own clip is 0..1FFh, the page; nearer ones are the
-        // wide pass's own, see mirror_apply.)
-        r[RIGHTCLIP] = if rt >= 0x1ff { 0x3ff } else { rt + m };
+        // (The game's own clip is 0..1FFh, the page; nearer ones, and ones
+        // in the margins, are the wide pass's own: see [`clip_col`].)
+        let m = m as i32;
+        r[LEFTCLIP] = if l == 0 { 0 } else { (clip_dec(l) + m).max(0) as u16 };
+        r[RIGHTCLIP] = if rt == 0x1ff || rt == 0x3ff { 0x3ff } else { (clip_dec(rt) + m).clamp(0, 0x3fe) as u16 };
         r
     }
 
@@ -289,6 +291,21 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
 }
 
 /// A blit column as a signed number (the 1024 columns wrap).
+/// A clip column of the wide pass's own as a blitter clip register: the
+/// margins' columns too (-100h..300h, wrapped at 400h; [`Wide::widen`]
+/// reads them back). Not representable: a left clip at 0 and a right clip
+/// at -1 or 1FFh (those values mean "open"); `None` outside the range.
+fn clip_col(c: i32, left: bool) -> Option<u16> {
+    let v = (c & 0x3ff) as u16;
+    ((-0x100..0x300).contains(&c) && if left { v != 0 } else { v != 0x1ff && v != 0x3ff }).then_some(v)
+}
+
+/// A clip register's column as [`clip_col`] wrote it.
+fn clip_dec(v: u16) -> i32 {
+    let v = (v & 0x3ff) as i32;
+    if v >= 0x300 { v - 0x400 } else { v }
+}
+
 fn col(x: u16) -> i32 {
     let x = (x & 0x3ff) as i32;
     if x >= 0x200 { x - 0x400 } else { x }
@@ -452,7 +469,9 @@ fn mirror_apply(
         .map(|(li, &(l, r))| {
             let module = info.module[li];
             let mut pick = |e: Option<i32>, left: bool| e.map(|e| w.pick_axis(li as u8, module, left, e, blits, layer, &span, gfx, palette));
-            (pick(l, true), pick(r, false))
+            // (Off the columns a clip cannot end at, see [`clip_col`].)
+            let fix = |a: Option<i32>| a.map(|a| if a == 0 || a == 0x200 { a + 1 } else { a });
+            (fix(pick(l, true)), fix(pick(r, false)))
         })
         .collect();
     if std::env::var_os("UMK3_MIRRORDBG").is_some() {
@@ -472,12 +491,14 @@ fn mirror_apply(
         let (al, ar) = axes[l as usize];
         // The original, cut at the axes.
         let mut o = *b;
-        if let Some(a) = al.filter(|&a| (1..0x1ff).contains(&a)) {
-            o[LEFTCLIP] = o[LEFTCLIP].max(a as u16);
+        if let Some(v) = al.and_then(|a| clip_col(a, true)) {
+            if o[LEFTCLIP] == 0 || clip_dec(o[LEFTCLIP]) < clip_dec(v) {
+                o[LEFTCLIP] = v;
+            }
         }
-        if let Some(a) = ar {
-            if (1..0x1ff).contains(&(a - 1)) {
-                o[RIGHTCLIP] = o[RIGHTCLIP].min((a - 1) as u16);
+        if let Some(v) = ar.and_then(|a| clip_col(a - 1, false)) {
+            if o[RIGHTCLIP] & 0x3ff >= 0x1ff || clip_dec(o[RIGHTCLIP]) > clip_dec(v) {
+                o[RIGHTCLIP] = v;
             }
         }
         nb.push(o);
@@ -496,18 +517,13 @@ fn mirror_apply(
             let mut m = *b;
             m[XSTART] = ((2 * e - 1 - bx) & 0x3ff) as u16;
             m[COMMAND] ^= 0x10;
-            // Clips in the game's columns ([`Wide::widen`] opens 0 and
-            // 1FFh and up, so edges there cannot be kept).
+            // Clips as [`clip_col`] writes them (margins' columns too).
             if left {
-                if !(1..0x1ff).contains(&(e - 1)) {
-                    continue;
-                }
-                (m[LEFTCLIP], m[RIGHTCLIP]) = (0, (e - 1) as u16);
+                let Some(v) = clip_col(e - 1, false) else { continue };
+                (m[LEFTCLIP], m[RIGHTCLIP]) = (0, v);
             } else {
-                if !(1..0x1ff).contains(&e) {
-                    continue;
-                }
-                (m[LEFTCLIP], m[RIGHTCLIP]) = (e as u16, 0x3ff);
+                let Some(v) = clip_col(e, true) else { continue };
+                (m[LEFTCLIP], m[RIGHTCLIP]) = (v, 0x3ff);
             }
             nb.push(m);
             nt.push(t ^ if left { 0x8000_0000 } else { 0x4000_0000 });
@@ -535,10 +551,14 @@ impl Wide {
     ) -> i32 {
         use std::hash::{Hash, Hasher};
         const NEAR: i32 = 20;
-        if self.cut == 0 || (left && e >= PAGE_X) || (!left && e <= PAGE_X + WIDTH as i32) {
+        // Columns at the art's end it leaves empty in every row (the desert
+        // sky's clouds stop a few short of their width): the axis comes in
+        // over those, or the gap shows twice as wide, as a stripe.
+        const TRIM: i32 = 16;
+        if self.cut == 0 {
             return e;
         }
-        let reach = self.cut + NEAR + 2;
+        let reach = self.cut + NEAR + 2 + TRIM;
         let near: Vec<usize> = (0..blits.len())
             .filter(|&i| {
                 layer[i] == Some(li)
@@ -588,8 +608,12 @@ impl Wide {
         let rows: Vec<usize> = (0..512).filter(|&y| (0..reach).any(|j| px(if left { e + j } else { e - 1 - j }, y).is_some())).collect();
         let (y0, y1) = (rows.first().copied().unwrap_or(0), rows.last().map_or(0, |y| y + 1));
         let n = (y1 - y0).max(1) as i64;
-        // Never into the 4:3 picture: the game's own picture stays whole
-        // (the mode select's boxes end right at its edges).
+        let empty = |x: i32| rows.iter().all(|&y| px(x, y).is_none());
+        let t = (0..TRIM).take_while(|&t| empty(if left { e + t } else { e - 1 - t })).count() as i32;
+        let e0 = e;
+        let e = if left { e + t } else { e - t };
+        // Else never into the 4:3 picture: the game's own picture stays
+        // whole (the mode select's boxes end right at its edges).
         let max_d = self.cut.min(if left { (PAGE_X - e).max(0) } else { (e - (PAGE_X + WIDTH as i32)).max(0) });
         let mut best = (i64::MAX, 0);
         for d in 0..=max_d {
@@ -606,73 +630,242 @@ impl Wide {
                 best = (score, d);
             }
         }
-        self.axes.insert(k, best.1);
-        e + if left { best.1 } else { -best.1 }
+        let d = t + best.1;
+        self.axes.insert(k, d);
+        e0 + if left { d } else { -d }
     }
 }
 
-/// The fighter select's hidden-fighter portrait (the dragon medallion):
-/// its picture's address in the graphics ROM, as OFFSETHI:OFFSETLO.
-const MEDALLION: u32 = 0x05AC_1D7B;
 /// A portrait's size on the fighter select (48 x 52).
 const PORTRAIT: (u16, u16) = (0x30, 0x34);
 
-/// The fighter select's margins (rev 1.2's portrait grid on screen):
-/// a column of hidden-fighter medallions in each margin, one a grid row,
-/// where the mirrored background would show the red pieces the original
-/// keeps behind its end portraits (those mirrored copies are dropped).
-/// A start on a wider roster's look; the medallion is the one last seen.
-fn select_margins(w: &mut Wide, out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    use draw::{COMMAND, HEIGHT as H, OFFSETHI, OFFSETLO, WIDTH as W, XSTART, YSTART};
+/// The fighter select's margins (rev 1.2's portrait grid on screen): the
+/// marble only. The marble is cut out wherever the original covers it (its
+/// portraits and the red backing pieces behind the top row's end
+/// portraits), so the mirrored marble has a hole where the mirrored red
+/// pieces were (they are dropped): filled, behind everything, with the
+/// marble round it reflected in.
+fn select_margins(out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART, YSTART};
     let (blits, tags) = out;
-    let portrait = |b: &frame::Blit| (b[W], b[H]) == PORTRAIT;
-    let mut rows: Vec<u16> = blits.iter().filter(|b| portrait(b)).map(|b| b[YSTART] & 0x1ff).collect();
-    if rows.len() < 20 {
+    if blits.iter().filter(|b| (b[W], b[H]) == PORTRAIT).count() < 20 {
         return;
     }
-    if let Some(b) = blits.iter().find(|b| portrait(b) && (b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16) == MEDALLION) {
-        w.medallion = Some(*b);
-    }
-    let Some(med) = w.medallion else { return };
-    rows.sort_unstable();
-    rows.dedup();
     // The red backing pieces (narrower than a portrait) that reach out of
-    // the 4:3 picture go.
+    // the 4:3 picture go; the rows they covered, a side and page each.
     let outside = |b: &frame::Blit| {
         let x = col(b[XSTART]);
         let (x0, x1) = if b[COMMAND] & 0x10 != 0 { (x - b[W] as i32 + 1, x + 1) } else { (x, x + b[W] as i32) };
         x0 < PAGE_X || x1 > PAGE_X + WIDTH as i32
     };
+    let left = |t: u64| t & 0x8000_0000 != 0;
     let keep: Vec<bool> = blits.iter().map(|b| !(outside(b) && b[W] < PORTRAIT.0 && b[H] > 16 && b[H] < 0x60)).collect();
+    // (And the grid's frame columns, a portrait wide and the grid tall:
+    // their top edge showed as a line.)
+    let frame_col = |b: &frame::Blit| outside(b) && b[W] <= PORTRAIT.0 && b[H] >= 0x60 && b[W] < 0x80;
+    // The holes: side, page, rows, columns.
+    let mut holes: Vec<(bool, u16, u16, u16, i32, i32)> = vec![];
+    for ((b, &t), &k) in blits.iter().zip(tags.iter()).zip(&keep) {
+        if !k {
+            let y = b[YSTART] & 0x1ff;
+            let x = col(b[XSTART]);
+            let (x0, x1) = if b[COMMAND] & 0x10 != 0 { (x - b[W] as i32 + 1, x + 1) } else { (x, x + b[W] as i32) };
+            holes.push((left(t), y & 0x100, y, y + b[H], x0, x1));
+        }
+    }
+    let keep: Vec<bool> = blits.iter().zip(&keep).map(|(b, &k)| k && !frame_col(b)).collect();
     let mut k = keep.iter();
     blits.retain(|_| *k.next().unwrap());
     let mut k = keep.iter();
     tags.retain(|_| *k.next().unwrap());
     let mut k = keep.iter();
     motion.retain(|_| *k.next().unwrap());
-    // Where the mirrored background has the top row's end cells (the
-    // mirror of its outermost portraits, which the original fills): there,
-    // one column a side, every row.
-    let top = rows[0];
-    let xs: Vec<i32> = blits.iter().filter(|b| portrait(b) && b[YSTART] & 0x1ff == top && b[COMMAND] & 0x10 == 0).map(|b| col(b[XSTART])).collect();
-    let (Some(&lo), Some(&hi)) = (xs.iter().min(), xs.iter().max()) else { return };
-    let pw = PORTRAIT.0 as i32;
-    for (side, x) in [(0u64, 2 * PAGE_X - lo - pw), (1, 2 * (PAGE_X + WIDTH as i32) - hi - pw)] {
-        for (r, &y) in rows.iter().enumerate() {
-            // (The top row's cell is 58 rows by 54 columns, the portrait 48
-            // by 52 with clear edge columns: copies moved 3 and 6 under it fill the cell, as the
-            // original's end portraits do.)
-            let ds: &[(i32, i32)] = if r == 0 { &[(-6, -3), (6, -3), (-6, 3), (6, 3), (0, -3), (0, 3), (-6, 0), (6, 0), (-3, 0), (3, 0), (0, 0)] } else { &[(0, 0)] };
-            for (k, &(dx, dy)) in ds.iter().enumerate() {
-                let mut b = med;
-                b[XSTART] = ((x + dx) & 0x3ff) as u16;
-                b[YSTART] = (med[YSTART] & !0x1ff) | ((y as i32 + dy) as u16 & 0x1ff);
-                blits.push(b);
-                tags.push(0x2000_0000 | side << 8 | (k as u64) << 4 | r as u64 | 0x00FF_0000_0000_0000);
-                motion.push(None);
+    // Each hole filled with the marble beside it (between it and the 4:3
+    // picture) reflected about its inner edge, and that again about the
+    // reflection's far edge, as far as the screen's edge: the same rows,
+    // so the marble's shading (top to bottom) carries on. From the
+    // mirrored marble piece (tagged by mirror_apply) of its side and page
+    // covering its rows, clipped to its rows. (A blit's source column c
+    // is drawn at XSTART + c, or XSTART - c flipped: a reflection about the
+    // axis between columns a - 1 and a flips it and puts XSTART at
+    // 2a - 1 - XSTART. Clips in the game's columns, 0 and 3FFh open.)
+    let mut patch = (vec![], vec![]);
+    for &(l, page, y0, y1, x0, x1) in &holes {
+        let over = blits
+            .iter()
+            .zip(tags.iter())
+            .find(|(b, &t)| t & 0xC000_0000 != 0 && left(t) == l && b[W] >= 0x80 && b[YSTART] & 0x100 == page && b[YSTART] & 0x1ff <= y0 && (b[YSTART] & 0x1ff) + b[H] >= y1);
+        let Some((b, &t)) = over else { continue };
+        let (inner, edge) = if l { (x1, PAGE_X) } else { (x0, PAGE_X + WIDTH as i32) };
+        let len = (edge - inner).abs();
+        if len < 4 {
+            continue;
+        }
+        let x = col(b[XSTART]);
+        // Reflected about the inner edge, then that reflected about its far
+        // edge (the original moved 2 len outwards).
+        let a = if l { inner - len } else { inner + len };
+        // (The second drawn first, under the first, clipped only to the
+        // hole: its columns can lie wholly left of column 0, where a clip
+        // cannot end.)
+        let copies = [(if l { x - 2 * len } else { x + 2 * len }, false, if l { (0, inner - 1) } else { (inner, 0x3ff) }), (2 * inner - 1 - x, true, if l { (a, inner - 1) } else { (inner, a - 1) })];
+        for (k, (xs, flip, (c0, c1))) in copies.into_iter().enumerate() {
+            let mut c = *b;
+            c[XSTART] = (xs & 0x3ff) as u16;
+            if flip {
+                c[COMMAND] ^= 0x10;
+            }
+            (c[TOPCLIP], c[BOTCLIP]) = (y0, y1 - 1);
+            // (Past the screen's edge: open.)
+            (c[LEFTCLIP], c[RIGHTCLIP]) = (c0.max(0) as u16, c1.min(0x3ff) as u16);
+            patch.0.push(c);
+            patch.1.push(t ^ 0x2000_0000 ^ (k as u64) << 8 ^ (y0 as u64) << 12);
+        }
+    }
+    let n = patch.0.len();
+    blits.splice(0..0, patch.0);
+    tags.splice(0..0, patch.1);
+    motion.splice(0..0, std::iter::repeat(None).take(n));
+}
+
+/// The mode select's wall: four 200 x 128 pictures (top left, top right,
+/// bottom left, bottom right), by their graphics ROM addresses.
+const MODE_WALL: [u32; 4] = [0x07E1_1DFC, 0x07E5_CDFC, 0x07E3_75FC, 0x07E8_25FC];
+/// Rows of plain stone at the wall's top, above its boxes, used for the
+/// margins: from MODE_TOP, MODE_BAND of them (the boxes start at 33).
+const MODE_TOP: u16 = 2;
+const MODE_BAND: u16 = 30;
+
+/// The mode select's margins: plain stone wall, not the mirrored boxes.
+/// The wall's mirrored copies go; each margin is filled with strips of
+/// the stone band along the wall's top (above the boxes), mirrored like
+/// the wall would be, every other one upside down, each taken from where along the band its shade
+/// best matches the 4:3 picture's edge beside it (the wall is lit from
+/// the top left: light down the left edge, dark at the top right) and
+/// not where the strip above it came from. Drawn behind everything.
+fn mode_margins(w: &mut Wide, gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    use draw::{BOTCLIP, COMMAND, LEFTCLIP, OFFSETHI, OFFSETLO, RIGHTCLIP, TOPCLIP, XSTART, YSTART};
+    let (blits, tags) = out;
+    let addr = |b: &frame::Blit| b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16;
+    let wall = |b: &frame::Blit| MODE_WALL.contains(&addr(b));
+    // The wall's four pictures as the game drew them (one page's).
+    let quads: Vec<(frame::Blit, u64)> = blits.iter().zip(tags.iter()).filter(|(b, &t)| t & 0xC000_0000 == 0 && wall(b)).map(|(b, &t)| (*b, t)).collect();
+    if quads.len() < 4 {
+        return;
+    }
+    let keep: Vec<bool> = blits.iter().zip(tags.iter()).map(|(b, &t)| !(wall(b) && t & 0xC000_0000 != 0)).collect();
+    let mut k = keep.iter();
+    blits.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    tags.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    motion.retain(|_| *k.next().unwrap());
+    let m = w.margin as i32;
+    if m == 0 || m >= WIDTH as i32 {
+        return;
+    }
+    // The wall's first column is dark (at the 4:3 screen's very edge, where
+    // it does not show): the left margin's stone covers it.
+    for b in blits.iter_mut().filter(|b| wall(b)) {
+        if b[LEFTCLIP] == PAGE_X as u16 {
+            b[LEFTCLIP] = PAGE_X as u16 + 1;
+        }
+    }
+    let (right_edge, rows) = (PAGE_X + WIDTH as i32, 254u16);
+    // Each side's strips' sources (the band's column put against the 4:3
+    // edge), worked out once a margin width.
+    if w.mode_from.as_ref().map(|(mm, _)| *mm) != Some(m) {
+        let buf = &mut w.layer_buf;
+        buf.fill(super::list::NONE);
+        let page = quads[0].0[YSTART] & 0x100;
+        for (b, _) in quads.iter().filter(|(b, _)| b[YSTART] & 0x100 == page) {
+            let mut b = *b;
+            b[COMMAND] |= 0x8000;
+            b[YSTART] &= !0x100;
+            (b[TOPCLIP], b[BOTCLIP]) = (0, 0x1ff);
+            draw::execute_to(&b, gfx, buf, 1024);
+        }
+        let lum = |x: i32, y: u16| {
+            let v = buf[y as usize * 1024 + (x & 0x3ff) as usize];
+            if v == super::list::NONE {
+                return 0;
+            }
+            let c = palette[(v & 0x7fff) as usize];
+            (c >> 10 & 31) as i32 * 3 + (c >> 5 & 31) as i32 * 6 + (c & 31) as i32
+        };
+        let mean = |x0: i32, x1: i32, y0: u16, y1: u16| {
+            let (mut s, mut n) = (0i64, 0i64);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    s += lum(x, y) as i64;
+                    n += 1;
+                }
+            }
+            s / n.max(1)
+        };
+        let mut froms: [Vec<i32>; 2] = [vec![], vec![]];
+        for side in 0..2 {
+            let mut prev: Option<i32> = None;
+            for r0 in (0..rows).step_by(MODE_BAND as usize) {
+                let r1 = (r0 + MODE_BAND).min(rows);
+                // The 4:3 picture's shade beside the strip.
+                let edge = if side == 0 { mean(PAGE_X, PAGE_X + 8, r0, r1) } else { mean(right_edge - 8, right_edge, r0, r1) };
+                // Candidates: the band column against the edge, with the
+                // strip's width of band outwards of it.
+                let cands: Vec<i32> = if side == 0 { (PAGE_X..=right_edge - m).step_by(4).collect() } else { (PAGE_X + m - 1..right_edge).step_by(4).collect() };
+                let best = cands
+                    .iter()
+                    .map(|&f| {
+                        let band = if side == 0 { mean(f, f + 8, MODE_TOP, MODE_TOP + MODE_BAND) } else { mean(f - 7, f + 1, MODE_TOP, MODE_TOP + MODE_BAND) };
+                        let near = prev.is_some_and(|p| (p - f).abs() < 48);
+                        ((band - edge).abs() + if near { 1000 } else { 0 }, f)
+                    })
+                    .min();
+                let f = best.map_or(PAGE_X, |b| b.1);
+                froms[side].push(f);
+                prev = Some(f);
+            }
+        }
+        w.mode_from = Some((m, froms));
+    }
+    let Some((_, froms)) = &w.mode_from else { return };
+    let mut patch = (vec![], vec![]);
+    for side in 0..2usize {
+        let (c0, c1) = if side == 0 { (PAGE_X - m, PAGE_X) } else { (right_edge, right_edge + m - 1) };
+        let lc = clip_col(c0, true).unwrap_or(0);
+        let rc = clip_col(c1, false).unwrap_or(0x3ff);
+        for (k, r0) in (0..rows).step_by(MODE_BAND as usize).enumerate() {
+            let from = froms[side][k];
+            for (b, t) in quads.iter().filter(|(b, _)| matches!(addr(b), a if a == MODE_WALL[0] || a == MODE_WALL[1])) {
+                let page = b[YSTART] & 0x100;
+                let bx = col(b[XSTART]);
+                let mut c = *b;
+                // Mirrored: band column P drawn at (left) c1 + from - P or
+                // (right) c0 + from - P; a flipped blit draws its source
+                // column s at XSTART - s, and P = bx + s.
+                c[XSTART] = ((if side == 0 { c1 } else { c0 } + from - bx) & 0x3ff) as u16;
+                c[COMMAND] ^= 0x10;
+                // Every other strip upside down (a flipped blit draws its
+                // rows upwards): strips meet at rows of the band alike in
+                // shade (it shades top to bottom), no step between them.
+                let flip = k % 2 == 1;
+                if flip {
+                    c[COMMAND] ^= 0x20;
+                }
+                // (Source row MODE_TOP at the strip's top, or bottom.)
+                let y = if flip { r0 + MODE_TOP + MODE_BAND - 1 } else { (r0 + 0x200 - MODE_TOP) & 0x1ff };
+                c[YSTART] = (b[YSTART] & !0x1ff) | ((page + y) & 0x1ff);
+                (c[TOPCLIP], c[BOTCLIP]) = (page | r0, page | (r0 + MODE_BAND - 1).min(0xff));
+                (c[LEFTCLIP], c[RIGHTCLIP]) = (lc, rc);
+                patch.0.push(c);
+                patch.1.push(t ^ 0x1000_0000 ^ (k as u64) << 8 ^ (side as u64) << 12);
             }
         }
     }
+    let n = patch.0.len();
+    blits.splice(0..0, patch.0);
+    tags.splice(0..0, patch.1);
+    motion.splice(0..0, std::iter::repeat(None).take(n));
 }
 
 /// The page a blit draws into: its clip window's (a blit can start above
@@ -1537,7 +1730,14 @@ impl Board {
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
-            select_margins(w, &mut out, &mut motion);
+            select_margins(&mut out, &mut motion);
+            mode_margins(w, &self.gfx, &self.palette, &mut out, &mut motion);
+            // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
+            if std::env::var_os("UMK3_WIDEDUMP").is_some() {
+                for (b, t) in out.0.iter().zip(&out.1) {
+                    eprintln!("wd {} {t:016X} x {} y {} w {} h {} cmd {:04X} off {:04X}{:04X} pal {:04X} clip {} {}", self.frames, col(b[draw::XSTART]), b[draw::YSTART] & 0x1ff, b[draw::WIDTH], b[draw::HEIGHT], b[draw::COMMAND], b[draw::OFFSETHI], b[draw::OFFSETLO], b[draw::PALETTE], b[draw::LEFTCLIP], b[draw::RIGHTCLIP]);
+                }
+            }
         }
         (out, motion)
     }

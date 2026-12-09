@@ -163,8 +163,7 @@ F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, Tab f
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
 5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.
 Game controllers (gilrs; the first connected plays P1, the second P2): d-pad or
-left stick, Y HP, X LP, B HK, A LK, right bumper/trigger block, left bumper/trigger
-run, Start, Back/Select coin. `cargo run --release -p umk3 --example pads` lists
+left stick, X HP, A LP, Y HK, B LK (Xbox layout), LT/RT block, LB/RB run, Start, Back/Select coin. `cargo run --release -p umk3 --example pads` lists
 the controllers gilrs sees.
 
 `umk3 run FRAMES --bot [--tower N]` plays headless with P1 driven from RAM (a port of

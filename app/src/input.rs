@@ -137,14 +137,16 @@ impl Pads {
             (Button::DPadDown, DOWN),
             (Button::DPadLeft, LEFT),
             (Button::DPadRight, RIGHT),
-            (Button::North, HP),
-            (Button::West, LP),
-            (Button::East, HK),
-            (Button::South, LK),
-            (Button::RightTrigger, BLOCK),
+            // Xbox layout: X high punch, A low punch, Y high kick, B low
+            // kick; LT/RT block, LB/RB run.
+            (Button::West, HP),
+            (Button::South, LP),
+            (Button::North, HK),
+            (Button::East, LK),
+            (Button::LeftTrigger2, BLOCK),
             (Button::RightTrigger2, BLOCK),
             (Button::LeftTrigger, RUN),
-            (Button::LeftTrigger2, RUN),
+            (Button::RightTrigger, RUN),
             (Button::Start, START),
             (Button::Select, COIN),
         ] {
