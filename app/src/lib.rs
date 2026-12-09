@@ -242,8 +242,9 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     let hd: u32 = arg(args, "--hd").and_then(|v| v.parse().ok()).unwrap_or(0);
     let listmode = prep.vector_on || hd > 0;
     // Headless: vector results made at once (no plain first frames).
+    // (UMK3_VECASYNC=1: made on a thread as in the window.)
     if let Some(v) = prep.vector.as_mut() {
-        v.sync = true;
+        v.sync = std::env::var_os("UMK3_VECASYNC").is_none();
     }
     m.board.lists = listcheck || listmode;
     // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.

@@ -115,6 +115,9 @@ pub struct Prep {
     /// Objects drawn in parts, by their parts' keys and places: their
     /// picture's place, or None (not one picture).
     groups: HashMap<u64, Option<GroupEntry>>,
+    /// The last frame's palette slots' sources and palette RAM.
+    slots_prev: Vec<u32>,
+    palette_prev: Vec<u16>,
 }
 
 impl Prep {
@@ -317,10 +320,27 @@ impl Prep {
             }
             i += 1;
         }
+        // A page drawn last frame, shown now, with the next screen's
+        // palettes already loaded into its slots (the game drew it whole at
+        // the interrupt; the board's blitter had mostly not got to it): its
+        // colours would be garbage for this frame. Shown with last frame's.
+        let slots = crate::sprite::slot_sources(b);
+        let stale = !self.slots_prev.is_empty()
+            && l.blits.iter().any(|bl| {
+                let r = (bl[umk3_port::native::draw::PALETTE] >> 8 & 0x7f) as usize;
+                slots.get(r).is_some_and(|&s| s != 0 && self.slots_prev[r] != 0 && s != self.slots_prev[r])
+            });
+        self.slots_prev = slots;
+        let palette = if stale && self.palette_prev.len() == b.palette.len() {
+            std::mem::replace(&mut self.palette_prev, b.palette.clone())
+        } else {
+            self.palette_prev.clone_from(&b.palette);
+            b.palette.clone()
+        };
         Some(FrameData {
             n: b.frames,
             quads,
-            palette: b.palette.clone(),
+            palette,
             blank: l.blank,
             // The erase colour over the margins too (see Board::display_irq).
             blank_x: (0.0, b.picture_width() as f32),

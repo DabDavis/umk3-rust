@@ -12,6 +12,16 @@ const PALETTE_SLOTS: u32 = 0x0105_BB30;
 const SLOT_SIZE: u32 = 0x40;
 const SLOTS: u32 = 0x5A;
 
+/// Where each palette slot's colours were loaded from (0: none known): a
+/// fade changes the colours, not this; a new screen's palettes do.
+pub fn slot_sources(b: &Board) -> Vec<u32> {
+    let ram = |a: u32| b.ram.get(((a.wrapping_sub(0x0100_0000)) >> 4) as usize).copied().unwrap_or(0) as u32;
+    (0..SLOTS).map(|s| {
+        let at = PALETTE_SLOTS + s * SLOT_SIZE;
+        ram(at) | ram(at + 0x10) << 16
+    }).collect()
+}
+
 /// A sprite's colour indexes in a fixed orientation, and their hash.
 pub struct Canon {
     pub hash: u64,
