@@ -79,15 +79,31 @@ struct Entry {
     aw: u32,
     ah: u32,
     vpal: Option<u16>,
+    /// Its space in the atlas.
+    id: etagere::AllocId,
+}
+
+/// A cached sprite: its atlas entry (None: it draws nothing, or did not
+/// fit) and the game frame it was last drawn in.
+#[derive(Clone, Copy)]
+struct Slot {
+    e: Option<Entry>,
+    used: u64,
 }
 
 /// The game thread's side: sprite cache and atlas packing.
 #[derive(Default)]
 pub struct Prep {
-    cache: HashMap<[u16; 13], Option<Entry>>,
+    cache: HashMap<[u16; 13], Slot>,
     scratch: Scratch,
-    /// Shelf packer: x, y and height of the current shelf.
-    shelf: (u32, u32, u32),
+    /// The atlas's free space (made on first use).
+    alloc: Option<etagere::AtlasAllocator>,
+    /// The game frame being prepared.
+    frame: u64,
+    /// Sprites dropped from the atlas to make room for new ones.
+    pub evicted: u64,
+    /// Texels sent to the atlas so far.
+    pub uploaded: u64,
     /// Vector mode's results (kept while switched off).
     pub vector: Option<crate::vecmode::VecMode>,
     /// Vector mode on.
@@ -102,16 +118,51 @@ pub struct Prep {
 }
 
 impl Prep {
-    fn place(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
-        let (mut x, mut y, mut sh) = self.shelf;
-        if x + w > ATLAS {
-            (x, y, sh) = (0, y + sh, 0);
-        }
-        if y + h > ATLAS || w > ATLAS {
+    /// Room for a `w` x `h` picture in the atlas: when full, the sprites
+    /// drawn longest ago go first (never those of this frame or the last:
+    /// smooth motion matches a quad to the previous frame's by its atlas
+    /// place). None: no room even so.
+    fn place(&mut self, w: u32, h: u32) -> Option<(u32, u32, etagere::AllocId)> {
+        if w > ATLAS || h > ATLAS || w == 0 || h == 0 {
             return None;
         }
-        self.shelf = (x + w, y, sh.max(h));
-        Some((x, y))
+        let size = etagere::size2(w as i32, h as i32);
+        let alloc = self.alloc.get_or_insert_with(|| etagere::AtlasAllocator::new(etagere::size2(ATLAS as i32, ATLAS as i32)));
+        if let Some(a) = alloc.allocate(size) {
+            return Some((a.rectangle.min.x as u32, a.rectangle.min.y as u32, a.id));
+        }
+        let recent = self.frame.saturating_sub(1);
+        let mut old: Vec<([u16; 13], u64, u64)> = self
+            .cache
+            .iter()
+            .filter(|(_, s)| s.used < recent)
+            .filter_map(|(k, s)| s.e.map(|e| (*k, s.used, e.aw as u64 * e.ah as u64)))
+            .collect();
+        old.sort_unstable_by_key(|&(k, used, _)| (used, k));
+        // Freed in batches of at least the picture's area, then tried again.
+        let need = w as u64 * h as u64;
+        let mut freed = 0;
+        for (n, (k, _, area)) in old.iter().enumerate() {
+            self.drop_slot(k);
+            self.evicted += 1;
+            freed += area;
+            if freed >= need || n + 1 == old.len() {
+                freed = 0;
+                if let Some(a) = self.alloc.as_mut().unwrap().allocate(size) {
+                    return Some((a.rectangle.min.x as u32, a.rectangle.min.y as u32, a.id));
+                }
+            }
+        }
+        None
+    }
+
+    /// A sprite out of the cache, its atlas space freed.
+    fn drop_slot(&mut self, k: &[u16; 13]) {
+        if let Some(Slot { e: Some(e), .. }) = self.cache.remove(k) {
+            if let Some(a) = self.alloc.as_mut() {
+                a.deallocate(e.id);
+            }
+        }
     }
 
     fn reset(&mut self, ups: &mut Vec<Upload>) {
@@ -120,7 +171,9 @@ impl Prep {
             self.groups.clear();
         }
         self.cache.clear();
-        self.shelf = (0, 0, 0);
+        if let Some(a) = self.alloc.as_mut() {
+            a.clear();
+        }
         ups.clear();
         ups.push(Upload::Reset);
     }
@@ -184,11 +237,12 @@ impl Prep {
             return None;
         }
         let (c0, row0) = b.list_origin();
+        self.frame = b.frames;
         // Vector results made since last frame: their sprites again.
         if let Some(v) = self.vector.as_mut() {
             for h in v.poll() {
                 for k in self.vec_wait.remove(&h).unwrap_or_default() {
-                    self.cache.remove(&k);
+                    self.drop_slot(&k);
                 }
             }
         }
@@ -216,8 +270,11 @@ impl Prep {
                 Some(p) => [0xffff, 0xffff, p.hash as u16, (p.hash >> 16) as u16, (p.hash >> 32) as u16, (p.hash >> 48) as u16, p.sprite.w as u16, p.sprite.h as u16, 0, 0, 0, 0, 0],
                 None => list::key(blit),
             };
-            let e = match self.cache.get(&key) {
-                Some(e) => *e,
+            let e = match self.cache.get_mut(&key) {
+                Some(s) => {
+                    s.used = self.frame;
+                    s.e
+                }
                 None => {
                     let s = match pic {
                         Some(p) => Some(p.sprite.as_ref().clone()),
@@ -229,9 +286,10 @@ impl Prep {
                             let (w, h, dx, dy) = (s.w, s.h, s.dx, s.dy);
                             let (aw, ah, px, vpal) = self.picture(b, key, blit, tag, s);
                             match self.place(aw, ah) {
-                            Some((ax, ay)) => {
-                                ups.push(Upload::Rect { x: ax, y: ay, w: aw, h: ah, px });
-                                Some(Entry { ax, ay, w, h, dx, dy, aw, ah, vpal })
+                            Some((ax, ay, id)) => {
+                                self.uploaded += aw as u64 * ah as u64;
+                ups.push(Upload::Rect { x: ax, y: ay, w: aw, h: ah, px });
+                                Some(Entry { ax, ay, w, h, dx, dy, aw, ah, vpal, id })
                             }
                             None if tries == 0 => {
                                 // Full: start over with only this frame's sprites.
@@ -245,7 +303,7 @@ impl Prep {
                             }
                         }
                     };
-                    self.cache.insert(key, e);
+                    self.cache.insert(key, Slot { e, used: self.frame });
                     e
                 }
             };
@@ -320,8 +378,9 @@ impl Prep {
         };
         if let Some(g) = self.groups.get(&id) {
             let g = (*g)?;
-            if let Some(e) = self.cache.get(&key) {
-                return Some((end, *e, place(&g)));
+            if let Some(s) = self.cache.get_mut(&key) {
+                s.used = self.frame;
+                return Some((end, s.e, place(&g)));
             }
         }
         // Made: the parts drawn into one picture in their order.
@@ -370,15 +429,16 @@ impl Prep {
         let (w, h) = (s.w, s.h);
         let (aw, ah, px, vpal) = self.picture(b, key, &blit, l.tags[i], s);
         let e = match self.place(aw, ah) {
-            Some((ax, ay)) => {
+            Some((ax, ay, id)) => {
+                self.uploaded += aw as u64 * ah as u64;
                 ups.push(Upload::Rect { x: ax, y: ay, w: aw, h: ah, px });
-                Some(Entry { ax, ay, w, h, dx: 0, dy: 0, aw, ah, vpal })
+                Some(Entry { ax, ay, w, h, dx: 0, dy: 0, aw, ah, vpal, id })
             }
             // (Full: drawn part by part this frame; the atlas starts over
             // in the blits' own loop when it must.)
             None => return None,
         };
-        self.cache.insert(key, e);
+        self.cache.insert(key, Slot { e, used: self.frame });
         Some((end, e, blit))
     }
 }

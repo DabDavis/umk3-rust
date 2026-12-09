@@ -453,7 +453,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     );
     println!("sound commands: {}, samples: {}", b.sound.commands.len(), b.sound.samples.len());
     if listmode {
-        println!("atlas resets: {}", prep.resets);
+        println!("atlas resets: {}, sprites evicted: {}, texels uploaded: {}M", prep.resets, prep.evicted, prep.uploaded >> 20);
     }
     if let Some(p) = arg(args, "--sndlog") {
         let t: String = b.sound.log.iter().map(|(f, b)| format!("{f} {b:02X}\n")).collect();

@@ -96,8 +96,9 @@ resolution:
   what each one draws: an object and its part, a floor row, a shadow) are
   kept by `port/src/native/list.rs`. `app/src/listgpu.rs` decodes each
   distinct blit once into an atlas texture (palette indexes, with the
-  blitter's own code, so flips, scaling and transparency are as drawn) and
-  draws the frame as quads, looking the palette up per pixel. At 1:1 it is
+  blitter's own code, so flips, scaling and transparency are as drawn;
+  packed with `etagere`, and when it is full the sprites drawn longest ago
+  make room) and draws the frame as quads, looking the palette up per pixel. At 1:1 it is
   pixel for pixel the CPU picture (`UMK3_LISTCHECK=1 UMK3_GPUCHECK=1 umk3 run
   N --every K` compares both, the second offscreen through wgpu).
 - **Smooth motion.** Between two game frames, each tagged sprite is drawn
