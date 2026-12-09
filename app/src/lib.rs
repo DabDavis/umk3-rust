@@ -1,0 +1,452 @@
+//! umk3: the game run natively (umk3-port's rewrites, no emulated CPU),
+//! in a wgpu window, or headless.
+//!
+//!   umk3 [play] [--zip umk3.zip[,mk3.zip]] [--prog F] [--gfx F] [--snd F] [--cmos F] [--wide [W:H]] [--exact]
+//!   umk3 run FRAMES [--wide [W:H]] [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
+//!            [--bot [--tower N]]  (P1 played from RAM: always wins; --tower picks the tower)
+//!
+//! The ROM images are the decomp's build/umk3_l12_prog.bin,
+//! build/umk3_l12_gfx.bin and build/umk3_snd.bin (tools/prep_rom.py,
+//! prep_gfx.py, prep_snd.py); defaults are ../umk3/build/ or $UMK3_PROG /
+//! $UMK3_GFX / $UMK3_SND. Without the sound ROM the game runs silent
+//! (`--snd none` to choose that). With --cmos F the CMOS
+//! (settings, audits, high scores) is loaded from F and saved back to it.
+//!
+//! Keys (cabinet layout: top row HP BL HK, bottom row LP RN LK):
+//!   P1  arrows move    Q HP  W BL  E HK   A LP  S RN  D LK   5 coin  1 start
+//!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
+//!   F2 test   F3 service coin   Tab fast-forward   F9 GPU/CPU drawing   Esc quit
+
+#[cfg(not(target_arch = "wasm32"))]
+mod audio;
+pub mod bot;
+pub mod gpu;
+pub mod input;
+pub mod listgpu;
+pub mod roms;
+pub mod script;
+#[cfg(not(target_arch = "wasm32"))]
+mod window;
+
+use std::process::ExitCode;
+use umk3_port::native::machine::{Board, Machine, Stop, HEIGHT, WIDTH};
+
+pub struct Opts {
+    /// The MAME ROM set (comma-separated zips), instead of prog/gfx/snd.
+    pub zip: Option<String>,
+    pub prog: String,
+    pub gfx: String,
+    /// The sound ROM ("none": silent).
+    pub snd: String,
+    /// CMOS loaded at start and saved back.
+    pub cmos: Option<String>,
+    /// CMOS loaded at start only (headless default: the decomp's play_cmos.bin).
+    pub cmos_init: Option<String>,
+    /// Wide screen: columns added on each side of the 400 (0: the board's picture).
+    pub wide: usize,
+    /// Window: start with the CPU's picture (F9 switches).
+    pub exact: bool,
+}
+
+impl Opts {
+    pub fn picture_width(&self) -> usize {
+        WIDTH + 2 * self.wide
+    }
+}
+
+/// `--wide [W:H]` (default 16:9): the margin that makes the picture W:H
+/// with the board's pixel shape (400 columns fill 4:3).
+fn wide_margin(args: &[String]) -> Result<usize, String> {
+    let Some(i) = args.iter().position(|a| a == "--wide") else { return Ok(0) };
+    let spec = args.get(i + 1).filter(|s| s.contains(':')).map_or("16:9", |s| s.as_str());
+    let (w, h) = spec.split_once(':').ok_or("--wide W:H")?;
+    let (w, h): (f64, f64) = (w.parse().map_err(|_| "--wide W:H")?, h.parse().map_err(|_| "--wide W:H")?);
+    let cols = WIDTH as f64 * (w / h) / (4.0 / 3.0);
+    Ok(((cols - WIDTH as f64) / 2.0).round().max(0.0) as usize)
+}
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+}
+
+pub fn load(o: &Opts) -> Result<Machine, String> {
+    let roms = if let Some(z) = &o.zip {
+        let data: Vec<Vec<u8>> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect::<Result<_, _>>()?;
+        let mut r = roms::from_zips(&data.iter().map(Vec::as_slice).collect::<Vec<_>>())?;
+        if o.snd == "none" {
+            r.snd = None;
+        }
+        r
+    } else {
+        let prog = std::fs::read(&o.prog).map_err(|e| format!("{}: {e}", o.prog))?;
+        let gfx = std::fs::read(&o.gfx).map_err(|e| format!("{}: {e}", o.gfx))?;
+        let snd = (o.snd != "none").then(|| std::fs::read(&o.snd).map_err(|e| eprintln!("{}: {e} (no sound)", o.snd)).ok()).flatten();
+        roms::Roms { prog, gfx, snd }
+    };
+    let cmos = o.cmos.as_ref().or(o.cmos_init.as_ref()).and_then(|p| std::fs::read(p).ok());
+    Ok(machine(roms, o.wide, cmos.as_deref()))
+}
+
+/// The machine from the ROM images: `wide` columns each side (0: 4:3),
+/// the CMOS from `cmos` (little-endian words) if given.
+pub fn machine(roms: roms::Roms, wide: usize, cmos: Option<&[u8]>) -> Machine {
+    let mut board = Board::new(&roms.prog, roms.gfx);
+    if wide > 0 {
+        board.wide = Some(umk3_port::native::machine::Wide::new(wide));
+    }
+    if let Some(rom) = roms.snd {
+        board.sound.dcs = Some(Box::new(umk3_port::native::dcs::Dcs::new(rom)));
+    }
+    if let Some(d) = cmos {
+        for (w, c) in board.cmos.iter_mut().zip(d.chunks_exact(2)) {
+            *w = u16::from_le_bytes([c[0], c[1]]);
+        }
+    }
+    Machine::new(board)
+}
+
+/// The panic hook that keeps quiet about the panics the machine expects.
+pub fn quiet_panics() {
+    // run_frame stops a run from inside a rewrite with panic!("stopped")
+    // (window closed, frame limit): not worth a message.
+    let hook = std::panic::take_hook();
+    // The wide-screen pass gives up (wide pass: ...) when the stage's
+    // tables are not usable: the frame then just has no extra scenery.
+    std::panic::set_hook(Box::new(move |i| {
+        let p = i.payload();
+        let msg = p.downcast_ref::<&str>().copied().or(p.downcast_ref::<String>().map(String::as_str)).unwrap_or("");
+        if msg != "stopped" && !msg.starts_with("wide pass") {
+            hook(i)
+        }
+    }));
+}
+
+pub fn save_cmos(m: &Machine, o: &Opts) {
+    save_cmos_board(&m.board, o)
+}
+
+pub fn save_cmos_board(b: &Board, o: &Opts) {
+    if let Some(p) = &o.cmos {
+        let d: Vec<u8> = b.cmos.iter().flat_map(|w| w.to_le_bytes()).collect();
+        if let Err(e) = std::fs::write(p, d) {
+            eprintln!("{p}: {e}");
+        }
+    }
+}
+
+pub fn report(stop: &Stop, frame: u64) {
+    let name = |a: u32| format!("{a:08X}");
+    match stop {
+        Stop::NoRewrite { pc, from } => {
+            eprintln!("frame {frame}: no rewrite at {}", name(*pc));
+            eprintln!("  after: {}", from.iter().rev().take(12).map(|&a| name(a)).collect::<Vec<_>>().join(" < "));
+        }
+        Stop::Panic { pc, msg, from } => {
+            eprintln!("frame {frame}: {} panicked: {msg}", name(*pc));
+            eprintln!("  after: {}", from.iter().rev().take(12).map(|&a| name(a)).collect::<Vec<_>>().join(" < "));
+        }
+        Stop::Runaway { pc, from } => {
+            eprintln!("frame {frame}: runaway at {}", name(*pc));
+            eprintln!("  after: {}", from.iter().rev().take(12).map(|&a| name(a)).collect::<Vec<_>>().join(" < "));
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn ppm(m: &Machine, path: &str) {
+    let w = m.board.picture_width();
+    let mut rgba = vec![0u8; w * HEIGHT * 4];
+    m.board.scanout(&mut rgba);
+    let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+    for p in rgba.chunks(4) {
+        out.extend_from_slice(&p[..3]);
+    }
+    std::fs::write(path, out).unwrap_or_else(|e| eprintln!("{path}: {e}"));
+}
+
+/// 16-bit mono WAV at the DCS sample rate.
+#[cfg(not(target_arch = "wasm32"))]
+fn wav(samples: &[i16], path: &str) {
+    let rate = umk3_port::native::dcs::SAMPLE_RATE;
+    let len = samples.len() as u32 * 2;
+    let mut w = Vec::with_capacity(44 + len as usize);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32.to_le_bytes(), [1, 0, 1, 0], rate.to_le_bytes(), (rate * 2).to_le_bytes(), [2, 0, 16, 0]] {
+        w.extend_from_slice(&v);
+    }
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&len.to_le_bytes());
+    for v in samples {
+        w.extend_from_slice(&v.to_le_bytes());
+    }
+    std::fs::write(path, w).unwrap_or_else(|e| eprintln!("{path}: {e}"));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[String]) -> ExitCode {
+    let inputs = match arg(args, "--inputs").map(|p| script::Script::load(&p)).transpose() {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut pokes = match script::parse_pokes(&arg(args, "--poke").unwrap_or_default()) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut m = match load(o) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let t = std::time::Instant::now();
+    let mut code = ExitCode::SUCCESS;
+    // UMK3_LISTCHECK=1: each --every frame, the display list drawn on the
+    // CPU (listgpu::raster) against the picture: differing pixels.
+    let listcheck = std::env::var_os("UMK3_LISTCHECK").is_some();
+    m.board.lists = listcheck;
+    let mut prep = listgpu::Prep::default();
+    let mut atlas = Vec::new();
+    // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.
+    let gpucheck = std::env::var_os("UMK3_GPUCHECK").is_some();
+    let t0check = std::env::var_os("UMK3_T0CHECK").is_some();
+    let mut prev_pic: Option<Vec<u8>> = None;
+    let mut prev_quads: Option<Vec<listgpu::Quad>> = None;
+    let mut gpu = None;
+    let mut all_ups: Vec<listgpu::Upload> = Vec::new();
+    // Inputs take effect once their frame has gone by, whether the frame
+    // ended between rewrites or inside one (on_inner_frame).
+    let inputs = std::rc::Rc::new(std::cell::RefCell::new(inputs));
+    let feed = {
+        let inputs = inputs.clone();
+        move |done: u64, ports: &mut [u16; 4]| {
+            if let Some([a, b, c]) = inputs.borrow_mut().as_mut().and_then(|s| s.at(done)) {
+                (ports[0], ports[1], ports[3]) = (a, b, c);
+            }
+        }
+    };
+    // --bot: P1 played from RAM (bot.rs), each frame after the inputs.
+    let bot = args.iter().any(|a| a == "--bot").then(|| {
+        let tower = arg(args, "--tower").and_then(|t| t.parse().ok()).unwrap_or(0);
+        std::rc::Rc::new(std::cell::RefCell::new(bot::Bot::new(tower)))
+    });
+    let feed2 = feed.clone();
+    let bot2 = bot.clone();
+    m.board.on_inner_frame = Some(Box::new(move |b| {
+        feed2(b.frames - 1, &mut b.ports);
+        if let Some(bt) = &bot2 {
+            let done = b.frames - 1;
+            bt.borrow_mut().frame(b, done);
+        }
+        b.frames < frames
+    }));
+    while m.board.frames < frames {
+        let f = m.board.frames;
+        script::apply_pokes(&mut m.board, &mut pokes, f);
+        if let Err(s) = m.run_frame() {
+            if !matches!(&s, Stop::Panic { msg, .. } if msg == "stopped") {
+                report(&s, m.board.frames);
+                code = ExitCode::FAILURE;
+            }
+            break;
+        }
+        // UMK3_RAMDUMP=FRAME:FILE: RAM (4 MiB words, little-endian) after that frame.
+        if let Some((n, p)) = std::env::var("UMK3_RAMDUMP").ok().and_then(|v| v.split_once(':').map(|(a, b)| (a.parse::<u64>().ok(), b.to_string()))) {
+            if n == Some(f) {
+                let d: Vec<u8> = m.board.ram.iter().flat_map(|w| w.to_le_bytes()).collect();
+                std::fs::write(&p, d).unwrap_or_else(|e| eprintln!("{p}: {e}"));
+            }
+        }
+        if listcheck {
+            let mut ups = Vec::new();
+            let fd = prep.prepare(&m.board, &mut ups);
+            if gpucheck {
+                if ups.iter().any(|u| matches!(u, listgpu::Upload::Reset)) {
+                    all_ups.clear();
+                }
+                for u in &ups {
+                    if let listgpu::Upload::Rect { x, y, w, h, px } = u {
+                        all_ups.push(listgpu::Upload::Rect { x: *x, y: *y, w: *w, h: *h, px: px.clone() });
+                    }
+                }
+            }
+            if let (Some(fd), true) = (fd, every > 0 && f % every == 0) {
+                let w = m.board.picture_width();
+                let mut a = vec![0u8; w * HEIGHT * 4];
+                let mut b = vec![0u8; w * HEIGHT * 4];
+                m.board.scanout(&mut a);
+                listgpu::raster(&fd, &mut atlas, &ups, &mut b);
+                let n = a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count();
+                println!("listcheck frame {f}: {} quads, {n} pixels differ", fd.quads.len());
+                // UMK3_LISTPPM=PREFIX: both pictures of a frame that differs.
+                if let (Some(p), true) = (std::env::var_os("UMK3_LISTPPM"), n > 0) {
+                    for (s, px) in [("cpu", &a), ("list", &b)] {
+                        let mut d = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                        d.extend(px.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
+                        let path = format!("{}.{f}.{s}.ppm", p.to_string_lossy());
+                        std::fs::write(&path, d).unwrap_or_else(|e| eprintln!("{path}: {e}"));
+                    }
+                }
+                // UMK3_LISTDUMP=FRAME: that frame's blits (tag, position, size).
+                if std::env::var("UMK3_LISTDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
+                    for (b, t) in m.board.shown.blits.iter().zip(&m.board.shown.tags) {
+                        println!("  blit {t:016X} x {} y {} w {} h {} cmd {:04X} regs {:04X?}", b[4] & 0x3ff, b[5] & 0x1ff, b[6], b[7], b[1], b);
+                    }
+                }
+                // UMK3_T0CHECK=1 (with --every 1): this frame's list moved
+                // back by its motion against the previous frame's picture
+                // (unmoved / by motion / by the tags' old positions).
+                if t0check {
+                    if let (Some(pp), Some(pq)) = (&prev_pic, &prev_quads) {
+                        let mut pos: std::collections::HashMap<u64, listgpu::Quad> = Default::default();
+                        for q in pq.iter().filter(|q| q.tag != 0) {
+                            pos.entry(q.tag).or_insert(*q);
+                        }
+                        let mut res = Vec::new();
+                        for mode in 0..3 {
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
+                            let off = listgpu::offsets(&fd.quads, pq);
+                            for q in g.quads.iter_mut() {
+                                if q.tag == 0 || mode == 0 {
+                                    continue;
+                                }
+                                let d = if mode == 1 {
+                                    off.get(&q.tag).copied().unwrap_or((0.0, 0.0))
+                                } else {
+                                    match pos.get(&q.tag) {
+                                        Some(p) if (q.x - p.x).abs() <= 64.0 && (q.y - p.y).abs() <= 64.0 => (p.x - q.x, p.y - q.y),
+                                        _ => (0.0, 0.0),
+                                    }
+                                };
+                                q.x += d.0;
+                                q.y += d.1;
+                            }
+                            let mut c = vec![0u8; w * HEIGHT * 4];
+                            listgpu::raster(&g, &mut atlas, &[], &mut c);
+                            res.push(pp.chunks(4).zip(c.chunks(4)).filter(|(x, y)| x != y).count());
+                        }
+                        println!("t0check frame {f}: {} {} {}", res[0], res[1], res[2]);
+                        // UMK3_THALF=1 (with --ppm): the window's picture half-way
+                        // from the previous frame (OUT.FRAME.half.ppm).
+                        if let (Some(p), true) = (&ppm_out, std::env::var_os("UMK3_THALF").is_some()) {
+                            let off = listgpu::offsets(&fd.quads, pq);
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
+                            for q in g.quads.iter_mut() {
+                                let d = off.get(&q.tag).copied().unwrap_or((0.0, 0.0));
+                                q.x = (q.x + d.0 * 0.5).floor();
+                                q.y = (q.y + d.1 * 0.5).floor();
+                            }
+                            let mut c = vec![0u8; w * HEIGHT * 4];
+                            listgpu::raster(&g, &mut atlas, &[], &mut c);
+                            let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                            for px in c.chunks(4) {
+                                out.extend_from_slice(&px[..3]);
+                            }
+                            std::fs::write(format!("{p}.{f:06}.half.ppm"), out).ok();
+                        }
+                    }
+                    prev_pic = Some(a.clone());
+                    prev_quads = Some(fd.quads.clone());
+                }
+                if gpucheck {
+                    let fd2 = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width };
+                    match listgpu::offscreen(fd2, std::mem::take(&mut all_ups), &mut gpu) {
+                        Ok(g) => {
+                            let n = a.chunks(4).zip(g.chunks(4)).filter(|(x, y)| x != y).count();
+                            println!("gpucheck frame {f}: {n} pixels differ");
+                            if let Some(p) = &ppm_out {
+                                let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                                for px in g.chunks(4) {
+                                    out.extend_from_slice(&px[..3]);
+                                }
+                                std::fs::write(format!("{p}.{f:06}.gpu.ppm"), out).ok();
+                            }
+                        }
+                        Err(e) => println!("gpucheck: {e}"),
+                    }
+                }
+                if let Some(p) = &ppm_out {
+                    let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                    for px in b.chunks(4) {
+                        out.extend_from_slice(&px[..3]);
+                    }
+                    std::fs::write(format!("{p}.{f:06}.list.ppm"), out).ok();
+                }
+            } else {
+                listgpu::raster_atlas_only(&mut atlas, &ups);
+            }
+        }
+        if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0) {
+            ppm(&m, &format!("{p}.{f:06}.ppm"));
+        }
+        feed(m.board.frames - 1, &mut m.board.ports);
+        if let Some(bt) = &bot {
+            let done = m.board.frames - 1;
+            bt.borrow_mut().frame(&mut m.board, done);
+        }
+    }
+    let b = &m.board;
+    println!(
+        "{} interrupts, {} rewrites run, {:.2} s, pc {:08X}, frame_task missing {:08X?}",
+        b.irqs.get(),
+        m.steps,
+        t.elapsed().as_secs_f64(),
+        m.pc,
+        b.frame_missing
+    );
+    println!("sound commands: {}, samples: {}", b.sound.commands.len(), b.sound.samples.len());
+    if let Some(p) = arg(args, "--sndlog") {
+        let t: String = b.sound.log.iter().map(|(f, b)| format!("{f} {b:02X}\n")).collect();
+        std::fs::write(&p, t).unwrap_or_else(|e| eprintln!("{p}: {e}"));
+    }
+    if let Some(p) = arg(args, "--wav") {
+        wav(&b.sound.samples, &p);
+    }
+    if let Some(p) = &ppm_out {
+        ppm(&m, &format!("{p}.ppm"));
+    }
+    save_cmos(&m, o);
+    code
+}
+
+/// The command line (main.rs).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn cli() -> ExitCode {
+    quiet_panics();
+    let args: Vec<String> = std::env::args().collect();
+    let build = |f: &str| format!("../umk3/build/{f}");
+    let o = Opts {
+        prog: arg(&args, "--prog").or(std::env::var("UMK3_PROG").ok()).unwrap_or(build("umk3_l12_prog.bin")),
+        gfx: arg(&args, "--gfx").or(std::env::var("UMK3_GFX").ok()).unwrap_or(build("umk3_l12_gfx.bin")),
+        zip: arg(&args, "--zip").or(std::env::var("UMK3_ZIP").ok()),
+        snd: arg(&args, "--snd").or(std::env::var("UMK3_SND").ok()).unwrap_or(build("umk3_snd.bin")),
+        cmos: arg(&args, "--cmos"),
+        cmos_init: None,
+        exact: args.iter().any(|a| a == "--exact"),
+        wide: match wide_margin(&args) {
+            Ok(m) => m,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        },
+    };
+    match args.get(1).map(String::as_str) {
+        Some("run") => {
+            // A blank CMOS stops at "factory settings restored" until a button is pressed.
+            let o = Opts { cmos_init: Some(arg(&args, "--cmos-init").unwrap_or(build("play_cmos.bin"))), ..o };
+            let frames = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(600);
+            let every = arg(&args, "--every").and_then(|s| s.parse().ok()).unwrap_or(0);
+            headless(&o, frames, arg(&args, "--ppm"), every, &args)
+        }
+        _ => window::play(o),
+    }
+}

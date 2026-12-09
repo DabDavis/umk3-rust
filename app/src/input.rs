@@ -3,7 +3,6 @@
 //! bits 8-14. IN1: P1 LP/LK/RN (bits 0-2), P2 (bits 4-6). IN2: coins,
 //! starts, test, service.
 
-use winit::keyboard::KeyCode;
 
 pub const UP: u16 = 1 << 0;
 pub const DOWN: u16 = 1 << 1;
@@ -18,34 +17,35 @@ pub const RUN: u16 = 1 << 9;
 pub const COIN: u16 = 1 << 10;
 pub const START: u16 = 1 << 11;
 
-pub const P1: [(KeyCode, u16); 12] = [
-    (KeyCode::ArrowUp, UP),
-    (KeyCode::ArrowDown, DOWN),
-    (KeyCode::ArrowLeft, LEFT),
-    (KeyCode::ArrowRight, RIGHT),
-    (KeyCode::KeyQ, HP),
-    (KeyCode::KeyW, BLOCK),
-    (KeyCode::KeyE, HK),
-    (KeyCode::KeyA, LP),
-    (KeyCode::KeyS, RUN),
-    (KeyCode::KeyD, LK),
-    (KeyCode::Digit5, COIN),
-    (KeyCode::Digit1, START),
+/// Keys by their code (the DOM's KeyboardEvent.code, winit's KeyCode names).
+pub const P1: [(&str, u16); 12] = [
+    ("ArrowUp", UP),
+    ("ArrowDown", DOWN),
+    ("ArrowLeft", LEFT),
+    ("ArrowRight", RIGHT),
+    ("KeyQ", HP),
+    ("KeyW", BLOCK),
+    ("KeyE", HK),
+    ("KeyA", LP),
+    ("KeyS", RUN),
+    ("KeyD", LK),
+    ("Digit5", COIN),
+    ("Digit1", START),
 ];
 
-pub const P2: [(KeyCode, u16); 12] = [
-    (KeyCode::KeyI, UP),
-    (KeyCode::KeyK, DOWN),
-    (KeyCode::KeyJ, LEFT),
-    (KeyCode::KeyL, RIGHT),
-    (KeyCode::KeyU, HP),
-    (KeyCode::KeyO, BLOCK),
-    (KeyCode::KeyP, HK),
-    (KeyCode::Digit7, LP),
-    (KeyCode::Digit8, RUN),
-    (KeyCode::Digit9, LK),
-    (KeyCode::Digit6, COIN),
-    (KeyCode::Digit2, START),
+pub const P2: [(&str, u16); 12] = [
+    ("KeyI", UP),
+    ("KeyK", DOWN),
+    ("KeyJ", LEFT),
+    ("KeyL", RIGHT),
+    ("KeyU", HP),
+    ("KeyO", BLOCK),
+    ("KeyP", HK),
+    ("Digit7", LP),
+    ("Digit8", RUN),
+    ("Digit9", LK),
+    ("Digit6", COIN),
+    ("Digit2", START),
 ];
 
 /// IN0, IN1, IN2 for the two pads and the test / service switches.

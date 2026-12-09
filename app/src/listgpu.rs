@@ -577,6 +577,7 @@ pub fn raster_atlas_only(atlas: &mut Vec<u16>, ups: &[Upload]) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Draws `fd` with [`ListGpu`] into an offscreen RGBA8 texture at 1:1 and
 /// reads it back (headless check of the GPU path).
 pub fn offscreen(fd: FrameData, ups: Vec<Upload>, state: &mut Option<(wgpu::Device, wgpu::Queue, ListGpu)>) -> Result<Vec<u8>, String> {

@@ -146,6 +146,27 @@ The native machine's beam position (what the game's random numbers read)
 counts the game code's memory accesses only, not the interrupt's drawing,
 so how the picture is made never changes the game.
 
+## In the browser
+
+`web/` builds the same game for the browser (https://texturepacks.art/umk3/): the
+player picks their own MAME `umk3.zip` in the page, the wasm reads it there
+(`app/src/roms.rs`, chips found by CRC, so a split set with `mk3.zip` works too)
+and nothing of the game is on the server. The CMOS is kept in localStorage,
+sound goes through an AudioWorklet, drawing is wgpu on WebGL2. `umk3 --zip
+umk3.zip` starts the native window from the zip the same way.
+
+    web/build.sh    # web/dist: index.html + v/<build>/ (nightly + wasm-bindgen-cli)
+    web/deploy.sh   # rsync to the host (UMK3_WEB_DEST)
+
+The game catches panics (a rewrite that gives up, the wide-screen pass), and
+the stable wasm std is built panic=abort, so the wasm is built with nightly
+`-Zbuild-std` and WebAssembly exception handling (browsers from 2025 on).
+wasm-bindgen then wants unwind-safe closures, which winit's web backend and
+wgpu's WebGPU backend do not have: the page has its own canvas, keyboard and
+requestAnimationFrame loop (`web/src/lib.rs`), and wgpu runs on WebGL2.
+A blank CMOS (a new browser) stops at the boot check's "any button" inside one
+frame, where no key can arrive; the page presses one for it.
+
 ## Sound
 
 The DCS sound board's program (ADSP-2105 code: the sound ROM's boot page 1 and the

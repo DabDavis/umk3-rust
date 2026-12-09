@@ -7,8 +7,18 @@ description = "UMK3 run natively: the rewritten game code, drawn with wgpu"
 
 [dependencies]
 umk3-port = { path = "../port" }
-wgpu = "31"
-winit = "0.30"
-pollster = "0.4"
-cpal = "0.15"
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl"] }
+miniz_oxide = "0.8"
 gilrs = "0.11"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = "31"
+pollster = "0.4"
+winit = "0.30"
+cpal = "0.15"
+
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# WebGL2 only: wgpu's WebGPU backend's closures are not unwind-safe, which
+# wasm-bindgen requires of a panic=unwind build (web/build-wasm.sh).
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "webgl"] }

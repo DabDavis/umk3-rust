@@ -5,3 +5,4 @@ build/
 ref/
 __pycache__/
 target/
+web/dist/

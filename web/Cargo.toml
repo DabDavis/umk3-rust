@@ -1,0 +1,17 @@
+[package]
+name = "umk3-web"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "UMK3 run natively in the browser: the same rewrites as the window, compiled to WebAssembly"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+umk3 = { path = "../app" }
+umk3-port = { path = "../port" }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "webgl"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Performance", "KeyboardEvent", "Event", "EventTarget", "console"] }

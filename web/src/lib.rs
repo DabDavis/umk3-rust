@@ -1,0 +1,337 @@
+//! UMK3 in the browser: the same machine as the window (umk3-port's
+//! rewrites, nothing emulated), compiled to WebAssembly, drawn with wgpu
+//! (WebGL2) on the page's canvas.
+//!
+//! The page (web/page) reads the player's own ROM set and calls [`start`]
+//! with its bytes; nothing of the game is on the server. There are no
+//! threads here: each animation frame runs the board frames due since the
+//! last one (its 54.7 Hz clock against the page's), then draws. Sound
+//! goes to the page's AudioWorklet (`umk3Page.sound`), the CMOS to its
+//! localStorage (`umk3Page.saveCmos`).
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+use std::rc::Rc;
+use umk3::gpu::Gpu;
+use umk3::{input, listgpu};
+use umk3_port::native::machine::{Machine, Stop, FRAME_SECONDS, HEIGHT};
+use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
+use web_sys::{HtmlCanvasElement, KeyboardEvent};
+
+#[wasm_bindgen]
+extern "C" {
+    /// Samples at the DCS rate (31250 Hz), -1..1.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = sound)]
+    fn js_sound(samples: &[f32]);
+    /// A line for the page's status.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = status)]
+    fn js_status(s: &str);
+    /// The game stopped (why).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = stopped)]
+    fn js_stopped(s: &str);
+    /// The CMOS (little-endian words) to keep.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = saveCmos)]
+    fn js_save_cmos(d: &[u8]);
+}
+
+/// Output gain (the DCS mix peaks well below full scale), as the window's.
+const GAIN: f32 = 2.0;
+/// Board frames run at most per animation frame (a slow machine falls behind
+/// rather than stalling the page).
+const MAX_STEPS: u32 = 4;
+/// Frames that go by inside one rewrite before the page gives up on it: a
+/// wait for a key would never end here, the keys only change between tasks.
+const MAX_INNER: u32 = 20_000;
+/// Frames inside one rewrite before a button is pressed for the player (2.7 s).
+const PRESS_AFTER: u32 = 150;
+
+#[wasm_bindgen(start)]
+fn init() {
+    std::panic::set_hook(Box::new(|i| {
+        let p = i.payload();
+        let msg = p.downcast_ref::<&str>().copied().or(p.downcast_ref::<String>().map(String::as_str)).unwrap_or("");
+        if msg != "stopped" && !msg.starts_with("wide pass") {
+            web_sys::console::error_1(&format!("panic: {i}").into());
+        }
+    }));
+}
+
+/// Starts the game on the canvas `#umk3` from the ROM set (`zip`, and
+/// `zip2` for a split set's parent), the kept CMOS if any, 16:9 if `wide`.
+#[wasm_bindgen]
+pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: bool, exact: bool) -> Result<(), String> {
+    let mut zips: Vec<&[u8]> = vec![&zip];
+    if let Some(z) = &zip2 {
+        zips.push(z);
+    }
+    let roms = umk3::roms::from_zips(&zips)?;
+    if roms.snd.is_none() {
+        js_status("the set has no sound ROMs: silent");
+    }
+    drop(zip2);
+    drop(zip);
+    // 16:9 with the board's pixel shape (as `--wide`).
+    let margin = if wide { ((400.0 * (16.0 / 9.0) / (4.0 / 3.0) - 400.0) / 2.0f64).round() as usize } else { 0 };
+    let mut machine = umk3::machine(roms, margin, cmos.as_deref());
+    machine.board.lists = true;
+    let ports = Rc::new(Cell::new([0xffffu16; 3]));
+    let inner = Rc::new(Cell::new(0u32));
+    {
+        let (ports, inner) = (ports.clone(), inner.clone());
+        machine.board.on_inner_frame = Some(Box::new(move |b| {
+            let n = inner.get() + 1;
+            inner.set(n);
+            let [mut a, c, d] = ports.get();
+            // The boot check's "any button to continue" (a new browser's
+            // blank CMOS) waits inside one frame, where no key can come:
+            // after PRESS_AFTER frames there, P1 HP is pressed for it.
+            if n > PRESS_AFTER && (n / 8) % 2 == 1 {
+                a &= !input::HP;
+            }
+            (b.ports[0], b.ports[1], b.ports[3]) = (a, c, d);
+            n < MAX_INNER
+        }));
+    }
+    let pw = 400 + 2 * margin;
+    let win = web_sys::window().ok_or("no window")?;
+    let canvas: HtmlCanvasElement = win.document().and_then(|d| d.get_element_by_id("umk3")).and_then(|e| e.dyn_into().ok()).ok_or("no canvas #umk3")?;
+    let saved = machine.board.cmos.clone();
+    let game = Rc::new(RefCell::new(Game {
+        machine,
+        ports,
+        inner,
+        pw,
+        canvas: canvas.clone(),
+        gpu: None,
+        keys: HashSet::new(),
+        pads: input::Pads::new(),
+        rgba: vec![0; pw * HEIGHT * 4],
+        prep: Default::default(),
+        use_list: !exact,
+        last: now(),
+        acc: 0.0,
+        list_at: now(),
+        stopped: false,
+        saved,
+        pcm: Vec::new(),
+        count: 0,
+    }));
+    // The keys, by their code; the page's own keys (Tab, arrows: focus and
+    // scrolling) are kept from the browser while the game has them.
+    for (ev, down) in [("keydown", true), ("keyup", false)] {
+        let g = game.clone();
+        let f = Closure::<dyn FnMut(KeyboardEvent)>::own_assert_unwind_safe(move |e: KeyboardEvent| {
+            let code = e.code();
+            if e.ctrl_key() || e.meta_key() || e.alt_key() {
+                return;
+            }
+            if !matches!(code.as_str(), "F5" | "F11" | "F12") {
+                e.prevent_default();
+            }
+            let mut g = g.borrow_mut();
+            if down {
+                if code == "F9" && !e.repeat() {
+                    g.use_list = !g.use_list;
+                }
+                g.keys.insert(code);
+            } else {
+                g.keys.remove(&code);
+            }
+            g.keys_changed();
+        });
+        win.add_event_listener_with_callback(ev, f.as_ref().unchecked_ref()).map_err(|_| "listener")?;
+        f.forget();
+    }
+    {
+        // Keys held as the page lost focus never see their release.
+        let g = game.clone();
+        let f = Closure::<dyn FnMut()>::own_assert_unwind_safe(move || {
+            let mut g = g.borrow_mut();
+            g.keys.clear();
+            g.keys_changed();
+        });
+        win.add_event_listener_with_callback("blur", f.as_ref().unchecked_ref()).map_err(|_| "listener")?;
+        f.forget();
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let size = canvas_size(&canvas);
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        match Gpu::new(instance, wgpu::SurfaceTarget::Canvas(canvas), size, pw as u32, None).await {
+            Ok(g) => {
+                js_status(&format!("graphics: {}", g.adapter_name()));
+                {
+                    let mut gm = game.borrow_mut();
+                    gm.gpu = Some((g, size));
+                    gm.last = now();
+                    gm.list_at = gm.last;
+                }
+                animate(game);
+            }
+            Err(e) => js_stopped(&format!("graphics: {e}")),
+        }
+    });
+    Ok(())
+}
+
+/// The canvas's size in device pixels (its CSS size by the pixel ratio),
+/// given to its drawing buffer.
+fn canvas_size(c: &HtmlCanvasElement) -> (u32, u32) {
+    let dpr = web_sys::window().map_or(1.0, |w| w.device_pixel_ratio());
+    let (w, h) = (((c.client_width() as f64) * dpr).round().max(1.0) as u32, ((c.client_height() as f64) * dpr).round().max(1.0) as u32);
+    if c.width() != w || c.height() != h {
+        c.set_width(w);
+        c.set_height(h);
+    }
+    (w, h)
+}
+
+/// Runs [`Game::frame`] on every animation frame.
+fn animate(game: Rc<RefCell<Game>>) {
+    let cb: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>> = Rc::new(RefCell::new(None));
+    let cb2 = cb.clone();
+    *cb.borrow_mut() = Some(Closure::<dyn FnMut(f64)>::own_assert_unwind_safe(move |_t: f64| {
+        game.borrow_mut().frame();
+        if let (Some(w), Some(f)) = (web_sys::window(), cb2.borrow().as_ref()) {
+            let _ = w.request_animation_frame(f.as_ref().unchecked_ref());
+        }
+    }));
+    let first = cb.borrow();
+    if let (Some(w), Some(f)) = (web_sys::window(), first.as_ref()) {
+        let _ = w.request_animation_frame(f.as_ref().unchecked_ref());
+    }
+}
+
+thread_local! {
+    /// Board frames so far (for the page's checks).
+    static FRAMES: Cell<f64> = const { Cell::new(0.0) };
+}
+
+/// Board frames run so far (the page's own checks).
+#[wasm_bindgen]
+pub fn frames() -> f64 {
+    FRAMES.with(|f| f.get())
+}
+
+fn now() -> f64 {
+    web_sys::window().and_then(|w| w.performance()).map_or(0.0, |p| p.now())
+}
+
+struct Game {
+    machine: Machine,
+    /// Input ports 0, 1 and 3 for the next frame (also read inside rewrites).
+    ports: Rc<Cell<[u16; 3]>>,
+    /// Frames gone by inside the current run_frame.
+    inner: Rc<Cell<u32>>,
+    pw: usize,
+    canvas: HtmlCanvasElement,
+    /// Made asynchronously (the browser's adapter and device are promises),
+    /// with the surface's size as last configured.
+    gpu: Option<(Gpu, (u32, u32))>,
+    /// Held keys by code (KeyboardEvent.code).
+    keys: HashSet<String>,
+    pads: input::Pads,
+    rgba: Vec<u8>,
+    prep: listgpu::Prep,
+    use_list: bool,
+    /// The page's clock (ms) at the last animation frame, and board time owed (s).
+    last: f64,
+    acc: f64,
+    /// When the last list came (ms): sprites are drawn part way to the next.
+    list_at: f64,
+    stopped: bool,
+    /// The CMOS as last kept.
+    saved: Vec<u16>,
+    pcm: Vec<f32>,
+    /// Board frames run (the CMOS is looked at every 274: five seconds).
+    count: u64,
+}
+
+impl Game {
+    fn keys_changed(&mut self) {
+        let pad = |map: &[(&str, u16)]| map.iter().filter(|(k, _)| self.keys.contains(*k)).fold(0, |a, (_, b)| a | b);
+        let p = input::ports(pad(&input::P1) | self.pads.bits(0), pad(&input::P2) | self.pads.bits(1), false, self.keys.contains("F3"));
+        self.ports.set(p);
+    }
+
+    /// Runs the board frames due, then draws.
+    fn frame(&mut self) {
+        if self.gpu.is_none() {
+            return;
+        }
+        if self.pads.poll() {
+            self.keys_changed();
+        }
+        let Some((g, size)) = self.gpu.as_mut() else { return };
+        let s = canvas_size(&self.canvas);
+        if s != *size {
+            *size = s;
+            g.resize(s.0, s.1);
+        }
+        let t = now();
+        let dt = ((t - self.last) / 1000.0).clamp(0.0, 0.1);
+        self.last = t;
+        let fast = self.keys.contains("Tab");
+        let steps = if fast {
+            self.acc = 0.0;
+            8
+        } else {
+            self.acc += dt;
+            let n = (self.acc / FRAME_SECONDS) as u32;
+            self.acc -= n as f64 * FRAME_SECONDS;
+            if n > MAX_STEPS {
+                self.acc = 0.0;
+            }
+            n.min(MAX_STEPS)
+        };
+        for i in 0..steps {
+            if self.stopped {
+                break;
+            }
+            let [a, b, c] = self.ports.get();
+            let board = &mut self.machine.board;
+            (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
+            self.inner.set(0);
+            if let Err(s) = self.machine.run_frame() {
+                self.stopped = true;
+                let why = match &s {
+                    Stop::Panic { msg, .. } if msg == "stopped" => format!("the game waited for a key inside one frame ({MAX_INNER} frames)"),
+                    s => format!("{s:?}"),
+                };
+                web_sys::console::error_1(&format!("stopped at frame {}: {why}", self.machine.board.frames).into());
+                js_stopped(&why);
+            }
+            let b = &mut self.machine.board;
+            let samples = std::mem::take(&mut b.sound.samples);
+            if !samples.is_empty() {
+                self.pcm.clear();
+                self.pcm.extend(samples.iter().map(|&v| v as f32 / 32768.0 * GAIN));
+                js_sound(&self.pcm);
+            }
+            self.count += 1;
+            FRAMES.with(|f| f.set(b.frames as f64));
+            if self.count % 274 == 0 {
+                if b.cmos != self.saved {
+                    self.saved.clone_from(&b.cmos);
+                    let d: Vec<u8> = b.cmos.iter().flat_map(|w| w.to_le_bytes()).collect();
+                    js_save_cmos(&d);
+                }
+            }
+            if i + 1 == steps {
+                if self.use_list {
+                    let mut ups = Vec::new();
+                    let f = self.prep.prepare(b, &mut ups);
+                    g.list.upload(&g.queue, ups);
+                    g.list.frame(f);
+                    self.list_at = t;
+                }
+                // Also with the list: a page the CPU drew into (not from
+                // blits alone) has no list, and is shown from this.
+                b.scanout(&mut self.rgba);
+                g.upload(&self.rgba);
+            }
+        }
+        let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
+        g.draw(self.use_list, lt);
+    }
+}
