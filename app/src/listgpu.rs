@@ -119,9 +119,10 @@ pub struct Prep {
 
 impl Prep {
     /// Room for a `w` x `h` picture in the atlas: when full, the sprites
-    /// drawn longest ago go first (never those of this frame or the last:
-    /// smooth motion matches a quad to the previous frame's by its atlas
-    /// place). None: no room even so.
+    /// drawn longest ago go first, at first not those of this frame or the
+    /// last (smooth motion matches a quad to the previous frame's by its
+    /// atlas place), then (rather than the whole atlas starting over) not
+    /// this frame's. None: no room even so.
     fn place(&mut self, w: u32, h: u32) -> Option<(u32, u32, etagere::AllocId)> {
         if w > ATLAS || h > ATLAS || w == 0 || h == 0 {
             return None;
@@ -131,25 +132,26 @@ impl Prep {
         if let Some(a) = alloc.allocate(size) {
             return Some((a.rectangle.min.x as u32, a.rectangle.min.y as u32, a.id));
         }
-        let recent = self.frame.saturating_sub(1);
-        let mut old: Vec<([u16; 13], u64, u64)> = self
-            .cache
-            .iter()
-            .filter(|(_, s)| s.used < recent)
-            .filter_map(|(k, s)| s.e.map(|e| (*k, s.used, e.aw as u64 * e.ah as u64)))
-            .collect();
-        old.sort_unstable_by_key(|&(k, used, _)| (used, k));
-        // Freed in batches of at least the picture's area, then tried again.
-        let need = w as u64 * h as u64;
-        let mut freed = 0;
-        for (n, (k, _, area)) in old.iter().enumerate() {
-            self.drop_slot(k);
-            self.evicted += 1;
-            freed += area;
-            if freed >= need || n + 1 == old.len() {
-                freed = 0;
-                if let Some(a) = self.alloc.as_mut().unwrap().allocate(size) {
-                    return Some((a.rectangle.min.x as u32, a.rectangle.min.y as u32, a.id));
+        for recent in [self.frame.saturating_sub(1), self.frame] {
+            let mut old: Vec<([u16; 13], u64, u64)> = self
+                .cache
+                .iter()
+                .filter(|(_, s)| s.used < recent)
+                .filter_map(|(k, s)| s.e.map(|e| (*k, s.used, e.aw as u64 * e.ah as u64)))
+                .collect();
+            old.sort_unstable_by_key(|&(k, used, _)| (used, k));
+            // Freed in batches of at least the picture's area, then tried again.
+            let need = w as u64 * h as u64;
+            let mut freed = 0;
+            for (n, (k, _, area)) in old.iter().enumerate() {
+                self.drop_slot(k);
+                self.evicted += 1;
+                freed += area;
+                if freed >= need || n + 1 == old.len() {
+                    freed = 0;
+                    if let Some(a) = self.alloc.as_mut().unwrap().allocate(size) {
+                        return Some((a.rectangle.min.x as u32, a.rectangle.min.y as u32, a.id));
+                    }
                 }
             }
         }
@@ -196,7 +198,8 @@ impl Prep {
     fn picture(&mut self, b: &Board, key: [u16; 13], blit: &[u16; 18], tag: u64, s: list::Sprite) -> (u32, u32, Vec<u32>, Option<u16>) {
         let plain = |s: list::Sprite| (s.w, s.h, s.px.iter().map(|&v| v as u32).collect(), None);
         // Shadows and floor rows are made from other sprites, a row at a time.
-        if !self.vector_on || is_shadow(tag) || tag >> 48 == 0xF100 {
+        // (And pictures of pages still being drawn: see list::Pic::settled.)
+        if !self.vector_on || is_shadow(tag) || tag >> 48 == 0xF100 || (key[..2] == [0xffff, 0xffff] && key[8] == 0) {
             return plain(s);
         }
         let Some(vm) = self.vector.as_mut() else { return plain(s) };
@@ -232,10 +235,8 @@ impl Prep {
     /// picture (then the CPU's picture is to be shown). New sprites are
     /// added to `ups`.
     pub fn prepare(&mut self, b: &Board, ups: &mut Vec<Upload>) -> Option<FrameData> {
-        let l = &b.shown;
-        if !l.complete() {
-            return None;
-        }
+        let list = b.display_list()?;
+        let l = &list;
         let (c0, row0) = b.list_origin();
         self.frame = b.frames;
         // Vector results made since last frame: their sprites again.
@@ -255,7 +256,7 @@ impl Prep {
         while i < np + l.blits.len() {
             // Vector mode: an object drawn in parts as one picture.
             if i >= np && self.vector_on {
-                if let Some((end, e, blit)) = self.group(b, i - np, ups) {
+                if let Some((end, e, blit)) = self.group(b, l, i - np, ups) {
                     if let Some(e) = e {
                         let m = l.motion.get(i - np).copied().flatten().map(|(x, y)| (x as f32, y as f32));
                         cut(&blit, l.tags[i - np], m, e, c0 as i32, row0 as i32, b.picture_width() as i32, &mut quads);
@@ -267,7 +268,7 @@ impl Prep {
             let (blit, tag, pic) = if i < np { (&pic_blits[i], 0, Some(&l.pics[i])) } else { (&l.blits[i - np], l.tags[i - np], None) };
             let key = match pic {
                 // (No blit has COMMAND FFFFh: key()'s is masked to 7FFFh.)
-                Some(p) => [0xffff, 0xffff, p.hash as u16, (p.hash >> 16) as u16, (p.hash >> 32) as u16, (p.hash >> 48) as u16, p.sprite.w as u16, p.sprite.h as u16, 0, 0, 0, 0, 0],
+                Some(p) => [0xffff, 0xffff, p.hash as u16, (p.hash >> 16) as u16, (p.hash >> 32) as u16, (p.hash >> 48) as u16, p.sprite.w as u16, p.sprite.h as u16, p.settled as u16, 0, 0, 0, 0],
                 None => list::key(blit),
             };
             let e = match self.cache.get_mut(&key) {
@@ -340,10 +341,9 @@ impl Prep {
     /// whole (no seam where the parts meet): the end of its blits, its
     /// entry (None: none to draw) and a blit placing it. None: draw the
     /// blits one by one.
-    fn group(&mut self, b: &Board, i: usize, ups: &mut Vec<Upload>) -> Option<(usize, Option<Entry>, [u16; 18])> {
+    fn group(&mut self, b: &Board, l: &list::DisplayList, i: usize, ups: &mut Vec<Upload>) -> Option<(usize, Option<Entry>, [u16; 18])> {
         use std::hash::{Hash, Hasher};
         use umk3_port::native::draw::COMMAND;
-        let l = &b.shown;
         let obj = part_of(l.tags[i])?;
         let mut end = i + 1;
         while end < l.blits.len() && part_of(l.tags[end]) == Some(obj) && end - i < 32 {

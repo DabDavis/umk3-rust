@@ -150,8 +150,14 @@ resolution:
   meet instead of stopping at each part's edge. Results are kept per sprite in memory and, with
   `--vector-cache DIR`, on disk; the plain sprite shows until its result is in.
 
-When a page was not erased and redrawn from blits alone (the CPU drew into
-it, or it builds up over frames), the window shows the CPU picture instead.
+Screens drawn once and then held (the AAMA advisory, the winning streaks,
+the biographies, a fight's last frames) are lists too: each VRAM page keeps
+its list from frame to frame, the blits drawn into it added (blits go to the
+page their clip window is on). Where the CPU wrote into a page, the page as
+it is becomes a picture under the blits that follow; once it has stayed the
+same for a few frames, vector mode smooths it a palette at a time. Only for
+a frame in which the CPU writes into the page on screen after the display
+interrupt does the window show the CPU picture.
 F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, Tab fast-forwards.
 
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,

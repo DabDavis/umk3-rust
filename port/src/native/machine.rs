@@ -675,6 +675,26 @@ fn select_margins(w: &mut Wide, out: &mut (Vec<frame::Blit>, Vec<u64>), motion: 
     }
 }
 
+/// The page a blit draws into: its clip window's (a blit can start above
+/// its page, in the other's rows).
+fn blit_page(b: &frame::Blit) -> usize {
+    (b[draw::BOTCLIP] as usize >> 8) & 1
+}
+
+/// Frames a page's list goes unchanged before its picture is worth
+/// making smooth (not a page still being drawn).
+const SETTLE: u32 = 8;
+
+/// A page's display list ([`Board::held_update`]): the list so far, the
+/// blits added last, and frames since it was started.
+struct Held {
+    list: super::list::DisplayList,
+    last: Vec<frame::Blit>,
+    age: u32,
+    /// Its picture (if any) a layer a palette, once settled.
+    layers: Option<Vec<super::list::Pic>>,
+}
+
 /// Stack for the wide pass's calls (outside the board; kept in the overlay).
 const OVERLAY_STACK: u32 = 0x0D00_0000;
 
@@ -843,12 +863,19 @@ pub struct Board {
     pub wide: Option<Wide>,
     /// Keep display lists ([`Board::shown`]) for a renderer of its own.
     pub lists: bool,
-    /// The blits of the page on screen (with `lists`).
-    pub shown: super::list::DisplayList,
-    /// The blits of the page being drawn.
+    /// The blits drawn since the last display interrupt (with `lists`),
+    /// and the page they were started for (0: rows 0-255, 1: 256-511).
     building: super::list::DisplayList,
+    build_page: usize,
     /// The title's still picture ([`super::still`]), with `lists` or `wide`.
     pub still: super::still::Still,
+    /// Each page's display list up to the last display interrupt
+    /// ([`Board::held_update`]).
+    held: [Option<Held>; 2],
+    /// The CPU wrote into the page since its list was made.
+    cpu_dirty: [bool; 2],
+    /// The title's still is on screen, on this page ([`Board::still_frame`]).
+    still_on: Option<usize>,
     /// The CPU's writes into VRAM so far, and as last seen by the still.
     vram_writes: u64,
     still_writes: u64,
@@ -921,9 +948,12 @@ impl Board {
             vram: vec![0; 512 * 1024],
             wide: None,
             lists: false,
-            shown: Default::default(),
             building: Default::default(),
+            build_page: 0,
             still: Default::default(),
+            held: [None, None],
+            cpu_dirty: [false; 2],
+            still_on: None,
             vram_writes: 0,
             still_writes: 0,
             palette: vec![0; 0x8_0000 / 16],
@@ -1028,6 +1058,9 @@ impl Board {
         }
         self.building.pure = false;
         self.vram_writes += 1;
+        if o / 512 < 512 {
+            self.cpu_dirty[(o / 512 >> 8) & 1] = true;
+        }
         if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
             let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
             w.buf[at] = self.vram[o];
@@ -1086,9 +1119,10 @@ impl Board {
     pub fn display_irq(&mut self) {
         self.in_irq = true;
         self.since_irq = 0;
-        // The page drawn since the last interrupt goes on screen.
+        // What was drawn since the last interrupt goes into the pages' lists.
         if self.lists {
-            self.shown = std::mem::take(&mut self.building);
+            let done = std::mem::take(&mut self.building);
+            self.held_update(done);
         }
         self.building.pure = true;
         // A frame of sound goes with each frame of picture.
@@ -1114,6 +1148,7 @@ impl Board {
         self.dma_write(0x01A0_00C0, b3 as u16);
         self.dma_write(0x01A0_00D0, (b3 >> 16) as u16);
         self.building.erased = self.ram_w(frame::ERASE_ON) != 0;
+        self.build_page = (self.ram_l(PAGE_Y) >> 24) as usize & 1;
         if self.ram_w(frame::ERASE_ON) != 0 {
             let y = self.ram_l(PAGE_Y);
             frame::erase_page(&mut self.vram, y);
@@ -1199,6 +1234,118 @@ impl Board {
         self.in_irq = false;
     }
 
+    /// Each page's display list, from what was drawn since the last
+    /// display interrupt (`done`; blits go to the page their clip window is on).
+    /// A page erased before it was drawn: its blits. A page not erased
+    /// keeps what it had: screens drawn once and then held (the AAMA
+    /// advisory, the winning streaks, the biographies, a fight's last
+    /// frames); its list goes on from its last one, the new blits added
+    /// (unless they are exactly the last ones: a blit never reads what is
+    /// under it, so drawing the same ones again changes nothing). Where
+    /// that cannot say what the page holds (the CPU wrote into it, it was
+    /// never seen erased, or the list grew past HELD_MAX), the page as it
+    /// is becomes a picture under the blits that follow.
+    fn held_update(&mut self, done: super::list::DisplayList) {
+        const HELD_MAX: usize = 2048;
+        let page_of = blit_page;
+        for p in 0..2 {
+            let mut list = super::list::DisplayList::default();
+            for (i, b) in done.blits.iter().enumerate() {
+                if page_of(b) == p {
+                    list.push_moving(*b, done.tags[i], done.motion[i]);
+                }
+            }
+            if self.cpu_dirty[p] {
+                self.held_snapshot(p);
+            } else if p == self.build_page && done.erased {
+                list.erased = true;
+                list.pure = true;
+                list.blank = done.blank;
+                let last = list.blits.clone();
+                self.held[p] = Some(Held { list, last, age: 0, layers: None });
+            } else if !list.blits.is_empty() {
+                match &mut self.held[p] {
+                    Some(h) if h.list.blits.len() + list.blits.len() <= HELD_MAX => {
+                        if list.blits != h.last {
+                            // (Nothing held moves.)
+                            h.list.blits.extend_from_slice(&list.blits);
+                            h.list.tags.extend_from_slice(&list.tags);
+                            h.list.motion.extend(list.blits.iter().map(|_| None));
+                            h.last = list.blits;
+                        }
+                    }
+                    _ => self.held_snapshot(p),
+                }
+            }
+            if let Some(h) = &mut self.held[p] {
+                h.age = h.age.saturating_add(1);
+                // Settled: its picture a layer a palette, to be made smooth.
+                if h.age >= SETTLE && h.layers.is_none() {
+                    h.layers = Some(h.list.pics.iter().flat_map(super::still::layers).collect());
+                }
+            }
+        }
+    }
+
+    /// Page `p` as it is now becomes its list: one picture (the wide
+    /// picture's columns, or VRAM's).
+    fn held_snapshot(&mut self, p: usize) {
+        let (c0, row0) = self.list_origin();
+        let row0 = (row0 & 0xff) | (p as u32) << 8;
+        let width = self.picture_width();
+        let mut px = Vec::with_capacity(width * HEIGHT);
+        for j in 0..HEIGHT {
+            let row = (row0 as usize + j) & 0x1ff;
+            match &self.wide {
+                Some(w) => px.extend((0..width).map(|i| w.buf[row * Wide::STRIDE + ((c0 as usize + i) & 0x3ff)])),
+                None => px.extend((0..width).map(|i| self.vram[row * 512 + ((c0 as usize + i) & 0x1ff)])),
+            }
+        }
+        let sprite = super::list::Sprite { w: width as u32, h: HEIGHT as u32, dx: 0, dy: 0, px };
+        let hash = super::still::hash(&sprite);
+        let blank = sprite.px[0];
+        let pic = super::list::Pic { x: c0 as u16, y: row0 as u16, sprite: std::sync::Arc::new(sprite), hash, settled: false };
+        let list = super::list::DisplayList { erased: true, pure: true, blank, pics: vec![pic], ..Default::default() };
+        self.held[p] = Some(Held { list, last: Vec::new(), age: 0, layers: None });
+        self.cpu_dirty[p] = false;
+    }
+
+    /// The display list of the page on screen now: its list at the last
+    /// display interrupt and what has been blitted into it since. None when
+    /// the CPU wrote into it since (or it was never seen): then the CPU's
+    /// picture is to be shown.
+    pub fn display_list(&self) -> Option<super::list::DisplayList> {
+        let (c0, row0) = self.list_origin();
+        let p = (row0 as usize >> 8) & 1;
+        if self.cpu_dirty[p] {
+            return None;
+        }
+        if self.still_on == Some(p) {
+            // (The page is exactly the title's still: anything blitted is in it.)
+            let blank = self.still.page[(HEIGHT - 1) * WIDTH];
+            return Some(super::list::DisplayList { erased: true, pure: true, blank, pics: self.still.pics(c0, row0), ..Default::default() });
+        }
+        let b = &self.building;
+        let mut list = if self.build_page == p && b.erased {
+            super::list::DisplayList { erased: true, pure: true, blank: b.blank, ..Default::default() }
+        } else {
+            let h = self.held[p].as_ref()?;
+            let mut l = h.list.clone();
+            // Its picture plain (under them: any gap their smooth edges
+            // leave shows the same pixels), then its layers.
+            if let Some(layers) = &h.layers {
+                l.pics.extend(layers.iter().map(|q| super::list::Pic { settled: true, ..q.clone() }));
+            }
+            l
+        };
+        for (i, bl) in b.blits.iter().enumerate() {
+            if blit_page(bl) == p {
+                list.push_moving(*bl, b.tags[i], b.motion[i]);
+            }
+        }
+        Some(list)
+    }
+
     /// The title's still picture ([`super::still`]): taken once its page
     /// is drawn; while the shown page is exactly it, the display list is
     /// the still and its margins' patches, and the wide picture's margins
@@ -1222,6 +1369,7 @@ impl Board {
             }
             px
         };
+        self.still_on = None;
         if !self.still.frame(super::bitmaps(), wrote, skipped, margin, &self.palette, page) {
             return;
         }
@@ -1246,13 +1394,7 @@ impl Board {
                 }
             }
         }
-        if self.lists {
-            let l = &mut self.shown;
-            l.erased = true;
-            l.pure = true;
-            l.blank = blank;
-            l.pics = self.still.pics(c0, row0);
-        }
+        self.still_on = Some((row0 as usize >> 8) & 1);
     }
 
     fn note_missing(&mut self, pc: u32) {

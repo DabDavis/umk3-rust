@@ -16,7 +16,7 @@ use std::rc::Rc;
 pub use umk3_vector::HdTexels;
 
 /// Sprites larger than this (either side, HD texels) stay plain.
-const MAX_SIDE: u32 = 2048;
+const MAX_SIDE: u32 = 4096;
 
 /// A sprite to make HD.
 pub struct Job {

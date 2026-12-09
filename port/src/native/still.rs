@@ -263,9 +263,45 @@ impl Still {
                 y: ((row0 as i32 + y) & 0x1ff) as u16,
                 sprite: s.clone(),
                 hash: *hs,
+                settled: true,
             })
             .collect()
     }
+}
+
+/// A picture of several palettes as one picture per palette (each only
+/// its palette's pixels, cut to where they are), in palette order: each
+/// can be made smooth with its own colours.
+pub fn layers(p: &Pic) -> Vec<Pic> {
+    let s = &p.sprite;
+    let mut boxes: std::collections::BTreeMap<u16, (u32, u32, u32, u32)> = Default::default();
+    for y in 0..s.h {
+        for x in 0..s.w {
+            let v = s.px[(y * s.w + x) as usize];
+            if v != NONE {
+                let b = boxes.entry(v & 0x7f00).or_insert((x, y, x, y));
+                *b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+            }
+        }
+    }
+    boxes
+        .into_iter()
+        .map(|(pal, (x0, y0, x1, y1))| {
+            let (w, h) = (x1 - x0 + 1, y1 - y0 + 1);
+            let mut px = vec![NONE; (w * h) as usize];
+            for y in 0..h {
+                for x in 0..w {
+                    let v = s.px[((y0 + y) * s.w + x0 + x) as usize];
+                    if v != NONE && v & 0x7f00 == pal {
+                        px[(y * w + x) as usize] = v;
+                    }
+                }
+            }
+            let sprite = Sprite { w, h, dx: 0, dy: 0, px };
+            let hash = hash(&sprite);
+            Pic { x: ((p.x as u32 + x0) & 0x3ff) as u16, y: ((p.y as u32 + y0) & 0x1ff) as u16, sprite: Arc::new(sprite), hash, settled: true }
+        })
+        .collect()
 }
 
 #[cfg(test)]

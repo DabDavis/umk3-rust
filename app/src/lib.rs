@@ -330,7 +330,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                 }
                 // UMK3_LISTDUMP=FRAME: that frame's blits (tag, position, size).
                 if std::env::var("UMK3_LISTDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
-                    for (b, t) in m.board.shown.blits.iter().zip(&m.board.shown.tags) {
+                    let l = m.board.display_list().unwrap_or_default();
+                    for (b, t) in l.blits.iter().zip(&l.tags) {
                         println!("  blit {t:016X} x {} y {} w {} h {} cmd {:04X} regs {:04X?}", b[4] & 0x3ff, b[5] & 0x1ff, b[6], b[7], b[1], b);
                     }
                 }

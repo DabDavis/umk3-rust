@@ -46,6 +46,9 @@ pub struct Pic {
     pub sprite: std::sync::Arc<Sprite>,
     /// FNV-1a of its size and pixels.
     pub hash: u64,
+    /// Unchanged for a while (not a page still being drawn): worth
+    /// making smooth.
+    pub settled: bool,
 }
 
 impl DisplayList {
