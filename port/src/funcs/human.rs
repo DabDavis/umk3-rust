@@ -31,6 +31,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFB0_3690, walk_fwd_params),
     f!(0xFFB0_3750, walk_params_get),
     f!(0xFF82_0000, human_crouch),
+    f!(0xFF81_FF60, crouch_held),
+    f!(0xFF81_FFA0, crouch_held_animated),
+    f!(0xFF81_FFF0, crouch_hold),
     f!(0xFF82_0090, crouch_hold),
     f!(0xFF82_00E0, crouch_wait),
     f!(0xFF82_0170, crouch_frame),
@@ -391,6 +394,25 @@ pub fn human_crouch(c: &mut Ctx) {
     super::obj::set_handler_p(c);
     pstk_ret(c, 0xFF82_0020);
     crouch_begin(c);
+}
+
+/// Back to standing with down held and already low (as after a hit taken
+/// crouching): straight to the crouch's frame (animation 4, a step on),
+/// then crouched.
+pub fn crouch_held(c: &mut Ctx) {
+    c.a[9] = c.movk(4);
+    if c.call(super::obj::char_anim, 0xFF81_FFA0) {
+        return;
+    }
+    crouch_held_animated(c);
+}
+
+pub fn crouch_held_animated(c: &mut Ctx) {
+    c.a[9] = c.add(c.a[9], 0x40);
+    if c.call(super::anim::anim_step, 0xFF81_FFF0) {
+        return;
+    }
+    crouch_hold(c);
 }
 
 pub fn crouch_hold(c: &mut Ctx) {
