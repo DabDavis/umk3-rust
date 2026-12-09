@@ -741,9 +741,11 @@ fn select_margins(out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Optio
     };
     let left = |t: u64| t & 0x8000_0000 != 0;
     let keep: Vec<bool> = blits.iter().map(|b| !(outside(b) && b[W] < PORTRAIT.0 && b[H] > 16 && b[H] < 0x60)).collect();
-    // (And the grid's frame columns, a portrait wide and the grid tall:
-    // their top edge showed as a line.)
-    let frame_col = |b: &frame::Blit| outside(b) && b[W] <= PORTRAIT.0 && b[H] >= 0x60 && b[W] < 0x80;
+    // (And the grid's frame columns' mirrored copies, a portrait wide and
+    // the grid tall: their top edge showed as a line. Only mirror copies:
+    // the fighter beside the grid reaches a column past the 4:3 picture
+    // in some poses, and Kitana's left part is that narrow and tall.)
+    let frame_col = |b: &frame::Blit, t: u64| t & 0xC000_0000 != 0 && outside(b) && b[W] <= PORTRAIT.0 && b[H] >= 0x60 && b[W] < 0x80;
     // The holes: side, page, rows, columns.
     let mut holes: Vec<(bool, u16, u16, u16, i32, i32)> = vec![];
     for ((b, &t), &k) in blits.iter().zip(tags.iter()).zip(&keep) {
@@ -754,7 +756,7 @@ fn select_margins(out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Optio
             holes.push((left(t), y & 0x100, y, y + b[H], x0, x1));
         }
     }
-    let keep: Vec<bool> = blits.iter().zip(&keep).map(|(b, &k)| k && !frame_col(b)).collect();
+    let keep: Vec<bool> = blits.iter().zip(tags.iter()).zip(&keep).map(|((b, &t), &k)| k && !frame_col(b, t)).collect();
     let mut k = keep.iter();
     blits.retain(|_| *k.next().unwrap());
     let mut k = keep.iter();
