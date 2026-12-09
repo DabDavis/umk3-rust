@@ -96,6 +96,9 @@ pub struct Prep {
     vec_wait: HashMap<u64, Vec<[u16; 13]>>,
     /// Times the atlas filled up and started over.
     pub resets: u64,
+    /// Objects drawn in parts, by their parts' keys and places: their
+    /// picture's place, or None (not one picture).
+    groups: HashMap<u64, Option<GroupEntry>>,
 }
 
 impl Prep {
@@ -113,6 +116,9 @@ impl Prep {
 
     fn reset(&mut self, ups: &mut Vec<Upload>) {
         self.resets += 1;
+        if self.groups.len() > 4096 {
+            self.groups.clear();
+        }
         self.cache.clear();
         self.shelf = (0, 0, 0);
         ups.clear();
@@ -193,6 +199,17 @@ impl Prep {
         let np = l.pics.len();
         let pic_blits: Vec<[u16; 18]> = l.pics.iter().map(pic_blit).collect();
         while i < np + l.blits.len() {
+            // Vector mode: an object drawn in parts as one picture.
+            if i >= np && self.vector_on {
+                if let Some((end, e, blit)) = self.group(b, i - np, ups) {
+                    if let Some(e) = e {
+                        let m = l.motion.get(i - np).copied().flatten().map(|(x, y)| (x as f32, y as f32));
+                        cut(&blit, l.tags[i - np], m, e, c0 as i32, row0 as i32, b.picture_width() as i32, &mut quads);
+                    }
+                    i = np + end;
+                    continue;
+                }
+            }
             let (blit, tag, pic) = if i < np { (&pic_blits[i], 0, Some(&l.pics[i])) } else { (&l.blits[i - np], l.tags[i - np], None) };
             let key = match pic {
                 // (No blit has COMMAND FFFFh: key()'s is masked to 7FFFh.)
@@ -248,6 +265,131 @@ impl Prep {
             width: b.picture_width() as u32,
         })
     }
+}
+
+/// An object's part: a tag with the object in its high half and the part
+/// in its low half (a single-part object has 0 there; wide-screen mirror
+/// copies have bit 31 or 30 of it set: not parts).
+fn part_of(tag: u64) -> Option<u64> {
+    let (obj, part) = (tag >> 32, tag & 0xFFFF_FFFF);
+    (obj != 0 && part != 0 && part & 0xC000_0000 == 0 && !is_shadow(tag) && tag >> 48 != 0xF100).then_some(obj)
+}
+
+impl Prep {
+    /// Vector mode: if blit `i` starts an object drawn in parts (its
+    /// consecutive blits with the same object, one palette, one clip
+    /// window), the parts as one picture, so it is traced and smoothed
+    /// whole (no seam where the parts meet): the end of its blits, its
+    /// entry (None: none to draw) and a blit placing it. None: draw the
+    /// blits one by one.
+    fn group(&mut self, b: &Board, i: usize, ups: &mut Vec<Upload>) -> Option<(usize, Option<Entry>, [u16; 18])> {
+        use std::hash::{Hash, Hasher};
+        use umk3_port::native::draw::COMMAND;
+        let l = &b.shown;
+        let obj = part_of(l.tags[i])?;
+        let mut end = i + 1;
+        while end < l.blits.len() && part_of(l.tags[end]) == Some(obj) && end - i < 32 {
+            end += 1;
+        }
+        if end - i < 2 {
+            return None;
+        }
+        let clips = |b: &[u16; 18]| [b[LEFTCLIP], b[RIGHTCLIP], b[TOPCLIP], b[BOTCLIP]];
+        let first = &l.blits[i];
+        if l.blits[i + 1..end].iter().any(|b| clips(b) != clips(first)) {
+            return None;
+        }
+        // The group as it lies: each part's key and where it starts from
+        // the first part (across the wrap).
+        let (bx, by) = (first[XSTART] as i32 & 0x3ff, first[YSTART] as i32 & 0x1ff);
+        let rel = |b: &[u16; 18]| (((b[XSTART] as i32 & 0x3ff) - bx + 512).rem_euclid(1024) - 512, ((b[YSTART] as i32 & 0x1ff) - by + 256).rem_euclid(512) - 256);
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for k in i..end {
+            list::key(&l.blits[k]).hash(&mut h);
+            rel(&l.blits[k]).hash(&mut h);
+        }
+        let id = h.finish();
+        let key = [0xfffe, 0xffff, id as u16, (id >> 16) as u16, (id >> 32) as u16, (id >> 48) as u16, 0, 0, 0, 0, 0, 0, 0];
+        // Its place: the picture's top left from the first part's start.
+        let place = |e: &GroupEntry| {
+            let mut p = *first;
+            p[XSTART] = ((bx + e.x) & 0x3ff) as u16;
+            p[YSTART] = ((by + e.y) & 0x1ff) as u16;
+            p[COMMAND] = (p[COMMAND] & !0x30) | e.flips;
+            p
+        };
+        if let Some(g) = self.groups.get(&id) {
+            let g = (*g)?;
+            if let Some(e) = self.cache.get(&key) {
+                return Some((end, *e, place(&g)));
+            }
+        }
+        // Made: the parts drawn into one picture in their order.
+        let mut parts = Vec::with_capacity(end - i);
+        for k in i..end {
+            let s = list::decode(&l.blits[k], &b.gfx, &mut self.scratch);
+            let (rx, ry) = rel(&l.blits[k]);
+            parts.push(s.map(|s| (rx + s.dx, ry + s.dy, s, l.blits[k][COMMAND])));
+        }
+        let parts: Vec<_> = parts.into_iter().flatten().collect();
+        let made = (|| {
+            let x0 = parts.iter().map(|p| p.0).min()?;
+            let y0 = parts.iter().map(|p| p.1).min()?;
+            let w = parts.iter().map(|p| p.0 + p.2.w as i32).max()? - x0;
+            let h = parts.iter().map(|p| p.1 + p.2.h as i32).max()? - y0;
+            if parts.len() < 2 || w > 1024 || h > 512 {
+                return None;
+            }
+            let mut px = vec![list::NONE; (w * h) as usize];
+            let mut pal = None;
+            for (x, y, s, _) in &parts {
+                for j in 0..s.h as i32 {
+                    for ii in 0..s.w as i32 {
+                        let v = s.px[(j * s.w as i32 + ii) as usize];
+                        if v != list::NONE {
+                            // One palette only (a pixel's texels mix two indexes of it).
+                            if *pal.get_or_insert(v & 0x7f00) != v & 0x7f00 {
+                                return None;
+                            }
+                            px[((y - y0 + j) * w + x - x0 + ii) as usize] = v;
+                        }
+                    }
+                }
+            }
+            // Facing: as its parts do when they all agree (both ways share one result).
+            let fx = if parts.iter().all(|p| p.3 & 0x10 != 0) { 0x10 } else { 0 };
+            let fy = if parts.iter().all(|p| p.3 & 0x20 != 0) { 0x20 } else { 0 };
+            Some((GroupEntry { x: x0, y: y0, flips: fx | fy }, list::Sprite { w: w as u32, h: h as u32, dx: 0, dy: 0, px }))
+        })();
+        let Some((g, s)) = made else {
+            self.groups.insert(id, None);
+            return None;
+        };
+        self.groups.insert(id, Some(g));
+        let blit = place(&g);
+        let (w, h) = (s.w, s.h);
+        let (aw, ah, px, vpal) = self.picture(b, key, &blit, l.tags[i], s);
+        let e = match self.place(aw, ah) {
+            Some((ax, ay)) => {
+                ups.push(Upload::Rect { x: ax, y: ay, w: aw, h: ah, px });
+                Some(Entry { ax, ay, w, h, dx: 0, dy: 0, aw, ah, vpal })
+            }
+            // (Full: drawn part by part this frame; the atlas starts over
+            // in the blits' own loop when it must.)
+            None => return None,
+        };
+        self.cache.insert(key, e);
+        Some((end, e, blit))
+    }
+}
+
+/// An object's parts as one picture: its top left from the first part's
+/// start, and its blit's flips.
+#[derive(Clone, Copy)]
+struct GroupEntry {
+    x: i32,
+    y: i32,
+    flips: u16,
 }
 
 /// A blit's registers placing a display list picture ([`list::Pic`]):

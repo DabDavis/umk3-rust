@@ -143,8 +143,10 @@ resolution:
   index pairs with a mix and a distance to the outline, so fades and
   palette swaps still apply, and the shader cuts the outline at the
   window's own resolution (crisp at any size). Outline along a sprite's
-  border stays on it, so background tiles and a fighter's parts meet
-  without seams. Results are kept per sprite in memory and, with
+  border stays on it, so background tiles meet without seams. An object
+  drawn in parts (a fighter's frame is two or three blits) is made as one
+  picture of its parts together, so its smoothing runs across where they
+  meet instead of stopping at each part's edge. Results are kept per sprite in memory and, with
   `--vector-cache DIR`, on disk; the plain sprite shows until its result is in.
 
 When a page was not erased and redrawn from blits alone (the CPU drew into
