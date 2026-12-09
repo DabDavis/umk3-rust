@@ -2246,6 +2246,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "umk3-vworker"
+version = "0.1.0"
+dependencies = [
+ "umk3-vector",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "umk3-web"
 version = "0.1.0"
 dependencies = [

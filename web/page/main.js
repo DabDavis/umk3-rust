@@ -46,7 +46,49 @@ function keptCmos() {
   }
 }
 
+// ---- vector mode's Web Workers (vworker.js): sprites made off the game's
+// thread, by up to four workers in turn. vecPost is false once the workers
+// have failed (the game then makes them itself); vecTake gives one result,
+// or an empty array.
+const VWORKERS = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+let vworkers = null;
+let vnext = 0;
+let vbroken = false;
+const vdone = [];
+const vstats = { posted: 0, got: 0, workers: 0 };
+function vecPost(lo, hi, w, h, idx, pal) {
+  if (vbroken) return false;
+  try {
+    if (!vworkers) {
+      vworkers = [];
+      for (let n = 0; n < VWORKERS; n++) {
+        const wk = new Worker(new URL('vworker.js', import.meta.url), { type: 'module' });
+        wk.onmessage = (e) => { vstats.got++; vdone.push(e.data); };
+        wk.onerror = (e) => { console.warn(`vector worker failed: ${e.message || e}`); vbroken = true; };
+        vworkers.push(wk);
+      }
+      vstats.workers = VWORKERS;
+    }
+    // views into the wasm's memory: copied, then handed over
+    const i = idx.slice();
+    const p = pal.slice();
+    vworkers[vnext].postMessage({ lo, hi, w, h, idx: i, pal: p }, [i.buffer, p.buffer]);
+    vnext = (vnext + 1) % vworkers.length;
+    vstats.posted++;
+    return true;
+  } catch (e) {
+    console.warn(`vector worker: ${e}`);
+    vbroken = true;
+    return false;
+  }
+}
+
 window.umk3Page = {
+  vecPost,
+  vecTake: () => vdone.shift() ?? new Uint32Array(0),
+  vecBroken: () => vbroken,
+  // for checking: jobs posted to the worker, results back, whether it failed
+  vecStats: () => ({ ...vstats, broken: vbroken }),
   status,
   frames: () => frames(),
   // a view into the wasm's memory: copied before it is sent

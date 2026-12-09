@@ -1,6 +1,7 @@
 #!/bin/sh
 # The browser page: web/dist/ gets index.html and v/<build>/ (main.js, the
-# AudioWorklet sound.js, umk3.js + umk3_bg.wasm from wasm-bindgen, the icon).
+# AudioWorklet sound.js, umk3.js + umk3_bg.wasm from wasm-bindgen, vector
+# mode's Web Worker vworker.js + umk3_vworker.js/_bg.wasm, the icon).
 # A build is named by the digest of its files, so its files never change
 # under that name and only index.html needs revalidating (web/deploy.sh).
 # No ROM data is in dist/: the player picks their own ROM set in the page.
@@ -15,10 +16,16 @@ rm -rf web/dist
 STAGE=web/dist/stage
 mkdir -p "$STAGE"
 wasm-bindgen --target web --no-typescript --out-dir "$STAGE" --out-name umk3 target/wasm32-unknown-unknown/release/umk3_web.wasm
+# Vector mode's Web Worker: its own small module (stable std, panic=abort),
+# built apart from the game's nightly build.
+RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown -p umk3-vworker --target-dir target/vworker
+wasm-bindgen --target web --no-typescript --out-dir "$STAGE" --out-name umk3_vworker target/vworker/wasm32-unknown-unknown/release/umk3_vworker.wasm
 if command -v wasm-opt >/dev/null; then
-    wasm-opt -O2 --all-features "$STAGE/umk3_bg.wasm" -o "$STAGE/umk3_bg.wasm"
+    for w in umk3_bg umk3_vworker_bg; do
+        wasm-opt -O2 --all-features "$STAGE/$w.wasm" -o "$STAGE/$w.wasm"
+    done
 fi
-cp web/page/main.js web/page/sound.js web/page/icon.svg "$STAGE/"
+cp web/page/main.js web/page/sound.js web/page/vworker.js web/page/icon.svg "$STAGE/"
 BUILD="$( { (cd "$STAGE" && sha256sum -- *); sha256sum < web/page/index.html; } | sha256sum | cut -c1-12)"
 mkdir -p web/dist/v
 mv "$STAGE" "web/dist/v/$BUILD"

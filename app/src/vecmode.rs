@@ -5,8 +5,8 @@
 //! A sprite's HD texels hold colour indexes, so one result serves every
 //! palette and fade: results are kept by the sprite's [`Canon`] hash, in
 //! memory and (if given a folder) on disk as `<hash>.vec` (deflated). They are made
-//! on a worker thread (in the browser: one per frame); the plain sprite
-//! shows until its result is in.
+//! by a [`Maker`]: natively a worker thread, in the browser a Web Worker
+//! (the web crate's); the plain sprite shows until its result is in.
 //!
 //! [`Canon`]: crate::sprite::Canon
 
@@ -36,12 +36,71 @@ pub enum Lookup {
     No,
 }
 
-fn make(j: &Job) -> Option<HdTexels> {
+/// Whether a sprite is made HD at all (else it stays plain).
+pub fn worth(j: &Job) -> bool {
     let opaque = j.idx.iter().filter(|&&v| v != 0xffff).count();
-    if j.w * umk3_vector::K > MAX_SIDE || j.h * umk3_vector::K > MAX_SIDE || opaque < 4 {
-        return None;
+    j.w * umk3_vector::K <= MAX_SIDE && j.h * umk3_vector::K <= MAX_SIDE && opaque >= 4
+}
+
+/// Makes a job's result here and now.
+pub fn make(j: &Job) -> Option<HdTexels> {
+    worth(j).then(|| umk3_vector::hd_texels(j.w, j.h, &j.idx, &j.pal))
+}
+
+/// Where jobs are made: sent off, their results taken back later.
+pub trait Maker {
+    fn send(&mut self, j: Job);
+    /// Results finished since the last call.
+    fn take(&mut self) -> Vec<(u64, Option<HdTexels>)>;
+}
+
+/// One job made per [`Maker::take`], on the calling thread.
+#[derive(Default)]
+pub struct Inline(std::collections::VecDeque<Job>);
+
+impl Maker for Inline {
+    fn send(&mut self, j: Job) {
+        self.0.push_back(j);
     }
-    Some(umk3_vector::hd_texels(j.w, j.h, &j.idx, &j.pal))
+    fn take(&mut self) -> Vec<(u64, Option<HdTexels>)> {
+        self.0.pop_front().map(|j| (j.hash, make(&j))).into_iter().collect()
+    }
+}
+
+/// A worker thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct Thread {
+    tx: std::sync::mpsc::Sender<Job>,
+    rx: std::sync::mpsc::Receiver<(u64, Option<HdTexels>)>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Thread {
+    pub fn new() -> Self {
+        let (tx, jr) = std::sync::mpsc::channel::<Job>();
+        let (rt, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("vector".into())
+            .spawn(move || {
+                while let Ok(j) = jr.recv() {
+                    if rt.send((j.hash, make(&j))).is_err() {
+                        break;
+                    }
+                }
+            })
+            .expect("vector thread");
+        Thread { tx, rx }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Maker for Thread {
+    fn send(&mut self, j: Job) {
+        self.tx.send(j).ok();
+    }
+    fn take(&mut self) -> Vec<(u64, Option<HdTexels>)> {
+        self.rx.try_iter().collect()
+    }
 }
 
 pub struct VecMode {
@@ -50,15 +109,18 @@ pub struct VecMode {
     dir: Option<PathBuf>,
     /// Make results at once (headless runs).
     pub sync: bool,
-    #[cfg(not(target_arch = "wasm32"))]
-    worker: Option<(std::sync::mpsc::Sender<Job>, std::sync::mpsc::Receiver<(u64, Option<HdTexels>)>)>,
-    #[cfg(target_arch = "wasm32")]
-    queue: std::collections::VecDeque<Job>,
+    /// Made when first needed: a thread natively, [`Inline`] in wasm.
+    maker: Option<Box<dyn Maker>>,
 }
 
 impl VecMode {
     /// `dir`: where results are kept between runs.
     pub fn new(dir: Option<PathBuf>) -> Self {
+        Self::with_maker(dir, None)
+    }
+
+    /// With jobs made by `maker` (None: the default).
+    pub fn with_maker(dir: Option<PathBuf>, maker: Option<Box<dyn Maker>>) -> Self {
         if let Some(d) = &dir {
             std::fs::create_dir_all(d).ok();
         }
@@ -67,10 +129,7 @@ impl VecMode {
             pending: HashSet::new(),
             dir,
             sync: false,
-            #[cfg(not(target_arch = "wasm32"))]
-            worker: None,
-            #[cfg(target_arch = "wasm32")]
-            queue: Default::default(),
+            maker,
         }
     }
 
@@ -133,6 +192,10 @@ impl VecMode {
             return Lookup::Ready(t);
         }
         let j = job();
+        if !worth(&j) {
+            self.finish(hash, None);
+            return Lookup::No;
+        }
         if self.sync {
             let t = make(&j);
             self.finish(hash, t);
@@ -143,44 +206,20 @@ impl VecMode {
         Lookup::Pending
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn send(&mut self, j: Job) {
-        let (tx, _) = self.worker.get_or_insert_with(|| {
-            let (jt, jr) = std::sync::mpsc::channel::<Job>();
-            let (rt, rr) = std::sync::mpsc::channel();
-            std::thread::Builder::new()
-                .name("vector".into())
-                .spawn(move || {
-                    while let Ok(j) = jr.recv() {
-                        if rt.send((j.hash, make(&j))).is_err() {
-                            break;
-                        }
-                    }
-                })
-                .expect("vector thread");
-            (jt, rr)
-        });
-        tx.send(j).ok();
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    fn send(&mut self, j: Job) {
-        self.queue.push_back(j);
+        self.maker
+            .get_or_insert_with(|| {
+                #[cfg(not(target_arch = "wasm32"))]
+                return Box::new(Thread::new());
+                #[cfg(target_arch = "wasm32")]
+                return Box::new(Inline::default());
+            })
+            .send(j);
     }
 
     /// Results made since the last call: their hashes.
     pub fn poll(&mut self) -> Vec<u64> {
-        let mut got = Vec::new();
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some((_, rx)) = &self.worker {
-            while let Ok(r) = rx.try_recv() {
-                got.push(r);
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Some(j) = self.queue.pop_front() {
-            got.push((j.hash, make(&j)));
-        }
+        let got = self.maker.as_mut().map(|m| m.take()).unwrap_or_default();
         got.into_iter()
             .map(|(h, t)| {
                 self.finish(h, t);

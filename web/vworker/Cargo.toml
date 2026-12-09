@@ -1,0 +1,13 @@
+[package]
+name = "umk3-vworker"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Vector mode's sprite making for the browser, run in a Web Worker (web/page/vworker.js)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+umk3-vector = { path = "../../vector" }
+wasm-bindgen = "0.2"

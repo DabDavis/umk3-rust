@@ -10,7 +10,7 @@
 //! localStorage (`umk3Page.saveCmos`).
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use umk3::gpu::Gpu;
 use umk3::{input, listgpu};
@@ -33,6 +33,57 @@ extern "C" {
     /// The CMOS (little-endian words) to keep.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = saveCmos)]
     fn js_save_cmos(d: &[u8]);
+    /// A vector job to the Web Worker (false: there is none).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = vecPost)]
+    fn js_vec_post(lo: u32, hi: u32, w: u32, h: u32, idx: &[u16], pal: &[u8]) -> bool;
+    /// One result from the worker: hash low, high, then width, height,
+    /// texels (nothing more: none); empty when there is none.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = vecTake)]
+    fn js_vec_take() -> Vec<u32>;
+    /// The worker has failed.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = vecBroken)]
+    fn js_vec_broken() -> bool;
+}
+
+/// Vector jobs made by the page's Web Workers; here, one per frame, if they
+/// cannot be had (or has failed).
+#[derive(Default)]
+struct WorkerMaker {
+    inline: umk3::vecmode::Inline,
+    /// Jobs sent and not back, kept to make here if the worker fails.
+    out: HashMap<u64, umk3::vecmode::Job>,
+}
+
+impl umk3::vecmode::Maker for WorkerMaker {
+    fn send(&mut self, j: umk3::vecmode::Job) {
+        let pal: Vec<u8> = j.pal.iter().flatten().copied().collect();
+        if js_vec_post(j.hash as u32, (j.hash >> 32) as u32, j.w, j.h, &j.idx, &pal) {
+            self.out.insert(j.hash, j);
+        } else {
+            self.inline.send(j);
+        }
+    }
+
+    fn take(&mut self) -> Vec<(u64, Option<umk3::vecmode::HdTexels>)> {
+        let mut got = Vec::new();
+        loop {
+            let r = js_vec_take();
+            if r.len() < 2 {
+                break;
+            }
+            let hash = r[0] as u64 | (r[1] as u64) << 32;
+            self.out.remove(&hash);
+            let t = (r.len() >= 4 && r.len() == 4 + (r[2] * r[3]) as usize).then(|| umk3::vecmode::HdTexels { w: r[2], h: r[3], px: r[4..].to_vec() });
+            got.push((hash, t));
+        }
+        if js_vec_broken() {
+            for (_, j) in self.out.drain() {
+                self.inline.send(j);
+            }
+        }
+        got.extend(self.inline.take());
+        got
+    }
 }
 
 /// Output gain (the DCS mix peaks well below full scale), as the window's.
@@ -107,7 +158,11 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         keys: HashSet::new(),
         pads: input::Pads::new(),
         rgba: vec![0; pw * HEIGHT * 4],
-        prep: Default::default(),
+        prep: {
+            let mut p = listgpu::Prep::default();
+            p.vector = Some(umk3::vecmode::VecMode::with_maker(None, Some(Box::new(WorkerMaker::default()))));
+            p
+        },
         use_list: !exact,
         vector: false,
         last: now(),
