@@ -80,6 +80,22 @@ pub fn tag_entry(addr: u32, tag: u64) {
 const TAG_SHADOW: u64 = 0x5AD0 << 48;
 /// Floor rows: `TAG_FLOOR | rows left`.
 pub const TAG_FLOOR: u64 = 0xF100 << 48;
+/// Set in an object's tag (bit 0 of its address, always 0) when it is a
+/// background layer's block: scenery, which a renderer drawing between
+/// two game frames may draw under the picture where it is now, so that
+/// seams between blocks and layers moving differently show scenery.
+pub const TAG_SCENERY: u64 = 1 << 32;
+
+/// Whether `tag` is scenery: a background block or a floor row.
+pub fn is_scenery(tag: u64) -> bool {
+    // A floor row's tag: F1h (made unique in the top byte), 0, rows left.
+    tag & TAG_SCENERY != 0 || (tag != 0 && (tag >> 32) & 0xFF_FFFF == 0)
+}
+
+/// The background layers' table: per layer (80h bits), the address of its
+/// block flag bytes + 8 (a block's object holds its flag's address at +20h).
+const BG_LAYER_TABLE: u32 = 0xFF94_7CD0;
+const BG_FLAGS_LEN: u32 = 0xC80;
 
 /// One blit: the 18 blitter registers when it was started (MAME's
 /// DMA_* numbering: 0 LRSKIP, 1 COMMAND, 2/3 OFFSET, 4/5 X/YSTART,
@@ -463,6 +479,7 @@ fn objects(c: &mut Ctx) {
         }
         last
     });
+    let flags: [u32; 8] = std::array::from_fn(|i| c.rl(BG_LAYER_TABLE + i as u32 * 0x80).wrapping_sub(8));
     let dscroll = last.map(|l| ((scroll as u16).wrapping_sub(l as u16) as i16, ((scroll >> 16) as u16).wrapping_sub((l >> 16) as u16) as i16));
     'next: loop {
         c.a[0] = c.ld(c.a[0], 1);
@@ -571,7 +588,9 @@ fn objects(c: &mut Ctx) {
                 let (a, v) = (c.a[1], c.a[r]);
                 c.wl(a, v);
             }
-            tag_entry(c.a[1], (o as u64) << 32 | c.a[3] as u64);
+            let f = c.rl(o + 0x20);
+            let scenery = if flags.iter().any(|&b| (b..b + BG_FLAGS_LEN).contains(&f)) { TAG_SCENERY } else { 0 };
+            tag_entry(c.a[1], (o as u64) << 32 | scenery | c.a[3] as u64);
             if let Some(m) = moved {
                 MOVES.with(|t| t.borrow_mut().insert(c.a[1], m));
             }

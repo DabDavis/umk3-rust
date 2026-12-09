@@ -341,7 +341,7 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
             None
         } else {
             // A background block's object holds its flag byte's address.
-            let obj = ((t >> 32) as u32 & 0x00FF_FFFF) | 0x0100_0000;
+            let obj = ((t >> 32) as u32 & 0x00FF_FFFE) | 0x0100_0000;
             let s = rl(mem, obj + 0x20);
             let l = flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s));
             if let (Some(l), 0) = (l, b[draw::COMMAND] & 0x10) {

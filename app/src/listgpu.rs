@@ -487,6 +487,23 @@ pub fn back(q: &Quad, prev: Option<&Quad>) -> (f32, f32) {
     }
 }
 
+/// The quads to draw `s` (0..1) of the way back by their offsets `back`:
+/// first the scenery (background blocks, floor rows) where it is now,
+/// then every quad moved. Between two game frames, blocks and layers
+/// moving differently (and the edges of the picture, when the camera
+/// follows a jump) would otherwise open seams of the erase colour.
+pub fn between(quads: &[Quad], back: &HashMap<u64, (f32, f32)>, s: f32) -> Vec<Quad> {
+    let mut v: Vec<Quad> = Vec::with_capacity(quads.len() * 2);
+    if s > 0.0 {
+        v.extend(quads.iter().filter(|q| umk3_port::native::frame::is_scenery(q.tag) && back.get(&q.tag).is_some_and(|d| *d != (0.0, 0.0))));
+    }
+    v.extend(quads.iter().map(|q| {
+        let d = back.get(&q.tag).copied().unwrap_or((0.0, 0.0));
+        Quad { x: q.x + d.0 * s, y: q.y + d.1 * s, ..*q }
+    }));
+    v
+}
+
 /// Shadow rows (frame.rs TAG_SHADOW, occurrence count in the top byte).
 fn is_shadow(tag: u64) -> bool {
     tag & 0x00FF_FFFF_FFFF_FFFF == 0x00D0_0000_0000_0000
@@ -863,11 +880,9 @@ impl ListGpu {
         // The erase colour first, then the quads.
         let mut data: Vec<f32> = vec![f.blank_x.0, 0.0, f.blank_x.1 - f.blank_x.0, HEIGHT as f32, -1.0, -1.0, 1.0, 1.0, 0.0, 0.0];
         // Each tag's offset (first quad of the tag decides it).
-        for q in &f.quads {
-            let d = self.back.get(&q.tag).copied().unwrap_or((0.0, 0.0));
-            let (x, y) = (q.x + d.0 * (1.0 - t), q.y + d.1 * (1.0 - t));
+        for q in between(&f.quads, &self.back, 1.0 - t) {
             let (vp, vk) = q.vpal.map_or((0.0, 0.0), |p| (p as f32, 1.0));
-            data.extend_from_slice(&[x, y, q.w, q.h, q.ax, q.ay, q.sw, q.sh, vp, vk]);
+            data.extend_from_slice(&[q.x, q.y, q.w, q.h, q.ax, q.ay, q.sw, q.sh, vp, vk]);
             if data.len() as u64 >= MAX_QUADS * STRIDE as u64 {
                 break;
             }

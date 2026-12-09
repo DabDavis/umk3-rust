@@ -387,6 +387,44 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                             std::fs::write(format!("{p}.{f:06}.half.ppm"), out).ok();
                         }
                     }
+                    // UMK3_GAPCHECK=1: pixels of the half-way picture where
+                    // the erase colour shows through but the frame covers
+                    // them (seams between sprites that move differently).
+                    if let (Some(pq), true) = (&prev_quads, std::env::var_os("UMK3_GAPCHECK").is_some()) {
+                        let off = listgpu::offsets(&fd.quads, pq);
+                        let shown = |quads: Vec<listgpu::Quad>, atlas: &mut Vec<u32>| {
+                            let mut v = Vec::new();
+                            for blank in [fd.blank, fd.blank ^ 1] {
+                                let g = listgpu::FrameData { n: fd.n, quads: quads.clone(), palette: fd.palette.clone(), blank, blank_x: fd.blank_x, width: fd.width };
+                                let mut c = vec![0u8; w * HEIGHT * 4];
+                                listgpu::raster(&g, atlas, &[], &mut c);
+                                v.push(c);
+                            }
+                            (v[0].chunks(4).zip(v[1].chunks(4)).map(|(x, y)| x != y).collect::<Vec<bool>>(), v.swap_remove(0))
+                        };
+                        if std::env::var("UMK3_GAPDUMP").ok().and_then(|v| v.parse::<u64>().ok()) == Some(f) {
+                            for q in &fd.quads {
+                                let d = off.get(&q.tag).copied().unwrap_or((0.0, 0.0));
+                                println!("  quad {:016X} x {} y {} w {} h {} a {},{} motion {:?} back {:?}", q.tag, q.x, q.y, q.w, q.h, q.ax, q.ay, q.motion, d);
+                            }
+                        }
+                        // Whole pixels (the CPU raster rounds positions).
+                        let off2 = off.iter().map(|(k, d)| (*k, ((d.0 * 0.5).floor(), (d.1 * 0.5).floor()))).collect();
+                        let half = listgpu::between(&fd.quads, &off2, 1.0);
+                        let (bh, pic) = shown(half, &mut atlas);
+                        let (bc, _) = shown(fd.quads.clone(), &mut atlas);
+                        let n = bh.iter().zip(&bc).filter(|(h, c)| **h && !**c).count();
+                        if n > 0 {
+                            println!("gapcheck frame {f}: {n}");
+                            if let Some(p) = &ppm_out {
+                                let mut out = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+                                for (i, px) in pic.chunks(4).enumerate() {
+                                    out.extend_from_slice(if bh[i] && !bc[i] { &[255, 0, 255] } else { &px[..3] });
+                                }
+                                std::fs::write(format!("{p}.{f:06}.gap.ppm"), out).ok();
+                            }
+                        }
+                    }
                     prev_pic = Some(a.clone());
                     prev_quads = Some(fd.quads.clone());
                 }
