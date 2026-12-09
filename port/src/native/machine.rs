@@ -92,12 +92,27 @@ pub struct Wide {
     /// For measuring blits (see [`Wide::extent`]).
     scratch: super::list::Scratch,
     extents: std::collections::HashMap<[u16; 13], Option<(i32, i32)>>,
+    /// How many columns of a layer's art the mirror may cut off to put its
+    /// axis somewhere plain (UMK3_EDGECUT, default 40), and its working.
+    cut: i32,
+    layer_buf: Vec<u16>,
+    axes: std::collections::HashMap<(u8, bool, u64), i32>,
 }
 
 impl Wide {
     pub const STRIDE: usize = 1024;
     pub fn new(margin: usize) -> Self {
-        Wide { margin: margin.min(300), buf: vec![0; Self::STRIDE * 512], streams: 0, streamed_at: 0, scratch: Default::default(), extents: Default::default() }
+        Wide {
+            margin: margin.min(300),
+            buf: vec![0; Self::STRIDE * 512],
+            streams: 0,
+            streamed_at: 0,
+            scratch: Default::default(),
+            extents: Default::default(),
+            cut: std::env::var("UMK3_EDGECUT").ok().and_then(|v| v.parse().ok()).unwrap_or(40).clamp(0, 64),
+            layer_buf: vec![0; 1024 * 512],
+            axes: Default::default(),
+        }
     }
     /// The picture's width.
     pub fn width(&self) -> usize {
@@ -123,10 +138,19 @@ impl Wide {
             r[W] += 2 * m;
             r[XSTART] = r[XSTART].wrapping_sub(m) & 0x3ff;
         }
+        // A colour fill (mode C: no source pixels) about the screen's width
+        // from its left edge (gradient_backdrop's bands): fill the margins
+        // too, exactly as it would have.
+        if r[COMMAND] & 0x0f == 0x0c && r[W] >= 384 && r[W] <= WIDTH as u16 && (r[XSTART] & 0x3ff).abs_diff(PAGE_X as u16) <= 8 {
+            r[XSTART] = (PAGE_X as u16).wrapping_sub(m) & 0x3ff;
+            r[W] = WIDTH as u16 + 2 * m;
+        }
         r[XSTART] = r[XSTART].wrapping_add(m) & 0x3ff;
         let (l, rt) = (r[LEFTCLIP] & 0x3ff, r[RIGHTCLIP] & 0x3ff);
         r[LEFTCLIP] = if l == 0 { 0 } else { l + m };
-        r[RIGHTCLIP] = if rt >= WIDTH as u16 - 1 { 0x3ff } else { rt + m };
+        // (The game's own clip is 0..1FFh, the page; nearer ones are the
+        // wide pass's own, see mirror_apply.)
+        r[RIGHTCLIP] = if rt >= 0x1ff { 0x3ff } else { rt + m };
         r
     }
 
@@ -147,7 +171,8 @@ const PAGE_X: i32 = 0x38;
 /// Scenery past a layer's art: where a background layer's art ends in the
 /// wide picture's margins (or within [`MIRROR_SLACK`] of the 4:3 edge:
 /// some art ends in a few clear columns), its blits near that end are
-/// drawn again mirrored about it (x-flipped, clipped to the outside), right
+/// drawn again mirrored (x-flipped, clipped to the outside) about an axis
+/// at the end or a little inside it ([`Wide::pick_axis`]), right
 /// after themselves so the layers keep their order. Far layers are often
 /// exactly one screen wide and never scroll, so the margins would
 /// otherwise be bare. Gaps the 4:3 picture shows are left alone.
@@ -156,24 +181,104 @@ const PAGE_X: i32 = 0x38;
 /// [`mirror_apply`] adds the blits (graphics ROM).
 const MIRROR_SLACK: i32 = 4;
 
-fn mirror_layers(mem: &mut dyn Mem, tags: &[u64]) -> Vec<Option<u8>> {
+/// Which layer each blit is, and where each layer's art (all its
+/// module's blocks) starts and ends, in blit columns.
+#[derive(Default)]
+struct LayerInfo {
+    layer: Vec<Option<u8>>,
+    /// Each layer's blocks as (x0, x1, y0, y1) in blit columns and rows
+    /// (rows mod 512), when known.
+    blocks: [Option<Vec<(i32, i32, i32, i32)>>; 8],
+}
+
+fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin: i32) -> LayerInfo {
+    let rw = |m: &mut dyn Mem, a: u32| m.rd(a);
     let rl = |m: &mut dyn Mem, a: u32| m.rd(a) as u32 | (m.rd(a + 16) as u32) << 16;
-    // Each layer's flag bytes (one per block, from base - 8).
+    // Each layer's flag bytes (one per block, from base - 8), and its
+    // module's art in the layer's columns: the module (one a layer: a
+    // pointer, then x and y words) holds its size, block count, blocks
+    // (40h bits: +10h x, +30h low 12 bits size index) and size table
+    // (50h bits an entry, +0 width).
     let mut flags = [0u32; 8];
-    for (i, f) in flags.iter_mut().enumerate() {
-        *f = rl(mem, BG_LAYER_TABLE + i as u32 * 0x80).wrapping_sub(8);
+    let mut art: [Option<Vec<(i32, i32, i32, i32)>>; 8] = Default::default();
+    for i in 0..8 {
+        let t = BG_LAYER_TABLE + i as u32 * 0x80;
+        flags[i] = rl(mem, t).wrapping_sub(8);
+        let list_at = rl(mem, t + 0x60);
+        if !(0x0100_0000..0x0140_0000).contains(&list_at) {
+            continue;
+        }
+        let list = rl(mem, list_at);
+        if list < 0xFF80_0000 || list == 0xFF96_6980 {
+            continue;
+        }
+        let module = rl(mem, list);
+        if !(0xFF80_0000..0xFFFF_0000).contains(&module) {
+            continue;
+        }
+        let size = rw(mem, module) as i16 as i32;
+        let size_y = rw(mem, module + 0x10) as i16 as i32;
+        let mx = match rw(mem, list + 0x20) {
+            0x8000 => -size,
+            0x8001 => 0,
+            x => x as i16 as i32,
+        };
+        let my = match rw(mem, list + 0x30) {
+            0x8000 => -size_y,
+            0x8001 => 0,
+            y => y as i16 as i32,
+        };
+        let (n, blocks, sizes) = (rw(mem, module + 0x20) as u32, rl(mem, module + 0x30), rl(mem, module + 0x50));
+        if n == 0 || n > BG_FLAGS_LEN || blocks < 0xFF80_0000 || sizes < 0xFF80_0000 {
+            continue;
+        }
+        let mut v = Vec::with_capacity(n as usize);
+        for j in 0..n {
+            let b = blocks + j * 0x40;
+            let (x, y) = (rw(mem, b + 0x10) as i16 as i32 + mx, rw(mem, b + 0x20) as i16 as i32 + my);
+            let idx = rw(mem, b + 0x30) as u32 & 0xfff;
+            let (w, h) = (rw(mem, sizes + idx * 0x50) as i16 as i32, rw(mem, sizes + idx * 0x50 + 0x10) as i16 as i32);
+            v.push((x, x + w, y, y + h));
+        }
+        art[i] = Some(v);
     }
-    tags.iter()
-        .map(|&t| {
-            if t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 {
-                return None;
-            }
+    let mut info = LayerInfo::default();
+    // Layer to blit columns: the commonest offset among a layer's
+    // unflipped blits from their blocks' places in the module.
+    let mut ks: Vec<std::collections::HashMap<(i32, i32), u32>> = vec![Default::default(); 8];
+    for (b, &t) in blits.iter().zip(tags) {
+        let l = if t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 {
+            None
+        } else {
             // A background block's object holds its flag byte's address.
             let obj = ((t >> 32) as u32 & 0x00FF_FFFF) | 0x0100_0000;
             let s = rl(mem, obj + 0x20);
-            flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s)).map(|i| i as u8)
-        })
-        .collect()
+            let l = flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s));
+            if let (Some(l), 0) = (l, b[draw::COMMAND] & 0x10) {
+                // Its block: the flag bit's index, less one.
+                let j = s.wrapping_sub(flags[l]).wrapping_sub(1) as usize;
+                if let Some(&(x0, _, y0, _)) = art[l].as_ref().and_then(|v| v.get(j)) {
+                    // (Columns wrap at 1024: the offset that has the block
+                    // on the wide screen, as it was drawn.)
+                    let x = (b[draw::XSTART] & 0x3ff) as i32;
+                    let kx = if x >= PAGE_X + WIDTH as i32 + margin { x - 1024 } else { x } - x0;
+                    let ky = ((b[draw::YSTART] & 0x1ff) as i32 - y0).rem_euclid(512);
+                    *ks[l].entry((kx, ky)).or_default() += 1;
+                }
+            }
+            l.map(|l| l as u8)
+        };
+        info.layer.push(l);
+    }
+    for (i, k) in ks.iter().enumerate() {
+        info.blocks[i] = match (art[i].take(), k.iter().max_by_key(|e| *e.1)) {
+            (Some(v), Some((&(kx, ky), _))) => {
+                Some(v.into_iter().map(|(x0, x1, y0, y1)| (x0 + kx, x1 + kx, (y0 + ky).rem_euclid(512), (y0 + ky).rem_euclid(512) + (y1 - y0))).collect())
+            }
+            _ => None,
+        };
+    }
+    info
 }
 
 /// A blit column as a signed number (the 1024 columns wrap).
@@ -190,14 +295,62 @@ impl Wide {
             self.extents.clear();
         }
         let e = *self.extents.entry(key).or_insert_with(|| super::list::decode(b, gfx, &mut self.scratch).map(|s| (s.dx, s.w as i32)));
-        e.map(|(dx, w)| (col(b[draw::XSTART]) + dx, col(b[draw::XSTART]) + dx + w))
+        // Columns wrap at 1024: of x and x - 1024 (or + 1024), the one
+        // that puts it on the wide screen (a flipped blit's x is its far
+        // edge, past 511 at the right margin's edge).
+        let (vl, vr) = (PAGE_X - self.margin as i32, PAGE_X + WIDTH as i32 + self.margin as i32);
+        e.map(|(dx, w)| {
+            let x0 = col(b[draw::XSTART]) + dx;
+            let x0 = if x0 + w <= vl { x0 + 1024 } else if x0 >= vr { x0 - 1024 } else { x0 };
+            (x0, x0 + w)
+        })
+    }
+}
+
+/// Pictures made for the 4:3 screen's corners (the VS screen's dragon
+/// spotlights): a blit, not of a background layer, whose drawn columns
+/// start or end at (or within 6 of) the 4:3 picture's left or right edge
+/// and whose rows start at its top is moved out to the wide picture's corner, so
+/// the edge it was drawn to meet is the screen's edge again.
+fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &[Option<(i16, i16)>]) {
+    use draw::{HEIGHT as H, XSTART, YSTART};
+    let m = w.margin as i32;
+    let (blits, tags) = out;
+    for (i, b) in blits.iter_mut().enumerate() {
+        let t = tags[i];
+        // (Not background layers, floor rows, shadows (D0h below the
+        // count byte), or anything moving.)
+        let moving = motion.get(i).copied().flatten().is_some_and(|m| m != (0, 0));
+        if layer.get(i).copied().flatten().is_some() || t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 || (t >> 48) & 0xff == 0xD0 || moving {
+            continue;
+        }
+        // Rows within the page (pages are 256 rows apart).
+        // (The top only: fighters at the screen's edge reach its bottom.)
+        let (y0, h) = ((b[YSTART] & 0xff) as i32, (b[H] & 0x3ff) as i32);
+        if y0 > 1 || h < 16 {
+            continue;
+        }
+        let Some((x0, x1)) = w.extent(b, gfx) else { continue };
+        // (Some are placed a few columns short of the edge: snapped to it.)
+        let dx = if (x0 - PAGE_X).abs() <= 6 {
+            PAGE_X - m - x0
+        } else if (x1 - (PAGE_X + WIDTH as i32)).abs() <= 6 {
+            PAGE_X + WIDTH as i32 + m - x1
+        } else {
+            continue;
+        };
+        if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+            eprintln!("pin: {t:016X} columns {x0}..{x1} rows {y0}+{h} by {dx}");
+        }
+        b[XSTART] = ((col(b[XSTART]) + dx) & 0x3ff) as u16;
     }
 }
 
 fn mirror_apply(
-    w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
+    w: &mut Wide, info: &LayerInfo, gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
 ) {
     use draw::{COMMAND, LEFTCLIP, RIGHTCLIP, XSTART};
+    let layer = &info.layer[..];
     if layer.iter().all(Option::is_none) {
         return;
     }
@@ -213,33 +366,89 @@ fn mirror_apply(
             *e = Some(e.map_or((*x0, *x1), |(a, b)| (a.min(*x0), b.max(*x1))));
         }
     }
-    // Mirrored about an end in the margins (or just inside the 4:3 edge).
+    // Mirrored about an end in the margins (or just inside the 4:3 edge),
+    // where the layer's art really ends: no block of it lies wholly past
+    // the end in the rows its art there covers (a sparse layer's last pillar
+    // in view is not its end: the next one streams in as it scrolls).
+    let rows_at = |l: usize, e: i32| {
+        // The rows of the layer's blits touching column e (mod 512).
+        blits.iter().zip(layer).zip(&span).filter_map(move |((b, bl), sp)| {
+            let (x0, x1) = (*sp)?;
+            (*bl == Some(l as u8) && x0 <= e + 1 && x1 >= e - 1)
+                .then(|| ((b[draw::YSTART] & 0x1ff) as i32, (b[draw::YSTART] & 0x1ff) as i32 + (b[draw::HEIGHT] & 0x3ff) as i32))
+        })
+    };
+    let overlaps = |a0: i32, a1: i32, b0: i32, b1: i32| {
+        // Row ranges mod 512.
+        let d = (b0 - a0 + 256).rem_euclid(512) - 256;
+        let (b0, b1) = (a0 + d, a0 + d + (b1 - b0));
+        a0 < b1 && b0 < a1
+    };
+    // (Blocks further off than NEXT columns are another stretch of the
+    // layer, as the desert's far dunes: till they come near, the end is
+    // mirrored. Nearer ones, as the lava's spaced pillars, are not.)
+    const NEXT: i32 = 256;
+    let beyond = |l: usize, e: i32, left: bool| match &info.blocks[l] {
+        None => false,
+        Some(v) => rows_at(l, e).any(|(r0, r1)| {
+            v.iter().any(|&(x0, x1, y0, y1)| (if left { x1 <= e + 1 && e - x1 < NEXT } else { x0 >= e - 1 && x0 - e < NEXT }) && overlaps(r0, r1, y0, y1))
+        }),
+    };
     let ends: Vec<(Option<i32>, Option<i32>)> = ends
         .iter()
-        .map(|e| match e {
-            Some((l, r)) => (
-                Some(*l).filter(|&l| l > view_l && l <= PAGE_X + MIRROR_SLACK),
-                Some(*r).filter(|&r| r < view_r && r >= PAGE_X + WIDTH as i32 - MIRROR_SLACK),
+        .enumerate()
+        .map(|(l, e)| match e {
+            Some((a, b)) => (
+                Some(*a).filter(|&a| a > view_l && a <= PAGE_X + MIRROR_SLACK && !beyond(l, a, true)),
+                Some(*b).filter(|&b| b < view_r && b >= PAGE_X + WIDTH as i32 - MIRROR_SLACK && !beyond(l, b, false)),
             ),
             None => (None, None),
         })
         .collect();
+    // The mirror's axis: at the art's end, or up to `w.cut` columns in,
+    // where the art is plainest (a mirrored feature next to the axis
+    // shows as a butterfly); the art past the axis is cut off.
+    let axes: Vec<(Option<i32>, Option<i32>)> = ends
+        .iter()
+        .enumerate()
+        .map(|(li, &(l, r))| {
+            let mut pick = |e: Option<i32>, left: bool| e.map(|e| w.pick_axis(li as u8, left, e, blits, layer, &span, gfx, palette));
+            (pick(l, true), pick(r, false))
+        })
+        .collect();
     if std::env::var_os("UMK3_MIRRORDBG").is_some() {
-        eprintln!("mirror: ends {ends:?}");
+        eprintln!("mirror: ends {ends:?} axes {axes:?}");
     }
     let mut nb = Vec::with_capacity(blits.len());
     let mut nt = Vec::with_capacity(blits.len());
     let mut nm = Vec::with_capacity(blits.len());
     for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
-        nb.push(*b);
-        nt.push(t);
         let mo = motion.get(i).copied().flatten();
+        let Some(l) = layer[i] else {
+            nb.push(*b);
+            nt.push(t);
+            nm.push(mo);
+            continue;
+        };
+        let (al, ar) = axes[l as usize];
+        // The original, cut at the axes.
+        let mut o = *b;
+        if let Some(a) = al.filter(|&a| (1..0x1ff).contains(&a)) {
+            o[LEFTCLIP] = o[LEFTCLIP].max(a as u16);
+        }
+        if let Some(a) = ar {
+            if (1..0x1ff).contains(&(a - 1)) {
+                o[RIGHTCLIP] = o[RIGHTCLIP].min((a - 1) as u16);
+            }
+        }
+        nb.push(o);
+        nt.push(t);
         nm.push(mo);
-        let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
+        let Some((x0, x1)) = span[i] else { continue };
         let bx = col(b[XSTART]);
-        for (e, left) in [(ends[l as usize].0, true), (ends[l as usize].1, false)] {
+        for (e, left) in [(al, true), (ar, false)] {
             let Some(e) = e else { continue };
-            // The gap past the end, and the blits within as much of it.
+            // The gap past the axis, and the blits within as much of it.
             let gap = if left { e - view_l } else { view_r - e };
             let near = if left { x0 < e + gap && x1 > e } else { x1 > e - gap && x0 < e };
             if !near {
@@ -249,14 +458,14 @@ fn mirror_apply(
             m[XSTART] = ((2 * e - 1 - bx) & 0x3ff) as u16;
             m[COMMAND] ^= 0x10;
             // Clips in the game's columns ([`Wide::widen`] opens 0 and
-            // WIDTH-1 and up, so edges there cannot be kept).
+            // 1FFh and up, so edges there cannot be kept).
             if left {
-                if !(1..WIDTH as i32 - 1).contains(&(e - 1)) {
+                if !(1..0x1ff).contains(&(e - 1)) {
                     continue;
                 }
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (0, (e - 1) as u16);
             } else {
-                if !(1..0x3ff).contains(&e) {
+                if !(1..0x1ff).contains(&e) {
                     continue;
                 }
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (e as u16, 0x3ff);
@@ -269,6 +478,92 @@ fn mirror_apply(
     *blits = nb;
     *tags = nt;
     *motion = nm;
+}
+
+impl Wide {
+    /// The mirror axis for layer `li`'s end `e` (see [`mirror_apply`]):
+    /// the layer's art near the end is drawn alone and each column up to
+    /// `self.cut` in is scored by how much the art changes across the
+    /// columns beside it (nearer ones count more), plus a little for each
+    /// column cut. Kept while the art near the end is the same.
+    #[allow(clippy::too_many_arguments)]
+    fn pick_axis(
+        &mut self, li: u8, left: bool, e: i32, blits: &[frame::Blit], layer: &[Option<u8>], span: &[Option<(i32, i32)>],
+        gfx: &[u8], palette: &[u16],
+    ) -> i32 {
+        use std::hash::{Hash, Hasher};
+        const NEAR: i32 = 20;
+        if self.cut == 0 {
+            return e;
+        }
+        let reach = self.cut + NEAR + 2;
+        let near: Vec<usize> = (0..blits.len())
+            .filter(|&i| {
+                layer[i] == Some(li)
+                    && span[i].is_some_and(|(x0, x1)| if left { x0 < e + reach && x1 > e } else { x1 > e - reach && x0 < e })
+            })
+            .collect();
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for &i in &near {
+            super::list::key(&blits[i]).hash(&mut h);
+            (span[i].unwrap().0 - e, blits[i][draw::YSTART]).hash(&mut h);
+        }
+        let k = (li, left, h.finish());
+        if let Some(&d) = self.axes.get(&k) {
+            return e + if left { d } else { -d };
+        }
+        if self.axes.len() > 256 {
+            self.axes.clear();
+        }
+        let buf = &mut self.layer_buf;
+        buf.fill(super::list::NONE);
+        for &i in &near {
+            let mut b = blits[i];
+            b[draw::COMMAND] |= 0x8000;
+            draw::execute_to(&b, gfx, buf, 1024);
+        }
+        let px = |x: i32, y: usize| {
+            let v = buf[y * 1024 + (x & 0x3ff) as usize];
+            (v != super::list::NONE).then(|| {
+                let c = palette[(v & 0x7fff) as usize];
+                [(c >> 10 & 31) as i32, (c >> 5 & 31) as i32, (c & 31) as i32]
+            })
+        };
+        // Change between column x and the next one out from the axis,
+        // summed over the rows either draws.
+        let change = |x: i32, y0: usize, y1: usize| {
+            let mut s = 0i64;
+            for y in y0..y1 {
+                s += match (px(x, y), px(x + 1, y)) {
+                    (Some(p), Some(q)) => (0..3).map(|c| (p[c] - q[c]).abs() as i64).sum(),
+                    (None, None) => 0,
+                    _ => 30,
+                };
+            }
+            s
+        };
+        // Rows the layer draws near the end.
+        let rows: Vec<usize> = (0..512).filter(|&y| (0..reach).any(|j| px(if left { e + j } else { e - 1 - j }, y).is_some())).collect();
+        let (y0, y1) = (rows.first().copied().unwrap_or(0), rows.last().map_or(0, |y| y + 1));
+        let n = (y1 - y0).max(1) as i64;
+        let mut best = (i64::MAX, 0);
+        for d in 0..=self.cut {
+            // Axis between columns: art kept on one side, mirrored onto the other.
+            let a = if left { e + d } else { e - d };
+            let mut score = 0i64;
+            for j in 0..NEAR {
+                // Columns (x, x+1) j in from the axis.
+                let x = if left { a + j } else { a - 2 - j };
+                score += change(x, y0, y1) * (NEAR - j) as i64;
+            }
+            score = score * 16 / n + d as i64 * 12;
+            if score < best.0 {
+                best = (score, d);
+            }
+        }
+        self.axes.insert(k, best.1);
+        e + if left { best.1 } else { -best.1 }
+    }
 }
 
 /// Stack for the wide pass's calls (outside the board; kept in the overlay).
@@ -906,7 +1201,7 @@ impl Board {
                 }
                 super::set_stream_extra(0);
                 let (b, mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
-                let info = if no_mirror { Vec::new() } else { mirror_layers(&mut ov, &b.1) };
+                let info = if no_mirror { LayerInfo::default() } else { mirror_layers(&mut ov, &b.0, &b.1, margin as i32) };
                 (b, mo, info)
             }));
             super::set_stream_extra(0);
@@ -923,7 +1218,8 @@ impl Board {
         self.quiet = false;
         let (mut out, mut motion, info) = blits;
         if let Some(w) = self.wide.as_mut() {
-            mirror_apply(w, &info, &self.gfx, &mut out, &mut motion);
+            pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
+            mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
         }
         (out, motion)
     }

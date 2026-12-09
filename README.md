@@ -113,9 +113,18 @@ resolution:
   is not changed: every decomp input script makes the same sound log wide
   and not. Where a background layer's art ends in the margins (far layers
   are often exactly 400 pixels wide and never scroll), its blocks near that
-  end are drawn again mirrored about it, so the sides show scenery rather
-  than black, without stretching; the margins also get the erase (backdrop)
-  colour. `UMK3_NOMIRROR=1` turns the mirroring off. Screens drawn for 400
+  end are drawn again mirrored, so the sides show scenery rather than black,
+  without stretching. The mirror's axis may sit up to 40 columns inside the
+  art, where the art is plainest, with the art past it cut off, so features
+  near the crease don't show twinned (`UMK3_EDGECUT=N` columns, 0 = at the
+  art's end). The margins also get the erase (backdrop) colour, and
+  screen-wide colour fills (the AAMA advisory's gradient) are drawn wide.
+  Still pictures made for the 4:3 screen's top corners (the VS screen's
+  dragon spotlights) are moved out to the wide screen's corners. A layer is
+  only mirrored where its art really ends (no more of its blocks within 256
+  columns past the end), so spaced scenery such as the lava stage's pillars
+  does not get mirror copies that the real next pillar then replaces.
+  `UMK3_NOMIRROR=1` turns the mirroring off. Screens drawn for 400
   columns without layers still leave black at the sides.
 
 When a page was not erased and redrawn from blits alone (the CPU drew into
