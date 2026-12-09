@@ -101,7 +101,8 @@ pub struct Wide {
     /// axis somewhere plain (UMK3_EDGECUT, default 40), and its working.
     cut: i32,
     layer_buf: Vec<u16>,
-    axes: std::collections::HashMap<(u8, bool, u64), i32>,
+    /// (Columns in from the end: to the axis, and to the art's last.)
+    axes: std::collections::HashMap<(u8, bool, u64), (i32, i32)>,
     /// The mode select's margin strips' sources, for a margin width
     /// ([`mode_margins`]).
     mode_from: Option<(i32, [Vec<i32>; 2])>,
@@ -274,6 +275,9 @@ const PAGE_X: i32 = 0x38;
 /// [`mirror_apply`] adds the blits (graphics ROM).
 const MIRROR_SLACK: i32 = 4;
 
+/// How many empty columns at a layer's end [`Wide::pick_axis`] trims off.
+const PICK_TRIM: i32 = 16;
+
 /// Which layer each blit is, and where each layer's art (all its
 /// module's blocks) starts and ends, in blit columns.
 #[derive(Default)]
@@ -341,7 +345,7 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
     }
     let mut info = LayerInfo { module: modules, ..Default::default() };
     // Layer to blit columns: the commonest offset among a layer's
-    // unflipped blits from their blocks' places in the module.
+    // blits from their blocks' places in the module.
     let mut ks: Vec<std::collections::HashMap<(i32, i32), u32>> = vec![Default::default(); 8];
     for (b, &t) in blits.iter().zip(tags) {
         let l = if t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 {
@@ -351,14 +355,20 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
             let obj = ((t >> 32) as u32 & 0x00FF_FFFE) | 0x0100_0000;
             let s = rl(mem, obj + 0x20);
             let l = flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s));
-            if let (Some(l), 0) = (l, b[draw::COMMAND] & 0x10) {
+            if let Some(l) = l {
                 // Its block: the flag bit's index, less one.
                 let j = s.wrapping_sub(flags[l]).wrapping_sub(1) as usize;
                 if let Some(&(x0, _, y0, _)) = art[l].as_ref().and_then(|v| v.get(j)) {
-                    // (Columns wrap at 1024: the offset that has the block
-                    // on the wide screen, as it was drawn.)
-                    let x = (b[draw::XSTART] & 0x3ff) as i32;
-                    let kx = if x >= PAGE_X + WIDTH as i32 + margin { x - 1024 } else { x } - x0;
+                    // (A flipped blit's x is its right column.)
+                    let w = (b[draw::WIDTH] & 0x3ff) as i32;
+                    let x = (b[draw::XSTART] & 0x3ff) as i32 - if b[draw::COMMAND] & 0x10 != 0 { w - 1 } else { 0 };
+                    // (Columns wrap at 1024: the place nearest the wide
+                    // screen, as it was drawn; streamed blocks lie just
+                    // past either edge.)
+                    let (vl, vr) = (PAGE_X - margin, PAGE_X + WIDTH as i32 + margin);
+                    let dist = |a: i32| if a + w <= vl { vl - (a + w) } else if a >= vr { a - vr } else { 0 };
+                    let x = [x, x - 1024, x + 1024].into_iter().min_by_key(|&a| dist(a)).unwrap();
+                    let kx = x - x0;
                     let ky = ((b[draw::YSTART] & 0x1ff) as i32 - y0).rem_euclid(512);
                     *ks[l].entry((kx, ky)).or_default() += 1;
                 }
@@ -367,9 +377,36 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
         };
         info.layer.push(l);
     }
+    // A frame without a vote (few blocks drawn) keeps the layer's last
+    // offset, moved as its scroll has: the module is still there.
+    thread_local! {
+        static LAST: std::cell::RefCell<super::FastMap<(usize, u32), (i32, i32)>> = Default::default();
+    }
     for (i, k) in ks.iter().enumerate() {
-        info.blocks[i] = match (art[i].take(), k.iter().max_by_key(|e| *e.1)) {
-            (Some(v), Some((&(kx, ky), _))) => {
+        let t = BG_LAYER_TABLE + i as u32 * 0x80;
+        // (The layer's x and y scrolls, 16.16, through its pointers.)
+        let (px, py) = (rl(mem, t + 0x40), rl(mem, t + 0x20));
+        let (lx, ly) = ((rl(mem, px) >> 16) as i16 as i32, (rl(mem, py) >> 16) as i16 as i32);
+        let voted = k.iter().max_by_key(|e| (*e.1, std::cmp::Reverse(*e.0))).map(|(&kxy, _)| kxy);
+        let kxy = LAST.with(|m| {
+            let mut m = m.borrow_mut();
+            if m.len() > 64 {
+                m.clear();
+            }
+            match voted {
+                Some((kx, ky)) if modules[i] != 0 => {
+                    m.insert((i, modules[i]), (kx + lx, ky + ly));
+                    Some((kx, ky))
+                }
+                Some(v) => Some(v),
+                None if art[i].is_some() && info.layer.iter().any(|&l| l == Some(i as u8)) => {
+                    m.get(&(i, modules[i])).map(|&(x, y)| (x - lx, (y - ly).rem_euclid(512)))
+                }
+                None => None,
+            }
+        });
+        info.blocks[i] = match (art[i].take(), kxy) {
+            (Some(v), Some((kx, ky))) => {
                 Some(v.into_iter().map(|(x0, x1, y0, y1)| (x0 + kx, x1 + kx, (y0 + ky).rem_euclid(512), (y0 + ky).rem_euclid(512) + (y1 - y0))).collect())
             }
             _ => None,
@@ -413,7 +450,10 @@ impl Wide {
         let (vl, vr) = (PAGE_X - self.margin as i32, PAGE_X + WIDTH as i32 + self.margin as i32);
         e.map(|(dx, w)| {
             let x0 = col(b[draw::XSTART]) + dx;
-            let x0 = if x0 + w <= vl { x0 + 1024 } else if x0 >= vr { x0 - 1024 } else { x0 };
+            // (Nearest the view: a blit streamed in just past the left
+            // edge is there, not 1024 columns right.)
+            let dist = |a: i32| if a + w <= vl { vl - (a + w) } else if a >= vr { a - vr } else { 0 };
+            let x0 = [x0, x0 - 1024, x0 + 1024].into_iter().min_by_key(|&a| dist(a)).unwrap();
             (x0, x0 + w)
         })
     }
@@ -507,62 +547,115 @@ fn mirror_apply(
             None => Some((d0, d1)),
         };
     }
-    // Mirrored about an end in the margins (or just inside the 4:3 edge),
-    // where the layer's art really ends: no block of it lies wholly past
-    // the end in the rows its art there covers (a sparse layer's last pillar
-    // in view is not its end: the next one streams in as it scrolls).
-    let rows_at = |l: usize, e: i32| {
-        // The rows of the layer's blits touching column e (mod 512).
-        blits.iter().zip(layer).zip(&span).filter_map(move |((b, bl), sp)| {
-            let (x0, x1) = (*sp)?;
-            (*bl == Some(l as u8) && x0 <= e + 1 && x1 >= e - 1)
-                .then(|| ((b[draw::YSTART] & 0x1ff) as i32, (b[draw::YSTART] & 0x1ff) as i32 + (b[draw::HEIGHT] & 0x3ff) as i32))
-        })
-    };
-    let overlaps = |a0: i32, a1: i32, b0: i32, b1: i32| {
-        // Row ranges mod 512.
-        let d = (b0 - a0 + 256).rem_euclid(512) - 256;
-        let (b0, b1) = (a0 + d, a0 + d + (b1 - b0));
-        a0 < b1 && b0 < a1
-    };
-    // (Blocks further off than NEXT columns are another stretch of the
-    // layer, as the desert's far dunes: till they come near, the end is
-    // mirrored. Nearer ones, as the lava's spaced pillars, are not.)
+    // A sparse layer (the lair's spaced pillars): its blocks' columns, all
+    // rows together, leave gaps. Its last stretch (a pillar) is not cut:
+    // the axis goes half the gap before it past the end, so the mirrored
+    // pillar stands as far off as the next one would. (Gaps wider than
+    // NEXT are another stretch far off, as the desert's far dunes: no.)
     const NEXT: i32 = 256;
-    let beyond = |l: usize, e: i32, left: bool| match &info.blocks[l] {
-        // (A module's own end has none of its blocks past it.)
-        Some(v) if !v.is_empty() => false,
-        None => false,
-        Some(v) => rows_at(l, e).any(|(r0, r1)| {
-            v.iter().any(|&(x0, x1, y0, y1)| (if left { x1 <= e + 1 && e - x1 < NEXT } else { x0 >= e - 1 && x0 - e < NEXT }) && overlaps(r0, r1, y0, y1))
-        }),
-    };
-    let ends: Vec<(Option<i32>, Option<i32>)> = ends
+    let gaps: Vec<(Option<i32>, Option<i32>)> = info
+        .blocks
         .iter()
-        .enumerate()
-        .map(|(l, e)| match e {
-            Some((a, b)) => (
-                Some(*a).filter(|&a| a > view_l && a <= PAGE_X + MIRROR_SLACK && !beyond(l, a, true)),
-                Some(*b).filter(|&b| b < view_r && b >= PAGE_X + WIDTH as i32 - MIRROR_SLACK && !beyond(l, b, false)),
-            ),
-            None => (None, None),
-        })
-        .collect();
-    // The mirror's axis: at the art's end, or up to `w.cut` columns in,
-    // where the art is plainest (a mirrored feature next to the axis
-    // shows as a butterfly); the art past the axis is cut off.
-    let axes: Vec<(Option<i32>, Option<i32>)> = ends
-        .iter()
-        .enumerate()
-        .map(|(li, &(l, r))| {
-            let module = info.module[li];
-            let mut pick = |e: Option<i32>, left: bool| e.map(|e| w.pick_axis(li as u8, module, left, e, blits, layer, &span, gfx, palette));
-            // (Off the columns a clip cannot end at, see [`clip_col`].)
-            let fix = |a: Option<i32>| a.map(|a| if a == 0 || a == 0x200 { a + 1 } else { a });
-            (fix(pick(l, true)), fix(pick(r, false)))
+        .map(|v| {
+            let Some(v) = v.as_ref().filter(|v| !v.is_empty()) else { return (None, None) };
+            let mut iv: Vec<(i32, i32)> = v.iter().map(|b| (b.0, b.1)).collect();
+            iv.sort_unstable();
+            let mut runs: Vec<(i32, i32)> = vec![];
+            for (x0, x1) in iv {
+                match runs.last_mut() {
+                    Some(r) if x0 <= r.1 + 1 => r.1 = r.1.max(x1),
+                    _ => runs.push((x0, x1)),
+                }
+            }
+            let n = runs.len();
+            if n < 2 {
+                return (None, None);
+            }
+            let ok = |g: i32| Some(g).filter(|&g| (8..=NEXT).contains(&g));
+            (ok(runs[1].0 - runs[0].1), ok(runs[n - 1].0 - runs[n - 2].1))
         })
         .collect();
     if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+        eprintln!("mirror0: drawn {drawn:?} ends {ends:?} gaps {gaps:?}");
+    }
+    // The 4:3 picture's edges: never drawn over but for the few columns
+    // of a gap at an end just inside (INSET). An end further in is
+    // mirrored about the edge, as the screen itself would be: the gap the
+    // original shows there comes out mirrored too, and the copy slides
+    // out of the margin as the end scrolls further in. (Each step goes
+    // over to the next without a jump: dropping the copy at once, or
+    // cutting art already on screen, had popped.)
+    let (edge_l, edge_r) = (PAGE_X, PAGE_X + WIDTH as i32);
+    // Ends up to AHEAD columns off screen are followed too, so the axis
+    // (cut in from the end) is known before it scrolls into view.
+    const AHEAD: i32 = 64;
+    // How far inside the 4:3 picture the art may end and still be mirrored
+    // about its end (filling the gap there, as the desert clouds' few empty
+    // columns); as far again, the axis moves over to the edge.
+    const INSET: i32 = 20;
+    let axes: Vec<((Option<i32>, bool), (Option<i32>, bool))> = ends
+        .iter()
+        .enumerate()
+        .map(|(li, e)| {
+            let Some((a, b)) = *e else { return ((None, false), (None, false)) };
+            let module = info.module[li];
+            let (d0, d1) = drawn[li].unwrap();
+            let mut side = |e: i32, left: bool| -> (Option<i32>, bool) {
+                let (out, inside) = if left { (e <= view_l - AHEAD, e >= edge_l + margin) } else { (e >= view_r + AHEAD, e <= edge_r - margin) };
+                if out || inside || e == i32::MIN || e == i32::MAX {
+                    return (None, false);
+                }
+                // Columns as distances outward from the 4:3 edge (negative:
+                // inside it), so one rule serves both sides.
+                let edge = if left { edge_l } else { edge_r };
+                let o = |x: i32| if left { edge - x } else { x - edge };
+                let back = |d: i32| if left { edge - d } else { edge + d };
+                let g = if left { gaps[li].0 } else { gaps[li].1 };
+                let ax = if let Some(g) = g {
+                    // A sparse layer's axis past its end, never inside.
+                    let x = o(e) + g / 2;
+                    (x.max(0), x > 0)
+                } else {
+                    // (Picked off screen only once the layer is drawn out
+                    // to the end, the art at it there to look at: or as
+                    // near as the empty columns trimmed off an end.)
+                    let near = PICK_TRIM;
+                    let whole = if left { e > view_l || d0 <= e + near } else { e < view_r || d1 >= e - near };
+                    // The axis cut in from the end, and the art's last
+                    // column (empty ones at the end trimmed).
+                    let (x, t) = match w.pick_axis(li as u8, module, left, e, blits, layer, &span, gfx, palette, whole) {
+                        Some((x, t)) => (o(x), o(t)),
+                        None if o(e) < -INSET => (0, o(e)),
+                        None => return (None, false),
+                    };
+                    if t >= 0 {
+                        // The cut stops at the 4:3 edge as the end scrolls in.
+                        (x.max(0), x > 0)
+                    } else if t >= -INSET {
+                        // Art ending just inside: the gap to it is filled.
+                        (t, true)
+                    } else if t >= -2 * INSET {
+                        // Further in, the axis goes over to the 4:3 edge.
+                        (-2 * INSET - t, false)
+                    } else {
+                        // Mirrored as the screen is: the gap the original
+                        // shows comes out mirrored too, and the copy slides
+                        // out of the margin as the end scrolls further in.
+                        (0, false)
+                    }
+                };
+                let x = back(ax.0);
+                // On screen only; off the columns a clip cannot end at
+                // (see [`clip_col`]).
+                let on = if left { x > view_l } else { x < view_r };
+                (on.then_some(if x == 0 || x == 0x200 { x + 1 } else { x }), ax.1)
+            };
+            (side(a, true), side(b, false))
+        })
+        .collect();
+    if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+        let ends: Vec<_> = ends.iter().map(|e| e.map(|(a, b)| (a.max(-9999), b.min(9999)))).collect();
+        let axes: Vec<_> = axes.iter().map(|&((a, _), (b, _))| (a, b)).collect();
         eprintln!("mirror: ends {ends:?} axes {axes:?}");
     }
     let mut nb = Vec::with_capacity(blits.len());
@@ -576,7 +669,7 @@ fn mirror_apply(
             nm.push(mo);
             continue;
         };
-        let (al, ar) = axes[l as usize];
+        let ((al, ml), (ar, mr)) = axes[l as usize];
         // The original, cut at the axes.
         let mut o = *b;
         if let Some(v) = al.and_then(|a| clip_col(a, true)) {
@@ -594,7 +687,7 @@ fn mirror_apply(
         nm.push(mo);
         let Some((x0, x1)) = span[i] else { continue };
         let bx = col(b[XSTART]);
-        for (e, left) in [(al, true), (ar, false)] {
+        for (e, left, moves) in [(al, true, ml), (ar, false, mr)] {
             let Some(e) = e else { continue };
             // The gap past the axis, and the blits within as much of it.
             let gap = if left { e - view_l } else { view_r - e };
@@ -615,7 +708,9 @@ fn mirror_apply(
             }
             nb.push(m);
             nt.push(t ^ if left { 0x8000_0000 } else { 0x4000_0000 });
-            nm.push(mo.map(|(dx, dy)| (-dx, dy)));
+            // (About an axis moving with the layer the copy moves as the
+            // layer does; about a still one, the other way.)
+            nm.push(mo.map(|(dx, dy)| (if moves { dx } else { -dx }, dy)));
         }
     }
     *blits = nb;
@@ -635,16 +730,16 @@ impl Wide {
     #[allow(clippy::too_many_arguments)]
     fn pick_axis(
         &mut self, li: u8, module: u32, left: bool, e: i32, blits: &[frame::Blit], layer: &[Option<u8>], span: &[Option<(i32, i32)>],
-        gfx: &[u8], palette: &[u16],
-    ) -> i32 {
+        gfx: &[u8], palette: &[u16], may_pick: bool,
+    ) -> Option<(i32, i32)> {
         use std::hash::{Hash, Hasher};
         const NEAR: i32 = 20;
         // Columns at the art's end it leaves empty in every row (the desert
         // sky's clouds stop a few short of their width): the axis comes in
         // over those, or the gap shows twice as wide, as a stripe.
-        const TRIM: i32 = 16;
+        const TRIM: i32 = PICK_TRIM;
         if self.cut == 0 {
-            return e;
+            return Some((e, e));
         }
         let reach = self.cut + NEAR + 2 + TRIM;
         let near: Vec<usize> = (0..blits.len())
@@ -659,8 +754,11 @@ impl Wide {
             (span[i].unwrap().0 - e, blits[i][draw::YSTART]).hash(&mut h);
         }
         let k = (li, left, if module != 0 { module as u64 } else { h.finish() });
-        if let Some(&d) = self.axes.get(&k) {
-            return e + if left { d } else { -d };
+        if let Some(&(d, t)) = self.axes.get(&k) {
+            return Some(if left { (e + d, e + t) } else { (e - d, e - t) });
+        }
+        if !may_pick {
+            return None;
         }
         if self.axes.len() > 256 {
             self.axes.clear();
@@ -719,8 +817,8 @@ impl Wide {
             }
         }
         let d = t + best.1;
-        self.axes.insert(k, d);
-        e0 + if left { d } else { -d }
+        self.axes.insert(k, (d, t));
+        Some(if left { (e0 + d, e0 + t) } else { (e0 - d, e0 - t) })
     }
 }
 
