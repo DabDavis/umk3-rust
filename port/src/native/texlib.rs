@@ -47,8 +47,8 @@ const ROWS: usize = 48;
 /// Matches within this much of the best are as good.
 const TOL: f32 = 0.15;
 /// The weight of the light a patch should have ([`quilt`]'s guide),
-/// against the colour differences where it overlaps.
-const LIGHT: f32 = 0.1;
+/// against the colour differences where it overlaps (unless given).
+pub const LIGHT: f32 = 0.1;
 /// A patch's cost near a place already taken from (both within this
 /// many pixels): this much more, so nothing repeats.
 const NEAR_USED: usize = 16;
@@ -62,8 +62,9 @@ const BUDGET: usize = 600;
 /// where they are [`NONE`], filled too, as far as patches reach). `guide`: the light each canvas pixel should
 /// have (the sum of its colour's three 5-bit channels; NaN: any), matched
 /// by each patch's mean. `palette` gives the colours; `seed` the picks;
-/// `p` the patches' size (smaller where the art's plain parts are narrow).
-pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palette: &[u16], seed: u64, p: usize) {
+/// `p` the patches' size (smaller where the art's plain parts are narrow);
+/// `light_w` how much the light counts ([`LIGHT`] usually).
+pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palette: &[u16], seed: u64, p: usize, light_w: f32) {
     // (How much of a patch overlaps what is there.)
     let o = (p * 2 / 5).max(4);
     let rgb = |v: u16| -> [i32; 3] {
@@ -208,7 +209,7 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
                     pool.truncate(BUDGET);
                 }
                 for &&(cx, cy, cl) in &pool {
-                    let light = want.map_or(0, |w| (LIGHT * (p * p) as f32 * (cl - w) * (cl - w)) as i64);
+                    let light = want.map_or(0, |w| (light_w * (p * p) as f32 * (cl - w) * (cl - w)) as i64);
                     let again = used.iter().any(|u| u.0.abs_diff(cx) < NEAR_USED && u.1.abs_diff(cy) < NEAR_USED);
                     let scale = if again { REUSE } else { 1.0 };
                     let limit = if best == i64::MAX { i64::MAX } else { best + (best as f32 * TOL) as i64 + 1 };
@@ -329,7 +330,7 @@ mod tests {
             }
         }
         let before = canvas.clone();
-        quilt(&src, &mut canvas, 40, &vec![f32::NAN; 100 * 90], &palette, 7, 20);
+        quilt(&src, &mut canvas, 40, &vec![f32::NAN; 100 * 90], &palette, 7, 20, LIGHT);
         for y in 0..90 {
             for x in 0..100 {
                 let v = canvas.at(x, y);

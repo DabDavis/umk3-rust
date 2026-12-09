@@ -1146,16 +1146,92 @@ fn tex_keep(w: &mut Wide, key: u64, made: Vec<frame::Blit>) {
     w.tex.push((key, made));
 }
 
+/// How much the light counts in picking patches where it is evened out
+/// ([`relight_canvas`]).
+const RELIGHT_W: f32 = 4.0;
+
+/// A grown margin brought to the light it should have: where its patches
+/// are, blurred (+-`blur`), darker or brighter than `guide` (the light by
+/// the edge reflected, blurred), each pixel scaled by the difference, as
+/// its nearest colour in its own palette bank. (Patches only come as
+/// bright as the art's stone is somewhere: where a bright part ran out,
+/// the margin's light stepped down at once, the picture's fading.) From
+/// nothing at the edge (column `from`) to all of it 16 columns out.
+fn relight_canvas(canvas: &mut super::texlib::Image, guide: &[f32], palette: &[u16], from: usize, blur: i32) {
+    let (cw, ch) = (canvas.w, canvas.h);
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as f32, (k >> 5 & 31) as f32, (k & 31) as f32]
+    };
+    let (fw, fh) = (cw + 1, ch + 1);
+    let (mut ls, mut ln) = (vec![0f32; fw * fh], vec![0f32; fw * fh]);
+    for y in 0..ch {
+        let (mut rs, mut rn) = (0f32, 0f32);
+        for x in 0..cw {
+            let v = canvas.at(x, y);
+            if v != super::list::NONE {
+                rs += rgb(v).iter().sum::<f32>();
+                rn += 1.0;
+            }
+            ls[(y + 1) * fw + x + 1] = ls[y * fw + x + 1] + rs;
+            ln[(y + 1) * fw + x + 1] = ln[y * fw + x + 1] + rn;
+        }
+    }
+    let boxed = |v: &[f32], x0: usize, y0: usize, x1: usize, y1: usize| v[y1 * fw + x1] + v[y0 * fw + x0] - v[y0 * fw + x1] - v[y1 * fw + x0];
+    let mut near: std::collections::HashMap<(u16, i32), u16> = Default::default();
+    let mut out = canvas.px.clone();
+    for y in 0..ch as i32 {
+        let (y0, y1) = ((y - blur).max(0) as usize, (y + blur + 1).min(ch as i32) as usize);
+        for c in from..cw {
+            let i = y as usize * cw + c;
+            let v = canvas.px[i];
+            let g = guide[i];
+            if v == super::list::NONE || g.is_nan() {
+                continue;
+            }
+            let (x0, x1) = ((c as i32 - blur).max(0) as usize, (c as i32 + blur + 1).min(cw as i32) as usize);
+            let n = boxed(&ln, x0, y0, x1, y1);
+            if n <= 0.0 {
+                continue;
+            }
+            let have = boxed(&ls, x0, y0, x1, y1) / n;
+            let ramp = ((c - from) as f32 / 16.0).min(1.0);
+            let f = 1.0 + ((g / have.max(1.0)).clamp(0.7, 1.45) - 1.0) * ramp;
+            // (Scales in 32nds: one colour lookup each.)
+            let q = (f * 32.0).round() as i32;
+            if q == 32 {
+                continue;
+            }
+            out[i] = *near.entry((v, q)).or_insert_with(|| {
+                let want = rgb(v).map(|k| (k * q as f32 / 32.0).min(31.0));
+                let bank = v & 0x7f00;
+                (1..256u16)
+                    .map(|j| bank | j)
+                    .min_by(|&a, &b| {
+                        let d = |c: u16| rgb(c).iter().zip(&want).map(|(p, q)| (p - q) * (p - q)).sum::<f32>();
+                        d(a).total_cmp(&d(b))
+                    })
+                    .unwrap_or(v)
+            });
+        }
+    }
+    canvas.px = out;
+}
+
 /// Each margin of a 4:3 picture `src` grown outwards from its edge by
 /// the texture library ([`super::texlib::quilt`]), out of `cand` (the
 /// parts of the picture fit to take patches from: [`super::list::NONE`]
 /// elsewhere), lit as `light` (the parts showing the art's lighting) is
 /// beside the edge (blurred, +-`blur`); `patch`: the patches' size;
-/// `keep`: the picture's pixels left as they are (not matched, not drawn
+/// `below`: lower down, grown out of other stone (its candidates) instead,
+/// faded into from the first row given to the second (stone that only
+/// shows by the picture's top);
+/// `relight`: then brought to the light it should have
+/// ([`relight_canvas`]); `keep`: the picture's pixels left as they are (not matched, not drawn
 /// over: a logo cut by the edge; [`super::list::NONE`] elsewhere); its pixels written into
 /// the graphics ROM's empty end. Its blits (page 0's rows; each side an
 /// underlay and its other banks' pixels).
-fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32) -> Vec<frame::Blit> {
+fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32, relight: bool, below: Option<(&super::texlib::Image, usize, usize)>) -> Vec<frame::Blit> {
     use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART};
     use super::texlib::{quilt, Image};
     // Each side: the picture's KNOWN columns by the edge, then the
@@ -1219,7 +1295,66 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
                 }
             }
         }
-        quilt(&from, &mut canvas, KNOWN, &guide, palette, key ^ left as u64, patch);
+        if relight {
+            // (Where a logo hides all the stone it is taken from: the light
+            // from above it to below it, evenly, not left to chance.)
+            for c in KNOWN..canvas.w {
+                let cw = canvas.w;
+                let known: Vec<usize> = (0..HEIGHT).filter(|&y| !guide[y * cw + c].is_nan()).collect();
+                for pair in known.windows(2) {
+                    let (a, b) = (pair[0], pair[1]);
+                    let (ga, gb) = (guide[a * cw + c], guide[b * cw + c]);
+                    for y in a + 1..b {
+                        guide[y * canvas.w + c] = ga + (gb - ga) * (y - a) as f32 / (b - a) as f32;
+                    }
+                }
+            }
+        }
+        let light_w = if relight { RELIGHT_W } else { super::texlib::LIGHT };
+        let before = canvas.clone();
+        quilt(&from, &mut canvas, KNOWN, &guide, palette, key ^ left as u64, patch, light_w);
+        if let Some((other, y0, y1)) = below {
+            let other = if left { other.flipped() } else { other.clone() };
+            let mut low = before;
+            quilt(&other, &mut low, KNOWN, &guide, palette, key ^ left as u64 ^ 0x5bd1_e995, patch, light_w);
+            // The fade: each pixel's colour between the two, as its nearest
+            // in its palette bank. (A dither showed its dots.)
+            let rgb = |v: u16| {
+                let k = palette[(v & 0x7fff) as usize];
+                [(k >> 10 & 31) as f32, (k >> 5 & 31) as f32, (k & 31) as f32]
+            };
+            let mut near: std::collections::HashMap<(u16, u16, u8), u16> = Default::default();
+            for y in 0..HEIGHT {
+                let t = if y <= y0 { 0.0 } else if y >= y1 { 1.0 } else { (y - y0) as f32 / (y1 - y0) as f32 };
+                for c in 0..canvas.w {
+                    let i = y * canvas.w + c;
+                    let (a, b) = (canvas.px[i], low.px[i]);
+                    if t == 0.0 || a == b || b == super::list::NONE {
+                        continue;
+                    }
+                    if t == 1.0 || a == super::list::NONE {
+                        canvas.px[i] = b;
+                        continue;
+                    }
+                    let q = (t * 16.0).round() as u8;
+                    canvas.px[i] = *near.entry((a, b, q)).or_insert_with(|| {
+                        let (ca, cb) = (rgb(a), rgb(b));
+                        let want: Vec<f32> = (0..3).map(|k| ca[k] + (cb[k] - ca[k]) * q as f32 / 16.0).collect();
+                        let bank = if q < 8 { a & 0x7f00 } else { b & 0x7f00 };
+                        (1..256u16)
+                            .map(|j| bank | j)
+                            .min_by(|&x, &z| {
+                                let d = |c: u16| rgb(c).iter().zip(&want).map(|(p, q)| (p - q) * (p - q)).sum::<f32>();
+                                d(x).total_cmp(&d(z))
+                            })
+                            .unwrap_or(a)
+                    });
+                }
+            }
+        }
+        if relight {
+            relight_canvas(&mut canvas, &guide, palette, KNOWN, 8);
+        }
         // The part to draw, in screen order, and its first game column.
         let cols = OVER + mw;
         let mut px = vec![super::list::NONE; cols * HEIGHT];
@@ -1341,7 +1476,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
         if !lit(&src, palette) {
             return;
         }
-        let made = grow_margins(w, gfx, palette, &src, None, &src, &src, key, 20, 20);
+        let made = grow_margins(w, gfx, palette, &src, None, &src, &src, key, 20, 20, false, None);
         // UMK3_TEXDBG=1: how long it took (stderr).
         if let Some(t0) = t0 {
             eprintln!("texture made: {} blits, {:?}", made.len(), t0.elapsed());
@@ -1376,7 +1511,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, name: "mode" };
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, name: "mode" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -1385,7 +1520,7 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// its boxes), in place of the mirror's (which showed the logo's letters
 /// backwards).
 fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, name: "cont" };
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, name: "cont" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -1401,11 +1536,19 @@ struct WallArt<'a> {
     boxes: &'a [(i32, i32, i32, i32)],
     /// Parts not stone at all (a logo).
     solid: &'a [(i32, i32, i32, i32)],
+    /// Stone unlike the rest, copied only by the margins' top, faded out
+    /// from the first row given to the second (where it ended at once,
+    /// the margins showed a line).
+    unlike: &'a [(i32, i32, i32, i32)],
+    unlike_fade: Option<(usize, usize)>,
     seed: u64,
     /// Its blits' tags (with the page and their number).
     tag: u64,
     patch: usize,
     blur: i32,
+    /// Its margins brought to the light they should have after (where
+    /// its bright stone is only in a corner).
+    relight: bool,
     name: &'static str,
 }
 
@@ -1476,14 +1619,19 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         // inside them (14 in, clear of their bevels and shadows); the
         // light: the stone round them only.
         let (mut cand, mut light, mut keep) = (src.clone(), src.clone(), Image::new(WIDTH, HEIGHT));
+        let mut low = src.clone();
         for y in 0..HEIGHT as i32 {
             for x in 0..WIDTH as i32 {
                 let outside = art.boxes.iter().all(|&(x0, y0, x1, y1)| x < x0 - 2 || x > x1 + 2 || y < y0 - 2 || y > y1 + 2);
                 let inside = art.boxes.iter().any(|&(x0, y0, x1, y1)| x >= x0 + 14 && x <= x1 - 14 && y >= y0 + 14 && y <= y1 - 14);
                 let solid = art.solid.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1);
                 let i = y as usize * WIDTH + x as usize;
+                let unlike = art.unlike.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1);
                 if solid || (!outside && !inside) {
                     cand.px[i] = super::list::NONE;
+                }
+                if solid || unlike || (!outside && !inside) {
+                    low.px[i] = super::list::NONE;
                 }
                 if solid || !outside {
                     light.px[i] = super::list::NONE;
@@ -1495,7 +1643,8 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         }
         // (No clock in the browser: only when asked for.)
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
-        let made = grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur);
+        let below = art.unlike_fade.map(|(a, b)| (&low, a, b));
+        let made = grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below);
         if let Some(t0) = t0 {
             eprintln!("{} texture made: {} blits, {:?}", art.name, made.len(), t0.elapsed());
         }
@@ -1568,6 +1717,9 @@ const CONT_WALL: [(u32, u16); 10] = [
 /// Its boxes and its logo (within the wall: it starts 3 rows down).
 const CONT_BOXES: [(i32, i32, i32, i32); 2] = [(13, 152, 188, 247), (210, 152, 386, 247)];
 const CONT_LOGO: [(i32, i32, i32, i32); 1] = [(6, 25, 399, 101)];
+/// Its light's pale smooth patch in the top left corner (above the logo,
+/// which hides where it turns to the grainy stone).
+const CONT_PALE: [(i32, i32, i32, i32); 1] = [(0, 0, 120, 30)];
 
 /// The mode select wall's boxes (columns and rows of the 4:3 picture,
 /// inclusive), bevels and all.
