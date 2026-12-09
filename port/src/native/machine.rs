@@ -1150,10 +1150,12 @@ fn tex_keep(w: &mut Wide, key: u64, made: Vec<frame::Blit>) {
 /// the texture library ([`super::texlib::quilt`]), out of `cand` (the
 /// parts of the picture fit to take patches from: [`super::list::NONE`]
 /// elsewhere), lit as `light` (the parts showing the art's lighting) is
-/// beside the edge (blurred, +-`blur`); `patch`: the patches' size; its pixels written into
+/// beside the edge (blurred, +-`blur`); `patch`: the patches' size;
+/// `keep`: the picture's pixels left as they are (not matched, not drawn
+/// over: a logo cut by the edge; [`super::list::NONE`] elsewhere); its pixels written into
 /// the graphics ROM's empty end. Its blits (page 0's rows; each side an
 /// underlay and its other banks' pixels).
-fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32) -> Vec<frame::Blit> {
+fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32) -> Vec<frame::Blit> {
     use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART};
     use super::texlib::{quilt, Image};
     // Each side: the picture's KNOWN columns by the edge, then the
@@ -1171,7 +1173,8 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
                 // (Outwards from the edge, left to right: the left side flipped.)
                 let x = if left { i } else { WIDTH - KNOWN + i };
                 let c = if left { KNOWN - 1 - i } else { i };
-                canvas.px[y * canvas.w + c] = src.at(x, y);
+                let kept = keep.is_some_and(|k| k.at(x, y) != super::list::NONE);
+                canvas.px[y * canvas.w + c] = if kept { super::list::NONE } else { src.at(x, y) };
             }
         }
         let from = if left { cand.flipped() } else { cand.clone() };
@@ -1224,7 +1227,10 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
             for i in 0..cols {
                 let c = KNOWN - OVER + i;
                 let o = if left { cols - 1 - i } else { i };
-                px[y * cols + o] = canvas.at(c, y);
+                // (Inside the picture: its kept pixels show through.)
+                let x = if left { KNOWN - 1 - c } else { WIDTH - KNOWN + c };
+                let kept = c < KNOWN && keep.is_some_and(|k| k.at(x, y) != super::list::NONE);
+                px[y * cols + o] = if kept { super::list::NONE } else { canvas.at(c, y) };
             }
         }
         let x0 = if left { PAGE_X - mw as i32 } else { PAGE_X + WIDTH as i32 - OVER as i32 };
@@ -1335,7 +1341,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
         if !lit(&src, palette) {
             return;
         }
-        let made = grow_margins(w, gfx, palette, &src, &src, &src, key, 20, 20);
+        let made = grow_margins(w, gfx, palette, &src, None, &src, &src, key, 20, 20);
         // UMK3_TEXDBG=1: how long it took (stderr).
         if let Some(t0) = t0 {
             eprintln!("texture made: {} blits, {:?}", made.len(), t0.elapsed());
@@ -1370,70 +1376,134 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    use draw::{BOTCLIP, COMMAND, OFFSETHI, OFFSETLO, PALETTE, TOPCLIP, XSTART, YSTART};
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, name: "mode" };
+    wall_texture(w, gfx, palette, out, motion, &wall);
+}
+
+/// The continue screen's margins from the texture library: stone grown
+/// from each edge of its wall out of its plain stone (not its logo nor
+/// its boxes), in place of the mirror's (which showed the logo's letters
+/// backwards).
+fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, name: "cont" };
+    wall_texture(w, gfx, palette, out, motion, &wall);
+}
+
+/// A wall of stone the texture library grows margins for ([`wall_texture`]).
+struct WallArt<'a> {
+    /// Its pictures, by their graphics ROM addresses (all of them on
+    /// screen: it), and the row of the wall each starts at (its rows move
+    /// apart as it slides in).
+    pieces: &'a [(u32, u16)],
+    /// Its recessed boxes (columns and rows within the wall, inclusive,
+    /// bevels and all): their plain middles used, not their edges, nor
+    /// for its light (shaded darker).
+    boxes: &'a [(i32, i32, i32, i32)],
+    /// Parts not stone at all (a logo).
+    solid: &'a [(i32, i32, i32, i32)],
+    seed: u64,
+    /// Its blits' tags (with the page and their number).
+    tag: u64,
+    patch: usize,
+    blur: i32,
+    name: &'static str,
+}
+
+/// A wall's margins from the texture library: grown from each edge of
+/// the wall out of its plain stone, made once (for where it is within
+/// itself) and kept, drawn after the wall in place of the wide pass's
+/// copies of it.
+fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>, art: &WallArt) {
+    use draw::{BOTCLIP, COMMAND, OFFSETHI, OFFSETLO, PALETTE, TOPCLIP, YSTART};
     use super::texlib::Image;
     let (blits, tags) = out;
     let addr = |b: &frame::Blit| b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16;
-    let wall = |b: &frame::Blit| MODE_WALL.contains(&addr(b));
-    // (The game's own: not mirrored, nor mode_margins' strips.)
-    let quads: Vec<frame::Blit> = blits.iter().zip(tags.iter()).filter(|(b, &t)| t & 0xF000_0000 == 0 && wall(b)).map(|(b, _)| *b).collect();
-    if quads.len() < 4 || w.margin == 0 {
+    let wall = |b: &frame::Blit| art.pieces.iter().any(|p| p.0 == addr(b));
+    let game = |b: &frame::Blit, t: u64| t & 0xF000_0000 == 0 && wall(b);
+    if w.margin == 0 {
         return;
     }
-    let page0 = quads[0][YSTART] & 0x100;
-    // (The wall moves down a few rows at times: made for where it is
-    // within itself, drawn where it is.)
-    let dy = quads.iter().filter(|b| b[YSTART] & 0x100 == page0).map(|b| b[YSTART] & 0xff).min().unwrap_or(0);
-    let mut buf = vec![super::list::NONE; 1024 * 512];
-    for b in quads.iter().filter(|b| b[YSTART] & 0x100 == page0) {
-        let mut r = *b;
-        r[COMMAND] |= 0x8000;
-        r[YSTART] = (r[YSTART] & 0xff) - dy;
-        (r[TOPCLIP], r[BOTCLIP]) = (0, 0x1ff);
-        draw::execute_to(&r, gfx, &mut buf, 1024);
-    }
-    let mut src = Image::new(WIDTH, HEIGHT);
-    for y in 0..HEIGHT {
-        src.px[y * WIDTH..][..WIDTH].copy_from_slice(&buf[y * 1024 + PAGE_X as usize..][..WIDTH]);
-    }
-    let mut key: u64 = 0x9e37_79b9_7f4a_7c15 ^ w.margin as u64;
-    for b in quads.iter().filter(|b| b[YSTART] & 0x100 == page0) {
-        for v in [b[OFFSETLO], b[OFFSETHI], b[XSTART], (b[YSTART] & 0xff) - dy, b[PALETTE]] {
-            key = (key ^ v as u64).wrapping_mul(0x0100_0000_01b3);
+    // Each piece once (the first drawn).
+    let mut mine: Vec<frame::Blit> = vec![];
+    for (b, &t) in blits.iter().zip(tags.iter()) {
+        if game(b, t) && !mine.iter().any(|m| addr(m) == addr(b)) {
+            mine.push(*b);
         }
     }
+    let Some(first) = mine.first() else { return };
+    let rel = |b: &frame::Blit| art.pieces.iter().find(|p| p.0 == addr(b)).map_or(0, |p| p.1);
+    // (Made once for the art, its palette and the margin; then drawn
+    // even while some of its pieces are off screen, as it slides in.)
+    let key: u64 = (art.seed ^ w.margin as u64 ^ (first[PALETTE] as u64) << 32).wrapping_mul(0x0100_0000_01b3);
     if !w.tex.iter().any(|t| t.0 == key) {
+        if mine.len() < art.pieces.len() {
+            return;
+        }
+        let mut buf = vec![super::list::NONE; 1024 * 512];
+        for b in &mine {
+            let mut r = *b;
+            r[COMMAND] |= 0x8000;
+            r[YSTART] = rel(b);
+            (r[TOPCLIP], r[BOTCLIP]) = (0, 0x1ff);
+            (r[draw::LEFTCLIP], r[draw::RIGHTCLIP]) = (0, 0x3ff);
+            draw::execute_to(&r, gfx, &mut buf, 1024);
+        }
+        let mut src = Image::new(WIDTH, HEIGHT);
+        for y in 0..HEIGHT {
+            src.px[y * WIDTH..][..WIDTH].copy_from_slice(&buf[y * 1024 + PAGE_X as usize..][..WIDTH]);
+        }
         if !lit(&src, palette) {
             return;
         }
-        // Its plain stone: round the boxes (MODE_BOXES, 2 columns clear of
-        // them) and inside them (14 in, clear of their bevels and shadows).
-        // (The light: the stone round them only; inside, they are recessed,
-        // shaded darker.)
-        let (mut cand, mut light) = (src.clone(), src.clone());
+        // (A dark line down an edge of the art, as the continue screen's
+        // left has: not continued; the texture covers it.)
+        let lum = |v: u16| {
+            let k = palette[(v & 0x7fff) as usize];
+            ((k >> 10 & 31) + (k >> 5 & 31) + (k & 31)) as f32
+        };
+        let col_mean = |src: &Image, x: usize| {
+            let v: Vec<f32> = (0..HEIGHT).map(|y| src.at(x, y)).filter(|&v| v != super::list::NONE).map(lum).collect();
+            v.iter().sum::<f32>() / v.len().max(1) as f32
+        };
+        for (edge, next) in [(0, 1), (WIDTH - 1, WIDTH - 2)] {
+            if col_mean(&src, edge) < col_mean(&src, next) * 0.6 {
+                for y in 0..HEIGHT {
+                    src.px[y * WIDTH + edge] = super::list::NONE;
+                }
+            }
+        }
+        // Its plain stone: round the boxes (2 columns clear of them) and
+        // inside them (14 in, clear of their bevels and shadows); the
+        // light: the stone round them only.
+        let (mut cand, mut light, mut keep) = (src.clone(), src.clone(), Image::new(WIDTH, HEIGHT));
         for y in 0..HEIGHT as i32 {
             for x in 0..WIDTH as i32 {
-                let outside = MODE_BOXES.iter().all(|&(x0, y0, x1, y1)| x < x0 - 2 || x > x1 + 2 || y < y0 - 2 || y > y1 + 2);
-                let inside = MODE_BOXES.iter().any(|&(x0, y0, x1, y1)| x >= x0 + 14 && x <= x1 - 14 && y >= y0 + 14 && y <= y1 - 14);
+                let outside = art.boxes.iter().all(|&(x0, y0, x1, y1)| x < x0 - 2 || x > x1 + 2 || y < y0 - 2 || y > y1 + 2);
+                let inside = art.boxes.iter().any(|&(x0, y0, x1, y1)| x >= x0 + 14 && x <= x1 - 14 && y >= y0 + 14 && y <= y1 - 14);
+                let solid = art.solid.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1);
                 let i = y as usize * WIDTH + x as usize;
-                if !outside && !inside {
+                if solid || (!outside && !inside) {
                     cand.px[i] = super::list::NONE;
                 }
-                if !outside {
+                if solid || !outside {
                     light.px[i] = super::list::NONE;
+                }
+                if solid {
+                    keep.px[i] = src.px[i];
                 }
             }
         }
         // (No clock in the browser: only when asked for.)
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
-        let made = grow_margins(w, gfx, palette, &src, &cand, &light, key, 16, 24);
+        let made = grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur);
         if let Some(t0) = t0 {
-            eprintln!("mode texture made: {} blits, {:?}", made.len(), t0.elapsed());
+            eprintln!("{} texture made: {} blits, {:?}", art.name, made.len(), t0.elapsed());
         }
         tex_keep(w, key, made);
     }
     let Some((_, made)) = w.tex.iter().find(|t| t.0 == key) else { return };
-    // mode_margins' strips go; the texture after each page's wall.
+    let made = made.clone();
+    // The wide pass's copies of the wall go.
     let keep: Vec<bool> = blits.iter().zip(tags.iter()).map(|(b, &t)| !(wall(b) && t & 0xF000_0000 != 0)).collect();
     let mut k = keep.iter();
     blits.retain(|_| *k.next().unwrap());
@@ -1441,19 +1511,63 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
     tags.retain(|_| *k.next().unwrap());
     let mut k = keep.iter();
     motion.retain(|_| *k.next().unwrap());
-    for page in [0x100u16, 0] {
-        let Some(at) = blits.iter().zip(tags.iter()).rposition(|(b, &t)| t & 0xF000_0000 == 0 && wall(b) && b[YSTART] & 0x100 == page) else { continue };
-        for (n, m) in made.iter().enumerate() {
+    // The texture in bands as the wall is drawn: for each row of its
+    // pieces (where it is drawn, its clips, its rows of the wall), those
+    // rows of the texture, after the band's last piece.
+    let mut bands: Vec<([u16; 4], usize)> = vec![];
+    for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
+        if !game(b, t) {
+            continue;
+        }
+        let band = [b[YSTART], b[TOPCLIP], b[BOTCLIP], rel(b)];
+        match bands.iter_mut().find(|(k, _)| *k == band) {
+            Some(e) => e.1 = i,
+            None => bands.push((band, i)),
+        }
+    }
+    let heights: Vec<u16> = bands
+        .iter()
+        .map(|(k, _)| blits.iter().zip(tags.iter()).filter(|(b, &t)| game(b, t) && [b[YSTART], b[TOPCLIP], b[BOTCLIP]] == k[..3]).map(|(b, _)| b[draw::HEIGHT]).max().unwrap_or(0))
+        .collect();
+    let mut order: Vec<usize> = (0..bands.len()).collect();
+    order.sort_by_key(|&n| std::cmp::Reverse(bands[n].1));
+    for n in order {
+        let ([y, top, bot, r], at) = bands[n];
+        let h = heights[n].min((HEIGHT as u16).saturating_sub(r));
+        if h == 0 {
+            continue;
+        }
+        for (j, m) in made.iter().enumerate().rev() {
             let mut b = *m;
-            b[YSTART] |= page + dy;
-            b[TOPCLIP] |= page;
-            b[BOTCLIP] |= page;
-            blits.insert(at + 1 + n, b);
-            tags.insert(at + 1 + n, 0x2500_0000 | (page as u64) << 12 | n as u64);
-            motion.insert(at + 1 + n, None);
+            let bits = (b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16) + r as u32 * b[draw::WIDTH] as u32 * 8;
+            (b[OFFSETLO], b[OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
+            b[YSTART] = y;
+            b[draw::HEIGHT] = h;
+            (b[TOPCLIP], b[BOTCLIP]) = (top, bot);
+            blits.insert(at + 1, b);
+            tags.insert(at + 1, art.tag | (n as u64) << 8 | j as u64);
+            motion.insert(at + 1, None);
         }
     }
 }
+
+/// The continue screen's wall: nine pictures in two rows and a strip, by
+/// their graphics ROM addresses, and the rows of it they start at.
+const CONT_WALL: [(u32, u16); 10] = [
+    (0x07D6_E661, 0),
+    (0x07D7_7B29, 0),
+    (0x07D9_9607, 0),
+    (0x07DB_A455, 0),
+    (0x07DD_D0E7, 0),
+    (0x07D5_E5DD, 116),
+    (0x07D8_8BE5, 116),
+    (0x07DA_8ECF, 116),
+    (0x07DC_C82F, 116),
+    (0x07DE_563C, 136),
+];
+/// Its boxes and its logo (within the wall: it starts 3 rows down).
+const CONT_BOXES: [(i32, i32, i32, i32); 2] = [(13, 152, 188, 247), (210, 152, 386, 247)];
+const CONT_LOGO: [(i32, i32, i32, i32); 1] = [(6, 25, 399, 101)];
 
 /// The mode select wall's boxes (columns and rows of the 4:3 picture,
 /// inclusive), bevels and all.
@@ -1462,6 +1576,8 @@ const MODE_BOXES: [(i32, i32, i32, i32); 4] = [(12, 32, 127, 135), (141, 32, 256
 /// The mode select's wall: four 200 x 128 pictures (top left, top right,
 /// bottom left, bottom right), by their graphics ROM addresses.
 const MODE_WALL: [u32; 4] = [0x07E1_1DFC, 0x07E5_CDFC, 0x07E3_75FC, 0x07E8_25FC];
+/// And the rows of it they start at.
+const MODE_ROWS: [(u32, u16); 4] = [(MODE_WALL[0], 0), (MODE_WALL[1], 0), (MODE_WALL[2], 128), (MODE_WALL[3], 128)];
 /// Rows of plain stone at the wall's top, above its boxes, used for the
 /// margins: from MODE_TOP, MODE_BAND of them (the boxes start at 33).
 const MODE_TOP: u16 = 2;
@@ -2476,6 +2592,7 @@ impl Board {
             mode_margins(w, &self.gfx, &self.palette, &mut out, &mut motion);
             if std::env::var_os("UMK3_NOTEX").is_none() {
                 mode_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
+                cont_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {
