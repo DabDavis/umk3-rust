@@ -16,6 +16,7 @@ pub mod machine;
 pub mod dcs;
 pub mod dcs_prog;
 pub mod still;
+pub mod texlib;
 
 /// A hash map with a fast, simple hasher (FxHash's mix) for the hot
 /// per-frame tables: the default SipHash cost the wide pass about a sixth
