@@ -399,11 +399,12 @@ fn shadows_done(c: &mut Ctx) -> bool {
 /// and the fighters' shadows drawn (video_init_regs), once a frame.
 fn shadows(c: &mut Ctx) {
     c.wl(STACK_TOP - 0x20, 1);
-    c.a[0] = c.ld(SHADOWS_ON, 0);
-    if c.z() {
+    // The caller's registers survive: without a floor this runs inside the
+    // layer walk, whose A0 is the next object list's head.
+    let save = (c.a, c.b, c.st);
+    if c.rl(SHADOWS_ON) & 0xFFFF == 0 {
         return;
     }
-    let save = (c.a, c.b, c.st);
     c.a[5] = c.ld(PAGE_Y, 1);
     c.a[4] = c.ld(0x0105_D890, 1);
     CUR.with(|c| c.set(TAG_SHADOW));

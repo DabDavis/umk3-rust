@@ -263,6 +263,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             if n == Some(f) {
                 let d: Vec<u8> = m.board.ram.iter().flat_map(|w| w.to_le_bytes()).collect();
                 std::fs::write(&p, d).unwrap_or_else(|e| eprintln!("{p}: {e}"));
+                let d: Vec<u8> = m.board.palette.iter().flat_map(|w| w.to_le_bytes()).collect();
+                std::fs::write(format!("{p}.pal"), d).unwrap_or_else(|e| eprintln!("{p}.pal: {e}"));
             }
         }
         if listcheck {
