@@ -84,14 +84,19 @@ const DMA_CONFIG: usize = 15;
 /// The game's direct blits and the CPU's VRAM writes are copied here too.
 pub struct Wide {
     pub margin: usize,
-    /// 1024 entries a row, 512 rows (both pages), as VRAM's rows.
+    /// 1024 entries a row, 512 rows (both pages), as VRAM's rows. With
+    /// `lazy`, drawing into it waits in `pending` until it is looked at
+    /// ([`Wide::flush`]): with the display list on, the picture is only
+    /// wanted for screens without one.
     pub buf: Vec<u16>,
+    pub lazy: bool,
+    pending: Vec<WideOp>,
     /// The game's bg_stream count when last seen, and the frame it changed.
     streams: u64,
     streamed_at: u64,
     /// For measuring blits (see [`Wide::extent`]).
     scratch: super::list::Scratch,
-    extents: std::collections::HashMap<[u16; 13], Option<(i32, i32)>>,
+    extents: super::FastMap<[u16; 13], Option<(i32, i32)>>,
     /// How many columns of a layer's art the mirror may cut off to put its
     /// axis somewhere plain (UMK3_EDGECUT, default 40), and its working.
     cut: i32,
@@ -108,6 +113,8 @@ impl Wide {
         Wide {
             margin: margin.min(300),
             buf: vec![0; Self::STRIDE * 512],
+            lazy: std::env::var_os("UMK3_WIDELAZY").is_some(),
+            pending: Vec::new(),
             streams: 0,
             streamed_at: 0,
             scratch: Default::default(),
@@ -160,10 +167,84 @@ impl Wide {
     }
 
     fn blit(&mut self, regs: &[u16; 18], gfx: &[u8]) {
+        if self.lazy {
+            // (Widened now: as the wide state stands at this blit.)
+            let r = self.widen(regs);
+            self.pending.push(WideOp::Blit(r));
+            if self.pending.len() > PENDING_MAX {
+                self.flush(gfx);
+            }
+            return;
+        }
         let r = self.widen(regs);
         draw::execute_to(&r, gfx, &mut self.buf, Self::STRIDE);
     }
+
+    /// A CPU write into VRAM (two pixels at `at`), copied.
+    fn write(&mut self, at: usize, v: [u16; 2], gfx: &[u8]) {
+        if self.lazy {
+            self.pending.push(WideOp::Write(at, v));
+            if self.pending.len() > PENDING_MAX {
+                self.flush(gfx);
+            }
+            return;
+        }
+        self.buf[at..at + 2].copy_from_slice(&v);
+    }
+
+    /// Draws what waits, in order.
+    pub fn flush(&mut self, gfx: &[u8]) {
+        let mut pending = std::mem::take(&mut self.pending);
+        for op in pending.drain(..) {
+            match op {
+                WideOp::Blit(r) => {
+                    draw::execute_to(&r, gfx, &mut self.buf, Self::STRIDE);
+                }
+                WideOp::Write(at, v) => self.buf[at..at + 2].copy_from_slice(&v),
+            }
+        }
+        self.pending = pending;
+    }
+
+    /// Rows `y0`.. (`n` of them, mod 512) are about to be filled whole:
+    /// what waits to be drawn only into them is dropped. What draws only
+    /// elsewhere can still come after the fill; if anything waiting
+    /// touches them in part, all is drawn now.
+    fn erasing(&mut self, y0: usize, n: usize, gfx: &[u8]) {
+        let inside = |r: usize| (r + 512 - y0) % 512 < n;
+        // A blit's rows (it draws only within its clip window's): all
+        // inside, none, or some.
+        let rows = |op: &WideOp| -> (bool, bool) {
+            match op {
+                WideOp::Blit(b) => {
+                    let (t, bt) = ((b[draw::TOPCLIP] & 0x1ff) as usize, (b[draw::BOTCLIP] & 0x1ff) as usize);
+                    if t > bt {
+                        return (false, false);
+                    }
+                    let k = (t..=bt).filter(|&r| inside(r)).count();
+                    (k == bt - t + 1, k == 0)
+                }
+                WideOp::Write(at, _) => {
+                    let i = inside(at / Self::STRIDE);
+                    (i, !i)
+                }
+            }
+        };
+        self.pending.retain(|op| !rows(op).0);
+        if self.pending.iter().any(|op| !rows(op).1) {
+            self.flush(gfx);
+        }
+    }
 }
+
+/// Drawing into the wide picture that waits ([`Wide::lazy`]).
+enum WideOp {
+    Blit([u16; 18]),
+    Write(usize, [u16; 2]),
+}
+
+/// Waiting drawing past which it is done anyway.
+const PENDING_MAX: usize = 1 << 16;
 
 /// bg_layer_table: 8 x (block flags base, &scroll_y, &layer_x, &module list).
 const BG_LAYER_TABLE: u32 = 0xFF94_7CD0;
@@ -894,7 +975,7 @@ const OVERLAY_STACK: u32 = 0x0D00_0000;
 /// Copy-on-write view of the board for [`Board::wide_pass`].
 struct Overlay<'a> {
     board: &'a mut Board,
-    writes: std::collections::HashMap<u32, u16>,
+    writes: super::FastMap<u32, u16>,
     /// Accesses so far; past OVERLAY_MAX the pass is given up.
     n: u64,
     /// VIDEO_CONTROL as the pass set it: it banks the graphics ROM's CPU
@@ -1124,7 +1205,7 @@ pub struct Board {
     /// Process words cleared from non-zero by proc_alloc and not written
     /// since (bit per RAM word), with what they held.
     stale: Vec<u64>,
-    stale_was: std::collections::HashMap<u32, u16>,
+    stale_was: super::FastMap<u32, u16>,
     /// Process offsets read while stale (the original would have read
     /// what the block's last user left there), reported once each.
     pub stale_reads: Vec<(u32, u32, u16)>,
@@ -1256,8 +1337,7 @@ impl Board {
         }
         if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
             let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
-            w.buf[at] = self.vram[o];
-            w.buf[at + 1] = self.vram[o + 1];
+            w.write(at, [self.vram[o], self.vram[o + 1]], &self.gfx);
         }
     }
 
@@ -1351,15 +1431,15 @@ impl Board {
                 let y0 = (y >> 16) as usize & 0x1ff;
                 // The page's 400 columns start at its x (PAGE_Y's low word).
                 let x0 = (y & 0x1ff) as usize;
+                w.erasing(y0, 254, &self.gfx);
                 for r in 0..254 {
                     let row = &mut w.buf[((y0 + r) & 0x1ff) * Wide::STRIDE..][..Wide::STRIDE];
-                    for (c, d) in row.iter_mut().enumerate() {
-                        // The margins get the erase colour too (a stage's
-                        // backdrop colour shows through its sky's gaps).
-                        *d = match (c + Wide::STRIDE - w.margin - x0) % Wide::STRIDE {
-                            x if x < WIDTH => blank[(x0 + x) & 0x1ff],
-                            _ => blank[x0 & 0x1ff],
-                        };
+                    // The margins get the erase colour too (a stage's
+                    // backdrop colour shows through its sky's gaps); the
+                    // page's columns start `margin` past its x.
+                    row.fill(blank[x0 & 0x1ff]);
+                    for x in 0..WIDTH {
+                        row[(x0 + w.margin + x) % Wide::STRIDE] = blank[(x0 + x) & 0x1ff];
                     }
                 }
             }
@@ -1483,6 +1563,7 @@ impl Board {
     /// Page `p` as it is now becomes its list: one picture (the wide
     /// picture's columns, or VRAM's).
     fn held_snapshot(&mut self, p: usize) {
+        self.wide_flush();
         let (c0, row0) = self.list_origin();
         let row0 = (row0 & 0xff) | (p as u32) << 8;
         let width = self.picture_width();
@@ -1567,6 +1648,7 @@ impl Board {
             return;
         }
         let blank = self.still.page[(HEIGHT - 1) * WIDTH];
+        self.wide_flush();
         if let Some(w) = self.wide.as_mut() {
             // The margins: the erase colour, then the patches.
             for j in 0..HEIGHT {
@@ -1588,6 +1670,13 @@ impl Board {
             }
         }
         self.still_on = Some((row0 as usize >> 8) & 1);
+    }
+
+    /// The wide picture's waiting drawing done ([`Wide::lazy`]).
+    pub fn wide_flush(&mut self) {
+        if let Some(w) = self.wide.as_mut() {
+            w.flush(&self.gfx);
+        }
     }
 
     fn note_missing(&mut self, pc: u32) {
@@ -1697,7 +1786,7 @@ impl Board {
         // No beam, interrupt or stale-word accounting for the pass.
         self.quiet = true;
         let blits = {
-            let mut ov = Overlay { board: self, writes: std::collections::HashMap::new(), n: 0, control: None };
+            let mut ov = Overlay { board: self, writes: super::FastMap::with_capacity_and_hasher(4096, Default::default()), n: 0, control: None };
             super::set_stream_extra(margin as u32);
             // Any panic (the access limit) gives the pass up: this frame then
             // has no extra scenery. The object walk too: it shares the limit.
@@ -1777,7 +1866,8 @@ impl Board {
     /// from the TMS34010's display registers as MAME's scanline update
     /// reads them. With [`Board::wide`], from the wide picture: the same
     /// rows, `margin` more columns each side.
-    pub fn scanout(&self, out: &mut [u8]) {
+    pub fn scanout(&mut self, out: &mut [u8]) {
+        self.wide_flush();
         out.fill(0);
         let io = &self.io;
         if io[io::DPYCTL] & 0x8000 == 0 {

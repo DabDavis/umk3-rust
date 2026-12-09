@@ -264,6 +264,31 @@ fn animate(game: Rc<RefCell<Game>>) {
 thread_local! {
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
+    /// Time spent (ms) since the last perf(): board frames run, list
+    /// prepared and uploaded, CPU picture made and uploaded, drawn; and the
+    /// animation frames and board frames counted.
+    static PERF: Cell<[f64; 6]> = const { Cell::new([0.0; 6]) };
+}
+
+fn perf_add(i: usize, v: f64) {
+    PERF.with(|p| {
+        let mut a = p.get();
+        a[i] += v;
+        p.set(a);
+    });
+}
+
+/// Where the time went since the last call (the page's checks): ms per
+/// board frame for the board, list, CPU picture; ms per animation frame
+/// for the draw; and the counts.
+#[wasm_bindgen]
+pub fn perf() -> String {
+    let a = PERF.with(|p| p.replace([0.0; 6]));
+    let (af, bf) = (a[4].max(1.0), a[5].max(1.0));
+    format!(
+        "{{\"board\":{:.2},\"list\":{:.2},\"cpu_pic\":{:.2},\"draw\":{:.2},\"anim_frames\":{},\"board_frames\":{}}}",
+        a[0] / bf, a[1] / bf, a[2] / bf, a[3] / af, a[4], a[5]
+    )
 }
 
 /// Board frames run so far (the page's own checks).
@@ -352,8 +377,17 @@ impl Game {
             let [a, b, c] = self.ports.get();
             let board = &mut self.machine.board;
             (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
+            // With the display list the wide picture is drawn only when
+            // a screen needs it (scanout draws what waits).
+            if let Some(w) = board.wide.as_mut() {
+                w.lazy = self.use_list;
+            }
             self.inner.set(0);
-            if let Err(s) = self.machine.run_frame() {
+            let t0 = now();
+            let r = self.machine.run_frame();
+            perf_add(0, now() - t0);
+            perf_add(5, 1.0);
+            if let Err(s) = r {
                 self.stopped = true;
                 let why = match &s {
                     Stop::Panic { msg, .. } if msg == "stopped" => format!("the game waited for a key inside one frame ({MAX_INNER} frames)"),
@@ -379,21 +413,32 @@ impl Game {
                 }
             }
             if i + 1 == steps {
+                let t1 = now();
+                let mut listed = false;
                 if self.use_list {
                     let mut ups = Vec::new();
                     self.prep.set_vector(self.vector, &mut ups);
                     let f = self.prep.prepare(b, &mut ups);
+                    listed = f.is_some();
                     g.list.upload(&g.queue, ups);
                     g.list.frame(f);
                     self.list_at = t;
                 }
-                // Also with the list: a page the CPU drew into (not from
-                // blits alone) has no list, and is shown from this.
-                b.scanout(&mut self.rgba);
-                g.upload(&self.rgba);
+                let t2 = now();
+                perf_add(1, t2 - t1);
+                // Without a list (a page the CPU drew into, not from blits
+                // alone, or the list off) the picture is shown from this.
+                if !listed {
+                    b.scanout(&mut self.rgba);
+                    g.upload(&self.rgba);
+                }
+                perf_add(2, now() - t2);
             }
         }
         let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
+        let t3 = now();
         g.draw(self.use_list, lt);
+        perf_add(3, now() - t3);
+        perf_add(4, 1.0);
     }
 }

@@ -140,8 +140,11 @@ impl Prep {
                 .filter_map(|(k, s)| s.e.map(|e| (*k, s.used, e.aw as u64 * e.ah as u64)))
                 .collect();
             old.sort_unstable_by_key(|&(k, used, _)| (used, k));
-            // Freed in batches of at least the picture's area, then tried again.
-            let need = w as u64 * h as u64;
+            // Freed in batches of at least the picture's area (and a
+            // sixteenth of the atlas: each pass collects and sorts the
+            // whole cache, so not one for every new sprite while it is
+            // full), then tried again.
+            let need = (w as u64 * h as u64).max(ATLAS as u64 * ATLAS as u64 / 16);
             let mut freed = 0;
             for (n, (k, _, area)) in old.iter().enumerate() {
                 self.drop_slot(k);

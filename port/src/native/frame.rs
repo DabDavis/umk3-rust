@@ -47,17 +47,17 @@ const STACK_WORDS: usize = 0x400;
 thread_local! {
     /// Queue entries pushed this frame (their lowest address) and whose
     /// they are (see [`tag_entry`]).
-    static TAGS: std::cell::RefCell<std::collections::HashMap<u32, u64>> = Default::default();
+    static TAGS: std::cell::RefCell<super::FastMap<u32, u64>> = Default::default();
     /// The tag of the blits started now.
     static CUR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How far the queue entries' objects moved on screen this frame
     /// (pixels, x/y), by entry address; and the blits' (see [`motion`]).
-    static MOVES: std::cell::RefCell<std::collections::HashMap<u32, (i16, i16)>> = Default::default();
+    static MOVES: std::cell::RefCell<super::FastMap<u32, (i16, i16)>> = Default::default();
     static CUR_MOVE: std::cell::Cell<Option<(i16, i16)>> = const { std::cell::Cell::new(None) };
     static MOTION: std::cell::RefCell<Vec<Option<(i16, i16)>>> = Default::default();
     /// Each object layer's scroll (y:x) when last drawn, by list head, and
     /// whether this frame keeps them (not the wide screen's throwaway pass).
-    static SCROLLS: std::cell::RefCell<std::collections::HashMap<u32, u32>> = Default::default();
+    static SCROLLS: std::cell::RefCell<super::FastMap<u32, u32>> = Default::default();
     static KEEP_SCROLLS: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
@@ -100,7 +100,7 @@ pub struct Capture<'a> {
     /// Each blit's tag (0: none; see [`tag_entry`]), made unique within
     /// the frame by its occurrence count in the top byte.
     pub tags: Vec<u64>,
-    seen: std::collections::HashMap<u64, u64>,
+    seen: super::FastMap<u64, u64>,
     stack: Vec<u16>,
 }
 

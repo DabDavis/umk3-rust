@@ -170,7 +170,7 @@ pub fn report(stop: &Stop, frame: u64) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn ppm(m: &Machine, path: &str) {
+fn ppm(m: &mut Machine, path: &str) {
     let w = m.board.picture_width();
     let mut rgba = vec![0u8; w * HEIGHT * 4];
     m.board.scanout(&mut rgba);
@@ -435,7 +435,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             }
         }
         if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0) {
-            ppm(&m, &format!("{p}.{f:06}.ppm"));
+            ppm(&mut m, &format!("{p}.{f:06}.ppm"));
         }
         feed(m.board.frames - 1, &mut m.board.ports);
         if let Some(bt) = &bot {
@@ -464,7 +464,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
         wav(&b.sound.samples, &p);
     }
     if let Some(p) = &ppm_out {
-        ppm(&m, &format!("{p}.ppm"));
+        ppm(&mut m, &format!("{p}.ppm"));
     }
     save_cmos(&m, o);
     code

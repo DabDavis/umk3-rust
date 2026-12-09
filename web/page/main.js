@@ -2,7 +2,7 @@
 // player's own ROM set, then the game on the canvas. The wasm reads the
 // zip here; nothing is uploaded. What the wasm calls back is umk3Page:
 // its status line, sound, the CMOS to keep, and its stopping.
-import init, { start, frames } from './umk3.js';
+import init, { start, frames, perf } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (t) => { $('status').textContent = t; };
@@ -91,6 +91,8 @@ window.umk3Page = {
   vecStats: () => ({ ...vstats, broken: vbroken }),
   status,
   frames: () => frames(),
+  // for checking: where the time went since the last call (ms)
+  perf: () => JSON.parse(perf()),
   // a view into the wasm's memory: copied before it is sent
   sound: (s) => { if (audio && audio.node) { const c = new Float32Array(s); audio.node.port.postMessage(c, [c.buffer]); } },
   saveCmos: (d) => { try { localStorage.setItem(CMOS_KEY, toB64(d)); } catch (e) { console.warn(`CMOS not kept: ${e}`); } },
