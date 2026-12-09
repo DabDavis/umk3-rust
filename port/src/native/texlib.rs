@@ -42,9 +42,6 @@ impl Image {
     }
 }
 
-/// Patch size, and how much of it overlaps what is there.
-const P: usize = 20;
-const O: usize = 8;
 /// How far (rows) a patch's source may be from its place, at first.
 const ROWS: usize = 48;
 /// Matches within this much of the best are as good.
@@ -61,11 +58,14 @@ const BUDGET: usize = 600;
 
 /// Fills `canvas` from column `from` to its right edge (every row) with
 /// patches of `src` (and of it mirrored left to right); columns before
-/// `from` are what it continues (its pixels, [`NONE`] where unknown, are
-/// matched but not changed). `guide`: the light each canvas pixel should
+/// `from` are what it continues (its pixels are matched but not changed;
+/// where they are [`NONE`], filled too, as far as patches reach). `guide`: the light each canvas pixel should
 /// have (the sum of its colour's three 5-bit channels; NaN: any), matched
-/// by each patch's mean. `palette` gives the colours; `seed` the picks.
-pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palette: &[u16], seed: u64) {
+/// by each patch's mean. `palette` gives the colours; `seed` the picks;
+/// `p` the patches' size (smaller where the art's plain parts are narrow).
+pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palette: &[u16], seed: u64, p: usize) {
+    // (How much of a patch overlaps what is there.)
+    let o = (p * 2 / 5).max(4);
     let rgb = |v: u16| -> [i32; 3] {
         let k = palette[(v & 0x7fff) as usize];
         [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
@@ -73,16 +73,16 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
     // The source and, a patch's width of nothing apart, it mirrored.
     let src = {
         let f = src.flipped();
-        let mut both = Image::new(src.w * 2 + P, src.h);
+        let mut both = Image::new(src.w * 2 + p, src.h);
         for y in 0..src.h {
             both.px[y * both.w..][..src.w].copy_from_slice(&src.px[y * src.w..][..src.w]);
-            both.px[y * both.w + src.w + P..][..src.w].copy_from_slice(&f.px[y * src.w..][..src.w]);
+            both.px[y * both.w + src.w + p..][..src.w].copy_from_slice(&f.px[y * src.w..][..src.w]);
         }
         both
     };
     let src = &src;
     let (sw, sh) = (src.w, src.h);
-    if sw < P || sh < P || canvas.h < P {
+    if sw < p || sh < p || canvas.h < p {
         return;
     }
     let scol: Vec<[i32; 3]> = src.px.iter().map(|&v| if v == NONE { [0; 3] } else { rgb(v) }).collect();
@@ -97,7 +97,7 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
     }
     let whole = |x: usize, y: usize| {
         let at = |x: usize, y: usize| holes[y * (sw + 1) + x];
-        at(x + P, y + P) + at(x, y) == at(x + P, y) + at(x, y + P)
+        at(x + p, y + p) + at(x, y) == at(x + p, y) + at(x, y + p)
     };
     // Each whole patch's mean light (an integral image of it).
     let mut lsum = vec![0u64; (sw + 1) * (sh + 1)];
@@ -110,12 +110,12 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
         }
     }
     let mut cands: Vec<(usize, usize, f32)> = vec![];
-    for y in (0..=sh - P).step_by(2) {
-        for x in (0..=sw - P).step_by(2) {
+    for y in (0..=sh - p).step_by(2) {
+        for x in (0..=sw - p).step_by(2) {
             if whole(x, y) {
                 let at = |x: usize, y: usize| lsum[y * (sw + 1) + x];
-                let l = at(x + P, y + P) + at(x, y) - at(x + P, y) - at(x, y + P);
-                cands.push((x, y, l as f32 / (P * P) as f32));
+                let l = at(x + p, y + p) + at(x, y) - at(x + p, y) - at(x, y + p);
+                cands.push((x, y, l as f32 / (p * p) as f32));
             }
         }
     }
@@ -130,7 +130,7 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
         rng
     };
     // Grown on a canvas a patch wider, cut to size after.
-    let (cw, ch) = (canvas.w + P, canvas.h);
+    let (cw, ch) = (canvas.w + p, canvas.h);
     let mut px = vec![NONE; cw * ch];
     let mut col = vec![[0i32; 3]; cw * ch];
     let mut known = vec![false; cw * ch];
@@ -144,18 +144,18 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             }
         }
     }
-    let step = P - O;
-    let mut ys: Vec<usize> = (0..).map(|k| k * step).take_while(|&y| y + P < ch).collect();
-    ys.push(ch - P);
-    let x_start = from.saturating_sub(O);
+    let step = p - o;
+    let mut ys: Vec<usize> = (0..).map(|k| k * step).take_while(|&y| y + p < ch).collect();
+    ys.push(ch - p);
+    let x_start = from.saturating_sub(o);
     let mut x = x_start;
     let mut used: Vec<(usize, usize)> = vec![];
     while x < canvas.w {
         for &y in &ys {
             // The light wanted here: the guide's mean over the patch.
             let (mut gs, mut gn) = (0f32, 0f32);
-            for j in 0..P {
-                for i in 0..P {
+            for j in 0..p {
+                for i in 0..p {
                     if x + i < canvas.w {
                         let g = guide[(y + j) * canvas.w + x + i];
                         if !g.is_nan() {
@@ -171,8 +171,8 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             // (Over the pixels already there, listed once: their colour,
             // and where in a patch they are.)
             let mut pts: Vec<([i32; 3], usize)> = vec![];
-            for j in 0..P {
-                for i in 0..P {
+            for j in 0..p {
+                for i in 0..p {
                     let r = (y + j) * cw + x + i;
                     if known[r] {
                         pts.push((col[r], j * sw + i));
@@ -208,7 +208,7 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
                     pool.truncate(BUDGET);
                 }
                 for &&(cx, cy, cl) in &pool {
-                    let light = want.map_or(0, |w| (LIGHT * (P * P) as f32 * (cl - w) * (cl - w)) as i64);
+                    let light = want.map_or(0, |w| (LIGHT * (p * p) as f32 * (cl - w) * (cl - w)) as i64);
                     let again = used.iter().any(|u| u.0.abs_diff(cx) < NEAR_USED && u.1.abs_diff(cy) < NEAR_USED);
                     let scale = if again { REUSE } else { 1.0 };
                     let limit = if best == i64::MAX { i64::MAX } else { best + (best as f32 * TOL) as i64 + 1 };
@@ -245,17 +245,17 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             let path = |vertical: bool| -> Vec<usize> {
                 // Along the overlap: for each step, the offset across it.
                 let e = |a: usize, k: usize| if vertical { err(k, a) } else { err(a, k) };
-                let mut acc = vec![[0i64; O]; P];
-                let mut from_k = vec![[0usize; O]; P];
-                for a in 0..P {
-                    for k in 0..O {
+                let mut acc = vec![vec![0i64; o]; p];
+                let mut from_k = vec![vec![0usize; o]; p];
+                for a in 0..p {
+                    for k in 0..o {
                         let mut m = (0, 0);
                         if a > 0 {
                             m = (acc[a - 1][k], k);
                             if k > 0 && acc[a - 1][k - 1] < m.0 {
                                 m = (acc[a - 1][k - 1], k - 1);
                             }
-                            if k + 1 < O && acc[a - 1][k + 1] < m.0 {
+                            if k + 1 < o && acc[a - 1][k + 1] < m.0 {
                                 m = (acc[a - 1][k + 1], k + 1);
                             }
                         }
@@ -263,20 +263,20 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
                         from_k[a][k] = m.1;
                     }
                 }
-                let mut k = (0..O).min_by_key(|&k| acc[P - 1][k]).unwrap_or(0);
-                let mut out = vec![0; P];
-                for a in (0..P).rev() {
+                let mut k = (0..o).min_by_key(|&k| acc[p - 1][k]).unwrap_or(0);
+                let mut out = vec![0; p];
+                for a in (0..p).rev() {
                     out[a] = k;
                     k = from_k[a][k];
                 }
                 out
             };
-            let left = (0..P).any(|j| (0..O).any(|i| known[(y + j) * cw + x + i]));
-            let top = (0..P).any(|i| (0..O).any(|j| known[(y + j) * cw + x + i]));
-            let vcut = if left { path(true) } else { vec![0; P] };
-            let hcut = if top { path(false) } else { vec![0; P] };
-            for j in 0..P {
-                for i in 0..P {
+            let left = (0..p).any(|j| (0..o).any(|i| known[(y + j) * cw + x + i]));
+            let top = (0..p).any(|i| (0..o).any(|j| known[(y + j) * cw + x + i]));
+            let vcut = if left { path(true) } else { vec![0; p] };
+            let hcut = if top { path(false) } else { vec![0; p] };
+            for j in 0..p {
+                for i in 0..p {
                     let r = (y + j) * cw + x + i;
                     // Keep what is there left of or above the seam (and
                     // the picture itself, always).
@@ -292,9 +292,12 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
         }
         x += step;
     }
+    // (And where there was nothing before `from`: filled too.)
     for y in 0..canvas.h {
-        for x in from..canvas.w {
-            canvas.px[y * canvas.w + x] = px[y * cw + x];
+        for x in 0..canvas.w {
+            if x >= from || canvas.px[y * canvas.w + x] == NONE {
+                canvas.px[y * canvas.w + x] = px[y * cw + x];
+            }
         }
     }
 }
@@ -326,12 +329,13 @@ mod tests {
             }
         }
         let before = canvas.clone();
-        quilt(&src, &mut canvas, 40, &vec![f32::NAN; 100 * 90], &palette, 7);
+        quilt(&src, &mut canvas, 40, &vec![f32::NAN; 100 * 90], &palette, 7, 20);
         for y in 0..90 {
             for x in 0..100 {
                 let v = canvas.at(x, y);
                 if x < 40 {
                     assert_eq!(v, before.at(x, y));
+                    continue;
                 } else {
                     assert_ne!(v, NONE, "unfilled at {x},{y}");
                     assert!(src.px.contains(&v));

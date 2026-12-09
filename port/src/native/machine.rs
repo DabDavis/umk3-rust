@@ -105,9 +105,9 @@ pub struct Wide {
     /// The mode select's margin strips' sources, for a margin width
     /// ([`mode_margins`]).
     mode_from: Option<(i32, [Vec<i32>; 2])>,
-    /// The fighter select's margins made by the texture library
-    /// ([`select_texture`]): for which art (a hash), and their blits (page 0).
-    tex: Option<(u64, Vec<frame::Blit>)>,
+    /// Margins made by the texture library ([`grow_margins`]): for which
+    /// art (a hash), and their blits (page 0's rows). The last few kept.
+    tex: Vec<(u64, Vec<frame::Blit>)>,
     /// Where the next texture's pixels go in the graphics ROM's empty end.
     tex_next: usize,
 }
@@ -128,7 +128,7 @@ impl Wide {
             layer_buf: vec![0; 1024 * 512],
             axes: Default::default(),
             mode_from: None,
-            tex: None,
+            tex: Vec::new(),
             tex_next: TEX_BASE,
         }
     }
@@ -1124,6 +1124,169 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
 const TEX_BASE: usize = 0x1C0_0000;
 const TEX_END: usize = 0x200_0000;
 
+/// The picture is mostly there and not faded out (the texture library
+/// matches by colour).
+fn lit(src: &super::texlib::Image, palette: &[u16]) -> bool {
+    let (mut sum, mut n) = (0u64, 0u64);
+    for &v in src.px.iter().filter(|&&v| v != super::list::NONE) {
+        let k = palette[(v & 0x7fff) as usize];
+        sum += (k >> 10 & 31) as u64 + (k >> 5 & 31) as u64 + (k & 31) as u64;
+        n += 1;
+    }
+    // (The mode select's stone: 23 a pixel; faded to black: 0.)
+    n >= (WIDTH * HEIGHT / 4) as u64 && sum >= n * 10
+}
+
+/// Keeps a texture's blits ([`Wide::tex`]): the last four.
+fn tex_keep(w: &mut Wide, key: u64, made: Vec<frame::Blit>) {
+    w.tex.retain(|t| t.0 != key);
+    if w.tex.len() >= 4 {
+        w.tex.remove(0);
+    }
+    w.tex.push((key, made));
+}
+
+/// Each margin of a 4:3 picture `src` grown outwards from its edge by
+/// the texture library ([`super::texlib::quilt`]), out of `cand` (the
+/// parts of the picture fit to take patches from: [`super::list::NONE`]
+/// elsewhere), lit as `light` (the parts showing the art's lighting) is
+/// beside the edge (blurred, +-`blur`); `patch`: the patches' size; its pixels written into
+/// the graphics ROM's empty end. Its blits (page 0's rows; each side an
+/// underlay and its other banks' pixels).
+fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32) -> Vec<frame::Blit> {
+    use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART};
+    use super::texlib::{quilt, Image};
+    // Each side: the picture's KNOWN columns by the edge, then the
+    // margin grown from them (and taken from the seam on, inside the
+    // picture by up to OVER columns).
+    const KNOWN: usize = 64;
+    const OVER: usize = 10;
+    let mw = w.margin;
+    let mut made = vec![];
+    for left in [true, false] {
+        // (A patch wider than the margin: its edge inside a patch.)
+        let mut canvas = Image::new(KNOWN + mw + 32, HEIGHT);
+        for y in 0..HEIGHT {
+            for i in 0..KNOWN {
+                // (Outwards from the edge, left to right: the left side flipped.)
+                let x = if left { i } else { WIDTH - KNOWN + i };
+                let c = if left { KNOWN - 1 - i } else { i };
+                canvas.px[y * canvas.w + c] = src.at(x, y);
+            }
+        }
+        let from = if left { cand.flipped() } else { cand.clone() };
+        let lit_from = if left { light.flipped() } else { light.clone() };
+        // The light it should have: the picture reflected about the
+        // edge (as the mirror showed it), blurred (+-blur), over its
+        // holes too. (Canvas column c < KNOWN is `from`'s column
+        // WIDTH - KNOWN + c; reflected, c is WIDTH + KNOWN - 1 - c.)
+        let lum = |v: u16| -> Option<f32> {
+            (v != super::list::NONE).then(|| {
+                let k = palette[(v & 0x7fff) as usize];
+                ((k >> 10 & 31) + (k >> 5 & 31) + (k & 31)) as f32
+            })
+        };
+        // (Sums and counts of `from`'s light, as integral images.)
+        let (fw, fh) = (WIDTH + 1, HEIGHT + 1);
+        let (mut ls, mut ln) = (vec![0f32; fw * fh], vec![0f32; fw * fh]);
+        for y in 0..HEIGHT {
+            let (mut rs, mut rn) = (0f32, 0f32);
+            for x in 0..WIDTH {
+                if let Some(l) = lum(lit_from.at(x, y)) {
+                    rs += l;
+                    rn += 1.0;
+                }
+                ls[(y + 1) * fw + x + 1] = ls[y * fw + x + 1] + rs;
+                ln[(y + 1) * fw + x + 1] = ln[y * fw + x + 1] + rn;
+            }
+        }
+        let boxed = |v: &[f32], x0: usize, y0: usize, x1: usize, y1: usize| v[y1 * fw + x1] + v[y0 * fw + x0] - v[y0 * fw + x1] - v[y1 * fw + x0];
+        let mut guide = vec![f32::NAN; canvas.w * HEIGHT];
+        for y in 0..HEIGHT as i32 {
+            let (y0, y1) = ((y - blur).max(0) as usize, (y + blur + 1).min(HEIGHT as i32) as usize);
+            for c in KNOWN..canvas.w {
+                let fc = WIDTH as i32 + KNOWN as i32 - 1 - c as i32;
+                let (x0, x1) = ((fc - blur).max(0) as usize, (fc + blur + 1).clamp(0, WIDTH as i32) as usize);
+                if x0 >= x1 {
+                    continue;
+                }
+                let n = boxed(&ln, x0, y0, x1, y1);
+                if n > 0.0 {
+                    guide[y as usize * canvas.w + c] = boxed(&ls, x0, y0, x1, y1) / n;
+                }
+            }
+        }
+        quilt(&from, &mut canvas, KNOWN, &guide, palette, key ^ left as u64, patch);
+        // The part to draw, in screen order, and its first game column.
+        let cols = OVER + mw;
+        let mut px = vec![super::list::NONE; cols * HEIGHT];
+        for y in 0..HEIGHT {
+            for i in 0..cols {
+                let c = KNOWN - OVER + i;
+                let o = if left { cols - 1 - i } else { i };
+                px[y * cols + o] = canvas.at(c, y);
+            }
+        }
+        let x0 = if left { PAGE_X - mw as i32 } else { PAGE_X + WIDTH as i32 - OVER as i32 };
+        // Its palette banks: the one most of it is in first, as an
+        // underlay of the whole picture (the others' colours as their
+        // nearest in it), then each other bank's own pixels over it.
+        // (A blit for each bank alone left holes between them, which
+        // vector mode's smoothed edges opened onto the erase colour;
+        // the underlay alone lost shades its bank does not have.)
+        let mut count = [0usize; 128];
+        for &v in px.iter().filter(|&&v| v != super::list::NONE) {
+            count[(v >> 8 & 0x7f) as usize] += 1;
+        }
+        let main = (0..128).max_by_key(|&k| count[k]).unwrap_or(0) as u16;
+        let rgb = |v: u16| {
+            let k = palette[(v & 0x7fff) as usize];
+            [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
+        };
+        let mut near: std::collections::HashMap<u16, u16> = Default::default();
+        let under: Vec<u16> = px
+            .iter()
+            .map(|&v| {
+                if v == super::list::NONE || v >> 8 & 0x7f == main {
+                    return v;
+                }
+                let want = rgb(v);
+                *near.entry(v).or_insert_with(|| {
+                    (1..256u16).map(|i| main << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(main << 8)
+                })
+            })
+            .collect();
+        let mut layers = vec![(main, under)];
+        for k in (0..128u16).filter(|&k| k != main && count[k as usize] > 0) {
+            layers.push((k, px.iter().map(|&v| if v != super::list::NONE && v >> 8 & 0x7f == k { v } else { super::list::NONE }).collect()));
+        }
+        for (bank, layer) in layers {
+            let size = cols * HEIGHT;
+            if w.tex_next + size > TEX_END {
+                w.tex_next = TEX_BASE;
+            }
+            let at = w.tex_next;
+            w.tex_next += size;
+            for (k, &v) in layer.iter().enumerate() {
+                gfx[at + k] = if v != super::list::NONE { v as u8 } else { 0 };
+            }
+            let mut b: frame::Blit = [0; 18];
+            let bits = (at * 8) as u32;
+            b[COMMAND] = 0x8002;
+            (b[OFFSETLO], b[OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
+            b[XSTART] = (x0 & 0x3ff) as u16;
+            (b[W], b[H]) = (cols as u16, HEIGHT as u16);
+            b[PALETTE] = bank << 8 | bank;
+            (b[10], b[11]) = (0x100, 0x100);
+            (b[TOPCLIP], b[BOTCLIP]) = (0, HEIGHT as u16 - 1);
+            let (c0, c1) = if left { (x0, PAGE_X - 1 + OVER as i32) } else { (x0, x0 + cols as i32 - 1) };
+            (b[LEFTCLIP], b[RIGHTCLIP]) = (clip_col(c0, true).unwrap_or(0), clip_col(c1, false).unwrap_or(0x3ff));
+            made.push(b);
+        }
+    }
+    made
+}
+
 /// The fighter select's margins from the texture library
 /// ([`super::texlib`]): marble grown outwards from each edge of the 4:3
 /// picture out of the picture's own marble, in place of the mirrored
@@ -1135,7 +1298,7 @@ const TEX_END: usize = 0x200_0000;
 /// use three), after the marble and before the portraits.
 fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
     use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART, YSTART};
-    use super::texlib::{quilt, Image};
+    use super::texlib::Image;
     let (blits, tags) = out;
     if blits.iter().filter(|b| (b[W], b[H]) == PORTRAIT).count() < 20 || w.margin == 0 {
         return;
@@ -1150,7 +1313,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
             key = (key ^ v as u64).wrapping_mul(0x0100_0000_01b3);
         }
     }
-    if w.tex.as_ref().is_none_or(|t| t.0 != key) {
+    if !w.tex.iter().any(|t| t.0 == key) {
         // (No clock in the browser: only when asked for.)
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
         // The 4:3 picture's marble, drawn as the game draws it.
@@ -1169,150 +1332,17 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
         }
         // Not while it is faded out (nothing to match by): the mirror's
         // margins until then.
-        let (mut sum, mut n) = (0u64, 0u64);
-        for &v in src.px.iter().filter(|&&v| v != super::list::NONE) {
-            let k = palette[(v & 0x7fff) as usize];
-            sum += (k >> 10 & 31) as u64 + (k >> 5 & 31) as u64 + (k & 31) as u64;
-            n += 1;
-        }
-        if n < (WIDTH * HEIGHT / 4) as u64 || sum < n * 24 {
+        if !lit(&src, palette) {
             return;
         }
-        // Each side: the picture's KNOWN columns by the edge, then the
-        // margin grown from them (and taken from the seam on, inside the
-        // picture by up to OVER columns).
-        const KNOWN: usize = 64;
-        const OVER: usize = 10;
-        let mw = w.margin;
-        let mut made = vec![];
-        for left in [true, false] {
-            // (A patch wider than the margin: its edge inside a patch.)
-            let mut canvas = Image::new(KNOWN + mw + 32, HEIGHT);
-            for y in 0..HEIGHT {
-                for i in 0..KNOWN {
-                    // (Outwards from the edge, left to right: the left side flipped.)
-                    let x = if left { i } else { WIDTH - KNOWN + i };
-                    let c = if left { KNOWN - 1 - i } else { i };
-                    canvas.px[y * canvas.w + c] = src.at(x, y);
-                }
-            }
-            let from = if left { src.flipped() } else { src.clone() };
-            // The light it should have: the picture reflected about the
-            // edge (as the mirror showed it), blurred (+-BLUR), over its
-            // holes too. (Canvas column c < KNOWN is `from`'s column
-            // WIDTH - KNOWN + c; reflected, c is WIDTH + KNOWN - 1 - c.)
-            const BLUR: i32 = 20;
-            let lum = |v: u16| -> Option<f32> {
-                (v != super::list::NONE).then(|| {
-                    let k = palette[(v & 0x7fff) as usize];
-                    ((k >> 10 & 31) + (k >> 5 & 31) + (k & 31)) as f32
-                })
-            };
-            // (Sums and counts of `from`'s light, as integral images.)
-            let (fw, fh) = (WIDTH + 1, HEIGHT + 1);
-            let (mut ls, mut ln) = (vec![0f32; fw * fh], vec![0f32; fw * fh]);
-            for y in 0..HEIGHT {
-                let (mut rs, mut rn) = (0f32, 0f32);
-                for x in 0..WIDTH {
-                    if let Some(l) = lum(from.at(x, y)) {
-                        rs += l;
-                        rn += 1.0;
-                    }
-                    ls[(y + 1) * fw + x + 1] = ls[y * fw + x + 1] + rs;
-                    ln[(y + 1) * fw + x + 1] = ln[y * fw + x + 1] + rn;
-                }
-            }
-            let boxed = |v: &[f32], x0: usize, y0: usize, x1: usize, y1: usize| v[y1 * fw + x1] + v[y0 * fw + x0] - v[y0 * fw + x1] - v[y1 * fw + x0];
-            let mut guide = vec![f32::NAN; canvas.w * HEIGHT];
-            for y in 0..HEIGHT as i32 {
-                let (y0, y1) = ((y - BLUR).max(0) as usize, (y + BLUR + 1).min(HEIGHT as i32) as usize);
-                for c in KNOWN..canvas.w {
-                    let fc = WIDTH as i32 + KNOWN as i32 - 1 - c as i32;
-                    let (x0, x1) = ((fc - BLUR).max(0) as usize, (fc + BLUR + 1).clamp(0, WIDTH as i32) as usize);
-                    if x0 >= x1 {
-                        continue;
-                    }
-                    let n = boxed(&ln, x0, y0, x1, y1);
-                    if n > 0.0 {
-                        guide[y as usize * canvas.w + c] = boxed(&ls, x0, y0, x1, y1) / n;
-                    }
-                }
-            }
-            quilt(&from, &mut canvas, KNOWN, &guide, palette, key ^ left as u64);
-            // The part to draw, in screen order, and its first game column.
-            let cols = OVER + mw;
-            let mut px = vec![super::list::NONE; cols * HEIGHT];
-            for y in 0..HEIGHT {
-                for i in 0..cols {
-                    let c = KNOWN - OVER + i;
-                    let o = if left { cols - 1 - i } else { i };
-                    px[y * cols + o] = canvas.at(c, y);
-                }
-            }
-            let x0 = if left { PAGE_X - mw as i32 } else { PAGE_X + WIDTH as i32 - OVER as i32 };
-            // Its palette banks: the one most of it is in first, as an
-            // underlay of the whole picture (the others' colours as their
-            // nearest in it), then each other bank's own pixels over it.
-            // (A blit for each bank alone left holes between them, which
-            // vector mode's smoothed edges opened onto the erase colour;
-            // the underlay alone lost shades its bank does not have.)
-            let mut count = [0usize; 128];
-            for &v in px.iter().filter(|&&v| v != super::list::NONE) {
-                count[(v >> 8 & 0x7f) as usize] += 1;
-            }
-            let main = (0..128).max_by_key(|&k| count[k]).unwrap_or(0) as u16;
-            let rgb = |v: u16| {
-                let k = palette[(v & 0x7fff) as usize];
-                [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
-            };
-            let mut near: std::collections::HashMap<u16, u16> = Default::default();
-            let under: Vec<u16> = px
-                .iter()
-                .map(|&v| {
-                    if v == super::list::NONE || v >> 8 & 0x7f == main {
-                        return v;
-                    }
-                    let want = rgb(v);
-                    *near.entry(v).or_insert_with(|| {
-                        (1..256u16).map(|i| main << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(main << 8)
-                    })
-                })
-                .collect();
-            let mut layers = vec![(main, under)];
-            for k in (0..128u16).filter(|&k| k != main && count[k as usize] > 0) {
-                layers.push((k, px.iter().map(|&v| if v != super::list::NONE && v >> 8 & 0x7f == k { v } else { super::list::NONE }).collect()));
-            }
-            for (bank, layer) in layers {
-                let size = cols * HEIGHT;
-                if w.tex_next + size > TEX_END {
-                    w.tex_next = TEX_BASE;
-                }
-                let at = w.tex_next;
-                w.tex_next += size;
-                for (k, &v) in layer.iter().enumerate() {
-                    gfx[at + k] = if v != super::list::NONE { v as u8 } else { 0 };
-                }
-                let mut b: frame::Blit = [0; 18];
-                let bits = (at * 8) as u32;
-                b[COMMAND] = 0x8002;
-                (b[OFFSETLO], b[OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
-                b[XSTART] = (x0 & 0x3ff) as u16;
-                (b[W], b[H]) = (cols as u16, HEIGHT as u16);
-                b[PALETTE] = bank << 8 | bank;
-                (b[10], b[11]) = (0x100, 0x100);
-                (b[TOPCLIP], b[BOTCLIP]) = (0, HEIGHT as u16 - 1);
-                let (c0, c1) = if left { (x0, PAGE_X - 1 + OVER as i32) } else { (x0, x0 + cols as i32 - 1) };
-                (b[LEFTCLIP], b[RIGHTCLIP]) = (clip_col(c0, true).unwrap_or(0), clip_col(c1, false).unwrap_or(0x3ff));
-                made.push(b);
-            }
-        }
+        let made = grow_margins(w, gfx, palette, &src, &src, &src, key, 20, 20);
         // UMK3_TEXDBG=1: how long it took (stderr).
         if let Some(t0) = t0 {
             eprintln!("texture made: {} blits, {:?}", made.len(), t0.elapsed());
         }
-        w.tex = Some((key, made));
+        tex_keep(w, key, made);
     }
-    let Some((_, made)) = &w.tex else { return };
+    let Some((_, made)) = w.tex.iter().find(|t| t.0 == key) else { return };
     // The mirrored marble and its fills go; the texture after each page's
     // last marble piece.
     let keep: Vec<bool> = tags.iter().map(|&t| t & 0xC000_0000 == 0).collect();
@@ -1335,6 +1365,99 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
         }
     }
 }
+
+/// The mode select's margins from the texture library: stone grown from
+/// each edge of the wall out of its plain stone (not its boxes), in place
+/// of [`mode_margins`]' strips.
+fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    use draw::{BOTCLIP, COMMAND, OFFSETHI, OFFSETLO, PALETTE, TOPCLIP, XSTART, YSTART};
+    use super::texlib::Image;
+    let (blits, tags) = out;
+    let addr = |b: &frame::Blit| b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16;
+    let wall = |b: &frame::Blit| MODE_WALL.contains(&addr(b));
+    // (The game's own: not mirrored, nor mode_margins' strips.)
+    let quads: Vec<frame::Blit> = blits.iter().zip(tags.iter()).filter(|(b, &t)| t & 0xF000_0000 == 0 && wall(b)).map(|(b, _)| *b).collect();
+    if quads.len() < 4 || w.margin == 0 {
+        return;
+    }
+    let page0 = quads[0][YSTART] & 0x100;
+    // (The wall moves down a few rows at times: made for where it is
+    // within itself, drawn where it is.)
+    let dy = quads.iter().filter(|b| b[YSTART] & 0x100 == page0).map(|b| b[YSTART] & 0xff).min().unwrap_or(0);
+    let mut buf = vec![super::list::NONE; 1024 * 512];
+    for b in quads.iter().filter(|b| b[YSTART] & 0x100 == page0) {
+        let mut r = *b;
+        r[COMMAND] |= 0x8000;
+        r[YSTART] = (r[YSTART] & 0xff) - dy;
+        (r[TOPCLIP], r[BOTCLIP]) = (0, 0x1ff);
+        draw::execute_to(&r, gfx, &mut buf, 1024);
+    }
+    let mut src = Image::new(WIDTH, HEIGHT);
+    for y in 0..HEIGHT {
+        src.px[y * WIDTH..][..WIDTH].copy_from_slice(&buf[y * 1024 + PAGE_X as usize..][..WIDTH]);
+    }
+    let mut key: u64 = 0x9e37_79b9_7f4a_7c15 ^ w.margin as u64;
+    for b in quads.iter().filter(|b| b[YSTART] & 0x100 == page0) {
+        for v in [b[OFFSETLO], b[OFFSETHI], b[XSTART], (b[YSTART] & 0xff) - dy, b[PALETTE]] {
+            key = (key ^ v as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    if !w.tex.iter().any(|t| t.0 == key) {
+        if !lit(&src, palette) {
+            return;
+        }
+        // Its plain stone: round the boxes (MODE_BOXES, 2 columns clear of
+        // them) and inside them (14 in, clear of their bevels and shadows).
+        // (The light: the stone round them only; inside, they are recessed,
+        // shaded darker.)
+        let (mut cand, mut light) = (src.clone(), src.clone());
+        for y in 0..HEIGHT as i32 {
+            for x in 0..WIDTH as i32 {
+                let outside = MODE_BOXES.iter().all(|&(x0, y0, x1, y1)| x < x0 - 2 || x > x1 + 2 || y < y0 - 2 || y > y1 + 2);
+                let inside = MODE_BOXES.iter().any(|&(x0, y0, x1, y1)| x >= x0 + 14 && x <= x1 - 14 && y >= y0 + 14 && y <= y1 - 14);
+                let i = y as usize * WIDTH + x as usize;
+                if !outside && !inside {
+                    cand.px[i] = super::list::NONE;
+                }
+                if !outside {
+                    light.px[i] = super::list::NONE;
+                }
+            }
+        }
+        // (No clock in the browser: only when asked for.)
+        let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
+        let made = grow_margins(w, gfx, palette, &src, &cand, &light, key, 16, 24);
+        if let Some(t0) = t0 {
+            eprintln!("mode texture made: {} blits, {:?}", made.len(), t0.elapsed());
+        }
+        tex_keep(w, key, made);
+    }
+    let Some((_, made)) = w.tex.iter().find(|t| t.0 == key) else { return };
+    // mode_margins' strips go; the texture after each page's wall.
+    let keep: Vec<bool> = blits.iter().zip(tags.iter()).map(|(b, &t)| !(wall(b) && t & 0xF000_0000 != 0)).collect();
+    let mut k = keep.iter();
+    blits.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    tags.retain(|_| *k.next().unwrap());
+    let mut k = keep.iter();
+    motion.retain(|_| *k.next().unwrap());
+    for page in [0x100u16, 0] {
+        let Some(at) = blits.iter().zip(tags.iter()).rposition(|(b, &t)| t & 0xF000_0000 == 0 && wall(b) && b[YSTART] & 0x100 == page) else { continue };
+        for (n, m) in made.iter().enumerate() {
+            let mut b = *m;
+            b[YSTART] |= page + dy;
+            b[TOPCLIP] |= page;
+            b[BOTCLIP] |= page;
+            blits.insert(at + 1 + n, b);
+            tags.insert(at + 1 + n, 0x2500_0000 | (page as u64) << 12 | n as u64);
+            motion.insert(at + 1 + n, None);
+        }
+    }
+}
+
+/// The mode select wall's boxes (columns and rows of the 4:3 picture,
+/// inclusive), bevels and all.
+const MODE_BOXES: [(i32, i32, i32, i32); 4] = [(12, 32, 127, 135), (141, 32, 256, 135), (272, 32, 387, 135), (12, 147, 388, 242)];
 
 /// The mode select's wall: four 200 x 128 pictures (top left, top right,
 /// bottom left, bottom right), by their graphics ROM addresses.
@@ -2351,6 +2474,9 @@ impl Board {
                 select_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             mode_margins(w, &self.gfx, &self.palette, &mut out, &mut motion);
+            if std::env::var_os("UMK3_NOTEX").is_none() {
+                mode_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
+            }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {
                 for (b, t) in out.0.iter().zip(&out.1) {
