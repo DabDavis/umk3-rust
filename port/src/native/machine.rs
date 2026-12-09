@@ -726,7 +726,7 @@ const PORTRAIT: (u16, u16) = (0x30, 0x34);
 /// portraits), so the mirrored marble has a hole where the mirrored red
 /// pieces were (they are dropped): filled, behind everything, with the
 /// marble round it reflected in.
-fn select_margins(out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
     use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART, YSTART};
     let (blits, tags) = out;
     if blits.iter().filter(|b| (b[W], b[H]) == PORTRAIT).count() < 20 {
@@ -772,38 +772,163 @@ fn select_margins(out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Optio
     // is drawn at XSTART + c, or XSTART - c flipped: a reflection about the
     // axis between columns a - 1 and a flips it and puts XSTART at
     // 2a - 1 - XSTART. Clips in the game's columns, 0 and 3FFh open.)
+    // The hole and the mirrored strip beside it: see below. (Reflecting
+    // the marble beside the hole sideways repeated that narrow strip,
+    // between the 4:3 edge and the portrait, three times: a light square.
+    // Reflecting the rows above and below into it showed a step where
+    // they met: the marble shades from top to bottom.)
+    let mut over_marble: Vec<(usize, frame::Blit, u64)> = vec![];
     let mut patch = (vec![], vec![]);
     for &(l, page, y0, y1, x0, x1) in &holes {
         let over = blits
             .iter()
             .zip(tags.iter())
-            .find(|(b, &t)| t & 0xC000_0000 != 0 && left(t) == l && b[W] >= 0x80 && b[YSTART] & 0x100 == page && b[YSTART] & 0x1ff <= y0 && (b[YSTART] & 0x1ff) + b[H] >= y1);
-        let Some((b, &t)) = over else { continue };
+            .position(|(b, &t)| t & 0xC000_0000 != 0 && left(t) == l && b[W] >= 0x80 && b[YSTART] & 0x100 == page && b[YSTART] & 0x1ff <= y0 && (b[YSTART] & 0x1ff) + b[H] >= y1);
+        let Some(at) = over else { continue };
+        let (b, t) = (blits[at], tags[at]);
+        // The hole's rows, from the screen's edge to the cut-out's start in
+        // the 4:3 picture (under the portrait): the marble above carried
+        // down: reflected about the band's top edge (a reflection about the
+        // axis between rows a - 1 and a puts YSTART at 2a - 1 - YSTART,
+        // flipped upside down), then that reflected about its own end (the
+        // piece moved twice the rows above, not flipped), and so on (every
+        // two, the same moved down), so it runs on from above without a
+        // seam. Its
+        // bottom edge (darker below: the marble shades from top to bottom)
+        // is the top row of portraits' bottom edge. (Reflecting the rows
+        // below up into it as well showed a step where the two met.)
+        let (top, bot) = ((b[YSTART] & 0x1ff) as i32, (b[YSTART] & 0x1ff) as i32 + b[H] as i32);
+        let (ya, yb) = (y0 as i32, y1 as i32);
+        let up = ya - top;
+        // Which looks better: this, or the old fill (the strip between the
+        // hole and the 4:3 edge reflected into the hole, the same rows, so
+        // the same shading top to bottom)? By how much the band's top and
+        // bottom rows differ in brightness from the rows above and below it,
+        // over the margin's columns. (The left side's strip is lighter than
+        // the margin round it; the right side's marble darkens upwards, so
+        // there the rows above are much darker than those below.)
+        let x = col(b[XSTART]);
+        let sp = super::list::decode(&b, gfx, &mut super::list::Scratch::default());
+        let lum = |row: i32| -> Option<f32> {
+            let sp = sp.as_ref()?;
+            let rr = row - (top + sp.dy);
+            if rr < 0 || rr >= sp.h as i32 {
+                return None;
+            }
+            let cols = if l { PAGE_X - 64..PAGE_X } else { PAGE_X + WIDTH as i32..PAGE_X + WIDTH as i32 + 64 };
+            let (mut sum, mut n) = (0u32, 0u32);
+            for c in cols {
+                let i = (c - (x + sp.dx)).rem_euclid(1024);
+                if i < sp.w as i32 {
+                    let v = sp.px[(rr as u32 * sp.w + i as u32) as usize];
+                    if v != super::list::NONE {
+                        let k = palette[(v & 0x7fff) as usize];
+                        sum += (k >> 10 & 31) as u32 + (k >> 5 & 31) as u32 + (k & 31) as u32;
+                        n += 1;
+                    }
+                }
+            }
+            (n > 0).then(|| sum as f32 / n as f32)
+        };
+        // The fill from above: row r shows row src(r).
+        let src = |r: i32| {
+            let (j, m) = ((r - ya) / up.max(1), (r - ya) % up.max(1));
+            if j % 2 == 0 { ya - 1 - m } else { top + m }
+        };
+        let score = |a: Option<f32>, b: Option<f32>| match (a, b) {
+            (Some(a), Some(b)) => (a - b).abs(),
+            _ => f32::MAX,
+        };
+        let from_above = score(lum(src(yb - 1)), lum(yb));
+        let old_fill = score(lum(ya), lum(ya - 1)) + score(lum(yb - 1), lum(yb));
+        if up >= 4 && bot > ya && from_above <= old_fill {
+            let page = b[YSTART] & !0x1ff;
+            let (c0, c1) = if l { (0, 2 * PAGE_X - 1 - x0) } else { (2 * (PAGE_X + WIDTH as i32) - 1 - x1, 0x3ff) };
+            // Over the side's marble, the mirrored piece and the 4:3 one.
+            let base = t & !0xC000_0000;
+            let at = tags.iter().rposition(|&u| u & !0xC000_0000 == base && u & 0x2000_0000 == 0).unwrap_or(at).max(at);
+            let mut j = 0;
+            while ya + j * up < yb {
+                let (r0, r1) = (ya + j * up, (ya + (j + 1) * up).min(yb));
+                let mut c = b;
+                if j % 2 == 0 {
+                    c[COMMAND] ^= 0x20;
+                    c[YSTART] = ((2 * ya - 1 - top + j * up) & 0x1ff) as u16 | page;
+                } else {
+                    c[YSTART] = ((top + (j + 1) * up) & 0x1ff) as u16 | page;
+                }
+                (c[TOPCLIP], c[BOTCLIP]) = (r0 as u16 | page, (r1 - 1) as u16 | page);
+                (c[LEFTCLIP], c[RIGHTCLIP]) = (c0.max(0) as u16, c1.min(0x3ff) as u16);
+                over_marble.push((at, c, t ^ 0x2000_0000 ^ (j as u64) << 8 ^ (y0 as u64) << 12));
+                j += 1;
+            }
+            continue;
+        }
+        // (Otherwise, as before: the marble beside it reflected sideways.)
         let (inner, edge) = if l { (x1, PAGE_X) } else { (x0, PAGE_X + WIDTH as i32) };
         let len = (edge - inner).abs();
         if len < 4 {
             continue;
         }
         let x = col(b[XSTART]);
-        // Reflected about the inner edge, then that reflected about its far
-        // edge (the original moved 2 len outwards).
         let a = if l { inner - len } else { inner + len };
-        // (The second drawn first, under the first, clipped only to the
-        // hole: its columns can lie wholly left of column 0, where a clip
-        // cannot end.)
         let copies = [(if l { x - 2 * len } else { x + 2 * len }, false, if l { (0, inner - 1) } else { (inner, 0x3ff) }), (2 * inner - 1 - x, true, if l { (a, inner - 1) } else { (inner, a - 1) })];
         for (k, (xs, flip, (c0, c1))) in copies.into_iter().enumerate() {
-            let mut c = *b;
+            let mut c = b;
             c[XSTART] = (xs & 0x3ff) as u16;
             if flip {
                 c[COMMAND] ^= 0x10;
             }
             (c[TOPCLIP], c[BOTCLIP]) = (y0, y1 - 1);
-            // (Past the screen's edge: open.)
             (c[LEFTCLIP], c[RIGHTCLIP]) = (c0.max(0) as u16, c1.min(0x3ff) as u16);
             patch.0.push(c);
             patch.1.push(t ^ 0x2000_0000 ^ (k as u64) << 8 ^ (y0 as u64) << 12);
         }
+        // The cut-out's edge has a light bevel column (beside the portrait
+        // in the 4:3 picture): over it, the strip reflected about it, so the
+        // margin shows no line where the hole starts.
+        let mid = (ya + yb) / 2;
+        let bevel = sp.as_ref().and_then(|sp| {
+            let rr = mid - (top + sp.dy);
+            if rr < 0 || rr >= sp.h as i32 {
+                return None;
+            }
+            let opaque = |c: i32| {
+                let i = (c - (x + sp.dx)).rem_euclid(1024);
+                i < sp.w as i32 && sp.px[(rr as u32 * sp.w + i as u32) as usize] != super::list::NONE
+            };
+            // From inside the hole towards the 4:3 picture: the first column drawn.
+            let step = if l { 1 } else { -1 };
+            let mut c = (x0 + x1) / 2;
+            for _ in 0..128 {
+                if opaque(c) {
+                    return Some(c);
+                }
+                c += step;
+            }
+            None
+        });
+        if let Some(e) = bevel {
+            // Reflected about the axis just past the bevel, towards the 4:3
+            // picture: the bevel shows its neighbour, the hole the strip.
+            let a = if l { e + 1 } else { e };
+            let mut c = b;
+            c[XSTART] = ((2 * a - 1 - x) & 0x3ff) as u16;
+            c[COMMAND] ^= 0x10;
+            (c[TOPCLIP], c[BOTCLIP]) = (y0, y1 - 1);
+            let (c0, c1) = if l { (a - len, a - 1) } else { (a, a + len - 1) };
+            (c[LEFTCLIP], c[RIGHTCLIP]) = (c0.max(0) as u16, c1.min(0x3ff) as u16);
+            over_marble.push((at, c, t ^ 0x2000_0000 ^ 0x300 ^ (y0 as u64) << 12));
+        }
+    }
+    // Over their pieces (later ones first, so the earlier indexes hold).
+    // (Each piece's copies in order after it.)
+    over_marble.reverse();
+    over_marble.sort_by_key(|o| std::cmp::Reverse(o.0));
+    for (at, c, t) in over_marble {
+        blits.insert(at + 1, c);
+        tags.insert(at + 1, t);
+        motion.insert(at + 1, None);
     }
     let n = patch.0.len();
     blits.splice(0..0, patch.0);
@@ -1821,7 +1946,7 @@ impl Board {
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
-            select_margins(&mut out, &mut motion);
+            select_margins(&self.gfx, &self.palette, &mut out, &mut motion);
             mode_margins(w, &self.gfx, &self.palette, &mut out, &mut motion);
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {
