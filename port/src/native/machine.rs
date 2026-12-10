@@ -135,6 +135,18 @@ struct LayerExt {
     kyp: i32,
 }
 
+/// Background layers' module ends grown by the texture library (see
+/// [`mirror_apply`]): module, side (L, R or B for both), picked by eye
+/// from each stage's ends grown and mirrored (UMK3_EXTDUMP).
+const EXT_ENDS: &[(u32, char)] = &[
+    // Soul Chamber: the brick wall, a niche no longer repeated in the
+    // margins. (Others tried: the Tomb's and Rooftop's walls and the
+    // River's water never show; the Desert's sky, the Bridge, the Lair's
+    // lava, Pit 3 and the Chamber's floor and statues came out as blocks,
+    // stray fragments or holes; the rest no better than mirrored.)
+    (0xFFD0_9EF0, 'B'),
+];
+
 /// The graphics ROM's other empty stretch: grown layer ends' pixels.
 const EXT_BASE: usize = 0x100_0000;
 const EXT_END: usize = 0x140_0000;
@@ -765,7 +777,7 @@ fn pano_dump(dir: &std::path::Path, frame: u64, info: &LayerInfo, out: &(Vec<fra
         eprintln!("panodump {name}: {w}x{h}, columns {x0}..{x1}, rows {y0}..{y1}");
     };
     for p in &layers {
-        write(format!("{frame:06}.l{}.ppm", p.0), &[p]);
+        write(format!("{frame:06}.l{}.{:08X}.ppm", p.0, info.module[p.0]), &[p]);
     }
     write(format!("{frame:06}.all.ppm"), &layers.iter().collect::<Vec<_>>());
 }
@@ -955,9 +967,15 @@ fn mirror_apply(
     // drawn in place of the mirror. One made a frame at most.
     let mut exts: Vec<[Option<(LayerExt, i32, i32)>; 2]> = vec![[None, None]; 8];
     let mut made = false;
-    // (UMK3_EXT=1 only, for now: quilting grows stone well, but scenery
-    // (statues, windows, skylines) came out as jumbled patches.)
-    let use_ext = std::env::var_os("UMK3_EXT").is_some();
+    // Only the layers' ends in [`EXT_ENDS`]: quilting grows stone, water
+    // and sky well, but scenery (statues, windows, skylines) came out as
+    // jumbled patches, there the mirror stays. (UMK3_EXT=1: every end,
+    // UMK3_NOEXT: none.)
+    let ext_all = std::env::var_os("UMK3_EXT").is_some();
+    let ext_none = std::env::var_os("UMK3_NOEXT").is_some();
+    let use_ext = |module: u32, left: bool| {
+        !ext_none && (ext_all || EXT_ENDS.iter().any(|&(m, l)| m == module && (l == if left { 'L' } else { 'R' } || l == 'B')))
+    };
     let axes: Vec<((Option<i32>, bool), (Option<i32>, bool))> = ends
         .iter()
         .enumerate()
@@ -971,7 +989,7 @@ fn mirror_apply(
                     return (None, false);
                 }
                 let g = if left { gaps[li].0 } else { gaps[li].1 };
-                if let (true, None, true, Some(f), Some((_, ky))) = (use_ext, g, module != 0, firsts[li], info.k[li]) {
+                if let (true, None, true, Some(f), Some((_, ky))) = (use_ext(module, left), g, module != 0, firsts[li], info.k[li]) {
                     let page_top = (blits[f][draw::TOPCLIP] & 0x1ff) as i32;
                     let kyp = (ky - page_top + 256).rem_euclid(512) - 256;
                     let whole = if left { e > view_l || d0 <= e + PICK_TRIM } else { e < view_r || d1 >= e - PICK_TRIM };
@@ -1270,8 +1288,43 @@ impl Wide {
         let t0 = std::time::Instant::now;
         let started = (!cfg!(target_arch = "wasm32")).then(t0);
         quilt(&src, &mut canvas, KNOWN as usize, &guide, palette, module as u64 ^ (left as u64) << 40, 24, super::texlib::LIGHT);
+        // Only where the art mirrored about its end would draw: its outline
+        // kept (grown, rows the layer leaves empty had filled, as the
+        // desert's wall's into the sky), its texture new.
+        for y in 0..rows {
+            for c in KNOWN..canvas.w as i32 {
+                let fc = (SRC + KNOWN - 1 - c).max(0);
+                if src.at(fc as usize, y as usize) == super::list::NONE {
+                    canvas.px[(y * canvas.w as i32 + c) as usize] = super::list::NONE;
+                }
+            }
+        }
         if std::env::var_os("UMK3_TEXDBG").is_some() {
             eprintln!("layer_ext {module:08X} layer {li} {} {ext_cols}x{rows}: {:?}", if left { "left" } else { "right" }, started.map(|s| s.elapsed()));
+        }
+        // UMK3_EXTDUMP=DIR: the art by the end, then grown (top) and
+        // mirrored (bottom), outwards to the right (DIR/MODULE.SIDE.ppm).
+        if let Some(d) = std::env::var_os("UMK3_EXTDUMP") {
+            let (cw, ch) = (canvas.w, canvas.h);
+            let mut img = vec![40u8; cw * ch * 2 * 3];
+            for y in 0..ch {
+                for c in 0..cw {
+                    let mirrored = if c < KNOWN as usize { canvas.at(c, y) } else { src.at(((SRC + KNOWN - 1 - c as i32).max(0)) as usize, y) };
+                    for (half, v) in [(0, canvas.at(c, y)), (1, if (SRC + KNOWN - 1 - c as i32) >= 0 { mirrored } else { super::list::NONE })] {
+                        if v == super::list::NONE {
+                            continue;
+                        }
+                        let k = palette[(v & 0x7fff) as usize];
+                        let o = ((half * ch + y) * cw + c) * 3;
+                        img[o..o + 3].copy_from_slice(&[((k >> 10 & 31) << 3) as u8, ((k >> 5 & 31) << 3) as u8, ((k & 31) << 3) as u8]);
+                    }
+                }
+            }
+            let mut f = format!("P6\n{cw} {}\n255\n", ch * 2).into_bytes();
+            f.extend_from_slice(&img);
+            let dir = std::path::Path::new(&d);
+            let _ = std::fs::create_dir_all(dir);
+            let _ = std::fs::write(dir.join(format!("{module:08X}.{}.ppm", if left { "L" } else { "R" })), f);
         }
         // In screen order (the left side flipped back).
         let mut out = vec![super::list::NONE; (ext_cols * rows) as usize];
