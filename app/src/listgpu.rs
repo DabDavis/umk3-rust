@@ -336,7 +336,9 @@ impl Prep {
             slots.iter().enumerate().map(|(r, &s)| old.get(r).is_some_and(|&p| s != 0 && p != 0 && s != p)).collect()
         };
         let changed = differ(&self.slots_prev);
-        let stale = changed.iter().any(|&c| c)
+        // (A page shown ahead of its flip was drawn with these palettes.)
+        let stale = !b.ahead()
+            && changed.iter().any(|&c| c)
             && l.blits.iter().any(|bl| changed.get((bl[umk3_port::native::draw::PALETTE] >> 8 & 0x7f) as usize) == Some(&true));
         if changed.iter().any(|&c| c) && self.palette_prev.len() == b.palette.len() {
             self.before = Some((b.frames, std::mem::take(&mut self.slots_prev), self.palette_prev.clone()));

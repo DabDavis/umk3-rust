@@ -264,6 +264,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
         v.sync = std::env::var_os("UMK3_VECASYNC").is_none();
     }
     m.board.lists = listcheck || listmode;
+    // UMK3_EARLY=1: the picture as the window shows it (Board::early).
+    m.board.early = std::env::var_os("UMK3_EARLY").is_some();
     // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.
     let gpucheck = std::env::var_os("UMK3_GPUCHECK").is_some();
     let t0check = std::env::var_os("UMK3_T0CHECK").is_some();

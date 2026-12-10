@@ -59,6 +59,67 @@ pub fn ports(p1: u16, p2: u16, test: bool, service: bool) -> [u16; 3] {
     [!in0 as u16, !in1 as u16, !in2 as u16]
 }
 
+/// The input ports between their changes (key and pad events, any time)
+/// and their reading (once a game frame): a press shorter than a frame,
+/// down and up between two readings, is still read once.
+pub struct Latch {
+    now: [u16; 3],
+    /// Low: pressed since the last reading.
+    seen: [u16; 3],
+}
+
+impl Default for Latch {
+    fn default() -> Self {
+        Latch { now: [0xffff; 3], seen: [0xffff; 3] }
+    }
+}
+
+impl Latch {
+    /// The ports are now `p` (as [`ports`] makes them).
+    pub fn set(&mut self, p: [u16; 3]) {
+        for (n, v) in p.into_iter().enumerate() {
+            self.seen[n] &= !(self.now[n] & !v);
+        }
+        self.now = p;
+    }
+
+    /// The ports for a game frame.
+    pub fn take(&mut self) -> [u16; 3] {
+        let seen = std::mem::replace(&mut self.seen, [0xffff; 3]);
+        let mut p = [0, 1, 2].map(|n| self.now[n] & seen[n]);
+        // A stick that went from one way to the other: where it is now.
+        for pair in [UP | DOWN, LEFT | RIGHT] {
+            for pair in [pair, pair << 8] {
+                if p[0] & pair == 0 && self.now[0] & pair != pair {
+                    p[0] |= self.now[0] & pair;
+                }
+            }
+        }
+        p
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latch() {
+        let at = |b| ports(b, 0, false, false);
+        let mut l = Latch::default();
+        l.set(at(HP));
+        l.set(at(0));
+        assert_eq!(l.take(), at(HP)); // a tap between two frames
+        assert_eq!(l.take(), at(0));
+        l.set(at(LEFT));
+        l.set(at(RIGHT | LP));
+        assert_eq!(l.take(), at(RIGHT | LP)); // never both ways
+        assert_eq!(l.take(), at(RIGHT | LP));
+        l.set(at(0));
+        assert_eq!(l.take(), at(0));
+    }
+}
+
 /// Game controllers (gilrs): the first one connected plays P1, the second P2.
 /// D-pad or left stick moves; face buttons are the four attacks (Y/△ HP,
 /// X/□ LP, B/○ HK, A/✕ LK), shoulders and triggers block (right) and run

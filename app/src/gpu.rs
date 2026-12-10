@@ -28,7 +28,7 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
 
 pub struct Gpu {
     /// Called just before each present (winit's pre_present_notify).
-    notify: Option<Box<dyn Fn()>>,
+    notify: Option<Box<dyn Fn() + Send>>,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -52,7 +52,7 @@ impl Gpu {
         target: wgpu::SurfaceTarget<'static>,
         size: (u32, u32),
         pw: u32,
-        notify: Option<Box<dyn Fn()>>,
+        notify: Option<Box<dyn Fn() + Send>>,
     ) -> Result<Self, String> {
         let surface = instance.create_surface(target).map_err(|e| e.to_string())?;
         let adapter = (instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -83,7 +83,8 @@ impl Gpu {
             width: size.0.max(1),
             height: size.1.max(1),
             present_mode: wgpu::PresentMode::AutoVsync,
-            desired_maximum_frame_latency: 2,
+            // (A press shows one refresh sooner than with 2.)
+            desired_maximum_frame_latency: 1,
             alpha_mode: caps.alpha_modes[0],
             view_formats: if format != surface_format { vec![format] } else { vec![] },
             color_space: wgpu::SurfaceColorSpace::Auto,
@@ -190,13 +191,25 @@ impl Gpu {
     /// Draws the list (sprites `t` of the way from the last frame) if
     /// there is one and `use_list`, else the CPU picture.
     pub fn draw(&mut self, use_list: bool, t: f32) {
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+        if let Some(f) = self.acquire() {
+            self.draw_to(f, use_list, t);
+        }
+    }
+
+    /// The surface's next picture to draw into; in a window this waits
+    /// for the display, so what is drawn is best looked up after it.
+    pub fn acquire(&mut self) -> Option<wgpu::SurfaceTexture> {
+        match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => Some(f),
             _ => {
                 self.surface.configure(&self.device, &self.config);
-                return;
+                None
             }
-        };
+        }
+    }
+
+    /// [`Gpu::draw`] into an acquired picture, and shows it.
+    pub fn draw_to(&mut self, frame: wgpu::SurfaceTexture, use_list: bool, t: f32) {
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(self.format), ..Default::default() });
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         {

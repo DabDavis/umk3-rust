@@ -8,6 +8,9 @@
 //! reads the keys at every frame, also the frames that go by inside one
 //! rewrite (the test menu polls its switches with interrupts off), so
 //! the window keeps drawing whatever the game does.
+//!
+//! Drawing has a thread too ([`Renderer`]): it waits for the display, and
+//! key and gamepad events, on the main thread, do not wait with it.
 
 use crate::gpu::Gpu;
 use crate::input;
@@ -16,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use umk3_port::native::machine::{Board, FRAME_SECONDS, HEIGHT};
@@ -29,8 +32,10 @@ use winit::window::{Window, WindowId};
 
 /// What the window and the game thread share.
 struct Shared {
-    /// Input ports 0, 1 and 3, packed 16 bits each.
-    ports: AtomicU64,
+    /// Input ports 0, 1 and 3.
+    ports: Mutex<input::Latch>,
+    /// The window's new size, for the renderer.
+    size: Mutex<Option<(u32, u32)>>,
     fast: AtomicBool,
     quit: AtomicBool,
     /// The latest picture and its frame number.
@@ -97,8 +102,7 @@ impl Pacer {
         } else {
             self.next = Instant::now();
         }
-        let v = self.shared.ports.load(Ordering::Relaxed);
-        (b.ports[0], b.ports[1], b.ports[3]) = (v as u16, (v >> 16) as u16, (v >> 32) as u16);
+        [b.ports[0], b.ports[1], b.ports[3]] = self.shared.ports.lock().unwrap().take();
         !self.shared.quit.load(Ordering::Relaxed)
     }
 }
@@ -120,6 +124,7 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
         None
     };
     machine.board.lists = true;
+    machine.board.early = true;
     let prep = match crate::prep_for(&opts) {
         Ok(p) => p,
         Err(e) => {
@@ -150,15 +155,9 @@ struct App {
     window: Option<Arc<Window>>,
     shared: Arc<Shared>,
     pw: usize,
-    gpu: Option<Gpu>,
+    render: Option<std::thread::JoinHandle<()>>,
     keys: HashSet<KeyCode>,
     pads: input::Pads,
-    rgba: Vec<u8>,
-    /// Frame number of the picture last uploaded.
-    shown: u64,
-    /// Frame number of the list last taken, and when it came.
-    list_n: u64,
-    list_at: Instant,
     stopped_shown: bool,
     error: Option<String>,
 }
@@ -170,15 +169,42 @@ impl App {
     }
 
     fn keys_changed(&self) {
-        let [a, b, c] = input::ports(self.pad(&input::P1) | self.pads.bits(0), self.pad(&input::P2) | self.pads.bits(1), self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F3));
-        self.shared.ports.store(a as u64 | (b as u64) << 16 | (c as u64) << 32, Ordering::Relaxed);
+        let p = input::ports(self.pad(&input::P1) | self.pads.bits(0), self.pad(&input::P2) | self.pads.bits(1), self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F3));
+        self.shared.ports.lock().unwrap().set(p);
         self.shared.fast.store(self.keys.contains(&KeyCode::Tab), Ordering::Relaxed);
     }
+}
 
-    /// Takes the game's latest picture and list, and draws (once per
-    /// display refresh: presenting waits for it).
-    fn present(&mut self) {
-        let Some(g) = self.gpu.as_mut() else { return };
+/// The drawing thread: once per display refresh, the game's latest.
+struct Renderer {
+    shared: Arc<Shared>,
+    gpu: Gpu,
+    rgba: Vec<u8>,
+    /// Frame number of the picture last uploaded.
+    shown: u64,
+    /// Frame number of the list last taken, and when it came.
+    list_n: u64,
+    list_at: Instant,
+}
+
+impl Renderer {
+    fn run(mut self) {
+        while !self.shared.quit.load(Ordering::Relaxed) {
+            if let Some((w, h)) = self.shared.size.lock().unwrap().take() {
+                self.gpu.resize(w, h);
+                self.shown = u64::MAX;
+            }
+            // The wait for the display first, then what there is to show.
+            match self.gpu.acquire() {
+                Some(f) => self.present(f),
+                None => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+    }
+
+    /// Takes the game's latest picture and list, and draws.
+    fn present(&mut self, frame: wgpu::SurfaceTexture) {
+        let g = &mut self.gpu;
         {
             let p = self.shared.picture.lock().unwrap();
             if p.0 != self.shown {
@@ -202,13 +228,13 @@ impl App {
         }
         let use_list = self.shared.use_list.load(Ordering::Relaxed);
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
-        g.draw(use_list, t);
+        g.draw_to(frame, use_list, t);
     }
 }
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        if self.gpu.is_some() {
+        if self.render.is_some() {
             return;
         }
         let attrs = Window::default_attributes().with_title("UMK3 (native)").with_inner_size(LogicalSize::new(800.0, 600.0));
@@ -225,7 +251,17 @@ impl ApplicationHandler for App {
         let w2 = window.clone();
         self.window = Some(window.clone());
         match pollster::block_on(Gpu::new(instance, window.into(), (size.width, size.height), self.pw as u32, Some(Box::new(move || w2.pre_present_notify())))) {
-            Ok(g) => self.gpu = Some(g),
+            Ok(gpu) => {
+                let r = Renderer { shared: self.shared.clone(), gpu, rgba: vec![0; self.pw * HEIGHT * 4], shown: 0, list_n: 0, list_at: Instant::now() };
+                match std::thread::Builder::new().name("draw".into()).spawn(move || r.run()) {
+                    Ok(t) => self.render = Some(t),
+                    Err(e) => {
+                        self.error = Some(format!("draw thread: {e}"));
+                        el.exit();
+                        return;
+                    }
+                }
+            }
             Err(e) => {
                 self.error = Some(format!("wgpu: {e}"));
                 el.exit();
@@ -239,10 +275,7 @@ impl ApplicationHandler for App {
         match ev {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
-                if let Some(g) = self.gpu.as_mut() {
-                    g.resize(s.width, s.height);
-                    self.shown = u64::MAX;
-                }
+                *self.shared.size.lock().unwrap() = Some((s.width, s.height));
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(k) = event.physical_key {
@@ -276,22 +309,34 @@ impl ApplicationHandler for App {
         if self.pads.poll() {
             self.keys_changed();
         }
-        self.present();
+        if self.render.as_ref().is_some_and(|t| t.is_finished()) {
+            self.error = Some("drawing stopped".into());
+            el.exit();
+        }
         if !self.stopped_shown && self.shared.stopped.lock().unwrap().is_some() {
             self.stopped_shown = true;
             if let Some(w) = &self.window {
                 w.set_title("UMK3 (native) - stopped, see the terminal");
             }
         }
-        // Draw again at once: presenting waits for the display's refresh.
-        el.set_control_flow(ControlFlow::Poll);
+        // (Keys come as events; gamepads are looked at this often.)
+        el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(2)));
+    }
+
+    /// The renderer ends while its window and display are still there.
+    fn exiting(&mut self, _el: &ActiveEventLoop) {
+        self.shared.quit.store(true, Ordering::Relaxed);
+        if let Some(t) = self.render.take() {
+            let _ = t.join();
+        }
     }
 }
 
 pub fn play(opts: Opts) -> ExitCode {
     let pw = opts.picture_width();
     let shared = Arc::new(Shared {
-        ports: AtomicU64::new(0xffff_ffff_ffff),
+        ports: Default::default(),
+        size: Mutex::new(None),
         fast: AtomicBool::new(false),
         quit: AtomicBool::new(false),
         picture: Mutex::new((0, vec![0; pw * HEIGHT * 4])),
@@ -337,14 +382,10 @@ pub fn play(opts: Opts) -> ExitCode {
     let mut app = App {
         window: None,
         shared: shared.clone(),
-        gpu: None,
+        render: None,
         keys: HashSet::new(),
         pads: input::Pads::new(),
-        rgba: vec![0; pw * HEIGHT * 4],
         pw,
-        shown: 0,
-        list_n: 0,
-        list_at: Instant::now(),
         stopped_shown: false,
         error: None,
     };

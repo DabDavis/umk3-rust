@@ -3531,6 +3531,10 @@ fn blit_page(b: &frame::Blit) -> usize {
     (b[draw::BOTCLIP] as usize >> 8) & 1
 }
 
+/// Interrupts in a row that draw a whole page before the pages they draw
+/// are shown ahead of their flip ([`Board::early`]).
+const WHOLE_PAGES: u32 = 4;
+
 /// Frames a page's list goes unchanged before its picture is worth
 /// making smooth (not a page still being drawn).
 const SETTLE: u32 = 8;
@@ -3803,6 +3807,20 @@ pub struct Board {
     pub wide: Option<Wide>,
     /// Keep display lists ([`Board::shown`]) for a renderer of its own.
     pub lists: bool,
+    /// The picture as soon as it is drawn ([`Machine::run_frame`]): the
+    /// display interrupt's drawing straight after the game code whose
+    /// work it shows, and, where a page is whole once the interrupt has
+    /// drawn it (fights), that page at once, not at the next flip. The
+    /// game runs as ever; what is shown is one or two frames sooner.
+    pub early: bool,
+    /// (early) The interrupt has run but for its input reading, left for
+    /// the start of the next frame.
+    input_due: bool,
+    /// Blits and CPU writes to VRAM outside the interrupt since it last
+    /// ran: the page it drew was not whole.
+    drawn_late: bool,
+    /// Interrupts in a row that erased and drew a page nothing else drew into.
+    whole_pages: u32,
     /// The blits drawn since the last display interrupt (with `lists`),
     /// and the page they were started for (0: rows 0-255, 1: 256-511).
     building: super::list::DisplayList,
@@ -3890,6 +3908,10 @@ impl Board {
             vram: vec![0; 512 * 1024],
             wide: None,
             lists: false,
+            early: false,
+            input_due: false,
+            drawn_late: false,
+            whole_pages: 0,
             building: Default::default(),
             build_page: 0,
             still: Default::default(),
@@ -4000,6 +4022,7 @@ impl Board {
             self.vram[o + 1] = (self.vram[o + 1] & 0xff) | (d & 0xff00);
         }
         self.building.pure = false;
+        self.drawn_late |= !self.in_irq;
         self.vram_writes += 1;
         if o / 512 < 512 {
             self.cpu_dirty[(o / 512 >> 8) & 1] = true;
@@ -4030,6 +4053,7 @@ impl Board {
         let r = self.dma_reg(a);
         self.dma[r] = d;
         if r == DMA_COMMAND && d & 0x8000 != 0 {
+            self.drawn_late |= !self.in_irq;
             draw::execute(&self.dma, &self.gfx, &mut self.vram);
             if let Some(w) = self.wide.as_mut() {
                 w.blit(&self.dma, &self.gfx);
@@ -4058,9 +4082,60 @@ impl Board {
         c.jump.filter(|&pc| pc != 0)
     }
 
+    /// The page flip to come: the display start address (None: left
+    /// alone), PAGE_Y and the clip window's rows for the page drawn next.
+    fn next_page(&self) -> (Option<u16>, u32, u32) {
+        let mode = self.ram_w(PAGE_MODE) as i16;
+        let (mut a0, mut b2, mut b3) = (0xFFFCu16, 0x38u32, 0x00FD_0000u32);
+        if mode == 0 {
+            if self.ram_l(PAGE_Y) == 0x38 {
+                b2 = 0x0100_0038;
+                b3 = 0x01FD_0100;
+            } else {
+                a0 = 0xEFFC;
+            }
+        }
+        ((mode >= 0).then_some(a0), b2, b3)
+    }
+
+    /// The page shown is the one just drawn, before its flip ([`Board::early`]).
+    pub fn ahead(&self) -> bool {
+        self.early && self.input_due && self.whole_pages >= WHOLE_PAGES
+    }
+
+    /// The display start address of the page shown.
+    fn shown_start(&self) -> u16 {
+        self.ahead().then(|| self.next_page().0).flatten().unwrap_or(self.io[io::DPYSTRT])
+    }
+
     /// The display interrupt (display_irq, FF81DDB0), natively.
     pub fn display_irq(&mut self) {
+        // (The input the last one left unread comes first.)
+        self.read_input();
+        self.display_irq_draw();
+        self.read_input();
+    }
+
+    /// What the display interrupt does with the inputs: the switches'
+    /// events and the coins.
+    fn read_input(&mut self) {
+        if !std::mem::take(&mut self.input_due) {
+            return;
+        }
         self.in_irq = true;
+        self.switch_events();
+        if let Some(pc) = self.irq_call(COIN_DEBOUNCE) {
+            self.note_missing(pc);
+        }
+        self.in_irq = false;
+    }
+
+    /// The display interrupt but for the inputs ([`Board::read_input`]).
+    fn display_irq_draw(&mut self) {
+        self.in_irq = true;
+        self.input_due = true;
+        let whole = !std::mem::take(&mut self.drawn_late) && self.ram_w(frame::ERASE_ON) != 0 && self.ram_w(FRAME_TASK_ON) != 0;
+        self.whole_pages = if whole { self.whole_pages.saturating_add(1) } else { 0 };
         self.since_irq = 0;
         // What was drawn since the last interrupt goes into the pages' lists.
         if self.lists {
@@ -4073,17 +4148,8 @@ impl Board {
         // Palette entry 3Fh of palette 0 from 105D7E0.
         self.palette[0x3f] = self.ram_w(0x0105_D7E0);
         // Page flip: show the page drawn last frame, draw into the other.
-        let mode = self.ram_w(PAGE_MODE) as i16;
-        let (mut a0, mut b2, mut b3) = (0xFFFCu16, 0x38u32, 0x00FD_0000u32);
-        if mode == 0 {
-            if self.ram_l(PAGE_Y) == 0x38 {
-                b2 = 0x0100_0038;
-                b3 = 0x01FD_0100;
-            } else {
-                a0 = 0xEFFC;
-            }
-        }
-        if mode >= 0 {
+        let (a0, b2, b3) = self.next_page();
+        if let Some(a0) = a0 {
             self.io[io::DPYADR] = a0;
             self.io[io::DPYSTRT] = a0;
             self.set_ram_l(PAGE_Y, b2);
@@ -4121,7 +4187,6 @@ impl Board {
         self.set_ram_w(FRAMES_PENDING, n);
         let n = self.ram_w(FRAME_COUNT).wrapping_add(1);
         self.set_ram_w(FRAME_COUNT, n);
-        self.switch_events();
         if self.ram_w(FRAME_TASK_ON) != 0 {
             let ((wide, wide_tags), wide_motion) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
             let mut regs = self.dma;
@@ -4158,9 +4223,6 @@ impl Board {
                     self.note_missing(pc);
                 }
             }
-        }
-        if let Some(pc) = self.irq_call(COIN_DEBOUNCE) {
-            self.note_missing(pc);
         }
         // Every 8 frames: video control bit 2 toggled (the LED).
         let n = self.ram_w(0x0105_D7B0).wrapping_add(1);
@@ -4306,7 +4368,7 @@ impl Board {
         self.still_writes = self.vram_writes;
         // bitmap_skipped: a coin cut the picture short.
         let skipped = self.ram_w(0x0106_32F0) != 0;
-        let (c0, row0) = self.list_origin();
+        let (c0, row0) = self.origin_from(self.io[io::DPYSTRT]);
         let margin = self.wide.as_ref().map_or(0, |w| w.margin);
         let vram = &self.vram;
         let page = || {
@@ -4532,8 +4594,12 @@ impl Board {
     /// (VRAM's, or the wide buffer's, columns and rows), from the display
     /// registers as [`Board::scanout`] reads them.
     pub fn list_origin(&self) -> (u32, u32) {
+        self.origin_from(self.shown_start())
+    }
+
+    fn origin_from(&self, start: u16) -> (u32, u32) {
         let io = &self.io;
-        let mut adr = io[io::DPYSTRT];
+        let mut adr = start;
         for vcount in io[io::VEBLNK] as usize..io[io::VSBLNK] as usize {
             let mut dpyadr = adr;
             if io[io::DPYCTL] & 0x0400 == 0 {
@@ -4580,7 +4646,7 @@ impl Board {
             let c = self.palette[(v & 0x7fff) as usize];
             p.copy_from_slice(&[c8(c >> 10), c8(c >> 5), c8(c), 255]);
         };
-        let mut adr = io[io::DPYSTRT];
+        let mut adr = self.shown_start();
         for vcount in io[io::VEBLNK] as usize..io[io::VSBLNK] as usize {
             let mut dpyadr = adr;
             if io[io::DPYCTL] & 0x0400 == 0 {
@@ -4772,7 +4838,11 @@ impl Machine {
     /// until the main loop idles with no frame pending (or until another
     /// interrupt came in between, when the code waits inside one rewrite).
     pub fn run_frame(&mut self) -> Result<(), Stop> {
-        if self.board.irq_enabled() {
+        // Shown early: the interrupt ran at the end of the last frame, all
+        // but its reading the inputs, as they are now.
+        if self.board.input_due {
+            self.board.read_input();
+        } else if self.board.irq_enabled() {
             self.board.display_irq();
         }
         self.board.frame_accesses = 0;
@@ -4828,6 +4898,9 @@ impl Machine {
         self.sp = c.sp;
         self.st = c.st;
         self.pc = pc;
+        if self.board.early && r.is_ok() && self.board.irq_enabled() {
+            self.board.display_irq_draw();
+        }
         r
     }
 }

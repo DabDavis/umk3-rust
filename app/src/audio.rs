@@ -1,22 +1,36 @@
 //! Sound output (cpal): the native DCS board's samples,
 //! resampled to the device rate and queued for the output callback.
 //!
-//! The game runs on its own frame clock, so the queue is kept short: if
-//! it grows past `MAX_QUEUE` (fast-forward, clock drift) the oldest samples
-//! are dropped; if it runs dry the callback plays silence.
+//! The game runs on its own frame clock, and a sound is heard as late as
+//! the queue is long, so it is kept near a short `target`: by playing up
+//! to `STEER` faster or slower (clock drift), and dropping the oldest
+//! samples past `MAX` targets (fast-forward). Run dry, the callback plays
+//! silence until there is a target's worth again, a little more each time.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-/// Seconds of sound queued at most.
-const MAX_QUEUE: f64 = 0.15;
+/// Seconds of sound to keep queued: at first, and at most.
+const TARGET: (f64, f64) = (0.04, 0.12);
+const STEER: f64 = 0.005;
+const MAX: f64 = 2.5;
+
+#[derive(Default)]
+struct Queue {
+    q: VecDeque<f32>,
+    /// Samples to keep queued.
+    target: usize,
+    target_max: usize,
+    /// Run dry (or just started): silent until `target` is there.
+    dry: bool,
+}
 /// Output gain (the DCS mix peaks well below full scale).
 const GAIN: f32 = 2.0;
 
 pub struct Audio {
     _stream: cpal::Stream,
-    queue: Arc<Mutex<VecDeque<f32>>>,
+    queue: Arc<Mutex<Queue>>,
     out_rate: f64,
     /// Resampler: position between `prev` and the next input sample.
     phase: f64,
@@ -30,7 +44,7 @@ impl Audio {
         let config = device.default_output_config().map_err(|e| e.to_string())?;
         let channels = config.channels() as usize;
         let out_rate = config.sample_rate().0 as f64;
-        let queue = Arc::new(Mutex::new(VecDeque::<f32>::new()));
+        let queue = Arc::new(Mutex::new(Queue { target: (out_rate * TARGET.0) as usize, target_max: (out_rate * TARGET.1) as usize, dry: true, ..Default::default() }));
         let q = queue.clone();
         let err = |e| eprintln!("audio: {e}");
         let stream = match config.sample_format() {
@@ -55,7 +69,11 @@ impl Audio {
 
     /// Queue samples produced at `in_rate` Hz (linear interpolation).
     pub fn push(&mut self, samples: &[i16], in_rate: f64) {
-        let step = in_rate / self.out_rate;
+        let off = {
+            let q = self.queue.lock().unwrap();
+            q.q.len() as f64 / q.target as f64 - 1.0
+        };
+        let step = in_rate / self.out_rate * (1.0 + off.clamp(-1.0, 1.0) * STEER);
         let mut out = Vec::with_capacity((samples.len() as f64 / step) as usize + 2);
         for &s in samples {
             let cur = s as f32 / 32768.0 * GAIN;
@@ -67,19 +85,28 @@ impl Audio {
             self.prev = cur;
         }
         let mut q = self.queue.lock().unwrap();
-        q.extend(out);
-        let max = (self.out_rate * MAX_QUEUE) as usize;
-        if q.len() > max {
-            let excess = q.len() - max / 2;
-            q.drain(..excess);
+        q.q.extend(out);
+        if q.q.len() as f64 > q.target as f64 * MAX {
+            let excess = q.q.len() - q.target;
+            q.q.drain(..excess);
         }
     }
 }
 
-fn fill<T: Copy>(out: &mut [T], channels: usize, q: &Mutex<VecDeque<f32>>, conv: impl Fn(f32) -> T) {
+fn fill<T: Copy>(out: &mut [T], channels: usize, q: &Mutex<Queue>, conv: impl Fn(f32) -> T) {
     let mut q = q.lock().unwrap();
+    // (A device taking much at a time: at least that.)
+    let n = out.len() / channels;
+    q.target = q.target.max(n.min(q.target_max));
+    if q.dry && q.q.len() >= q.target {
+        q.dry = false;
+    } else if !q.dry && q.q.len() < n {
+        q.dry = true;
+        q.target = (q.target + q.target / 4).min(q.target_max);
+    }
+    let play = !q.dry || q.q.len() >= n;
     for frame in out.chunks_mut(channels) {
-        let v = conv(q.pop_front().unwrap_or(0.0).clamp(-1.0, 1.0));
+        let v = conv(if play { q.q.pop_front() } else { None }.unwrap_or(0.0).clamp(-1.0, 1.0));
         frame.fill(v);
     }
 }

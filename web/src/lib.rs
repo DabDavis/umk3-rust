@@ -161,14 +161,15 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
     let margin = if wide { ((400.0 * (16.0 / 9.0) / (4.0 / 3.0) - 400.0) / 2.0f64).round() as usize } else { 0 };
     let mut machine = umk3::machine(roms, margin, cmos.as_deref());
     machine.board.lists = true;
-    let ports = Rc::new(Cell::new([0xffffu16; 3]));
+    machine.board.early = true;
+    let ports = Rc::new(RefCell::new(input::Latch::default()));
     let inner = Rc::new(Cell::new(0u32));
     {
         let (ports, inner) = (ports.clone(), inner.clone());
         machine.board.on_inner_frame = Some(Box::new(move |b| {
             let n = inner.get() + 1;
             inner.set(n);
-            let [mut a, c, d] = ports.get();
+            let [mut a, c, d] = ports.borrow_mut().take();
             // The boot check's "any button to continue" (a new browser's
             // blank CMOS) waits inside one frame, where no key can come:
             // after PRESS_AFTER frames there, P1 HP is pressed for it.
@@ -341,7 +342,7 @@ fn now() -> f64 {
 struct Game {
     machine: Machine,
     /// Input ports 0, 1 and 3 for the next frame (also read inside rewrites).
-    ports: Rc<Cell<[u16; 3]>>,
+    ports: Rc<RefCell<input::Latch>>,
     /// Frames gone by inside the current run_frame.
     inner: Rc<Cell<u32>>,
     pw: usize,
@@ -410,7 +411,7 @@ impl Game {
             }
         }
         let p = input::ports(bits[0], bits[1], false, self.keys.contains("F3"));
-        self.ports.set(p);
+        self.ports.borrow_mut().set(p);
     }
 
     /// Runs the board frames due, then draws.
@@ -454,7 +455,7 @@ impl Game {
             if self.stopped {
                 break;
             }
-            let [a, b, c] = self.ports.get();
+            let [a, b, c] = self.ports.borrow_mut().take();
             let board = &mut self.machine.board;
             (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
             // With the display list the wide picture is drawn only when
