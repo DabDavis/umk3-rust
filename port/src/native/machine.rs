@@ -161,6 +161,12 @@ const NO_MIRROR: &[(u32, char, i32)] = &[
     // Kahn's Tower: the wall's front layer ends in a ledge with a statue,
     // which mirrored stood back to back with its twin.
     (0xFFD0_9E60, 'B', 135),
+    // Kahn's Kave: both layers run out at the ends (the original shows
+    // black past them inside the 4:3 picture too); mirrored, about their
+    // ends or the screen's edge, the cave wall slid and flipped as it
+    // scrolled. Not mirrored at all (no underlay either).
+    (0xFFCE_C480, 'B', i32::MAX / 2),
+    (0xFFCE_C510, 'B', i32::MAX / 2),
 ];
 
 /// The [`NO_MIRROR`] end's piece's width, if the end is one.
@@ -1217,8 +1223,17 @@ fn mirror_apply(
                         None => return (None, false, None),
                     };
                     if t >= 0 {
-                        // The cut stops at the 4:3 edge as the end scrolls in.
-                        (x.max(0), x > 0)
+                        // The cut eases off as the end scrolls in: the axis
+                        // goes from the cut (t - c) at t = EASE * c to the
+                        // end itself at the 4:3 edge, never inside, always
+                        // moving the layer's way (its copy at half the
+                        // layer's pace while easing). (Held at the 4:3 edge
+                        // as it was, the copy slid against the layer: Kahn's
+                        // Kave's cave wall.)
+                        const EASE: i32 = 4;
+                        let c = t - x;
+                        let a = if c <= 0 || t >= EASE * c || std::env::var_os("UMK3_NOEASE").is_some() { x } else { t - (c * t + EASE * c / 2) / (EASE * c) };
+                        (a.max(0), a > 0)
                     } else {
                         // Art ending inside the 4:3 picture: mirrored about
                         // its end, so the copy moves as the layer does (about
