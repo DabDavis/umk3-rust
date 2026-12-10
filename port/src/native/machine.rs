@@ -1428,6 +1428,10 @@ impl Wide {
         for &i in &near {
             let mut b = blits[i];
             b[draw::COMMAND] |= 0x8000;
+            // Unclipped: an end followed off screen (AHEAD) had its last
+            // columns clipped away, read as empty and trimmed, and a hole
+            // cut there (River Kombat's water).
+            (b[draw::LEFTCLIP], b[draw::RIGHTCLIP]) = (0, 0x3ff);
             draw::execute_to(&b, gfx, buf, 1024);
         }
         let px = |x: i32, y: usize| {
@@ -1471,12 +1475,25 @@ impl Wide {
                 let x = if left { a + j } else { a - 2 - j };
                 score += change(x, y0, y1) * (NEAR - j) as i64;
             }
-            score = score * 16 / n + d as i64 * 12;
+            // Rows the art leaves empty at the axis come out as a hole
+            // twice as wide (Kahn's Tower's ledge: its upper step starts
+            // columns in from the end, a dark notch between the two steps):
+            // a column the art fills is cut to, when one is near.
+            let kept = if left { a } else { a - 1 };
+            let inward = |j: i32| if left { kept + j } else { kept - j };
+            let holes = rows.iter().filter(|&&y| px(kept, y).is_none() && (1..NEAR).any(|j| px(inward(j), y).is_some())).count() as i64;
+            score = score * 16 / n + d as i64 * 12 + holes * 8000 / n;
+            if std::env::var_os("UMK3_AXISDBG").is_some() {
+                eprintln!("  axis layer {li} left {left} d {d} holes {holes}/{n} score {score} max_d {max_d}");
+            }
             if score < best.0 {
                 best = (score, d);
             }
         }
         let d = t + best.1;
+        if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+            eprintln!("pick_axis: layer {li} module {module:08X} left {left} end {e0} trim {t} d {d} rows {y0}..{y1} near {:?}", near.iter().map(|&i| (span[i], blits[i][draw::WIDTH], blits[i][draw::HEIGHT], blits[i][draw::YSTART], blits[i][draw::COMMAND])).collect::<Vec<_>>());
+        }
         self.axes.insert(k, (d, t));
         Some(if left { (e0 + d, e0 + t) } else { (e0 - d, e0 - t) })
     }
