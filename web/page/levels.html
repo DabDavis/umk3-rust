@@ -54,6 +54,7 @@
   label.file { margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; text-align: center; font-size: 14px; }
   label.file input { display: none; }
   kbd { font: 11px ui-monospace, monospace; background: #0e0e12; border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; color: var(--text); }
+  .clip-pic canvas { image-rendering: pixelated; max-width: 100%; margin: 4px 0; background: repeating-conic-gradient(#202026 0 25%, #26262c 0 50%) 0 0 / 8px 8px; box-shadow: 0 0 0 1px var(--line); }
   #info { padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); color: var(--dim); font: 12px ui-monospace, monospace; min-height: 1.4em; }
 </style>
 </head>
@@ -83,6 +84,8 @@
     <div class="note">Click the scene to pick a block, drag to scroll. Click a layer to pick it; the eye hides it.</div>
     <h2>Block</h2>
     <div id="block"></div>
+    <h2>Clipboard</h2>
+    <div id="clip"></div>
     <h2>Your levels</h2>
     <div id="edit-real">
       <div class="note">The real stages are only looked at. To change one, make your own level from it: a copy that plays in its place.</div>

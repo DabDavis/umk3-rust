@@ -442,28 +442,58 @@ fn set_count(prog: &mut [u8], module: u32, n: usize) {
     prog[m..m + 2].copy_from_slice(&(n as u16).to_le_bytes());
 }
 
-/// Room for one more record after `module`'s: moved into the free stretch
-/// unless already at its end. The records' byte offset after.
-fn grow(prog: &mut [u8], module: u32) -> Result<usize, String> {
-    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+/// Room for one more `unit`-byte entry after the `count` at byte `at` (a
+/// module's records or one of its tables): in place when the bytes after
+/// are unused room of the free stretch (FFh: a move's spare entries or a
+/// deleted block's) or its end; else the whole moved there, with room for
+/// [`SPARE`] more. Its byte offset after.
+fn room(prog: &mut [u8], at: usize, count: usize, unit: usize) -> Result<usize, String> {
     let next = free_next(prog);
-    if at + n * 8 == next && (FREE_START..FREE_END).contains(&at) {
-        if next + 8 > FREE_END {
-            return Err("the ROM's free space is full".into());
+    let (slot, end) = (at + count * unit, at + (count + 1) * unit);
+    if (FREE_START..FREE_END).contains(&at) && slot >= FREE_START + 8 && end <= FREE_END && prog[slot..end].iter().all(|&b| b == 0xFF) {
+        if end > next {
+            if slot > next {
+                // (Past the free stretch's next byte: not this one's.)
+                return relocate(prog, at, count, unit);
+            }
+            set_free_next(prog, end.div_ceil(8) * 8);
         }
-        set_free_next(prog, next + 8);
         return Ok(at);
     }
-    if next + (n + 1) * 8 > FREE_END {
-        return Err("the ROM's free space is full".into());
+    relocate(prog, at, count, unit)
+}
+
+/// A move's spare entries (left FFh).
+const SPARE: usize = 16;
+
+fn relocate(prog: &mut [u8], at: usize, count: usize, unit: usize) -> Result<usize, String> {
+    let to = alloc(prog, (count + 1 + SPARE) * unit).or_else(|_| alloc(prog, (count + 1) * unit))?;
+    prog.copy_within(at..at + count * unit, to);
+    Ok(to)
+}
+
+fn put_long(p: &mut [u8], o: usize, v: u32) {
+    p[o..o + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn get_long(p: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes(p[o..o + 4].try_into().unwrap())
+}
+
+/// Byte offset of ROM address `a`.
+fn byte(a: u32) -> usize {
+    ((a - ROM_BASE) >> 3) as usize
+}
+
+/// Room for one more record after `module`'s (its pointer, +30h, changed
+/// if they moved). The records' byte offset after.
+fn grow(prog: &mut [u8], module: u32) -> Result<usize, String> {
+    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+    let to = room(prog, at, n, 8)?;
+    if to != at {
+        put_long(prog, byte(module) + 0x30 / 8, ROM_BASE + (to as u32) * 8);
     }
-    prog.copy_within(at..at + n * 8, next);
-    let ptr = ROM_BASE + (next as u32) * 8;
-    let m = ((module - ROM_BASE) >> 3) as usize + 0x30 / 8;
-    prog[m..m + 2].copy_from_slice(&(ptr as u16).to_le_bytes());
-    prog[m + 2..m + 4].copy_from_slice(&((ptr >> 16) as u16).to_le_bytes());
-    set_free_next(prog, next + (n + 1) * 8);
-    Ok(next)
+    Ok(to)
 }
 
 /// A copy of block `index` of `module`, `dx` columns along (kept inside
@@ -574,10 +604,6 @@ pub fn make_custom(prog: &mut [u8], id: u32) -> Result<(), String> {
         prog.copy_within(m..m + MODULE_HEADER, header);
         let recs = alloc(prog, n * 8)?;
         prog.copy_within(at..at + n * 8, recs);
-        let put_long = |p: &mut [u8], o: usize, v: u32| {
-            p[o..o + 2].copy_from_slice(&(v as u16).to_le_bytes());
-            p[o + 2..o + 4].copy_from_slice(&((v >> 16) as u16).to_le_bytes());
-        };
         put_long(prog, header + 0x30 / 8, ROM_BASE + recs as u32 * 8);
         let e = ((l.entry - ROM_BASE) >> 3) as usize;
         put_long(prog, e, ROM_BASE + header as u32 * 8);
@@ -589,4 +615,211 @@ pub fn make_custom(prog: &mut [u8], id: u32) -> Result<(), String> {
 /// Whether `module` is a custom level's (its header in the free stretch).
 pub fn is_custom(module: u32) -> bool {
     module >= ROM_BASE && (FREE_START..FREE_END).contains(&(((module - ROM_BASE) >> 3) as usize))
+}
+
+// ---- bringing blocks and layers in from other stages. A block's record
+// names its image and colours by entries in its own module's tables (the
+// sizes at +50h, 10 bytes each; the colours' addresses at +70h, a long
+// each), so a block taken from another module brings those entries with
+// it: found in the custom module's tables, or added to its own copies of
+// them (made in the free stretch the first time). The pictures themselves
+// are the graphics ROM's, the colours the program ROM's: only the
+// entries are copied.
+
+/// A block as the editor's clipboard keeps it: its record, its image's
+/// entry (width, height, picture's address, flags), its colours' address.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clip {
+    pub rec: [u8; 8],
+    pub size: [u8; 10],
+    pub colours: u32,
+}
+
+impl Clip {
+    /// As hex (44 digits), and back.
+    pub fn to_hex(&self) -> String {
+        self.rec.iter().chain(&self.size).chain(&self.colours.to_le_bytes()).map(|b| format!("{b:02X}")).collect()
+    }
+    pub fn from_hex(s: &str) -> Option<Clip> {
+        let b: Vec<u8> = (0..s.len() / 2).map(|i| u8::from_str_radix(s.get(i * 2..i * 2 + 2)?, 16).ok()).collect::<Option<_>>()?;
+        (b.len() == 22).then(|| Clip { rec: b[0..8].try_into().unwrap(), size: b[8..18].try_into().unwrap(), colours: get_long(&b, 18) })
+    }
+}
+
+/// Block `index` of `module` (any module: the real stages' too) for the
+/// clipboard.
+pub fn clip_block(prog: &[u8], module: u32, index: usize) -> Option<Clip> {
+    let (_, at, n) = module_records(prog, module)?;
+    if index >= n {
+        return None;
+    }
+    let rec: [u8; 8] = prog[at + index * 8..at + index * 8 + 8].try_into().unwrap();
+    let (image, palette) = rec_entries(&rec);
+    let m = byte(module);
+    let sizes = byte(get_long(prog, m + 0x50 / 8)) + image * 10;
+    let colours = byte(get_long(prog, m + 0x70 / 8)) + palette * 4;
+    let size = prog.get(sizes..sizes + 10)?.try_into().unwrap();
+    Some(Clip { rec, size, colours: get_long(prog.get(colours..colours + 4)?, 0) })
+}
+
+/// A record's image and palette entries.
+fn rec_entries(rec: &[u8]) -> (usize, usize) {
+    let (w0, w30) = (u16::from_le_bytes([rec[0], rec[1]]) as usize, u16::from_le_bytes([rec[6], rec[7]]) as usize);
+    (w30 & 0xfff, (w0 & 0xf) + (w30 >> 12 << 4))
+}
+
+/// `entry`'s index in the table at `module` + `field` (entries `unit`
+/// bytes; those its blocks use are its own): one already there, or added
+/// after them (no more than `limit`).
+fn table_entry(prog: &mut [u8], module: u32, field: usize, unit: usize, entry: &[u8], used: usize, limit: usize) -> Result<usize, String> {
+    let ptr = byte(module) + field / 8;
+    let at = byte(get_long(prog, ptr));
+    if let Some(i) = (0..used).find(|i| prog.get(at + i * unit..at + (i + 1) * unit) == Some(entry)) {
+        return Ok(i);
+    }
+    if used > limit {
+        return Err("the layer uses as many different pictures or colours as a block can name".into());
+    }
+    let to = room(prog, at, used, unit)?;
+    prog[to + used * unit..to + (used + 1) * unit].copy_from_slice(entry);
+    if to != at {
+        put_long(prog, ptr, ROM_BASE + (to as u32) * 8);
+    }
+    Ok(used)
+}
+
+/// Adds the clipboard's block to `module` (a custom level's) at column
+/// `x`, row `y`, with its image and colours: its index after.
+pub fn paste_block(prog: &mut [u8], module: u32, clip: &Clip, x: i32, y: i32) -> Result<usize, String> {
+    if !is_custom(module) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+    if n as u32 >= BG_LIMIT {
+        return Err("the module has as many blocks as the game allows".into());
+    }
+    // (The tables' entries the module's blocks use.)
+    let (images, palettes) = (0..n).map(|i| rec_entries(&prog[at + i * 8..at + i * 8 + 8])).fold((0, 0), |(a, b), (i, p)| (a.max(i + 1), b.max(p + 1)));
+    let image = table_entry(prog, module, 0x50, 10, &clip.size, images, 0xfff)?;
+    let palette = table_entry(prog, module, 0x70, 4, &clip.colours.to_le_bytes(), palettes, 0xff)?;
+    let mut rec = clip.rec;
+    let w0 = (u16::from_le_bytes([rec[0], rec[1]]) & !0xf) | (palette & 0xf) as u16;
+    let w30 = image as u16 | ((palette >> 4) as u16) << 12;
+    rec[0..2].copy_from_slice(&w0.to_le_bytes());
+    rec[6..8].copy_from_slice(&w30.to_le_bytes());
+    let at = grow(prog, module)?;
+    prog[at + n * 8..at + n * 8 + 8].copy_from_slice(&rec);
+    set_count(prog, module, n + 1);
+    let (z, fx, fy) = ((w0 >> 8) as u32, rec[0] & 0x10 != 0, rec[0] & 0x20 != 0);
+    set_block(prog, module, n, x, y, z, fx, fy).ok_or_else(|| "could not place it".into())
+}
+
+/// Makes custom module `module`'s layer (each layer of a custom level has
+/// its own) show `source` (any stage's module) instead: a copy of it, as
+/// [`make_custom`] makes. The copy's address.
+pub fn replace_layer(prog: &mut [u8], module: u32, source: u32) -> Result<u32, String> {
+    if !is_custom(module) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let entry = stages(prog).iter().flat_map(|s| s.layers.iter()).find(|l| l.module == module).map(|l| l.entry).ok_or("not a layer's module")?;
+    let (_, at, n) = module_records(prog, source).ok_or("that layer has no blocks")?;
+    let header = alloc(prog, MODULE_HEADER)?;
+    let m = byte(source);
+    prog.copy_within(m..m + MODULE_HEADER, header);
+    let recs = alloc(prog, n * 8)?;
+    prog.copy_within(at..at + n * 8, recs);
+    put_long(prog, header + 0x30 / 8, ROM_BASE + recs as u32 * 8);
+    let copy = ROM_BASE + header as u32 * 8;
+    put_long(prog, byte(entry), copy);
+    super::machine::modules_forget();
+    Ok(copy)
+}
+
+/// The byte ranges [`paste_block`] or [`replace_layer`] may change (for
+/// undo): the free stretch whole, and the stages' layer entries.
+pub fn import_ranges(prog: &[u8]) -> Vec<(usize, usize)> {
+    let mut v = vec![(FREE_START, FREE_END - FREE_START)];
+    for s in stages(prog) {
+        for l in s.layers {
+            v.push((byte(l.entry), 4));
+        }
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A program ROM with the free stretch and one module whose tables
+    /// sit in ROM (records at 1000h, sizes at 2000h, colours at 3000h).
+    fn rom() -> (Vec<u8>, u32) {
+        let mut p = vec![0u8; FREE_END + 0x100];
+        p[FREE_START..FREE_END].fill(0xFF);
+        let module = ROM_BASE + 0x800 * 8;
+        let m = 0x800;
+        p[m..m + 2].copy_from_slice(&400u16.to_le_bytes());
+        p[m + 2..m + 4].copy_from_slice(&254u16.to_le_bytes());
+        p[m + 4..m + 6].copy_from_slice(&2u16.to_le_bytes());
+        put_long(&mut p, m + 6, ROM_BASE + 0x1000 * 8);
+        put_long(&mut p, m + 10, ROM_BASE + 0x2000 * 8);
+        put_long(&mut p, m + 14, ROM_BASE + 0x3000 * 8);
+        // Two blocks: image 0 palette 0 at x 0, image 1 palette 1 at x 50.
+        p[0x1000..0x1008].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]);
+        p[0x1008..0x1010].copy_from_slice(&[1, 0, 50, 0, 0, 0, 1, 0]);
+        for i in 0..2 {
+            p[0x2000 + i * 10..0x2000 + i * 10 + 2].copy_from_slice(&16u16.to_le_bytes());
+            p[0x2000 + i * 10 + 4] = i as u8 + 1;
+            put_long(&mut p, 0x3000 + i * 4, 0xFF90_0000 + i as u32 * 0x100);
+        }
+        (p, module)
+    }
+
+    /// The module copied into the free stretch, as make_custom does.
+    fn custom(p: &mut Vec<u8>, module: u32) -> u32 {
+        let header = alloc(p, MODULE_HEADER).unwrap();
+        let m = byte(module);
+        p.copy_within(m..m + MODULE_HEADER, header);
+        let recs = alloc(p, 16).unwrap();
+        p.copy_within(0x1000..0x1010, recs);
+        put_long(p, header + 6, ROM_BASE + recs as u32 * 8);
+        ROM_BASE + header as u32 * 8
+    }
+
+    #[test]
+    fn paste_reuses_or_adds_entries() {
+        let (mut p, real) = rom();
+        let c = custom(&mut p, real);
+        // Its own block: the entries found, none added.
+        let clip = clip_block(&p, c, 1).unwrap();
+        assert_eq!(Clip::from_hex(&clip.to_hex()), Some(clip.clone()));
+        let tables = (get_long(&p, byte(c) + 10), get_long(&p, byte(c) + 14));
+        paste_block(&mut p, c, &clip, 100, 0).unwrap();
+        assert_eq!((get_long(&p, byte(c) + 10), get_long(&p, byte(c) + 14)), tables);
+        // A foreign one: both tables copied with a third entry; the ROM's
+        // tables unchanged.
+        let mut other = clip.clone();
+        other.size[4] = 9;
+        other.colours = 0xFF91_0000;
+        let rom_tables = p[0x2000..0x3010].to_vec();
+        let i = paste_block(&mut p, c, &other, 20, 0).unwrap();
+        assert_eq!(p[0x2000..0x3010], rom_tables[..]);
+        let (_, at, n) = module_records(&p, c).unwrap();
+        assert_eq!(n, 4);
+        assert_eq!(rec_entries(&p[at + i * 8..at + i * 8 + 8]), (2, 2));
+        assert_eq!(clip_block(&p, c, i).unwrap().size, other.size);
+        assert_eq!(clip_block(&p, c, i).unwrap().colours, other.colours);
+        // (Sorted by x: 0, 20, 50, 100.)
+        let xs: Vec<i16> = (0..n).map(|k| i16::from_le_bytes([p[at + k * 8 + 2], p[at + k * 8 + 3]])).collect();
+        assert_eq!(xs, [0, 20, 50, 100]);
+        // A second foreign one: added in place, in the copies' spare room.
+        let next = free_next(&p);
+        let tables = (get_long(&p, byte(c) + 10), get_long(&p, byte(c) + 14));
+        other.size[4] = 10;
+        paste_block(&mut p, c, &other, 30, 0).unwrap();
+        assert_eq!((get_long(&p, byte(c) + 10), get_long(&p, byte(c) + 14)), tables);
+        assert_eq!(free_next(&p), next);
+        // The real module is refused.
+        assert!(paste_block(&mut p, real, &other, 0, 0).is_err());
+    }
 }

@@ -2,7 +2,7 @@
 // whole by the wasm (level_open / level_picture) from the player's own ROM
 // set, read here and never uploaded. The game's page keeps a remembered
 // ROM set's handle in IndexedDB; it is offered here too.
-import init, { level_open, level_picture, level_blocks, level_edit_begin, level_set_block, level_undo, level_patch, level_load_patch, level_stage, level_custom_new, level_copy_block, level_remove_block, level_set_image } from './umk3.js';
+import init, { level_open, level_picture, level_blocks, level_edit_begin, level_set_block, level_undo, level_patch, level_load_patch, level_stage, level_custom_new, level_copy_block, level_remove_block, level_set_image, level_clip_block, level_paste_block, level_replace_layer } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 // (The wasm's imports from the game's page: unused here.)
@@ -94,9 +94,15 @@ function edits(t) {
   keepCustoms();
   if (t !== undefined) note(t);
 }
-function reloadAll() {
+// The open custom level's stage read again (a layer's module may have
+// changed): the layers' eyes and the picked layer kept, by slot.
+function reloadStage() {
   pictures.clear();
-  for (const l of layers) refresh(l);
+  const was = new Map(layers.map((l) => [l.slot, l]));
+  const picked = sel && sel.slot;
+  if (current) stage = JSON.parse(level_stage(current.base) || 'null') || stage;
+  layers = stage.layers.map((l) => ({ ...l, ...(picture(l.module) || { w: 0, h: 0, x0: 0, y0: 0, blocks: 0, canvas: null }), hidden: !!(was.get(l.slot) || {}).hidden }));
+  sel = layers.find((l) => l.slot === picked) || null;
   listLayers();
   draw();
 }
@@ -105,7 +111,7 @@ function undo() {
   if (!editable()) return;
   if (!level_undo()) return note('Nothing to undo.');
   block = -1;
-  reloadAll();
+  reloadStage();
   edits('');
 }
 function download(name, text) {
@@ -246,6 +252,105 @@ function pick(v) {
   draw();
 }
 
+// ---- the clipboard: a block or a layer copied from any stage (the real
+// ones too), pasted into a custom level: a block added to the picked
+// layer (with its picture's and colours' entries), a layer's blocks in
+// place of the picked layer's. Kept while the page is open.
+let clip = null; // {kind: 'block', hex, w, h, x, y, canvas, from} or {kind: 'layer', module, from, level}
+const here = () => `${current ? `"${current.name}"` : stage.name || `stage ${hex2(stage.id)}`}`;
+function copyBlockToClip() {
+  if (!sel || block < 0) return;
+  const hex = level_clip_block(sel.module, block);
+  if (!hex) return;
+  const b = blocksOf(sel)[block];
+  // (Its picture: the pixels it draws in its layer, others' left out.)
+  let canvas = null;
+  if (b.drawn && sel.canvas) {
+    const [dx, dy, dw, dh] = b.drawn;
+    const [ox, oy] = [dx - sel.x0, dy - sel.y0];
+    canvas = document.createElement('canvas');
+    canvas.width = dw;
+    canvas.height = dh;
+    const g = canvas.getContext('2d');
+    g.drawImage(sel.canvas, -ox, -oy);
+    const img = g.getImageData(0, 0, dw, dh);
+    for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) {
+      const sx = ox + x, sy = oy + y;
+      if (sx < 0 || sy < 0 || sx >= sel.w || sy >= sel.h || sel.owner[sy * sel.w + sx] !== block + 1) img.data[(y * dw + x) * 4 + 3] = 0;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  clip = { kind: 'block', hex, w: b.w, h: b.h, x: b.x, y: b.y, canvas, from: `${here()}, layer ${sel.slot}, block ${block + 1}` };
+  showClip();
+  note('Block copied.');
+}
+function copyLayerToClip() {
+  if (!sel) return;
+  clip = { kind: 'layer', module: sel.module, level: current && current.key, canvas: sel.canvas, w: sel.w, h: sel.h, from: `${here()}, layer ${sel.slot} (${sel.blocks} blocks)` };
+  showClip();
+  note('Layer copied.');
+}
+// Where a pasted block goes: the middle of the screen (in the scene view;
+// else where it was), inside the module.
+function pastePlace(l) {
+  let x = clip.x, y = clip.y;
+  const c = $('scene');
+  if (view === 'scene' && c) {
+    const p = placeOf(l, c.width, c.height);
+    x = Math.round(c.width / 2 - p.x + l.x0 - clip.w / 2);
+    y = Math.round(c.height / 2 - p.y + l.y0 - clip.h / 2);
+  }
+  return [Math.max(0, Math.min(x, l.mw - clip.w)), Math.max(0, Math.min(y, l.mh - clip.h))];
+}
+function paste() {
+  if (!clip || !editable()) return;
+  if (!sel) return note('Pick the layer to paste into first.');
+  if (clip.kind === 'layer') return replaceLayer();
+  try {
+    const [x, y] = pastePlace(sel);
+    block = level_paste_block(sel.module, clip.hex, x, y);
+    refresh(sel);
+    listLayers();
+    draw();
+    edits(`Pasted into layer ${sel.slot} at ${x}, ${y}: drag it into place.`);
+  } catch (err) { edits(`Not pasted: ${err && err.message ? err.message : err}`); }
+}
+// (A custom level's modules: in the program ROM's free stretch, bytes
+// BE900h-CF000h, as level.rs keeps them.)
+const isCustomModule = (m) => { const a = parseInt(m, 16); return a >= 0xFFDF4800 && a < 0xFFE78000; };
+function replaceLayer() {
+  if (!clip || clip.kind !== 'layer' || !editable() || !sel) return;
+  // (A custom level's own modules are only in its own patch.)
+  if (isCustomModule(clip.module) && clip.level !== current.key) return note('That layer is another of your levels\' own: copy it from a real stage instead.');
+  if (!confirm(`Replace layer ${sel.slot}'s blocks with ${clip.from}?`)) return;
+  try {
+    level_replace_layer(sel.module, clip.module);
+    block = -1;
+    reloadStage();
+    edits(`Layer ${sel ? sel.slot : ''} now shows ${clip.from}.`);
+  } catch (err) { edits(`Not replaced: ${err && err.message ? err.message : err}`); }
+}
+function showClip() {
+  const box = $('clip');
+  if (!clip) { box.innerHTML = '<div class="note">Empty. Pick a block (or a layer) in any stage and copy it: <kbd>Ctrl</kbd>+<kbd>C</kbd>.</div>'; return; }
+  const what = clip.kind === 'block' ? `A block, ${clip.w}×${clip.h}` : `A layer, ${clip.w}×${clip.h}`;
+  const can = editable() && sel;
+  const act = clip.kind === 'block' ? `Paste into layer ${sel ? sel.slot : ''}` : `Replace layer ${sel ? sel.slot : ''} with it`;
+  box.innerHTML = `<div class="clip-pic"></div><div class="note">${what}, from ${clip.from}.</div>` +
+    (editable() ? `<div class="edits"><button id="paste" style="grid-column: 1 / 3" ${can ? '' : 'disabled'} title="Ctrl+V">${can ? act : 'Pick a layer to paste into'}</button></div>` : '<div class="note">Open one of your levels to paste it.</div>');
+  if (clip.canvas) {
+    const c = document.createElement('canvas');
+    // (Up to 3× when small, down to the panel's width when not.)
+    const s = Math.min(3, 226 / clip.canvas.width, 120 / clip.canvas.height);
+    c.width = clip.canvas.width;
+    c.height = clip.canvas.height;
+    c.getContext('2d').drawImage(clip.canvas, 0, 0);
+    c.style.width = `${Math.max(1, Math.round(c.width * s))}px`;
+    box.querySelector('.clip-pic').appendChild(c);
+  }
+  if (editable() && can) $('paste').onclick = paste;
+}
+
 function listLayers() {
   const box = $('layers');
   box.innerHTML = '';
@@ -267,6 +372,7 @@ function listLayers() {
     box.appendChild(d);
   }
   showBlock();
+  showClip();
 }
 
 // ---- blocks: picked by a click on a pixel (the block that drew it), or
@@ -308,7 +414,7 @@ function tryEdit(f) {
     edits('');
   } catch (err) { edits(String(err && err.message ? err.message : err)); }
 }
-const copyBlock = () => tryEdit(() => level_copy_block(sel.module, block));
+const duplicateBlock = () => tryEdit(() => level_copy_block(sel.module, block));
 const removeBlock = () => tryEdit(() => { level_remove_block(sel.module, block); block = -1; });
 const setImage = (image, palette) => tryEdit(() => level_set_image(sel.module, block, image, palette));
 
@@ -358,7 +464,9 @@ function showBlock() {
   const list = blocksOf(sel);
   const nav = `<div class="nav"><button id="prev" title="[">◀</button><span>${block < 0 ? 'none' : `${block + 1} of ${list.length}`}</span><button id="next" title="]">▶</button></div>`;
   if (block < 0) {
-    box.innerHTML = `${nav}<div class="note">Layer ${sel.slot}: ${list.length} blocks. Click one, or step through them.</div>`;
+    box.innerHTML = `${nav}<div class="note">Layer ${sel.slot}: ${list.length} blocks. Click one, or step through them.</div>` +
+      '<div class="edits"><button id="copy-layer" style="grid-column: 1 / 3">Copy this layer</button></div>';
+    $('copy-layer').onclick = copyLayerToClip;
   } else {
     const b = list[block];
     const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
@@ -367,14 +475,16 @@ function showBlock() {
       row('flips', [b.fx && 'x', b.fy && 'y'].filter(Boolean).join(' ') || 'none') +
       row('image', `#${b.image} (gfx ${b.gfx})`) + row('palette', `#${b.palette} (${b.colours})`) +
       row('in ROM', b.address) + (b.drawn ? '' : row('', 'draws nothing')) + '</table>' +
-      (!editable() ? '<div class="note">A real stage: looked at only. Make your own level from it to change it (below).</div>' : (`<div class="edits"><button id="copy" title="C">Copy</button><button id="remove" title="Delete">Delete</button></div>` +
+      '<div class="edits"><button id="copy" title="Ctrl+C" style="grid-column: 1 / 3">Copy to the clipboard</button></div>' +
+      (!editable() ? '<div class="note">A real stage: looked at only. Copy its blocks into your own level, or make your own level from it (below).</div>' : (`<div class="edits"><button id="duplicate" title="D">Duplicate</button><button id="remove" title="Delete">Delete</button></div>` +
       `<label style="margin:8px 0 2px">Image (the ones this module's blocks use)</label><select id="image" style="width:100%">${images(list, b)}</select>` +
-      '<div class="note">Drag it, or <kbd>←↑→↓</kbd> (<kbd>Shift</kbd>: 8). <kbd>X</kbd> <kbd>Y</kbd> flip, <kbd>+</kbd> <kbd>-</kbd> depth, <kbd>C</kbd> copy, <kbd>Del</kbd> delete, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</div>'));
+      '<div class="note">Drag it, or <kbd>←↑→↓</kbd> (<kbd>Shift</kbd>: 8). <kbd>X</kbd> <kbd>Y</kbd> flip, <kbd>+</kbd> <kbd>-</kbd> depth, <kbd>D</kbd> duplicate, <kbd>Del</kbd> delete, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</div>'));
   }
   $('prev').onclick = () => step(-1);
   $('next').onclick = () => step(1);
+  if (block >= 0) $('copy').onclick = copyBlockToClip;
   if (block >= 0 && editable()) {
-    $('copy').onclick = copyBlock;
+    $('duplicate').onclick = duplicateBlock;
     $('remove').onclick = removeBlock;
     $('image').onchange = () => { const [i, p] = $('image').value.split(',').map(Number); setImage(i, p); };
   }
@@ -384,13 +494,15 @@ addEventListener('keydown', (e) => {
   const by = e.shiftKey ? 8 : 1;
   const moves = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] };
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && sel) { e.preventDefault(); if (block >= 0) copyBlockToClip(); else copyLayerToClip(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clip) { e.preventDefault(); paste(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ']') step(1);
   else if (e.key === '[') step(-1);
   else if (e.key === 'Escape') { block = -1; listLayers(); draw(); }
   else if (moves[e.key] && sel && block >= 0) { e.preventDefault(); const [dx, dy] = moves[e.key]; editKey((b) => ({ x: b.x + dx, y: b.y + dy })); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && block >= 0) { e.preventDefault(); removeBlock(); }
-  else if (e.key.toLowerCase() === 'c' && sel && block >= 0) copyBlock();
+  else if (e.key.toLowerCase() === 'd' && sel && block >= 0) duplicateBlock();
   else if (e.key.toLowerCase() === 'x') editKey((b) => ({ fx: !b.fx }));
   else if (e.key.toLowerCase() === 'y') editKey((b) => ({ fy: !b.fy }));
   else if (e.key === '+' || e.key === '=') editKey((b) => ({ z: b.z + 1 }));

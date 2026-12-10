@@ -609,8 +609,7 @@ pub fn level_edit_begin(module: &str) {
 
 /// Keeps what an edit of module `m` may change, for [`level_undo`].
 fn keep_for_undo(p: &[u8], m: u32) {
-    let step: Vec<(usize, Vec<u8>)> = umk3_port::native::level::edit_ranges(p, m).into_iter().map(|(a, n)| (a, p[a..a + n].to_vec())).collect();
-    LEVEL_UNDO.with(|u| u.borrow_mut().push(step));
+    keep_ranges(p, umk3_port::native::level::edit_ranges(p, m));
 }
 
 /// A copy of block `index` of module `module` (hex), 8 columns along:
@@ -657,6 +656,55 @@ pub fn level_set_image(module: &str, index: usize, image: u32, palette: u32) -> 
         r
     })
     .unwrap_or(Err("no ROM set open".into()))
+}
+
+/// Block `index` of module `module` (hex; any stage's) for the
+/// clipboard: hex (see `level::Clip`), empty if there is none.
+#[wasm_bindgen]
+pub fn level_clip_block(module: &str, index: usize) -> String {
+    let Ok(m) = u32::from_str_radix(module, 16) else { return String::new() };
+    level_prog(|p| umk3_port::native::level::clip_block(p, m, index).map(|c| c.to_hex())).flatten().unwrap_or_default()
+}
+
+/// Adds the clipboard's block (`level_clip_block`'s hex) to module
+/// `module` (hex) at column `x`, row `y`: its index, or an error.
+#[wasm_bindgen]
+pub fn level_paste_block(module: &str, clip: &str, x: i32, y: i32) -> Result<usize, String> {
+    use umk3_port::native::level;
+    let m = u32::from_str_radix(module, 16).map_err(|_| "not a module")?;
+    let clip = level::Clip::from_hex(clip).ok_or("the clipboard holds no block")?;
+    level_prog(|p| {
+        keep_ranges(p, level::import_ranges(p));
+        let r = level::paste_block(p, m, &clip, x, y);
+        if r.is_err() {
+            undo_drop();
+        }
+        r
+    })
+    .unwrap_or(Err("no ROM set open".into()))
+}
+
+/// Makes module `module`'s layer (hex) show a copy of module `source`
+/// (hex; any stage's): the copy's address (hex), or an error.
+#[wasm_bindgen]
+pub fn level_replace_layer(module: &str, source: &str) -> Result<String, String> {
+    use umk3_port::native::level;
+    let m = u32::from_str_radix(module, 16).map_err(|_| "not a module")?;
+    let s = u32::from_str_radix(source, 16).map_err(|_| "not a module")?;
+    level_prog(|p| {
+        keep_ranges(p, level::import_ranges(p));
+        let r = level::replace_layer(p, m, s);
+        if r.is_err() {
+            undo_drop();
+        }
+        r.map(|c| format!("{c:08X}"))
+    })
+    .unwrap_or(Err("no ROM set open".into()))
+}
+
+fn keep_ranges(p: &[u8], ranges: Vec<(usize, usize)>) {
+    let step: Vec<(usize, Vec<u8>)> = ranges.into_iter().map(|(a, n)| (a, p[a..a + n].to_vec())).collect();
+    LEVEL_UNDO.with(|u| u.borrow_mut().push(step));
 }
 
 /// (An edit that did not happen: its undo step dropped.)
