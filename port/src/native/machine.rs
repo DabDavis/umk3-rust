@@ -111,7 +111,33 @@ pub struct Wide {
     tex: Vec<(u64, Vec<frame::Blit>)>,
     /// Where the next texture's pixels go in the graphics ROM's empty end.
     tex_next: usize,
+    /// Background layers' ends grown by the texture library
+    /// ([`Wide::layer_ext`]), by module, side and palettes; None: could not
+    /// be made. And where the next one's pixels go.
+    ext: super::FastMap<(u32, bool, u64), Option<LayerExt>>,
+    ext_next: usize,
+    ext_seen: std::collections::HashSet<(u32, bool)>,
 }
+
+/// A background layer's end grown outwards ([`Wide::layer_ext`]): its
+/// pixels in the graphics ROM, a blit's worth for each palette bank
+/// (first the main bank's underlay); `cols` wide and `rows` tall, from
+/// `start` columns past the layer's module end (outwards; its art's last
+/// column + 1), its rows from `row` rows below the page's top when the
+/// layer's rows were `kyp` below it.
+#[derive(Clone)]
+struct LayerExt {
+    banks: Vec<(u16, u32)>,
+    cols: i32,
+    rows: i32,
+    start: i32,
+    row: i32,
+    kyp: i32,
+}
+
+/// The graphics ROM's other empty stretch: grown layer ends' pixels.
+const EXT_BASE: usize = 0x100_0000;
+const EXT_END: usize = 0x140_0000;
 
 impl Wide {
     pub const STRIDE: usize = 1024;
@@ -131,6 +157,9 @@ impl Wide {
             mode_from: None,
             tex: Vec::new(),
             tex_next: TEX_BASE,
+            ext: Default::default(),
+            ext_next: EXT_BASE,
+            ext_seen: Default::default(),
         }
     }
     /// The picture's width.
@@ -838,7 +867,7 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
 }
 
 fn mirror_apply(
-    w: &mut Wide, info: &LayerInfo, gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
+    w: &mut Wide, info: &LayerInfo, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
 ) {
     use draw::{COMMAND, LEFTCLIP, RIGHTCLIP, XSTART};
     let layer = &info.layer[..];
@@ -919,6 +948,16 @@ fn mirror_apply(
     // about its end (filling the gap there, as the desert clouds' few empty
     // columns); as far again, the axis moves over to the edge.
     const INSET: i32 = 20;
+    // Each layer's first and last blits, and the rows of its page.
+    let firsts: Vec<Option<usize>> = (0..8).map(|l| layer.iter().position(|&x| x == Some(l as u8))).collect();
+    let lasts: Vec<Option<usize>> = (0..8).map(|l| layer.iter().rposition(|&x| x == Some(l as u8))).collect();
+    // Ends grown by the texture library ([`Wide::layer_ext`]), each side:
+    // drawn in place of the mirror. One made a frame at most.
+    let mut exts: Vec<[Option<(LayerExt, i32, i32)>; 2]> = vec![[None, None]; 8];
+    let mut made = false;
+    // (UMK3_EXT=1 only, for now: quilting grows stone well, but scenery
+    // (statues, windows, skylines) came out as jumbled patches.)
+    let use_ext = std::env::var_os("UMK3_EXT").is_some();
     let axes: Vec<((Option<i32>, bool), (Option<i32>, bool))> = ends
         .iter()
         .enumerate()
@@ -927,8 +966,24 @@ fn mirror_apply(
             let module = info.module[li];
             let (d0, d1) = drawn[li].unwrap();
             let mut side = |e: i32, left: bool| -> (Option<i32>, bool) {
-                let (out, inside) = if left { (e <= view_l - AHEAD, e >= edge_l + margin) } else { (e >= view_r + AHEAD, e <= edge_r - margin) };
-                if out || inside || e == i32::MIN || e == i32::MAX {
+                let out = if left { e <= view_l - AHEAD } else { e >= view_r + AHEAD };
+                if out || e == i32::MIN || e == i32::MAX {
+                    return (None, false);
+                }
+                let g = if left { gaps[li].0 } else { gaps[li].1 };
+                if let (true, None, true, Some(f), Some((_, ky))) = (use_ext, g, module != 0, firsts[li], info.k[li]) {
+                    let page_top = (blits[f][draw::TOPCLIP] & 0x1ff) as i32;
+                    let kyp = (ky - page_top + 256).rem_euclid(512) - 256;
+                    let whole = if left { e > view_l || d0 <= e + PICK_TRIM } else { e < view_r || d1 >= e - PICK_TRIM };
+                    if let Some(x) = w.layer_ext(li as u8, module, left, e, blits, layer, &span, gfx, palette, whole && !made, page_top, kyp) {
+                        made |= !w.ext_seen.contains(&(module, left));
+                        w.ext_seen.insert((module, left));
+                        exts[li][left as usize] = Some((x, e, kyp));
+                        return (None, false);
+                    }
+                }
+                let inside = if left { e >= edge_l + margin } else { e <= edge_r - margin };
+                if inside {
                     return (None, false);
                 }
                 // Columns as distances outward from the 4:3 edge (negative:
@@ -936,7 +991,6 @@ fn mirror_apply(
                 let edge = if left { edge_l } else { edge_r };
                 let o = |x: i32| if left { edge - x } else { x - edge };
                 let back = |d: i32| if left { edge - d } else { edge + d };
-                let g = if left { gaps[li].0 } else { gaps[li].1 };
                 let ax = if let Some(g) = g {
                     // A sparse layer's axis past its end, never inside.
                     let x = o(e) + g / 2;
@@ -1029,6 +1083,47 @@ fn mirror_apply(
             nm.push(mo);
             continue;
         };
+        if lasts[l as usize] == Some(i) {
+            // Before the layer's last blit (behind its art at the seam): its
+            // grown ends, moving with it.
+            // An end inside the 4:3 picture: the growth fills the gap to it
+            // up to INSET columns in; further in it is cut back to the
+            // edge over as many again (the gap the original shows there
+            // opening up), and then slides out of the margin.
+            let template = blits[firsts[l as usize].unwrap()];
+            let page_top = (template[draw::TOPCLIP] & 0x1ff) as i32;
+            for (side, x) in exts[l as usize].iter().enumerate() {
+                let Some((x, e, kyp)) = x else { continue };
+                let left = side == 1;
+                let x0 = if left { e + x.start - x.cols } else { e - x.start };
+                let (c0, c1) = if left {
+                    let s = x0 + x.cols;
+                    let end = if s <= edge_l + INSET { s } else if s <= edge_l + 2 * INSET { 2 * (edge_l + INSET) - s } else { edge_l };
+                    (view_l, end - 1)
+                } else {
+                    let start = if x0 >= edge_r - INSET { x0 } else if x0 >= edge_r - 2 * INSET { 2 * (edge_r - INSET) - x0 } else { edge_r };
+                    (start, view_r - 1)
+                };
+                if c1 < c0 || x0 + x.cols <= c0 || x0 > c1 {
+                    continue;
+                }
+                let (Some(lc), Some(rc)) = (clip_col(c0, true).or(Some(0)), clip_col(c1, false).or(Some(0x3ff))) else { continue };
+                for (k, &(bank, bits)) in x.banks.iter().enumerate() {
+                    let mut n = template;
+                    n[COMMAND] = 0x8002;
+                    (n[draw::OFFSETLO], n[draw::OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
+                    n[XSTART] = (x0 & 0x3ff) as u16;
+                    n[draw::YSTART] = ((page_top + x.row + kyp - x.kyp) & 0x1ff) as u16;
+                    (n[draw::WIDTH], n[draw::HEIGHT]) = (x.cols as u16, x.rows as u16);
+                    n[draw::PALETTE] = bank << 8 | bank;
+                    (n[draw::SCALE_X], n[draw::SCALE_Y]) = (0x100, 0x100);
+                    (n[LEFTCLIP], n[RIGHTCLIP]) = (lc, rc);
+                    nb.push(n);
+                    nt.push((0xE8_0000 | (l as u64) << 17 | (side as u64) << 16 | k as u64) << 32 | frame::TAG_SCENERY);
+                    nm.push(motion.get(firsts[l as usize].unwrap()).copied().flatten());
+                }
+            }
+        }
         let ((al, ml), (ar, mr)) = axes[l as usize];
         // The original, cut at the axes.
         let mut o = *b;
@@ -1079,6 +1174,134 @@ fn mirror_apply(
 }
 
 impl Wide {
+    /// Layer `li`'s end `e` (its module's last column + 1 on the right,
+    /// its first on the left, in blit columns) grown outwards by the
+    /// texture library, once for its module, side and palettes: its art
+    /// near the end (its blits there drawn alone, the page's rows) is the
+    /// patches' source and what the growing continues, lit as the art
+    /// mirrored about its end is (blurred). Made only when `may` (the art
+    /// at the end is drawn); None while it cannot be.
+    #[allow(clippy::too_many_arguments)]
+    fn layer_ext(
+        &mut self, li: u8, module: u32, left: bool, e: i32, blits: &[frame::Blit], layer: &[Option<u8>], span: &[Option<(i32, i32)>],
+        gfx: &mut [u8], palette: &[u16], may: bool, page_top: i32, kyp: i32,
+    ) -> Option<LayerExt> {
+        use super::texlib::{quilt, Image};
+        use std::hash::{Hash, Hasher};
+        // Columns of art the growing continues, and takes patches from.
+        const KNOWN: i32 = 64;
+        const SRC: i32 = 192;
+        const TRIM: i32 = PICK_TRIM;
+        let near: Vec<usize> = (0..blits.len())
+            .filter(|&i| {
+                layer[i] == Some(li)
+                    && span[i].is_some_and(|(x0, x1)| if left { x0 < e + SRC + TRIM && x1 > e } else { x1 > e - SRC - TRIM && x0 < e })
+            })
+            .collect();
+        // (Keyed by the palettes too: the pixels name their slots.)
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut pals: Vec<u16> = near.iter().map(|&i| blits[i][draw::PALETTE]).collect();
+        pals.sort_unstable();
+        pals.dedup();
+        pals.hash(&mut h);
+        let k = (module, left, h.finish());
+        if let Some(x) = self.ext.get(&k) {
+            return x.clone();
+        }
+        if !may || near.is_empty() {
+            return None;
+        }
+        let ext_cols = 2 * self.margin as i32 + 32;
+        let buf = &mut self.layer_buf;
+        buf.fill(super::list::NONE);
+        for &i in &near {
+            let mut b = blits[i];
+            b[draw::COMMAND] |= 0x8000;
+            (b[draw::LEFTCLIP], b[draw::RIGHTCLIP], b[draw::TOPCLIP], b[draw::BOTCLIP]) = (0, 0x3ff, 0, 0x1ff);
+            draw::execute_to(&b, gfx, buf, 1024);
+        }
+        let rows = HEIGHT as i32;
+        let px = |x: i32, y: i32| buf[(((page_top + y) & 0x1ff) as usize) * 1024 + (x & 0x3ff) as usize];
+        // Outwards from the end: column i of the art is e - 1 - i (right)
+        // or e + i (left); the art's last column, empty ones trimmed.
+        let at = |i: i32| if left { e + i } else { e - 1 - i };
+        let t = (0..TRIM).find(|&i| (0..rows).any(|y| px(at(i), y) != super::list::NONE)).unwrap_or(0);
+        let mut src = Image::new(SRC as usize, rows as usize);
+        for y in 0..rows {
+            for i in 0..SRC {
+                // (Canvas order: outwards = to the right.)
+                src.px[(y * SRC + SRC - 1 - i) as usize] = px(at(t + i), y);
+            }
+        }
+        let mut canvas = Image::new((KNOWN + ext_cols) as usize, rows as usize);
+        for y in 0..rows {
+            for c in 0..KNOWN {
+                canvas.px[(y * canvas.w as i32 + c) as usize] = src.at((SRC - KNOWN + c) as usize, y as usize);
+            }
+        }
+        // The light: the art mirrored about its end, blurred (+-8).
+        let lum = |v: u16| -> Option<f32> {
+            (v != super::list::NONE).then(|| {
+                let k = palette[(v & 0x7fff) as usize];
+                ((k >> 10 & 31) + (k >> 5 & 31) + (k & 31)) as f32
+            })
+        };
+        const BLUR: i32 = 8;
+        let mut guide = vec![f32::NAN; canvas.w * canvas.h];
+        for y in 0..rows {
+            for c in KNOWN..canvas.w as i32 {
+                // (Mirrored: canvas column c shows art column 2*KNOWN-1-c,
+                // in src's columns SRC-KNOWN+that.)
+                let fc = SRC - KNOWN + 2 * KNOWN - 1 - c;
+                let (mut sum, mut n) = (0f32, 0f32);
+                for yy in (y - BLUR).max(0)..(y + BLUR + 1).min(rows) {
+                    for xx in (fc - BLUR).max(0)..(fc + BLUR + 1).min(SRC) {
+                        if let Some(l) = lum(src.at(xx as usize, yy as usize)) {
+                            sum += l;
+                            n += 1.0;
+                        }
+                    }
+                }
+                if n > 0.0 {
+                    guide[(y * canvas.w as i32 + c) as usize] = sum / n;
+                }
+            }
+        }
+        let t0 = std::time::Instant::now;
+        let started = (!cfg!(target_arch = "wasm32")).then(t0);
+        quilt(&src, &mut canvas, KNOWN as usize, &guide, palette, module as u64 ^ (left as u64) << 40, 24, super::texlib::LIGHT);
+        if std::env::var_os("UMK3_TEXDBG").is_some() {
+            eprintln!("layer_ext {module:08X} layer {li} {} {ext_cols}x{rows}: {:?}", if left { "left" } else { "right" }, started.map(|s| s.elapsed()));
+        }
+        // In screen order (the left side flipped back).
+        let mut out = vec![super::list::NONE; (ext_cols * rows) as usize];
+        for y in 0..rows {
+            for i in 0..ext_cols {
+                let o = if left { ext_cols - 1 - i } else { i };
+                out[(y * ext_cols + o) as usize] = canvas.at((KNOWN + i) as usize, y as usize);
+            }
+        }
+        let size = (ext_cols * rows) as usize;
+        let mut banks = vec![];
+        for (bank, layer) in bank_split(&out, palette) {
+            if self.ext_next + size > EXT_END {
+                // (Full: start over, everything made so far forgotten.)
+                self.ext.clear();
+                self.ext_next = EXT_BASE;
+                return None;
+            }
+            let at = self.ext_next;
+            self.ext_next += size;
+            for (k, &v) in layer.iter().enumerate() {
+                gfx[at + k] = if v != super::list::NONE { v as u8 } else { 0 };
+            }
+            banks.push((bank, (at * 8) as u32));
+        }
+        let x = LayerExt { banks, cols: ext_cols, rows, start: t, row: 0, kyp };
+        self.ext.insert(k, Some(x.clone()));
+        Some(x)
+    }
+
     /// The mirror axis for layer `li`'s end `e` (see [`mirror_apply`]),
     /// moved in only as far as the 4:3 picture's edge:
     /// the layer's art near the end is drawn alone and each column up to
@@ -1674,6 +1897,42 @@ fn relight_canvas(canvas: &mut super::texlib::Image, guide: &[f32], palette: &[u
         }
     }
     canvas.px = out;
+}
+
+/// A picture's palette banks, each a picture of the same size: the bank
+/// most of it is in first, as an underlay of all of it (the others'
+/// colours as their nearest in it), then each other bank's own pixels.
+/// (A blit for each bank alone left holes between them, which vector
+/// mode's smoothed edges opened onto the erase colour; the underlay alone
+/// lost shades its bank does not have.)
+fn bank_split(px: &[u16], palette: &[u16]) -> Vec<(u16, Vec<u16>)> {
+    let mut count = [0usize; 128];
+    for &v in px.iter().filter(|&&v| v != super::list::NONE) {
+        count[(v >> 8 & 0x7f) as usize] += 1;
+    }
+    let main = (0..128).max_by_key(|&k| count[k]).unwrap_or(0) as u16;
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
+    };
+    let mut near: std::collections::HashMap<u16, u16> = Default::default();
+    let under: Vec<u16> = px
+        .iter()
+        .map(|&v| {
+            if v == super::list::NONE || v >> 8 & 0x7f == main {
+                return v;
+            }
+            let want = rgb(v);
+            *near.entry(v).or_insert_with(|| {
+                (1..256u16).map(|i| main << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(main << 8)
+            })
+        })
+        .collect();
+    let mut layers = vec![(main, under)];
+    for k in (0..128u16).filter(|&k| k != main && count[k as usize] > 0) {
+        layers.push((k, px.iter().map(|&v| if v != super::list::NONE && v >> 8 & 0x7f == k { v } else { super::list::NONE }).collect()));
+    }
+    layers
 }
 
 /// Each margin of a 4:3 picture `src` grown outwards from its edge by
@@ -3200,7 +3459,7 @@ impl Board {
         }
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
-            mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
+            mirror_apply(w, &info, &mut self.gfx, &self.palette, &mut out, &mut motion);
             select_margins(&self.gfx, &self.palette, &mut out, &mut motion);
             if std::env::var_os("UMK3_NOTEX").is_none() {
                 select_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
