@@ -117,7 +117,13 @@ pub struct Wide {
     ext: super::FastMap<(u32, bool, u64), Option<LayerExt>>,
     ext_next: usize,
     ext_seen: std::collections::HashSet<(u32, bool)>,
+    /// Palettes only the margins use ([`wide_palettes`]): bank
+    /// [`WIDE_BANK`] + i holds the ROM palette `.0`, last used in frame `.1`.
+    pal_banks: Vec<(u32, u64)>,
 }
+
+/// Palette RAM banks the game never uses (its slots are 0-59h of 80h).
+const WIDE_BANK: u16 = 0x5A;
 
 /// A background layer's end grown outwards ([`Wide::layer_ext`]): its
 /// pixels in the graphics ROM, a blit's worth for each palette bank
@@ -172,6 +178,7 @@ impl Wide {
             ext: Default::default(),
             ext_next: EXT_BASE,
             ext_seen: Default::default(),
+            pal_banks: vec![(0, 0); 0x80 - WIDE_BANK as usize],
         }
     }
     /// The picture's width.
@@ -2715,6 +2722,96 @@ struct Overlay<'a> {
 /// Accesses after which the wide pass is taken to have run away.
 const OVERLAY_MAX: u64 = 2_000_000;
 
+/// Palettes the wide pass loaded: background blocks streamed in only for
+/// the margins, whose palettes the game has not loaded (their slot's
+/// colours are zeros, or another palette's). Each goes to a bank of its
+/// own past the game's slots, its ROM colours written there every frame,
+/// faded as the game's own background palettes are now; the blits using
+/// it are moved there. (The slot the pass took is free in the game, which
+/// may load something else into it any time.)
+fn wide_palettes(ov: &mut Overlay, blits: &mut [frame::Blit], frame: u64) {
+    const SLOTS: u32 = 0x0105_BB30;
+    let board = &*ov.board;
+    let long = |m: &dyn Fn(u32) -> u16, a: u32| m(a) as u32 | (m(a + 16) as u32) << 16;
+    let mut moved: Vec<(u16, u32)> = Vec::new();
+    for s in 0..WIDE_BANK as u32 {
+        let a = SLOTS + s * 0x40;
+        let new = long(&|a| ov.writes.get(&a).copied().unwrap_or_else(|| board.ram_w(a)), a);
+        if new >= 0xFF80_0000 && new != long(&|a| board.ram_w(a), a) {
+            moved.push((s as u16, new));
+        }
+    }
+    if moved.is_empty() {
+        return;
+    }
+    let rom = |a: u32| board.rom[((a - 0xFF80_0000) >> 4) as usize];
+    let rgb = |k: u16| [(k >> 10 & 31) as u32, (k >> 5 & 31) as u32, (k & 31) as u32];
+    // The fade: per channel, the median over the game's background slots
+    // in use of their colours now against their ROM colours.
+    let mut ratios: [Vec<f32>; 3] = Default::default();
+    for s in 0x23..WIDE_BANK as u32 {
+        let a = SLOTS + s * 0x40;
+        let p = long(&|a| board.ram_w(a), a);
+        if board.ram_w(a + 0x20) == 0 || p < 0xFF80_0000 {
+            continue;
+        }
+        let n = (rom(p) as u32).min(256);
+        let (mut have, mut want) = ([0u32; 3], [0u32; 3]);
+        for i in 0..n {
+            let (h, w) = (rgb(board.palette[(s << 8 | i) as usize]), rgb(rom(p + 16 + i * 16)));
+            for k in 0..3 {
+                (have[k], want[k]) = (have[k] + h[k], want[k] + w[k]);
+            }
+        }
+        for k in 0..3 {
+            if want[k] >= 64 {
+                ratios[k].push(have[k] as f32 / want[k] as f32);
+            }
+        }
+    }
+    let fade: [f32; 3] = std::array::from_fn(|k| {
+        let r = &mut ratios[k];
+        r.sort_by(f32::total_cmp);
+        r.get(r.len() / 2).copied().map_or(1.0, |v| if (v - 1.0).abs() < 0.04 { 1.0 } else { v })
+    });
+    let faded: Vec<Vec<u16>> = moved
+        .iter()
+        .map(|&(_, p)| {
+            (0..(rom(p) as u32).min(256))
+                .map(|j| {
+                    let k = rom(p + 16 + j * 16);
+                    let c = rgb(k);
+                    let f = |i: usize| ((c[i] as f32 * fade[i]).round() as u16).min(31);
+                    k & 0x8000 | f(0) << 10 | f(1) << 5 | f(2)
+                })
+                .collect()
+        })
+        .collect();
+    let Some(w) = ov.board.wide.as_mut() else { return };
+    let mut to: Vec<(u16, u16)> = Vec::new();
+    let mut colours: Vec<(u16, Vec<u16>)> = Vec::new();
+    for (&(s, p), c) in moved.iter().zip(faded) {
+        let i = match w.pal_banks.iter().position(|b| b.0 == p) {
+            Some(i) => i,
+            None => (0..w.pal_banks.len()).min_by_key(|&i| (w.pal_banks[i].0 != 0, w.pal_banks[i].1)).unwrap(),
+        };
+        w.pal_banks[i] = (p, frame);
+        let bank = WIDE_BANK + i as u16;
+        to.push((s, bank));
+        colours.push((bank, c));
+    }
+    for (bank, c) in colours {
+        let at = (bank as usize) << 8;
+        ov.board.palette[at..at + c.len()].copy_from_slice(&c);
+    }
+    for b in blits.iter_mut() {
+        let s = b[draw::PALETTE] >> 8 & 0x7f;
+        if let Some(&(_, bank)) = to.iter().find(|t| t.0 == s) {
+            b[draw::PALETTE] = bank << 8 | bank;
+        }
+    }
+}
+
 impl Mem for Overlay<'_> {
     fn rd(&mut self, a: u32) -> u16 {
         self.n += 1;
@@ -3537,6 +3634,9 @@ impl Board {
                 }
                 super::set_stream_extra(0);
                 let (mut b, mut mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
+                if std::env::var_os("UMK3_NOWIDEPAL").is_none() {
+                    wide_palettes(&mut ov, &mut b.0, frames);
+                }
                 let mut info = if no_mirror { LayerInfo::default() } else { mirror_layers(&mut ov, &b.0, &b.1, margin as i32) };
                 if !no_mirror && std::env::var_os("UMK3_NOFILL").is_none() {
                     layer_fill(&mut ov, &mut info, &mut b, &mut mo, margin as i32);
