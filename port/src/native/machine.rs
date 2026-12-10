@@ -661,6 +661,40 @@ fn mirror_apply(
     let mut nb = Vec::with_capacity(blits.len());
     let mut nt = Vec::with_capacity(blits.len());
     let mut nm = Vec::with_capacity(blits.len());
+    // First, behind everything: the background layers mirrored about the
+    // 4:3 edges into the margins, as the screen itself would be. Seen only
+    // where nothing else draws: holes in a layer's art the original never
+    // shows (Pit 3's back wall, open in its upper rows just past the 4:3
+    // picture) had shown the backdrop as bars.
+    if std::env::var_os("UMK3_NOUNDERLAY").is_none() {
+        for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
+            let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
+            let mo = motion.get(i).copied().flatten();
+            for left in [true, false] {
+                // (Not sparse layers: the dark between the lair's pillars is
+                // its backdrop, and a pillar mirrored there a butterfly.)
+                let g = if left { gaps[l as usize].0 } else { gaps[l as usize].1 };
+                if g.is_some() {
+                    continue;
+                }
+                let near = if left { x0 < edge_l + margin && x1 > edge_l } else { x1 > edge_r - margin && x0 < edge_r };
+                if !near {
+                    continue;
+                }
+                let e = if left { edge_l } else { edge_r };
+                let mut m = *b;
+                m[XSTART] = ((2 * e - 1 - col(b[XSTART])) & 0x3ff) as u16;
+                m[COMMAND] ^= 0x10;
+                let clip = if left { clip_col(e - 1, false) } else { clip_col(e, true) };
+                let Some(v) = clip else { continue };
+                (m[LEFTCLIP], m[RIGHTCLIP]) = if left { (0, v) } else { (v, 0x3ff) };
+                nb.push(m);
+                // (Its own tags: mirror copies' bits and bit 29.)
+                nt.push(t ^ if left { 0xA000_0000 } else { 0x6000_0000 });
+                nm.push(mo.map(|(dx, dy)| (-dx, dy)));
+            }
+        }
+    }
     for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
         let mo = motion.get(i).copied().flatten();
         let Some(l) = layer[i] else {
