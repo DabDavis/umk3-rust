@@ -1031,7 +1031,10 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
     let tiled = |i: usize, inner: i32, left: bool| {
         let (_, _, y0, y1) = ext[i].unwrap();
         ext.iter().enumerate().any(|(j, e)| {
-            j != i && e.is_some_and(|(a0, a1, b0, b1)| (if left { (a0 - inner).abs() <= 1 } else { (a1 - inner).abs() <= 1 }) && b0 < y1 && y0 < b1 && b1 - b0 >= 16)
+            // (Side by side for 16 rows at least: a fighter's portrait
+            // piece just touching a VS screen corner light in its last row
+            // had left the light in the 4:3 corner for that frame.)
+            j != i && e.is_some_and(|(a0, a1, b0, b1)| (if left { (a0 - inner).abs() <= 1 } else { (a1 - inner).abs() <= 1 }) && y1.min(b1) - y0.max(b0) >= 16)
         })
     };
     for (i, b) in blits.iter_mut().enumerate() {
