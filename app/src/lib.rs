@@ -54,6 +54,8 @@ pub struct Opts {
     pub vector: bool,
     /// Where vector mode keeps its results.
     pub vector_cache: Option<String>,
+    /// A level patch (the level editor's: program ROM words) applied to the ROM at start.
+    pub patch: Option<String>,
 }
 
 /// The display-list preparer with `o`'s vector mode.
@@ -92,8 +94,18 @@ pub fn load(o: &Opts) -> Result<Machine, String> {
     Ok(machine(roms, o.wide, cmos.as_deref()))
 }
 
-/// The ROM images: from --zip's sets, else the files.
+/// The ROM images: from --zip's sets, else the files; --patch applied.
 fn load_roms(o: &Opts) -> Result<roms::Roms, String> {
+    let mut r = load_roms_unpatched(o)?;
+    if let Some(p) = &o.patch {
+        let text = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
+        let n = umk3_port::native::level::apply_patch(&mut r.prog, &text).map_err(|e| format!("{p}: {e}"))?;
+        eprintln!("{p}: {n} program ROM words patched");
+    }
+    Ok(r)
+}
+
+fn load_roms_unpatched(o: &Opts) -> Result<roms::Roms, String> {
     Ok(if let Some(z) = &o.zip {
         let data: Vec<Vec<u8>> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect::<Result<_, _>>()?;
         let mut r = roms::from_zips(&data.iter().map(Vec::as_slice).collect::<Vec<_>>())?;
@@ -536,6 +548,7 @@ pub fn cli() -> ExitCode {
         exact: args.iter().any(|a| a == "--exact"),
         vector: args.iter().any(|a| a == "--vector"),
         vector_cache: arg(&args, "--vector-cache"),
+        patch: arg(&args, "--patch"),
         wide: match wide_margin(&args) {
             Ok(m) => m,
             Err(e) => {

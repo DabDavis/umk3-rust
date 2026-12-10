@@ -109,14 +109,19 @@ fn init() {
 }
 
 /// Starts the game on the canvas `#umk3` from the ROM set (`zip`, and
-/// `zip2` for a split set's parent), the kept CMOS if any, 16:9 if `wide`.
+/// `zip2` for a split set's parent), the kept CMOS if any, 16:9 if `wide`,
+/// with the level editor's `patch` (its text) if given.
 #[wasm_bindgen]
-pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: bool, exact: bool) -> Result<(), String> {
+pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: bool, exact: bool, patch: Option<String>) -> Result<(), String> {
     let mut zips: Vec<&[u8]> = vec![&zip];
     if let Some(z) = &zip2 {
         zips.push(z);
     }
-    let roms = umk3::roms::from_zips(&zips)?;
+    let mut roms = umk3::roms::from_zips(&zips)?;
+    if let Some(p) = patch.as_deref().filter(|p| !p.trim().is_empty()) {
+        let n = umk3_port::native::level::apply_patch(&mut roms.prog, p).map_err(|e| format!("your level edits: {e}"))?;
+        js_status(&format!("with your level edits ({n} words)"));
+    }
     if roms.snd.is_none() {
         js_status("the set has no sound ROMs: silent");
     }

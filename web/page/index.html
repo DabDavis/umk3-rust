@@ -57,6 +57,7 @@
       <input id="zip2" type="file" accept=".zip">
     </details>
     <label class="check"><input id="wide" type="checkbox" checked> Wide screen (16:9, the scenery carried into the margins)</label>
+    <label class="check" id="edits-row" hidden><input id="edits" type="checkbox" checked> Play with my level edits (<span id="edits-what"></span>)</label>
     <details>
       <summary>Controls</summary>
       <table class="keys">
@@ -70,7 +71,7 @@
     </details>
     <div class="error" id="error"></div>
     <div class="row"><button type="submit" id="go" class="primary" disabled>Loading…</button></div>
-    <div class="note">Settings, audits and high scores are kept in this browser. Source: <a href="https://github.com/DabDavis/umk3-rust" target="_blank" rel="noopener" style="color: var(--dim)">umk3-rust</a>.</div>
+    <div class="note">Settings, audits and high scores are kept in this browser. <a href="./levels.html" style="color: var(--dim)">Level viewer and editor</a>. Source: <a href="https://github.com/DabDavis/umk3-rust" target="_blank" rel="noopener" style="color: var(--dim)">umk3-rust</a>.</div>
   </form>
 </div>
 <div id="status">loading…</div>

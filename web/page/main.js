@@ -103,6 +103,14 @@ window.umk3Page = {
 };
 $('notice-reload').onclick = () => location.reload();
 
+// ---- the level editor's edits (levels.html keeps them as patch text)
+const keptPatch = (() => { try { return localStorage.getItem('umk3-level-patch'); } catch { return null; } })();
+if (keptPatch) {
+  const n = keptPatch.split('\n').filter((l) => l && !l.startsWith('#')).length;
+  $('edits-what').textContent = `${n} changed words from the level editor`;
+  $('edits-row').hidden = false;
+}
+
 // ---- remembered ROM sets: a File System Access handle in IndexedDB
 // (Chromium), never the file itself.
 const canRemember = typeof window.showOpenFilePicker === 'function' && typeof indexedDB !== 'undefined';
@@ -188,7 +196,7 @@ $('gate').addEventListener('submit', async (e) => {
     const zip = new Uint8Array(await (await fileOf(picked)).arrayBuffer());
     const f2 = $('zip2').files[0];
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
-    start(zip, zip2, keptCmos(), $('wide').checked, false);
+    start(zip, zip2, keptCmos(), $('wide').checked, false, $('edits').checked ? keptPatch : undefined);
     document.body.classList.add('playing');
     $('umk3').focus();
   } catch (err) {
