@@ -1,7 +1,7 @@
 //! The window: winit for events, wgpu to show the frame. The game's
 //! picture (400 x 254, palette already applied on the CPU) is uploaded as
-//! a texture each frame and drawn as one triangle, scaled with nearest
-//! sampling to the largest 4:3 rectangle that fits.
+//! a texture each frame and drawn as one triangle, scaled to the largest
+//! 4:3 rectangle that fits (F7: hard pixels or smoothed).
 //!
 //! The game runs on its own thread ([`run_game`]), paced to the board's
 //! frame rate, with the sound. It hands over each frame's picture and
@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use umk3_port::native::machine::{Board, FRAME_SECONDS, HEIGHT};
@@ -46,6 +46,8 @@ struct Shared {
     use_list: AtomicBool,
     /// Vector mode (F8 toggles).
     vector: AtomicBool,
+    /// The picture filter (F7 steps through).
+    filter: AtomicU8,
     /// Atlas changes not yet taken by the window, in order, and the latest
     /// game frame's list (frame number; None: not drawable). One lock, so
     /// the window never takes a list without the sprites it uses.
@@ -228,6 +230,7 @@ impl Renderer {
         }
         let use_list = self.shared.use_list.load(Ordering::Relaxed);
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
+        g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
         g.draw_to(frame, use_list, t);
     }
 }
@@ -283,6 +286,10 @@ impl ApplicationHandler for App {
                         ElementState::Pressed => {
                             if k == KeyCode::Escape {
                                 el.exit();
+                            }
+                            if k == KeyCode::F7 && !event.repeat {
+                                let v = (self.shared.filter.load(Ordering::Relaxed) + 1) % 3;
+                                self.shared.filter.store(v, Ordering::Relaxed);
                             }
                             if k == KeyCode::F8 && !event.repeat {
                                 let v = !self.shared.vector.load(Ordering::Relaxed);
@@ -343,6 +350,7 @@ pub fn play(opts: Opts) -> ExitCode {
         stopped: Mutex::new(None),
         use_list: AtomicBool::new(!opts.exact),
         vector: AtomicBool::new(opts.vector),
+        filter: AtomicU8::new(opts.filter),
         list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();

@@ -136,6 +136,12 @@ resolution:
   fades apply. The finished page is also given to the display list as a
   picture of its own (`port/src/native/still.rs`), so the title is drawn
   by the GPU path and vector mode smooths it and its margins, in 4:3 too.
+- **Picture filter** (`--filter 0|1|2`, F7 in the window and the browser):
+  off, bilinear, or a CRT (scanlines, an aperture grille, a glow around what
+  is bright). The list is drawn offscreen at a whole number of times the
+  picture and averaged over one game pixel's area, which is bilinear
+  sampling wherever smooth motion has put each sprite. Scanlines fade out
+  below 3.5 screen pixels a line. Vector mode takes only the CRT.
 - **Vector mode** (`--vector`, F8 in the window and the browser). Each
   sprite, the first time it is drawn, is made smooth on a worker thread
   from the player's own ROM (crate `vector/`; nothing is shipped): its
@@ -158,7 +164,7 @@ it is becomes a picture under the blits that follow; once it has stayed the
 same for a few frames, vector mode smooths it a palette at a time. Only for
 a frame in which the CPU writes into the page on screen after the display
 interrupt does the window show the CPU picture.
-F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, Tab fast-forwards.
+F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, F7 the picture filter, Tab fast-forwards.
 
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
 5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.

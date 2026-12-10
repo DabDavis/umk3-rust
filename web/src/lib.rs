@@ -228,6 +228,9 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
                 if code == "F9" && !e.repeat() {
                     g.use_list = !g.use_list;
                 }
+                if code == "F7" && !e.repeat() {
+                    FILTER.with(|f| f.set((f.get() + 1) % 3));
+                }
                 if code == "F8" && !e.repeat() {
                     g.vector = !g.vector;
                 }
@@ -300,6 +303,8 @@ fn animate(game: Rc<RefCell<Game>>) {
 }
 
 thread_local! {
+    /// The picture filter (F7): off, soft, CRT.
+    static FILTER: Cell<u8> = const { Cell::new(0) };
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
     /// Time spent (ms) since the last perf(): board frames run, list
@@ -521,6 +526,7 @@ impl Game {
         }
         let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
         let t3 = now();
+        g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
         g.draw(self.use_list, lt);
         perf_add(3, now() - t3);
         perf_add(4, 1.0);

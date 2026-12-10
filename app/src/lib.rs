@@ -1,7 +1,7 @@
 //! umk3: the game run natively (umk3-port's rewrites, no emulated CPU),
 //! in a wgpu window, or headless.
 //!
-//!   umk3 [play] [--zip umk3.zip[,mk3.zip]] [--prog F] [--gfx F] [--snd F] [--cmos F] [--wide [W:H]] [--exact]
+//!   umk3 [play] [--zip umk3.zip[,mk3.zip]] [--prog F] [--gfx F] [--snd F] [--cmos F] [--wide [W:H]] [--exact] [--filter 0|1|2]
 //!   umk3 run FRAMES [--wide [W:H]] [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
 //!            [--bot [--tower N]]  (P1 played from RAM: always wins; --tower picks the tower)
 //!            [--hd K]  (with --ppm/--every: the display list drawn K times larger, OUT.FRAME.hd.ppm)
@@ -17,7 +17,7 @@
 //! Keys (cabinet layout: top row HP BL HK, bottom row LP RN LK):
 //!   P1  arrows move    Q HP  W BL  E HK   A LP  S RN  D LK   5 coin  1 start
 //!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
-//!   F2 test   F3 service coin   Tab fast-forward   F8 vector mode   F9 GPU/CPU drawing   Esc quit
+//!   F2 test   F3 service coin   Tab fast-forward   F7 filter (off, soft, CRT)   F8 vector mode   F9 GPU/CPU drawing   Esc quit
 
 #[cfg(not(target_arch = "wasm32"))]
 mod audio;
@@ -50,6 +50,8 @@ pub struct Opts {
     pub wide: usize,
     /// Window: start with the CPU's picture (F9 switches).
     pub exact: bool,
+    /// Window: the picture filter at start (F7): 0 off, 1 soft, 2 CRT.
+    pub filter: u8,
     /// Vector mode at start (see [`vecmode`]).
     pub vector: bool,
     /// Where vector mode keeps its results.
@@ -548,6 +550,7 @@ pub fn cli() -> ExitCode {
         cmos: arg(&args, "--cmos"),
         cmos_init: None,
         exact: args.iter().any(|a| a == "--exact"),
+        filter: arg(&args, "--filter").and_then(|s| s.parse().ok()).unwrap_or(0),
         vector: args.iter().any(|a| a == "--vector"),
         vector_cache: arg(&args, "--vector-cache"),
         patch: arg(&args, "--patch"),

@@ -1,6 +1,7 @@
 //! The wgpu side of the window, native and in the browser: the CPU
 //! picture as one texture, or the display list ([`crate::listgpu`]),
-//! scaled to the largest rectangle of the picture's shape.
+//! scaled to the largest rectangle of the picture's shape, its pixels hard
+//! or smoothed ([`Filter`]).
 
 use umk3_port::native::machine::{HEIGHT, WIDTH};
 
@@ -22,9 +23,156 @@ fn vs(@builtin(vertex_index) i: u32) -> Out {
 
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
-    return textureSample(tex, smp, i.uv);
+    // The nearest texel, whatever the sampler.
+    let dim = vec2<f32>(textureDimensions(tex));
+    return textureSampleLevel(tex, smp, (floor(i.uv * dim) + 0.5) / dim, 0.0);
+}
+
+// How much of [a, a + r] texels n and n + 1 cover.
+fn over(a: f32, r: f32, n: f32) -> vec2<f32> {
+    return max(min(vec2<f32>(n + 1.0, n + 2.0), vec2<f32>(a + r)) - max(vec2<f32>(n, n + 1.0), vec2<f32>(a)), vec2<f32>(0.0));
+}
+
+// The mean over one game pixel's area around the point (KX x KY texels, at
+// most 5): the same as bilinear sampling of each sprite's own pixels,
+// wherever the sprite is on the grid. Each linear sample is two texels.
+const KX: f32 = 1.0;
+const KY: f32 = 1.0;
+@fragment
+fn fs_soft(i: Out) -> @location(0) vec4<f32> {
+    let dim = vec2<f32>(textureDimensions(tex));
+    let k = vec2<f32>(KX, KY);
+    let a = i.uv * dim - k * 0.5;
+    let n = floor(a);
+    var c = vec4<f32>(0.0);
+    for (var y = 0; y < 3; y++) {
+        let ny = n.y + f32(y) * 2.0;
+        let oy = over(a.y, k.y, ny);
+        let wy = oy.x + oy.y;
+        if wy <= 0.0 { continue; }
+        for (var x = 0; x < 3; x++) {
+            let nx = n.x + f32(x) * 2.0;
+            let ox = over(a.x, k.x, nx);
+            let wx = ox.x + ox.y;
+            if wx <= 0.0 { continue; }
+            let p = vec2<f32>(nx + 0.5 + ox.y / wx, ny + 0.5 + oy.y / wy);
+            c += textureSampleLevel(tex, smp, p / dim, 0.0) * wx * wy;
+        }
+    }
+    return c / (k.x * k.y);
+}
+
+// What glows: the bright of the softened picture, at the glow's size.
+const GLOW_FROM: f32 = 0.38;
+@fragment
+fn fs_bright(i: Out) -> @location(0) vec4<f32> {
+    let f = fwidth(i.uv);
+    var c = vec3<f32>(0.0);
+    for (var n = 0; n < 16; n++) {
+        let o = (vec2<f32>(f32(n % 4), f32(n / 4)) - 1.5) / 4.0;
+        let s = textureSampleLevel(tex, smp, i.uv + o * f, 0.0).rgb;
+        let m = max(s.r, max(s.g, s.b));
+        c += s * max(m - GLOW_FROM, 0.0) / max(m * (1.0 - GLOW_FROM), 0.001);
+    }
+    return vec4<f32>(c / 16.0, 1.0);
+}
+
+fn blur(uv: vec2<f32>, d: vec2<f32>) -> vec4<f32> {
+    let step = d / vec2<f32>(textureDimensions(tex));
+    var c = vec3<f32>(0.0);
+    var w = 0.0;
+    for (var n = -8; n <= 8; n++) {
+        let g = exp(-f32(n * n) / 26.0);
+        c += textureSampleLevel(tex, smp, uv + step * f32(n), 0.0).rgb * g;
+        w += g;
+    }
+    return vec4<f32>(c / w, 1.0);
+}
+@fragment
+fn fs_blur_h(i: Out) -> @location(0) vec4<f32> { return blur(i.uv, vec2<f32>(1.0, 0.0)); }
+@fragment
+fn fs_blur_v(i: Out) -> @location(0) vec4<f32> { return blur(i.uv, vec2<f32>(0.0, 1.0)); }
+
+// A tube: each of the picture's lines a beam, wider where brighter, seen
+// through an aperture grille, with the glow over it.
+const ROWS: f32 = 1.0; // the picture's lines
+const LINE: f32 = 1.0; // screen pixels a line
+const DOT: f32 = 1.0; // screen pixels a grille stripe
+const GLOW: f32 = 0.30;
+const MASK: f32 = 0.22;
+@group(1) @binding(0) var glow: texture_2d<f32>;
+@group(1) @binding(1) var glow_smp: sampler;
+fn beam(x: f32, line: f32, y: f32) -> vec3<f32> {
+    let c = textureSampleLevel(tex, smp, vec2<f32>(x, (line + 0.5) / ROWS), 0.0).rgb;
+    let s = 0.30 + 0.17 * sqrt(c);
+    let d = y - line - 0.5;
+    return c * exp(-d * d / (2.0 * s * s));
+}
+@fragment
+fn fs_crt(i: Out) -> @location(0) vec4<f32> {
+    let y = i.uv.y * ROWS;
+    let n = floor(y - 0.5);
+    let lines = beam(i.uv.x, n, y) + beam(i.uv.x, n + 1.0, y);
+    let plain = textureSampleLevel(tex, smp, i.uv, 0.0).rgb;
+    // Too few screen pixels a line for a beam: no lines, not moire.
+    let k = smoothstep(2.0, 3.5, LINE);
+    var c = mix(plain, lines * 1.18, k);
+    let stripe = u32(i.pos.x / DOT) % 3u;
+    let m = vec3<f32>(f32(stripe == 0u), f32(stripe == 1u), f32(stripe == 2u));
+    c *= mix(vec3<f32>(1.0 - MASK), vec3<f32>(1.0), m) / (1.0 - MASK * 0.667);
+    let g = textureSampleLevel(glow, glow_smp, i.uv, 0.0).rgb * GLOW;
+    c = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return vec4<f32>(1.0 - (1.0 - c) * (1.0 - g), 1.0);
 }
 "#;
+
+/// How the picture's pixels are scaled up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filter {
+    /// Hard pixels (the nearest).
+    Off,
+    /// Bilinear.
+    Soft,
+    /// As on a CRT: scanlines, a grille and a glow.
+    Crt,
+}
+
+impl Filter {
+    pub fn from_index(n: u8) -> Self {
+        [Filter::Off, Filter::Soft, Filter::Crt][n as usize % 3]
+    }
+}
+
+/// Offscreen pixels per game pixel at most (fs_soft's reach): the steps
+/// smooth motion moves in.
+const MAX_K: u32 = 4;
+
+/// A picture drawn into, then sampled from.
+struct Target {
+    view: wgpu::TextureView,
+    bind: wgpu::BindGroup,
+}
+
+/// The filter's passes, for one window size.
+struct Passes {
+    /// The place and size they were made for.
+    rect: [u32; 2],
+    k: [u32; 2],
+    /// The list, at `k` times the picture.
+    big: Target,
+    /// Softened, at the window's resolution.
+    soft: Target,
+    /// Softening `big`, and the CPU's picture (one texel a pixel).
+    p_big: wgpu::RenderPipeline,
+    p_cpu: wgpu::RenderPipeline,
+    /// The glow, and half blurred.
+    glow: Target,
+    glow_h: Target,
+    p_bright: wgpu::RenderPipeline,
+    p_blur_h: wgpu::RenderPipeline,
+    p_blur_v: wgpu::RenderPipeline,
+    p_crt: wgpu::RenderPipeline,
+}
 
 pub struct Gpu {
     /// Called just before each present (winit's pre_present_notify).
@@ -41,6 +189,12 @@ pub struct Gpu {
     /// The render target's format (sRGB).
     format: wgpu::TextureFormat,
     pub list: crate::listgpu::ListGpu,
+    pub filter: Filter,
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    pl: wgpu::PipelineLayout,
+    pl2: wgpu::PipelineLayout,
+    passes: Option<Passes>,
     /// The adapter and its backend, for the page's status line.
     adapter: String,
 }
@@ -104,8 +258,8 @@ impl Gpu {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -129,43 +283,17 @@ impl Gpu {
                 },
             ],
         });
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
-            ],
-        });
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: None,
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
-        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[Some(&layout)],
-            ..Default::default()
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: None,
-            layout: Some(&pl),
-            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), buffers: &[], compilation_options: Default::default() },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                targets: &[Some(format.into())],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let bind = bind_group(&device, &layout, &view, &sampler);
+        let pl = |groups: &[Option<&wgpu::BindGroupLayout>]| {
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: groups, ..Default::default() })
+        };
+        // (The second: a picture and its glow.)
+        let (pl, pl2) = (pl(&[Some(&layout)]), pl(&[Some(&layout), Some(&layout)]));
+        let pipeline = pipeline(&device, &pl, format, "fs", &[]);
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Ok(Gpu { adapter, notify, surface, device, queue, config, pipeline, texture, bind, pw, format, list })
+        Ok(Gpu { adapter, notify, surface, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Off, layout, sampler, pl, pl2, passes: None })
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -212,29 +340,58 @@ impl Gpu {
     pub fn draw_to(&mut self, frame: wgpu::SurfaceTexture, use_list: bool, t: f32) {
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(self.format), ..Default::default() });
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        // The largest rectangle of the picture's shape in the window,
+        // centred: 400 columns fill 4:3, as on the cabinet's monitor.
+        let (w, h) = (self.config.width as f32, self.config.height as f32);
+        let aspect = 4.0 / 3.0 * self.pw as f32 / WIDTH as f32;
+        let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
+        let use_list = use_list && self.list.ready();
+        // (Vector mode smooths its own.)
+        let vector = use_list && self.list.vector();
+        let filter = if vector && self.filter == Filter::Soft { Filter::Off } else { self.filter };
+        if filter != Filter::Off {
+            self.make_passes([vw.round().max(1.0) as u32, vh.round().max(1.0) as u32]);
+        }
+        let ps = self.passes.as_ref().filter(|_| filter != Filter::Off);
+        if let Some(p) = ps {
+            if use_list && !vector {
+                let mut pass = begin(&mut enc, &p.big.view);
+                self.list.draw(&self.queue, &mut pass, t, Some(p.k));
+            }
+            if filter == Filter::Crt {
+                {
+                    let mut pass = begin(&mut enc, &p.soft.view);
+                    if vector {
+                        self.list.draw(&self.queue, &mut pass, t, None);
+                    } else {
+                        soften(&mut pass, p, use_list, &self.bind);
+                    }
+                }
+                for (to, pipe, from) in [(&p.glow, &p.p_bright, &p.soft), (&p.glow_h, &p.p_blur_h, &p.glow), (&p.glow, &p.p_blur_v, &p.glow_h)] {
+                    let mut pass = begin(&mut enc, &to.view);
+                    pass.set_pipeline(pipe);
+                    pass.set_bind_group(0, &from.bind, &[]);
+                    pass.draw(0..3, 0..1);
+                }
+            }
+        }
         {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: None,
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-                })],
-                ..Default::default()
-            });
-            // The largest rectangle of the picture's shape in the window,
-            // centred: 400 columns fill 4:3, as on the cabinet's monitor.
-            let (w, h) = (self.config.width as f32, self.config.height as f32);
-            let aspect = 4.0 / 3.0 * self.pw as f32 / WIDTH as f32;
-            let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
+            let mut pass = begin(&mut enc, &view);
             pass.set_viewport((w - vw) / 2.0, (h - vh) / 2.0, vw, vh, 0.0, 1.0);
-            if use_list && self.list.ready() {
-                self.list.draw(&self.queue, &mut pass, t);
-            } else {
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, &self.bind, &[]);
-                pass.draw(0..3, 0..1);
+            match (filter, ps) {
+                (Filter::Soft, Some(p)) => soften(&mut pass, p, use_list, &self.bind),
+                (Filter::Crt, Some(p)) => {
+                    pass.set_pipeline(&p.p_crt);
+                    pass.set_bind_group(0, &p.soft.bind, &[]);
+                    pass.set_bind_group(1, &p.glow.bind, &[]);
+                    pass.draw(0..3, 0..1);
+                }
+                _ if use_list => self.list.draw(&self.queue, &mut pass, t, None),
+                _ => {
+                    pass.set_pipeline(&self.pipeline);
+                    pass.set_bind_group(0, &self.bind, &[]);
+                    pass.draw(0..3, 0..1);
+                }
             }
         }
         self.queue.submit([enc.finish()]);
@@ -243,5 +400,103 @@ impl Gpu {
         }
         self.queue.present(frame);
     }
+
+    /// Makes [`Gpu::passes`] for a picture of that size on screen.
+    fn make_passes(&mut self, rect: [u32; 2]) {
+        if self.passes.as_ref().is_some_and(|p| p.rect == rect) {
+            return;
+        }
+        let rows = HEIGHT as u32;
+        let near = |v: u32, p: u32| ((v as f32 / p as f32).round() as u32).clamp(1, MAX_K);
+        let k = [near(rect[0], self.pw), near(rect[1], rows)];
+        let target = |size: [u32; 2]| {
+            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("filter"),
+                size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+            let bind = bind_group(&self.device, &self.layout, &view, &self.sampler);
+            Target { view, bind }
+        };
+        // (The glow as wide on any screen: a texel about 1.5 game pixels.)
+        let small = [self.pw * 2 / 3, rows * 2 / 3];
+        let pipe = |f, c: &[(&str, f64)]| pipeline(&self.device, if f == "fs_crt" { &self.pl2 } else { &self.pl }, self.format, f, c);
+        let p = Passes {
+            rect,
+            k,
+            big: target([k[0] * self.pw, k[1] * rows]),
+            soft: target(rect),
+            p_big: pipe("fs_soft", &[("KX", k[0] as f64), ("KY", k[1] as f64)]),
+            p_cpu: pipe("fs_soft", &[("KX", 1.0), ("KY", 1.0)]),
+            glow: target(small),
+            glow_h: target(small),
+            p_bright: pipe("fs_bright", &[]),
+            p_blur_h: pipe("fs_blur_h", &[]),
+            p_blur_v: pipe("fs_blur_v", &[]),
+            p_crt: pipe("fs_crt", &[("ROWS", rows as f64), ("LINE", rect[1] as f64 / rows as f64), ("DOT", (rect[1] as f64 / 1080.0).round().max(1.0))]),
+        };
+        self.passes = Some(p);
+    }
 }
 
+fn soften(pass: &mut wgpu::RenderPass, p: &Passes, list: bool, cpu: &wgpu::BindGroup) {
+    pass.set_pipeline(if list { &p.p_big } else { &p.p_cpu });
+    pass.set_bind_group(0, if list { &p.big.bind } else { cpu }, &[]);
+    pass.draw(0..3, 0..1);
+}
+
+fn pipeline(device: &wgpu::Device, pl: &wgpu::PipelineLayout, format: wgpu::TextureFormat, fs: &str, constants: &[(&str, f64)]) -> wgpu::RenderPipeline {
+    let mut src = SHADER.to_string();
+    for (n, v) in constants {
+        src = src.replace(&format!("const {n}: f32 = 1.0;"), &format!("const {n}: f32 = {v:.4};"));
+    }
+    let shader = &device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(src.into()) });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: None,
+        layout: Some(pl),
+        vertex: wgpu::VertexState { module: shader, entry_point: Some("vs"), buffers: &[], compilation_options: Default::default() },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some(fs),
+            targets: &[Some(format.into())],
+            compilation_options: Default::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn bind_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, view: &wgpu::TextureView, sampler: &wgpu::Sampler) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+        ],
+    })
+}
+
+/// A pass into `view`, cleared to black.
+fn begin<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+        })],
+        ..Default::default()
+    })
+}
