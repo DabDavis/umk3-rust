@@ -883,6 +883,10 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
     }
 }
 
+/// A layer end's mirror axis, whether it moves with the layer, and how far
+/// the copy may reach in (None: to the axis).
+type Axis = (Option<i32>, bool, Option<i32>);
+
 fn mirror_apply(
     w: &mut Wide, info: &LayerInfo, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
 ) {
@@ -951,12 +955,12 @@ fn mirror_apply(
         eprintln!("mirror0: drawn {drawn:?} ends {ends:?} gaps {gaps:?}");
     }
     // The 4:3 picture's edges: never drawn over but for the few columns
-    // of a gap at an end just inside (INSET). An end further in is
-    // mirrored about the edge, as the screen itself would be: the gap the
-    // original shows there comes out mirrored too, and the copy slides
-    // out of the margin as the end scrolls further in. (Each step goes
-    // over to the next without a jump: dropping the copy at once, or
-    // cutting art already on screen, had popped.)
+    // of a gap at an end just inside (INSET). Further in, the copy stays
+    // mirrored about the art's end (moving with the layer) while the gap
+    // the original shows opens from the end on into the margin. (Each
+    // step goes over to the next without a jump: dropping the copy at
+    // once, or cutting art already on screen, had popped; mirroring about
+    // the 4:3 edge, as before, slid the copy against the layer's motion.)
     let (edge_l, edge_r) = (PAGE_X, PAGE_X + WIDTH as i32);
     // Ends up to AHEAD columns off screen are followed too, so the axis
     // (cut in from the end) is known before it scrolls into view.
@@ -981,17 +985,17 @@ fn mirror_apply(
     let use_ext = |module: u32, left: bool| {
         !ext_none && (ext_all || EXT_ENDS.iter().any(|&(m, l)| m == module && (l == if left { 'L' } else { 'R' } || l == 'B')))
     };
-    let axes: Vec<((Option<i32>, bool), (Option<i32>, bool))> = ends
+    let axes: Vec<(Axis, Axis)> = ends
         .iter()
         .enumerate()
         .map(|(li, e)| {
-            let Some((a, b)) = *e else { return ((None, false), (None, false)) };
+            let Some((a, b)) = *e else { return ((None, false, None), (None, false, None)) };
             let module = info.module[li];
             let (d0, d1) = drawn[li].unwrap();
-            let mut side = |e: i32, left: bool| -> (Option<i32>, bool) {
+            let mut side = |e: i32, left: bool| -> Axis {
                 let out = if left { e <= view_l - AHEAD } else { e >= view_r + AHEAD };
                 if out || e == i32::MIN || e == i32::MAX {
-                    return (None, false);
+                    return (None, false, None);
                 }
                 let g = if left { gaps[li].0 } else { gaps[li].1 };
                 if let (true, None, true, Some(f), Some((_, ky))) = (use_ext(module, left), g, module != 0, firsts[li], info.k[li]) {
@@ -1002,18 +1006,21 @@ fn mirror_apply(
                         made |= !w.ext_seen.contains(&(module, left));
                         w.ext_seen.insert((module, left));
                         exts[li][left as usize] = Some((x, e, kyp));
-                        return (None, false);
+                        return (None, false, None);
                     }
                 }
-                let inside = if left { e >= edge_l + margin } else { e <= edge_r - margin };
+                // (Past this the copy is clipped away wholly: see below.)
+                let inside = if left { e >= edge_l + 2 * INSET + margin } else { e <= edge_r - 2 * INSET - margin };
                 if inside {
-                    return (None, false);
+                    return (None, false, None);
                 }
                 // Columns as distances outward from the 4:3 edge (negative:
                 // inside it), so one rule serves both sides.
                 let edge = if left { edge_l } else { edge_r };
                 let o = |x: i32| if left { edge - x } else { x - edge };
                 let back = |d: i32| if left { edge - d } else { edge + d };
+                // The copy's inner limit (a distance as `o`), None: the axis.
+                let mut lim = None;
                 let ax = if let Some(g) = g {
                     // A sparse layer's axis past its end, never inside.
                     let x = o(e) + g / 2;
@@ -1028,37 +1035,41 @@ fn mirror_apply(
                     // column (empty ones at the end trimmed).
                     let (x, t) = match w.pick_axis(li as u8, module, left, e, blits, layer, &span, gfx, palette, whole) {
                         Some((x, t)) => (o(x), o(t)),
-                        None if o(e) < -INSET => (0, o(e)),
-                        None => return (None, false),
+                        None if o(e) < 0 => (0, o(e)),
+                        None => return (None, false, None),
                     };
                     if t >= 0 {
                         // The cut stops at the 4:3 edge as the end scrolls in.
                         (x.max(0), x > 0)
-                    } else if t >= -INSET {
-                        // Art ending just inside: the gap to it is filled.
-                        (t, true)
-                    } else if t >= -2 * INSET {
-                        // Further in, the axis goes over to the 4:3 edge.
-                        (-2 * INSET - t, false)
                     } else {
-                        // Mirrored as the screen is: the gap the original
-                        // shows comes out mirrored too, and the copy slides
-                        // out of the margin as the end scrolls further in.
-                        (0, false)
+                        // Art ending inside the 4:3 picture: mirrored about
+                        // its end, so the copy moves as the layer does (about
+                        // the 4:3 edge it had slid the other way). Up to
+                        // INSET columns in, the copy fills the gap to the
+                        // end; further in, the gap the original shows opens
+                        // from the end at the layer's pace, on into the
+                        // margin, the copy going with it.
+                        let d = -t;
+                        let l = if d <= INSET { t } else { d - 2 * INSET };
+                        if l >= margin {
+                            return (None, false, None);
+                        }
+                        lim = Some(back(l));
+                        (t, true)
                     }
                 };
                 let x = back(ax.0);
                 // On screen only; off the columns a clip cannot end at
                 // (see [`clip_col`]).
                 let on = if left { x > view_l } else { x < view_r };
-                (on.then_some(if x == 0 || x == 0x200 { x + 1 } else { x }), ax.1)
+                (on.then_some(if x == 0 || x == 0x200 { x + 1 } else { x }), ax.1, lim)
             };
             (side(a, true), side(b, false))
         })
         .collect();
     if std::env::var_os("UMK3_MIRRORDBG").is_some() {
         let ends: Vec<_> = ends.iter().map(|e| e.map(|(a, b)| (a.max(-9999), b.min(9999)))).collect();
-        let axes: Vec<_> = axes.iter().map(|&((a, _), (b, _))| (a, b)).collect();
+        let axes: Vec<_> = axes.iter().map(|&((a, _, la), (b, _, lb))| (a, b, la, lb)).collect();
         eprintln!("mirror: ends {ends:?} axes {axes:?}");
     }
     let mut nb = Vec::with_capacity(blits.len());
@@ -1147,7 +1158,7 @@ fn mirror_apply(
                 }
             }
         }
-        let ((al, ml), (ar, mr)) = axes[l as usize];
+        let ((al, ml, ll), (ar, mr, lr)) = axes[l as usize];
         // The original, cut at the axes.
         let mut o = *b;
         if let Some(v) = al.and_then(|a| clip_col(a, true)) {
@@ -1165,8 +1176,10 @@ fn mirror_apply(
         nm.push(mo);
         let Some((x0, x1)) = span[i] else { continue };
         let bx = col(b[XSTART]);
-        for (e, left, moves) in [(al, true, ml), (ar, false, mr)] {
+        for (e, left, moves, lim) in [(al, true, ml, ll), (ar, false, mr, lr)] {
             let Some(e) = e else { continue };
+            // The copy's columns end at the axis, or at its limit.
+            let c = lim.map_or(e, |c| if left { c.min(e) } else { c.max(e) });
             // The gap past the axis, and the blits within as much of it.
             let gap = if left { e - view_l } else { view_r - e };
             let near = if left { x0 < e + gap && x1 > e } else { x1 > e - gap && x0 < e };
@@ -1178,10 +1191,16 @@ fn mirror_apply(
             m[COMMAND] ^= 0x10;
             // Clips as [`clip_col`] writes them (margins' columns too).
             if left {
-                let Some(v) = clip_col(e - 1, false) else { continue };
+                if c <= view_l {
+                    continue;
+                }
+                let Some(v) = clip_col(c - 1, false) else { continue };
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (0, v);
             } else {
-                let Some(v) = clip_col(e, true) else { continue };
+                if c >= view_r {
+                    continue;
+                }
+                let Some(v) = clip_col(c, true) else { continue };
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (v, 0x3ff);
             }
             nb.push(m);
