@@ -2559,7 +2559,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, name: "mode" };
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, round: false, streaks: None, name: "mode" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2568,7 +2568,7 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// its boxes), in place of the mirror's (which showed the logo's letters
 /// backwards).
 fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), ground: &[], seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, name: "cont" };
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), ground: &[], seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, round: false, streaks: None, name: "cont" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2577,7 +2577,7 @@ fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// portal nor its bridge), in place of the mirror's (which showed a second
 /// bridge and portal, back to back with the first).
 fn bio_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, ground: &[BIO_ART[4].0], seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), name: "bio" };
+    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, ground: &[BIO_ART[4].0], seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), round: false, streaks: None, name: "bio" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2591,7 +2591,7 @@ fn portal_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
     if bio {
         return;
     }
-    let wall = WallArt { pieces: &BIO_ART[..4], boxes: &[], solid: &PORTAL_SOLID, unlike: &[], unlike_fade: None, ground: &[], seed: 0x3c6e_f372_fe94_f82b, tag: 0x2800_0000, patch: 16, blur: 24, relight: false, grid: Some(PORTAL_GRID), name: "portal" };
+    let wall = WallArt { pieces: &BIO_ART[..4], boxes: &[], solid: &PORTAL_SOLID, unlike: &[], unlike_fade: None, ground: &[], seed: 0x3c6e_f372_fe94_f82b, tag: 0x2800_0000, patch: 16, blur: 24, relight: false, grid: Some(PORTAL_GRID), round: false, streaks: None, name: "portal" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2602,6 +2602,161 @@ const PORTAL_SOLID: [(i32, i32, i32, i32); 1] = [(90, 0, 310, 215)];
 /// clouds are pale, its swirl's arms dark; by match alone the margins
 /// were all pale).
 const PORTAL_GRID: (i32, i32, i32, i32, i64) = (28, 28, 10, 256, 16);
+
+/// The VS screen's and the winning streaks' backdrop (brushed metal, a
+/// spotlight in its middle; one picture drawn twice, its right half
+/// flipped): margins from its dark sides, lit as its edges are, in place
+/// of the mirror's (a spotlight each side again).
+fn vs_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    let wall = WallArt { pieces: &VS_ART, boxes: &[], solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0xa54f_f53a_5f1d_36f1, tag: 0x2900_0000, patch: 16, blur: 24, relight: false, grid: None, round: true, streaks: Some(VS_STREAK), name: "vs" };
+    wall_texture(w, gfx, palette, out, motion, &wall);
+}
+
+/// A margin's pixels (as [`grid_made`] lays them: `sw` columns, the
+/// margin then `o` over the page on the left, the other way round on the
+/// right) cleared outside the art's outline carried on as a quarter
+/// ellipse: from where the outline meets the page's edge (its top hole
+/// row there), at its slope there, down to the bottom row, upright there,
+/// `ROUND_END` of the margin out.
+fn round_off(px: &mut [u16], sw: usize, o: usize, left: bool, src: &super::texlib::Image, margin: usize) {
+    const ROUND_END: f32 = 0.45;
+    const SLOPE_COLS: usize = 16;
+    let none = super::list::NONE;
+    let top = |x: usize| (0..HEIGHT).find(|&y| src.at(x, y) != none).unwrap_or(0) as f32;
+    let (edge, inner) = if left { (0, SLOPE_COLS) } else { (WIDTH - 1, WIDTH - 1 - SLOPE_COLS) };
+    let (y0, bottom) = (top(edge), HEIGHT as f32);
+    let want = ((y0 - top(inner)) / SLOPE_COLS as f32).max(0.0);
+    let end = (margin as f32 * ROUND_END).max(1.0);
+    // The ellipse: centre (c, bottom) with c <= 0 (in the page), radii
+    // (end - c, ry) through (0, y0); its slope at 0 grows as c goes in:
+    // c picked (halving) for the outline's slope.
+    let shape = |c: f32| {
+        let rx = end - c;
+        let ry = (bottom - y0) / (1.0 - (c / rx) * (c / rx)).max(1e-6).sqrt();
+        let slope = -c * ry * ry / (rx * rx * (bottom - y0).max(1e-3));
+        (rx, ry, slope)
+    };
+    let (mut lo, mut hi) = (-4.0 * HEIGHT as f32, 0.0f32);
+    for _ in 0..40 {
+        let mid = (lo + hi) / 2.0;
+        if shape(mid).1.is_finite() && shape(mid).2 > want {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let c = (lo + hi) / 2.0;
+    let (rx, ry, _) = shape(c);
+    for i in 0..sw {
+        // Columns out from the page's edge (1: the first outside it).
+        let d = if left { sw as i32 - o as i32 - i as i32 } else { i as i32 - o as i32 + 1 };
+        if d < 1 {
+            // (Over the page: its own holes kept.)
+            let x = if left { i - (sw - o) } else { WIDTH - o + i };
+            for y in 0..HEIGHT {
+                if src.at(x, y) == none {
+                    px[y * sw + i] = none;
+                }
+            }
+            continue;
+        }
+        let u = (d as f32 - c) / rx;
+        let y_top = if u >= 1.0 { f32::INFINITY } else { bottom - ry * (1.0 - u * u).sqrt() };
+        for y in 0..HEIGHT {
+            if (y as f32) < y_top {
+                px[y * sw + i] = none;
+            }
+        }
+    }
+}
+
+/// Its pictures and the rows they start at.
+const VS_ART: [(u32, u16); 2] = [(0x07DF_F5F0, 7), (0x07DE_5790, 124)];
+/// How many of its dark edge columns its rows run on from.
+const VS_STREAK: usize = 32;
+
+/// A wall's margins as its rows run on: each margin row the same row of
+/// the art's `period` edge columns, read back and forth from a starting
+/// place of the row's own (by `key`; its turns not lined up down the
+/// margin). For brushed metal, whose streaks go along its rows (turned
+/// back they look the same). Lit as the page's edge on each row, dimming
+/// outwards (a spotlight's falloff). Rounded off as [`round_off`] if `round`.
+fn streaks_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, key: u64, period: usize, round: bool) -> Vec<frame::Blit> {
+    const OVER: usize = 4;
+    // How much dimmer the light is at the screen's edge than at the page's.
+    const FALL: f32 = 0.5;
+    let none = super::list::NONE;
+    let m = w.margin;
+    let sw = m + OVER;
+    let p = period.clamp(1, WIDTH);
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as f32, (k >> 5 & 31) as f32, (k & 31) as f32]
+    };
+    let lum = |v: u16| rgb(v).iter().sum::<f32>();
+    // A colour scaled (in 32nds), as the nearest in its bank.
+    let mut near: std::collections::HashMap<(u16, u32), u16> = Default::default();
+    let mut scaled = |v: u16, q: u32| {
+        if q >= 32 {
+            return v;
+        }
+        *near.entry((v, q)).or_insert_with(|| {
+            let want = rgb(v).map(|c| c * q as f32 / 32.0);
+            let bank = v & 0x7f00;
+            (1..256u16).map(|i| bank | i).min_by(|&a, &b| {
+                let d = |c: u16| rgb(c).iter().zip(&want).map(|(x, y)| (x - y) * (x - y)).sum::<f32>();
+                d(a).total_cmp(&d(b))
+            }).unwrap_or(v)
+        })
+    };
+    let mut made = vec![];
+    for left in [true, false] {
+        let mut px = vec![none; sw * HEIGHT];
+        for y in 0..HEIGHT {
+            // The row's light at the page's edge (its outer 4 columns) and
+            // over the columns taken: each margin pixel scaled from the
+            // second to the first, then dimmer out to the screen's edge.
+            let mean = |cols: std::ops::Range<usize>| {
+                let v: Vec<f32> = cols.map(|c| src.at(if left { c } else { WIDTH - 1 - c }, y)).filter(|&v| v != none).map(lum).collect();
+                v.iter().sum::<f32>() / v.len().max(1) as f32
+            };
+            let (at_edge, taken) = (mean(0..4), mean(0..p));
+            let ratio = if taken > 0.0 { (at_edge / taken).min(1.0) } else { 1.0 };
+            let mut h = key ^ (y as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ left as u64;
+            h ^= h >> 31;
+            h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            let phase = (h >> 33) as usize % (2 * p);
+            for i in 0..sw {
+                // Over the page: the page; outside, `od` columns out from
+                // its edge (1: the first), the edge columns back and forth.
+                let x = match (left, i) {
+                    (true, i) if i >= m => i - m,
+                    (false, i) if i < OVER => WIDTH - OVER + i,
+                    _ => {
+                        let od = if left { m - i } else { i - OVER + 1 };
+                        let t = (od - 1 + phase) % (2 * p);
+                        let c = if t < p { t } else { 2 * p - 1 - t };
+                        if left { c } else { WIDTH - 1 - c }
+                    }
+                };
+                let v = src.at(x, y);
+                let outside = if left { i < m } else { i >= OVER };
+                px[y * sw + i] = if outside && v != none {
+                    let od = if left { m - i } else { i - OVER + 1 };
+                    let fall = 1.0 - FALL * od as f32 / m.max(1) as f32;
+                    scaled(v, (ratio * fall * 32.0).round().clamp(0.0, 32.0) as u32)
+                } else {
+                    v
+                };
+            }
+        }
+        if round {
+            round_off(&mut px, sw, OVER, left, src, m);
+        }
+        made.extend(margin_blits(w, gfx, palette, &px, sw, OVER, left));
+    }
+    made
+}
 
 /// The bios' blocks: across, down, overlap.
 const BIO_GRID: (i32, i32, i32, i32, i64) = (28, 28, 10, 60, 16);
@@ -2618,7 +2773,7 @@ const BIO_CHOOSE: usize = 4;
 /// holes within the grid's rows of their own (no ground: all sky). Each
 /// picked of the best matching (by `key`), the way round its side's art
 /// is (none mirrors another).
-fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, ground: &[bool], solid: &[(i32, i32, i32, i32)], key: u64, (cw, ch, o, sky_rows, light): (i32, i32, i32, i32, i64)) -> Vec<frame::Blit> {
+fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, ground: &[bool], solid: &[(i32, i32, i32, i32)], key: u64, (cw, ch, o, sky_rows, light): (i32, i32, i32, i32, i64), round: bool) -> Vec<frame::Blit> {
     const EDGE_COLS: i32 = 64;
     const CANDS: usize = 300;
     let (pw, ph) = (cw + o, ch + o);
@@ -2737,6 +2892,9 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
         // where it won), so it ends in a straight line over the same
         // pixels: vector mode traced its ragged seam as an outline.
         let sw = s.w as usize;
+        if round {
+            round_off(&mut s.px, sw, o as usize, n == 0, src, w.margin);
+        }
         for y in 0..HEIGHT {
             for i in 0..o as usize {
                 let (c, px) = if n == 0 { (sw - o as usize + i, i) } else { (i, WIDTH - o as usize + i) };
@@ -2855,6 +3013,12 @@ struct WallArt<'a> {
     /// their own their sources may be, and the weight of the mirror's light), from the art clear of
     /// `solid` ([`grid_made`]), in place of grown.
     grid: Option<(i32, i32, i32, i32, i64)>,
+    /// Its outline (where its holes start, going down its edge columns)
+    /// rounded off in the margins ([`round_off`]): a spotlight's pool.
+    round: bool,
+    /// Its margins as its rows run on ([`streaks_made`]): from this many
+    /// of its edge columns. (Brushed metal: its streaks go along its rows.)
+    streaks: Option<usize>,
     name: &'static str,
 }
 
@@ -2980,7 +3144,8 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
         let below = art.unlike_fade.map(|(a, b)| (&low, a, b));
         let made = match art.grid {
-            Some(g) => grid_made(w, gfx, palette, &src, &ground, art.solid, key, g),
+            _ if art.streaks.is_some() => streaks_made(w, gfx, palette, &src, key, art.streaks.unwrap_or(1), art.round),
+            Some(g) => grid_made(w, gfx, palette, &src, &ground, art.solid, key, g, art.round),
             None => grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below),
         };
         if let Some(t0) = t0 {
@@ -4196,6 +4361,7 @@ impl Board {
                 cont_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 bio_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 portal_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
+                vs_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {

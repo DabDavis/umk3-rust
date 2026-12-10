@@ -99,7 +99,9 @@ pub struct Grid<'a> {
     pub pick: &'a dyn Fn(i32, usize, i32, i32, i32, i32) -> Vec<(i32, i32, bool)>,
     pub choose: usize,
     /// How much a source's light (its pixels' brightness, blurred) is to
-    /// be like the light the mirror had there: 0, not at all.
+    /// be like the light the mirror had there: 0, not at all; negative,
+    /// like the page's own edge's light on that row instead (the mirror's
+    /// would bring back what the page fades from, as a second spotlight).
     pub light: i64,
 }
 
@@ -196,17 +198,17 @@ pub fn grid_margins(page: &[u16], palette: &[u16], margin: usize, grid: &Grid) -
                         .enumerate()
                         .map(|(n, &(sx, sy, flip))| {
                             let mut e = 0;
-                            if grid.light > 0 {
+                            if grid.light != 0 {
                                 // Against the mirror's light, every 8 pixels.
                                 for j in (4..bh).step_by(8) {
                                     for i in (4..bw).step_by(8) {
                                         let c = xa + i as i32;
-                                        let d = (m - 1 - c).clamp(0, w - 1);
+                                        let d = if grid.light > 0 { (m - 1 - c).clamp(0, w - 1) } else { BLUR };
                                         let want = lit(if side == 0 { d } else { w - 1 - d }, ya + j as i32);
                                         let bi = xa - x0 + i as i32;
                                         let si = if flip { pw - 1 - bi } else { bi };
                                         let have = lit(sx + si, sy + ya - y0 + j as i32);
-                                        e += grid.light * (have - want) * (have - want) / 256;
+                                        e += grid.light.abs() * (have - want) * (have - want) / 256;
                                     }
                                 }
                             }
