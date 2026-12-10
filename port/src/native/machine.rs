@@ -167,6 +167,9 @@ const NO_MIRROR: &[(u32, char, i32)] = &[
     // scrolled. Not mirrored at all (no underlay either).
     (0xFFCE_C480, 'B', i32::MAX / 2),
     (0xFFCE_C510, 'B', i32::MAX / 2),
+    // The Portal: the spires and bridge at its ends stood twinned; past
+    // them the sky (grown from its clouds) shows.
+    (0xFFD0_C2E0, 'B', i32::MAX / 2),
 ];
 
 /// The [`NO_MIRROR`] end's piece's width, if the end is one.
@@ -2556,7 +2559,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, name: "mode" };
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, name: "mode" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2565,7 +2568,7 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// its boxes), in place of the mirror's (which showed the logo's letters
 /// backwards).
 fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, name: "cont" };
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), ground: &[], seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, name: "cont" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2574,50 +2577,56 @@ fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// portal nor its bridge), in place of the mirror's (which showed a second
 /// bridge and portal, back to back with the first).
 fn bio_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), name: "bio" };
+    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, ground: &[BIO_ART[4].0], seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), name: "bio" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
+/// The Portal stage's sky (stage 10h, its layer that does not scroll):
+/// the bios' backdrop's sky in its own colours, and its swirl. Margins
+/// from its clouds round the swirl, in place of the mirror's halves of
+/// a second swirl. (Not while the bios' backdrop is up: it is that, with
+/// its ground.)
+fn portal_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    let bio = out.0.iter().any(|b| (b[draw::OFFSETLO] as u32 | (b[draw::OFFSETHI] as u32) << 16) == BIO_ART[4].0);
+    if bio {
+        return;
+    }
+    let wall = WallArt { pieces: &BIO_ART[..4], boxes: &[], solid: &PORTAL_SOLID, unlike: &[], unlike_fade: None, ground: &[], seed: 0x3c6e_f372_fe94_f82b, tag: 0x2800_0000, patch: 16, blur: 24, relight: false, grid: Some(PORTAL_GRID), name: "portal" };
+    wall_texture(w, gfx, palette, out, motion, &wall);
+}
+
+/// The Portal's swirl's dark middle (columns and rows of the sky; its
+/// arms are taken for clouds).
+const PORTAL_SOLID: [(i32, i32, i32, i32); 1] = [(90, 0, 310, 215)];
+/// Its blocks: from any of its rows, lit as the mirror had them (its
+/// clouds are pale, its swirl's arms dark; by match alone the margins
+/// were all pale).
+const PORTAL_GRID: (i32, i32, i32, i32, i64) = (28, 28, 10, 256, 16);
+
 /// The bios' blocks: across, down, overlap.
-const BIO_GRID: (i32, i32, i32) = (28, 28, 10);
+const BIO_GRID: (i32, i32, i32, i32, i64) = (28, 28, 10, 60, 16);
 /// Of how many best-matching sources each block is picked.
 const BIO_CHOOSE: usize = 4;
 
 /// A backdrop's margins laid as the title's ([`super::still::grid_margins`]),
-/// its scene kept: fire (sky) above, a bridge's ground below an edge that
-/// runs on outwards at its slope. The edge: where the fire ends going up
-/// each of the art's outer `EDGE_COLS` columns, a line fitted to it each
-/// side. Blocks across the edge are cut from by it there, moved up or
-/// down so its edge lies on the line's; the sky's from fire, the ground's
-/// from ground, anywhere clear of `solid` and holes within `SKY_ROWS` of
-/// their own rows. Each picked of the best matching (by `key`), the way
-/// round its side's art is (none mirrors another).
-fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, solid: &[(i32, i32, i32, i32)], key: u64, (cw, ch, o): (i32, i32, i32)) -> Vec<frame::Blit> {
+/// its scene kept: sky above, a bridge's ground (`ground`: where its
+/// pictures are) below an edge that runs on outwards at its slope. The
+/// edge: the ground's top row in each of the art's outer `EDGE_COLS`
+/// columns, a line fitted to it each side. Blocks across the edge are cut
+/// from by it there, moved up or down so its edge lies on the line's; the
+/// sky's from sky, the ground's from ground, anywhere clear of `solid` and
+/// holes within the grid's rows of their own (no ground: all sky). Each
+/// picked of the best matching (by `key`), the way round its side's art
+/// is (none mirrors another).
+fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, ground: &[bool], solid: &[(i32, i32, i32, i32)], key: u64, (cw, ch, o, sky_rows, light): (i32, i32, i32, i32, i64)) -> Vec<frame::Blit> {
     const EDGE_COLS: i32 = 64;
-    const SKY_ROWS: i32 = 60;
+    const CANDS: usize = 300;
     let (pw, ph) = (cw + o, ch + o);
     let (wd, ht) = (WIDTH as i32, HEIGHT as i32);
     let none = super::list::NONE;
-    let fire = |x: i32, y: i32| {
-        let v = src.at(x as usize, y as usize);
-        if v == none {
-            return false;
-        }
-        let k = palette[(v & 0x7fff) as usize];
-        let (r, g, b) = ((k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32);
-        r >= 12 && r * 20 >= (g + b) * 13 && r - b >= 8
-    };
-    // Going up each column, the first of three fire rows in a row.
-    let edge_at = |x: i32| {
-        let mut run = 0;
-        for y in (0..ht).rev() {
-            run = if fire(x, y) { run + 1 } else { 0 };
-            if run >= 3 {
-                return Some(y + 3);
-            }
-        }
-        None
-    };
+    // Each column's ground's top row.
+    let tops: Vec<Option<i32>> = (0..wd).map(|x| (0..ht).find(|&y| ground[(y * wd + x) as usize])).collect();
+    let edge_at = |x: i32| tops[x as usize];
     // Least squares, again without points more than 8 rows off.
     let fit = |cols: std::ops::Range<i32>| -> Option<(f32, f32)> {
         let pts: Vec<(f32, f32)> = cols.filter_map(|x| edge_at(x).map(|y| (x as f32, y as f32))).collect();
@@ -2643,6 +2652,16 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
         Some((l.0 * x as f32 + l.1).round() as i32)
     };
     let m = w.margin as i32;
+    // Its holes, as an integral image (a block's checked at once).
+    let iw = WIDTH + 1;
+    let mut holes = vec![0u32; iw * (HEIGHT + 1)];
+    for y in 0..HEIGHT {
+        let mut run = 0;
+        for x in 0..WIDTH {
+            run += (src.at(x, y) == none) as u32;
+            holes[(y + 1) * iw + x + 1] = holes[y * iw + x + 1] + run;
+        }
+    }
     let mix = |k: i32| {
         let mut h = key ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         h ^= h >> 29;
@@ -2657,7 +2676,10 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
             ra >= 0
                 && rb <= ht
                 && solid.iter().all(|&(x0, y0, x1, y1)| sx + pw <= x0 || sx > x1 || rb <= y0 || ra > y1)
-                && (ra..rb).all(|y| (sx..sx + pw).all(|x| src.at(x as usize, y as usize) != none))
+                && {
+                    let (x0, x1, y0, y1) = (sx as usize, (sx + pw) as usize, ra as usize, rb as usize);
+                    holes[y1 * iw + x1] + holes[y0 * iw + x0] - holes[y0 * iw + x1] - holes[y1 * iw + x0] == 0
+                }
         };
         // (Way round: flipped when from the art's right half, as the right
         // margin is laid mirrored.)
@@ -2683,9 +2705,9 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
                 // from ground below it.
                 let sky = tb.is_none_or(|tb| y0 < tb);
                 for sx in (0..=wd - pw).step_by(4) {
-                    for sy in (y0 - SKY_ROWS..=y0 + SKY_ROWS).step_by(6) {
+                    for sy in (y0 - sky_rows..=y0 + sky_rows).step_by(6) {
                         let (ra, rb) = (sy + ya - y0, sy + yb - y0);
-                        let ok = match (edge(sx), edge(sx + pw - 1)) {
+                        let ok = match (edge_at(sx), edge_at(sx + pw - 1)) {
                             (Some(e0), Some(e1)) => if sky { rb <= e0.min(e1) - 4 } else { ra >= e0.max(e1) + 4 },
                             _ => sky,
                         };
@@ -2699,11 +2721,18 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
         if cands.is_empty() {
             return vec![(0, y0.clamp(0, ht - ph), mix(k) & 1 == 1)];
         }
+        // (At most CANDS of them, evenly through, for the time.)
+        if cands.len() > CANDS {
+            let step = cands.len() as f32 / CANDS as f32;
+            let at = (mix(k) % 1000) as f32 / 1000.0 * step;
+            cands = (0..CANDS).map(|i| cands[((at + i as f32 * step) as usize).min(cands.len() - 1)]).collect();
+        }
         cands
     };
     let mut made = vec![];
-    let grid = super::still::Grid { cw, ch, o, pick: &pick, choose: BIO_CHOOSE };
-    for (n, (_, _, mut s)) in super::still::grid_margins(&src.px, palette, w.margin, &grid).into_iter().enumerate() {
+    let grid = super::still::Grid { cw, ch, o, pick: &pick, choose: BIO_CHOOSE, light };
+    let sides = super::still::grid_margins(&src.px, palette, w.margin, &grid);
+    for (n, (_, _, mut s)) in sides.into_iter().enumerate() {
         // Solid through its columns over the page (the page's own pixels
         // where it won), so it ends in a straight line over the same
         // pixels: vector mode traced its ragged seam as an outline.
@@ -2728,19 +2757,35 @@ fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib:
         let mut near: std::collections::HashMap<(u16, u16), u16> = Default::default();
         for y in 0..HEIGHT {
             let row: Vec<u16> = s.px[y * sw..][..sw].to_vec();
+            // The row's banks, and their counts as prefix sums.
+            let mut banks: Vec<u16> = vec![];
+            for &v in row.iter().filter(|&&v| v != none) {
+                if !banks.contains(&(v >> 8 & 0x7f)) {
+                    banks.push(v >> 8 & 0x7f);
+                }
+            }
+            if banks.len() < 2 {
+                continue;
+            }
+            let sums: Vec<Vec<u32>> = banks
+                .iter()
+                .map(|&k| {
+                    let mut p = vec![0u32; sw + 1];
+                    for x in 0..sw {
+                        p[x + 1] = p[x] + (row[x] != none && row[x] >> 8 & 0x7f == k) as u32;
+                    }
+                    p
+                })
+                .collect();
             for x in 0..sw {
                 let v = row[x];
                 if v == none {
                     continue;
                 }
-                let mut count = [0usize; 128];
-                for &u in &row[x.saturating_sub(RUN)..(x + RUN + 1).min(sw)] {
-                    if u != none {
-                        count[(u >> 8 & 0x7f) as usize] += 1;
-                    }
-                }
-                let bank = (0..128).max_by_key(|&k| (count[k], k == (v >> 8 & 0x7f) as usize)).unwrap_or(0) as u16;
-                if v >> 8 & 0x7f == bank {
+                let (lo, hi) = (x.saturating_sub(RUN), (x + RUN + 1).min(sw));
+                let own = v >> 8 & 0x7f;
+                let bank = (0..banks.len()).max_by_key(|&i| (sums[i][hi] - sums[i][lo], banks[i] == own)).map_or(own, |i| banks[i]);
+                if own == bank {
                     continue;
                 }
                 let want = rgb(v);
@@ -2795,6 +2840,8 @@ struct WallArt<'a> {
     /// the margins showed a line).
     unlike: &'a [(i32, i32, i32, i32)],
     unlike_fade: Option<(usize, usize)>,
+    /// Its ground's pictures (by address): where they are is ground.
+    ground: &'a [u32],
     seed: u64,
     /// Its blits' tags (with the page and their number).
     tag: u64,
@@ -2804,9 +2851,10 @@ struct WallArt<'a> {
     /// its bright stone is only in a corner).
     relight: bool,
     /// Its margins laid as the title's are ([`super::still::grid_margins`]:
-    /// blocks across, down and their overlap), each block cut from the
-    /// same rows of the art clear of `solid`, in place of grown.
-    grid: Option<(i32, i32, i32)>,
+    /// blocks across, down, their overlap, how many rows up or down from
+    /// their own their sources may be, and the weight of the mirror's light), from the art clear of
+    /// `solid` ([`grid_made`]), in place of grown.
+    grid: Option<(i32, i32, i32, i32, i64)>,
     name: &'static str,
 }
 
@@ -2858,6 +2906,22 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         }
         if !lit(&src, palette) {
             return;
+        }
+        // Where its ground pieces are (as drawn alone).
+        let mut ground = vec![false; WIDTH * HEIGHT];
+        for b in mine.iter().filter(|b| art.ground.contains(&addr(b))) {
+            let mut one = vec![super::list::NONE; 1024 * 512];
+            let mut r = *b;
+            r[COMMAND] |= 0x8000;
+            r[YSTART] = rel(b);
+            (r[TOPCLIP], r[BOTCLIP]) = (0, 0x1ff);
+            (r[draw::LEFTCLIP], r[draw::RIGHTCLIP]) = (0, 0x3ff);
+            draw::execute_to(&r, gfx, &mut one, 1024);
+            for y in 0..HEIGHT {
+                for x in 0..WIDTH {
+                    ground[y * WIDTH + x] |= one[y * 1024 + PAGE_X as usize + x] != super::list::NONE;
+                }
+            }
         }
         // UMK3_WALLDUMP=DIR: the art as composed (DIR/NAME.ppm, magenta
         // where nothing is).
@@ -2916,7 +2980,7 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
         let below = art.unlike_fade.map(|(a, b)| (&low, a, b));
         let made = match art.grid {
-            Some(g) => grid_made(w, gfx, palette, &src, art.solid, key, g),
+            Some(g) => grid_made(w, gfx, palette, &src, &ground, art.solid, key, g),
             None => grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below),
         };
         if let Some(t0) = t0 {
@@ -4131,6 +4195,7 @@ impl Board {
                 mode_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 cont_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 bio_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
+                portal_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {

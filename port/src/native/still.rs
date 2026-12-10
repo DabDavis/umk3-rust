@@ -81,7 +81,7 @@ pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, S
         let (sx, sy, _, _) = POOL[k as usize % POOL.len()];
         vec![(sx, sy, (k / POOL.len() as i32 + col + row) % 2 == 1)]
     };
-    grid_margins(page, palette, margin, &Grid { cw: CW, ch: CH, o: O, pick: &pick, choose: 1 })
+    grid_margins(page, palette, margin, &Grid { cw: CW, ch: CH, o: O, pick: &pick, choose: 1, light: 0 })
 }
 
 /// How [`grid_margins`] lays its blocks: their step across (`cw`) and
@@ -98,6 +98,9 @@ pub struct Grid<'a> {
     pub o: i32,
     pub pick: &'a dyn Fn(i32, usize, i32, i32, i32, i32) -> Vec<(i32, i32, bool)>,
     pub choose: usize,
+    /// How much a source's light (its pixels' brightness, blurred) is to
+    /// be like the light the mirror had there: 0, not at all.
+    pub light: i64,
 }
 
 /// The pictures for both margins of a picture `margin` columns wider each
@@ -113,15 +116,38 @@ pub fn grid_margins(page: &[u16], palette: &[u16], margin: usize, grid: &Grid) -
     if m == 0 {
         return out;
     }
-    let rgb = |v: u16| {
-        let c = palette[(v & 0x7fff) as usize];
-        [(c >> 10 & 31) as i64, (c >> 5 & 31) as i64, (c & 31) as i64]
-    };
+    // (Colours as a table: looked up most in picking sources.)
+    let tab: Vec<[i64; 3]> = (0..0x8000usize).map(|i| palette.get(i).map_or([0; 3], |&c| [(c >> 10 & 31) as i64, (c >> 5 & 31) as i64, (c & 31) as i64])).collect();
+    let rgb = |v: u16| tab[(v & 0x7fff) as usize];
     let diff = |a: u16, b: u16| {
         let (p, q) = (rgb(a), rgb(b));
-        (0..3).map(|c| (p[c] - q[c]) * (p[c] - q[c])).sum::<i64>()
+        (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2])
     };
     let (pw, ph) = (step_x + o, step_y + o);
+    // The page's light: brightness sums (and counts) as integral images,
+    // for its mean round a point.
+    const BLUR: i32 = 8;
+    let (iw, ih) = (WIDTH + 1, HEIGHT + 1);
+    let (mut ls, mut ln) = (vec![0i64; iw * ih], vec![0i64; iw * ih]);
+    for y in 0..HEIGHT {
+        let (mut rs, mut rn) = (0, 0);
+        for x in 0..WIDTH {
+            let v = page[y * WIDTH + x];
+            if v != NONE {
+                rs += rgb(v).iter().sum::<i64>();
+                rn += 1;
+            }
+            ls[(y + 1) * iw + x + 1] = ls[y * iw + x + 1] + rs;
+            ln[(y + 1) * iw + x + 1] = ln[y * iw + x + 1] + rn;
+        }
+    }
+    let lit = |x: i32, y: i32| {
+        let (x0, x1) = ((x - BLUR).clamp(0, w) as usize, (x + BLUR + 1).clamp(0, w) as usize);
+        let (y0, y1) = ((y - BLUR).clamp(0, h) as usize, (y + BLUR + 1).clamp(0, h) as usize);
+        let b = |v: &[i64]| v[y1 * iw + x1] + v[y0 * iw + x0] - v[y0 * iw + x1] - v[y1 * iw + x0];
+        let n = b(&ln);
+        if n == 0 { 0 } else { b(&ls) * 16 / n }
+    };
     // Each side worked out with x counting in from the screen's outer edge
     // (the right side mirrored): the margin, then the page's first o columns.
     let cw = (m + o) as usize;
@@ -170,8 +196,26 @@ pub fn grid_margins(page: &[u16], palette: &[u16], margin: usize, grid: &Grid) -
                         .enumerate()
                         .map(|(n, &(sx, sy, flip))| {
                             let mut e = 0;
-                            for j in 0..bh {
-                                for i in 0..bw {
+                            if grid.light > 0 {
+                                // Against the mirror's light, every 8 pixels.
+                                for j in (4..bh).step_by(8) {
+                                    for i in (4..bw).step_by(8) {
+                                        let c = xa + i as i32;
+                                        let d = (m - 1 - c).clamp(0, w - 1);
+                                        let want = lit(if side == 0 { d } else { w - 1 - d }, ya + j as i32);
+                                        let bi = xa - x0 + i as i32;
+                                        let si = if flip { pw - 1 - bi } else { bi };
+                                        let have = lit(sx + si, sy + ya - y0 + j as i32);
+                                        e += grid.light * (have - want) * (have - want) / 256;
+                                    }
+                                }
+                            }
+                            // (Only its overlaps can be filled yet: its
+                            // inner columns and its top rows.)
+                            let ov = (o as usize).min(bw);
+                            let strips = (0..bh).flat_map(|j| (bw - ov..bw).map(move |i| (i, j))).chain((0..(o as usize).min(bh)).flat_map(|j| (0..bw - ov).map(move |i| (i, j))));
+                            for (i, j) in strips {
+                                {
                                     if filled[at(i, j)] {
                                         let bi = xa - x0 + i as i32;
                                         let si = if flip { pw - 1 - bi } else { bi };
