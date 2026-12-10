@@ -476,9 +476,10 @@ pub fn level_open(zip: Vec<u8>, zip2: Option<Vec<u8>>) -> Result<String, String>
     Ok(j)
 }
 
-/// Module `module` (hex) drawn whole: 16 bytes of i32 (width, height, its
-/// first column and row in the module, little-endian), the block count
-/// (i32), then RGBA. Empty if nothing draws.
+/// Module `module` (hex) drawn whole: 20 bytes of i32 (width, height, its
+/// first column and row in the module, little-endian, the block count),
+/// then RGBA, then for each pixel the block that drew it (u16: its index
+/// in the module + 1, 0 none). Empty if nothing draws.
 #[wasm_bindgen]
 pub fn level_picture(module: &str) -> Vec<u8> {
     let Ok(m) = u32::from_str_radix(module, 16) else { return vec![] };
@@ -491,6 +492,35 @@ pub fn level_picture(module: &str) -> Vec<u8> {
             v.extend_from_slice(&n.to_le_bytes());
         }
         v.extend_from_slice(&p.rgba);
+        for o in &p.owner {
+            v.extend_from_slice(&o.to_le_bytes());
+        }
         v
+    })
+}
+
+/// Module `module`'s (hex) blocks as JSON, in its own order: `[{x, y, w,
+/// h, z, fx, fy, image, palette, address, gfx, colours, drawn: [x, y, w,
+/// h] or null}]` (addresses as hex).
+#[wasm_bindgen]
+pub fn level_blocks(module: &str) -> String {
+    use std::fmt::Write;
+    let Ok(m) = u32::from_str_radix(module, 16) else { return "[]".into() };
+    LEVEL_ROMS.with(|r| {
+        let r = r.borrow();
+        let Some(roms) = r.as_ref() else { return "[]".into() };
+        let Some(p) = umk3_port::native::level::draw_module(&roms.prog, &roms.gfx, m) else { return "[]".into() };
+        let mut j = String::from("[");
+        for (i, b) in p.list.iter().enumerate() {
+            let drawn = b.drawn.map_or("null".into(), |(x, y, w, h)| format!("[{x},{y},{w},{h}]"));
+            let _ = write!(
+                j,
+                "{}{{\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"z\":{},\"fx\":{},\"fy\":{},\"image\":{},\"palette\":{},\"address\":\"{:08X}\",\"gfx\":\"{:08X}\",\"colours\":\"{:08X}\",\"drawn\":{}}}",
+                if i > 0 { "," } else { "" },
+                b.x, b.y, b.w, b.h, b.z, b.flip_x, b.flip_y, b.image, b.palette, b.address, b.gfx, b.colours, drawn
+            );
+        }
+        j.push(']');
+        j
     })
 }

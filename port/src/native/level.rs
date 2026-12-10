@@ -131,6 +131,32 @@ pub struct Picture {
     pub y0: i32,
     pub rgba: Vec<u8>,
     pub blocks: usize,
+    /// Which block drew each pixel last (its index in the module + 1; 0:
+    /// none): what a click picks.
+    pub owner: Vec<u16>,
+    /// The module's blocks, in its own order.
+    pub list: Vec<BlockInfo>,
+}
+
+/// A module's block as the editor shows it: its place and size in the
+/// module (and where its pixels are drawn: `drawn`, x y w h; None if it
+/// draws nothing), depth, flips, its image's entry in the module's
+/// sizes and its palette's in the colour table, and their addresses.
+#[derive(Clone, Debug)]
+pub struct BlockInfo {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub z: u32,
+    pub flip_x: bool,
+    pub flip_y: bool,
+    pub image: u32,
+    pub palette: u32,
+    pub address: u32,
+    pub gfx: u32,
+    pub colours: u32,
+    pub drawn: Option<(i32, i32, i32, i32)>,
 }
 
 /// Draws module `module`'s blocks in the order the game's object list
@@ -143,6 +169,30 @@ pub fn draw_module(prog: &[u8], gfx: &[u8], module: u32) -> Option<Picture> {
     let blocks = super::machine::module_blocks(&mut rom, module);
     let mut order: Vec<usize> = (0..blocks.len()).collect();
     order.sort_by_key(|&i| (blocks[i].z, blocks[i].y, std::cmp::Reverse(i)));
+    let base = rom.rl(module + 0x30);
+    let mut list: Vec<BlockInfo> = blocks
+        .iter()
+        .enumerate()
+        .map(|(j, b)| {
+            let a = base + j as u32 * 0x40;
+            let (w0, w30) = (rom.rd(a) as u32, rom.rd(a + 0x30) as u32);
+            BlockInfo {
+                x: b.x,
+                y: b.y,
+                w: b.w,
+                h: b.h,
+                z: b.z,
+                flip_x: b.command & 0x10 != 0,
+                flip_y: b.command & 0x20 != 0,
+                image: w30 & 0xfff,
+                palette: (w0 & 0xf) + (w30 >> 12 << 4),
+                address: a,
+                gfx: b.offset,
+                colours: b.colours,
+                drawn: None,
+            }
+        })
+        .collect();
     let mut scratch = Scratch::default();
     let mut sprites = vec![];
     for &i in &order {
@@ -164,16 +214,18 @@ pub fn draw_module(prog: &[u8], gfx: &[u8], module: u32) -> Option<Picture> {
         // Colours: a count, then each a word.
         let count = (rom.rd(b.colours) as usize).min(256);
         let colours: Vec<u16> = (0..count as u32).map(|k| rom.rd(b.colours + 0x10 + k * 0x10)).collect();
-        sprites.push((x, y, sp, colours));
+        list[i].drawn = Some((x, y, sp.w as i32, sp.h as i32));
+        sprites.push((x, y, sp, colours, i));
     }
     if sprites.is_empty() {
         return None;
     }
-    let (x0, x1) = sprites.iter().fold((i32::MAX, i32::MIN), |(a, c), (x, _, s, _)| (a.min(*x), c.max(x + s.w as i32)));
-    let (y0, y1) = sprites.iter().fold((i32::MAX, i32::MIN), |(a, c), (_, y, s, _)| (a.min(*y), c.max(y + s.h as i32)));
+    let (x0, x1) = sprites.iter().fold((i32::MAX, i32::MIN), |(a, c), (x, _, s, _, _)| (a.min(*x), c.max(x + s.w as i32)));
+    let (y0, y1) = sprites.iter().fold((i32::MAX, i32::MIN), |(a, c), (_, y, s, _, _)| (a.min(*y), c.max(y + s.h as i32)));
     let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let mut rgba = vec![0u8; w * h * 4];
-    for (x, y, s, colours) in &sprites {
+    let mut owner = vec![0u16; w * h];
+    for (x, y, s, colours, bi) in &sprites {
         for j in 0..s.h as usize {
             let row = (y - y0) as usize + j;
             for i in 0..s.w as usize {
@@ -182,10 +234,12 @@ pub fn draw_module(prog: &[u8], gfx: &[u8], module: u32) -> Option<Picture> {
                     continue;
                 }
                 let c = colours.get((v & 0xff) as usize).copied().unwrap_or(0);
-                let o = (row * w + (x - x0) as usize + i) * 4;
+                let p = row * w + (x - x0) as usize + i;
+                owner[p] = *bi as u16 + 1;
+                let o = p * 4;
                 rgba[o..o + 4].copy_from_slice(&[((c >> 10 & 31) << 3) as u8, ((c >> 5 & 31) << 3) as u8, ((c & 31) << 3) as u8, 255]);
             }
         }
     }
-    Some(Picture { w, h, x0, y0, rgba, blocks: sprites.len() })
+    Some(Picture { w, h, x0, y0, rgba, blocks: sprites.len(), owner, list })
 }
