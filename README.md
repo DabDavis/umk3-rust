@@ -101,14 +101,6 @@ resolution:
   make room) and draws the frame as quads, looking the palette up per pixel. At 1:1 it is
   pixel for pixel the CPU picture (`UMK3_LISTCHECK=1 UMK3_GPUCHECK=1 umk3 run
   N --every K` compares both, the second offscreen through wgpu).
-- **Even pixels.** The window is rarely a whole number of times the
-  picture (1080p: 3.6 x 4.25), so the list is drawn offscreen at the nearest
-  whole number of times, quads placed on its pixels, then fitted to the
-  window by exact area: every game pixel looks the same size, and only the
-  screen pixels on a border between two are mixed. Vector mode draws
-  straight to the window. `--integer` (F7; a check box in the browser) uses
-  whole numbers of screen pixels instead, hard-edged, with black borders and
-  slightly different proportions (1080p 3 x 4, 1440p 4 x 5, 4K 7 x 8).
 - **Smooth motion.** Between two game frames, each tagged sprite is drawn
   between its two positions by how far the display is between them (one
   game frame of delay; jumps over 64 pixels are not smoothed). The game's
@@ -166,7 +158,7 @@ it is becomes a picture under the blits that follow; once it has stayed the
 same for a few frames, vector mode smooths it a palette at a time. Only for
 a frame in which the CPU writes into the page on screen after the display
 interrupt does the window show the CPU picture.
-F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, F7 whole-number pixels, Tab fast-forwards.
+F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, Tab fast-forwards.
 
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
 5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.

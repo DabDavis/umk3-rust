@@ -694,8 +694,7 @@ fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32
 }
 
 const SHADER: &str = r#"
-// snap: target pixels per picture pixel, whole numbers (0: not whole).
-struct U { pic: vec2<f32>, blank: u32, srgb: u32, snap: vec2<f32>, pad: vec2<f32> };
+struct U { pic: vec2<f32>, blank: u32, srgb: u32 };
 @group(0) @binding(0) var atlas: texture_2d<u32>;
 @group(0) @binding(1) var pal: texture_2d<u32>;
 @group(0) @binding(2) var<uniform> u: U;
@@ -720,9 +719,7 @@ struct VOut {
 @vertex
 fn vs(@builtin(vertex_index) i: u32, v: VIn) -> VOut {
     let c = vec2<f32>(f32(i & 1u), f32((i >> 1u) & 1u));
-    // On the target's pixels, so each of the sprite's is as large.
-    let pos = select(v.pos, floor(v.pos * u.snap + 0.51) / max(u.snap, vec2<f32>(1.0)), u.snap > vec2<f32>(0.0));
-    let pic = pos + c * v.size;
+    let pic = v.pos + c * v.size;
     var o: VOut;
     o.p = vec4<f32>(pic.x / u.pic.x * 2.0 - 1.0, 1.0 - pic.y / u.pic.y * 2.0, 0.0, 1.0);
     o.local = c * v.size;
@@ -835,7 +832,7 @@ impl ListGpu {
         let pal = tex("palette", 256, 128, wgpu::TextureFormat::R16Uint);
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("list uniform"),
-            size: 32,
+            size: 16,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -942,16 +939,10 @@ impl ListGpu {
         self.cur.is_some()
     }
 
-    /// Whether the frame has vector-mode sprites.
-    pub fn vector(&self) -> bool {
-        self.cur.as_ref().is_some_and(|f| f.quads.iter().any(|q| q.vpal.is_some()))
-    }
-
     /// Draws the current frame, each tagged quad `t` (0..1) of the way
     /// from where it was in the previous frame (jumps of more than 64
-    /// pixels are not smoothed). `snap`: the target is this whole number
-    /// of times the picture, and quads are put on its pixels.
-    pub fn draw(&self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass, t: f32, snap: Option<[u32; 2]>) {
+    /// pixels are not smoothed).
+    pub fn draw(&self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass, t: f32) {
         let Some(f) = &self.cur else { return };
         let bytes: Vec<u8> = f.palette.iter().flat_map(|v| v.to_le_bytes()).collect();
         queue.write_texture(
@@ -966,10 +957,6 @@ impl ListGpu {
         }
         u.extend_from_slice(&(f.blank as u32).to_le_bytes());
         u.extend_from_slice(&(self.srgb as u32).to_le_bytes());
-        let snap = snap.unwrap_or([0, 0]);
-        for v in [snap[0] as f32, snap[1] as f32, 0.0, 0.0] {
-            u.extend_from_slice(&v.to_le_bytes());
-        }
         queue.write_buffer(&self.uniform, 0, &u);
         // The erase colour first, then the quads.
         let mut data: Vec<f32> = vec![f.blank_x.0, 0.0, f.blank_x.1 - f.blank_x.0, HEIGHT as f32, -1.0, -1.0, 1.0, 1.0, 0.0, 0.0];
@@ -1131,7 +1118,7 @@ pub fn offscreen(fd: FrameData, ups: Vec<Upload>, state: &mut Option<(wgpu::Devi
             })],
             ..Default::default()
         });
-        l.draw(queue, &mut pass, 1.0, None);
+        l.draw(queue, &mut pass, 1.0);
     }
     enc.copy_texture_to_buffer(
         target.as_image_copy(),

@@ -59,7 +59,6 @@
       <input id="zip2" type="file" accept=".zip">
     </details>
     <label class="check"><input id="wide" type="checkbox" checked> Wide screen (16:9, the scenery carried into the margins)</label>
-    <label class="check"><input id="integer" type="checkbox"> Whole-number pixels (sharpest, with black borders)</label>
     <div id="level-row" hidden><label for="level">Stages</label><select id="level" style="width: 100%; padding: 7px; background: #0e0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit;"><option value="">The arcade's own</option></select></div>
     <details>
       <summary>Controls</summary>
@@ -70,7 +69,7 @@
         <tr><td>Low punch · Run · Low kick</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd></td></tr>
         <tr><td>Coin · Start</td><td><kbd>5</kbd> <kbd>1</kbd></td><td><kbd>6</kbd> <kbd>2</kbd></td></tr>
       </table>
-      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). You start with 30 credits; Start puts coins in by itself when they run out. A pad's name shows when it is first pressed; add <code>?pads</code> to the address to see what the browser reads from it. <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F7</kbd> whole-number pixels, <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, double-click for full screen.</div>
+      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). You start with 30 credits; Start puts coins in by itself when they run out. A pad's name shows when it is first pressed; add <code>?pads</code> to the address to see what the browser reads from it. <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, double-click for full screen.</div>
     </details>
     <div class="error" id="error"></div>
     <div class="row"><button type="submit" id="go" class="primary" disabled>Loading…</button></div>
