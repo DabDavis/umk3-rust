@@ -243,3 +243,96 @@ pub fn draw_module(prog: &[u8], gfx: &[u8], module: u32) -> Option<Picture> {
     }
     Some(Picture { w, h, x0, y0, rgba, blocks: sprites.len(), owner, list })
 }
+
+// ---- editing: the level editor changes its own copy of the program ROM
+// (never the player's file); a patch is the words that differ.
+
+/// A module's size (width, height) and its block records' place in
+/// `prog` (byte offset, count; each record 8 bytes: flags word w0, x, y,
+/// w30).
+pub fn module_records(prog: &[u8], module: u32) -> Option<((i32, i32), usize, usize)> {
+    let mut rom = Rom(prog);
+    if !rom.ok(module) {
+        return None;
+    }
+    let (w, h, n, blocks) = (rom.rd(module) as i16 as i32, rom.rd(module + 0x10) as i16 as i32, rom.rd(module + 0x20) as usize, rom.rl(module + 0x30));
+    if !rom.ok(blocks) || n == 0 {
+        return None;
+    }
+    let at = ((blocks - ROM_BASE) >> 3) as usize;
+    (at + n * 8 <= prog.len()).then_some(((w, h), at, n))
+}
+
+/// Sets block `index` of `module`: its place, depth and flips; then the
+/// module's blocks sorted by x again (bg_block_search looks for them by
+/// x: out of order, some would never be spawned). Its index after.
+#[allow(clippy::too_many_arguments)]
+pub fn set_block(prog: &mut [u8], module: u32, index: usize, x: i32, y: i32, z: u32, flip_x: bool, flip_y: bool) -> Option<usize> {
+    let (_, at, n) = module_records(prog, module)?;
+    if index >= n {
+        return None;
+    }
+    let word = |p: &[u8], o: usize| u16::from_le_bytes([p[o], p[o + 1]]);
+    let r = at + index * 8;
+    let mut w0 = word(prog, r);
+    w0 = (w0 & 0x00cf) | ((z.min(255) as u16) << 8) | (flip_x as u16) << 4 | (flip_y as u16) << 5;
+    prog[r..r + 2].copy_from_slice(&w0.to_le_bytes());
+    prog[r + 2..r + 4].copy_from_slice(&(x as i16 as u16).to_le_bytes());
+    prog[r + 4..r + 6].copy_from_slice(&(y as i16 as u16).to_le_bytes());
+    let mut recs: Vec<(usize, [u8; 8])> = (0..n).map(|i| (i, prog[at + i * 8..at + i * 8 + 8].try_into().unwrap())).collect();
+    // (Stable: equal x keep their order.)
+    recs.sort_by_key(|(_, b)| i16::from_le_bytes([b[2], b[3]]));
+    for (k, (_, b)) in recs.iter().enumerate() {
+        prog[at + k * 8..at + k * 8 + 8].copy_from_slice(b);
+    }
+    super::machine::modules_forget();
+    recs.iter().position(|(i, _)| *i == index)
+}
+
+/// The words of `prog` that differ from `orig`, as patch text: a line
+/// each, its bit address and value in hex.
+pub fn patch_text(orig: &[u8], prog: &[u8]) -> String {
+    let mut s = String::from("# UMK3 level patch: program ROM words (address value), umk3.zip revision 1.2\n");
+    for o in (0..orig.len().min(prog.len())).step_by(2) {
+        if orig[o..o + 2] != prog[o..o + 2] {
+            let v = u16::from_le_bytes([prog[o], prog[o + 1]]);
+            s.push_str(&format!("{:08X} {:04X}\n", ROM_BASE + (o as u32) * 8, v));
+        }
+    }
+    s
+}
+
+/// Applies patch text to `prog` (lines `ADDRESS VALUE` in hex; # comments).
+/// The number of words written.
+pub fn apply_patch(prog: &mut [u8], text: &str) -> Result<usize, String> {
+    let mut n = 0;
+    for (i, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let bad = || format!("line {}: expected an address and a value in hex", i + 1);
+        let mut it = line.split_whitespace();
+        let (Some(a), Some(v)) = (it.next(), it.next()) else { return Err(bad()) };
+        let a = u32::from_str_radix(a, 16).map_err(|_| bad())?;
+        let v = u16::from_str_radix(v, 16).map_err(|_| bad())?;
+        if a < ROM_BASE || a & 0xf != 0 || (((a - ROM_BASE) >> 3) as usize) + 2 > prog.len() {
+            return Err(format!("line {}: {a:08X} is not a word of the program ROM", i + 1));
+        }
+        let o = ((a - ROM_BASE) >> 3) as usize;
+        prog[o..o + 2].copy_from_slice(&v.to_le_bytes());
+        n += 1;
+    }
+    super::machine::modules_forget();
+    Ok(n)
+}
+
+/// Forgets the modules read (after the ROM's copy changed).
+pub fn forget() {
+    super::machine::modules_forget();
+}
+
+/// The stage module whose block records start at byte `at` of `prog`.
+pub fn module_at_records(prog: &[u8], at: usize) -> Option<u32> {
+    stages(prog).iter().flat_map(|s| s.layers.iter()).map(|l| l.module).find(|&m| module_records(prog, m).is_some_and(|(_, a, _)| a == at))
+}

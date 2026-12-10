@@ -491,6 +491,11 @@ thread_local! {
     static MODULES: std::cell::RefCell<super::FastMap<u32, std::rc::Rc<Vec<Block>>>> = Default::default();
 }
 
+/// Forgets the modules read (the level editor changed the ROM's copy).
+pub(super) fn modules_forget() {
+    MODULES.with(|m| m.borrow_mut().clear());
+}
+
 fn module_blocks_cached(module: u32) -> Option<std::rc::Rc<Vec<Block>>> {
     MODULES.with(|m| m.borrow().get(&module).cloned())
 }

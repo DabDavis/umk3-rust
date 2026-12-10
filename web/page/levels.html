@@ -50,6 +50,10 @@
   table.fields td { padding: 2px 4px; vertical-align: top; }
   table.fields td:first-child { color: var(--dim); white-space: nowrap; }
   .whole canvas { cursor: crosshair; }
+  .edits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  label.file { margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; text-align: center; font-size: 14px; }
+  label.file input { display: none; }
+  kbd { font: 11px ui-monospace, monospace; background: #0e0e12; border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; color: var(--text); }
   #info { padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); color: var(--dim); font: 12px ui-monospace, monospace; min-height: 1.4em; }
 </style>
 </head>
@@ -79,6 +83,16 @@
     <div class="note">Click the scene to pick a block, drag it to scroll. Click a layer to pick it; the eye hides it.</div>
     <h2>Block</h2>
     <div id="block"></div>
+    <h2>Edits</h2>
+    <div id="edit-count" class="note">No edits</div>
+    <div class="edits">
+      <button id="undo" title="Ctrl+Z">Undo</button>
+      <button id="save" disabled>Save patch</button>
+      <label class="file">Load patch<input id="load" type="file" accept=".txt,text/plain"></label>
+      <button id="revert" disabled>Revert all</button>
+    </div>
+    <div id="edit-note" class="note"></div>
+    <div class="note">Edits change this page's copy of the ROM only, and are kept in this browser. A patch file lists the changed words: share it, not the ROM.</div>
   </aside>
   <main id="main">
     <div id="bar">

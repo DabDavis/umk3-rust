@@ -2,7 +2,7 @@
 // whole by the wasm (level_open / level_picture) from the player's own ROM
 // set, read here and never uploaded. The game's page keeps a remembered
 // ROM set's handle in IndexedDB; it is offered here too.
-import init, { level_open, level_picture, level_blocks } from './umk3.js';
+import init, { level_open, level_picture, level_blocks, level_edit_begin, level_set_block, level_undo, level_patch, level_load_patch } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 // (The wasm's imports from the game's page: unused here.)
@@ -62,6 +62,11 @@ $('open').addEventListener('submit', async (e) => {
     const f2 = $('zip2').files[0];
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
     stages = JSON.parse(level_open(zip, zip2));
+    // (Edits kept in this browser from last time: put back.)
+    const kept = localStorage.getItem(PATCH_KEY);
+    if (kept) {
+      try { const n = level_load_patch(kept); edits(n ? `Your edits from last time are back (${n} words).` : ''); } catch (err) { edits(`Your kept edits did not load: ${err}`); }
+    } else edits('');
     $('gate').hidden = true;
     $('app').hidden = false;
     showStages();
@@ -70,6 +75,57 @@ $('open').addEventListener('submit', async (e) => {
     update();
   }
 });
+
+// ---- edits: kept in this browser as patch text after each one; saved
+// to a file, loaded from one.
+const PATCH_KEY = 'umk3-level-patch';
+function edits(note) {
+  const text = level_patch();
+  const n = text.split('\n').filter((l) => l && !l.startsWith('#')).length;
+  try { if (n) localStorage.setItem(PATCH_KEY, text); else localStorage.removeItem(PATCH_KEY); } catch { /* full */ }
+  $('edit-count').textContent = n ? `${n} ROM words changed` : 'No edits';
+  $('save').disabled = $('revert').disabled = !n;
+  if (note !== undefined) $('edit-note').textContent = note;
+}
+function reloadAll() {
+  pictures.clear();
+  for (const l of layers) refresh(l);
+  listLayers();
+  draw();
+}
+$('undo').onclick = () => undo();
+function undo() {
+  const m = level_undo();
+  if (!m) return edits('Nothing to undo.');
+  block = -1;
+  reloadAll();
+  edits('');
+}
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([level_patch()], { type: 'text/plain' }));
+  a.download = 'umk3-level-patch.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('load').onchange = async () => {
+  const f = $('load').files[0];
+  if (!f) return;
+  try {
+    const n = level_load_patch(await f.text());
+    block = -1;
+    reloadAll();
+    edits(`Loaded ${f.name}: ${n} words.`);
+  } catch (err) { edits(`${f.name} did not load: ${err}`); }
+  $('load').value = '';
+};
+$('revert').onclick = () => {
+  if (!confirm('Drop every edit?')) return;
+  level_load_patch('');
+  block = -1;
+  reloadAll();
+  edits('Back to the ROM as it is.');
+};
 
 // ---- the viewer
 let stages = [];
@@ -157,6 +213,40 @@ function listLayers() {
 
 // ---- blocks: picked by a click on a pixel (the block that drew it), or
 // stepped through with the buttons / [ and ].
+// Layer `l`'s picture made again (its module edited).
+function refresh(l) {
+  pictures.delete(l.module);
+  Object.assign(l, picture(l.module) || { w: 0, h: 0, x0: 0, y0: 0, blocks: 0, canvas: null, owner: new Uint16Array(0) });
+  l.list = null;
+  // (Other layers drawing the same module.)
+  for (const o of layers) if (o !== l && o.module === l.module) { Object.assign(o, pictures.get(l.module)); o.list = null; }
+}
+
+// Block `block` of the picked layer set to `f` (its fields changed): kept
+// inside its module, the blocks re-sorted, the picture made again.
+function setBlock(f) {
+  const b = blocksOf(sel)[block];
+  const n = { ...b, ...f };
+  // (Inside the module, or no further out than it was.)
+  n.x = Math.max(Math.min(0, b.x), Math.min(n.x, Math.max(sel.mw - b.w, b.x)));
+  n.y = Math.max(Math.min(0, b.y), Math.min(n.y, Math.max(sel.mh - b.h, b.y)));
+  n.z = Math.max(0, Math.min(255, n.z));
+  const i = level_set_block(sel.module, block, n.x, n.y, n.z, n.fx, n.fy);
+  if (i < 0) return;
+  block = i;
+  refresh(sel);
+  draw();
+}
+// A whole edit from a key: begun, set, kept.
+function editKey(f) {
+  if (!sel || block < 0) return;
+  level_edit_begin(sel.module);
+  const b = blocksOf(sel)[block];
+  setBlock(typeof f === 'function' ? f(b) : f);
+  listLayers();
+  edits('');
+}
+
 function blocksOf(l) {
   if (!l.list) l.list = JSON.parse(level_blocks(l.module));
   return l.list;
@@ -189,16 +279,26 @@ function showBlock() {
       row('place', `${b.x}, ${b.y}`) + row('size', `${b.w} × ${b.h}`) + row('depth', b.z) +
       row('flips', [b.fx && 'x', b.fy && 'y'].filter(Boolean).join(' ') || 'none') +
       row('image', `#${b.image} (gfx ${b.gfx})`) + row('palette', `#${b.palette} (${b.colours})`) +
-      row('in ROM', b.address) + (b.drawn ? '' : row('', 'draws nothing')) + '</table>';
+      row('in ROM', b.address) + (b.drawn ? '' : row('', 'draws nothing')) + '</table>' +
+      '<div class="note">Drag it, or <kbd>←↑→↓</kbd> (<kbd>Shift</kbd>: 8). <kbd>X</kbd> <kbd>Y</kbd> flip, <kbd>+</kbd> <kbd>-</kbd> depth, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</div>';
   }
   $('prev').onclick = () => step(-1);
   $('next').onclick = () => step(1);
 }
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || $('app').hidden) return;
+  const by = e.shiftKey ? 8 : 1;
+  const moves = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] };
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ']') step(1);
   else if (e.key === '[') step(-1);
   else if (e.key === 'Escape') { block = -1; listLayers(); draw(); }
+  else if (moves[e.key] && sel && block >= 0) { e.preventDefault(); const [dx, dy] = moves[e.key]; editKey((b) => ({ x: b.x + dx, y: b.y + dy })); }
+  else if (e.key.toLowerCase() === 'x') editKey((b) => ({ fx: !b.fx }));
+  else if (e.key.toLowerCase() === 'y') editKey((b) => ({ fy: !b.fy }));
+  else if (e.key === '+' || e.key === '=') editKey((b) => ({ z: b.z + 1 }));
+  else if (e.key === '-') editKey((b) => ({ z: b.z - 1 }));
 });
 // The picked block's outline in layer `l`'s picture placed at (px, py).
 function outline(g, l, px, py, s = 1) {
@@ -330,6 +430,14 @@ function hookScene(c) {
   let drag = null;
   c.addEventListener('pointerdown', (e) => {
     drag = { x: e.clientX, y: e.clientY, sx: +$('sx').value, sy: +$('sy').value, moved: false };
+    // (On the picked block: it moves, not the scene.)
+    const r = c.getBoundingClientRect();
+    const k = c.width / r.width;
+    const h = hit(c, Math.floor((e.clientX - r.left) * k), Math.floor((e.clientY - r.top) * k));
+    if (h && h[0] === sel && block >= 0 && sel.owner[h[2] * sel.w + h[1]] === block + 1) {
+      const b = blocksOf(sel)[block];
+      drag.block = { x: b.x, y: b.y, k, begun: false };
+    }
     c.setPointerCapture(e.pointerId);
     c.classList.add('drag');
   });
@@ -337,6 +445,7 @@ function hookScene(c) {
     const d = drag;
     drag = null;
     c.classList.remove('drag');
+    if (d && d.block && d.block.begun) { listLayers(); edits(''); return; }
     if (!d || d.moved) return;
     const r = c.getBoundingClientRect();
     const k = c.width / r.width;
@@ -348,6 +457,17 @@ function hookScene(c) {
     const r = c.getBoundingClientRect();
     const k = c.width / r.width;
     if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
+    if (drag && drag.moved && drag.block) {
+      const d = drag.block;
+      if (!d.begun) { level_edit_begin(sel.module); d.begun = true; }
+      const x = d.x + Math.round((e.clientX - drag.x) * d.k), y = d.y + Math.round((e.clientY - drag.y) * d.k);
+      const b = blocksOf(sel)[block];
+      if (!d.queued && (b.x !== x || b.y !== y)) {
+        d.queued = true;
+        requestAnimationFrame(() => { d.queued = false; if (drag && drag.block === d) setBlock({ x, y }); });
+      }
+      return;
+    }
     if (drag && drag.moved) {
       const ext = extent();
       const vw = screenW || ext.w;

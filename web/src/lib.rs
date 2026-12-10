@@ -448,6 +448,14 @@ impl Game {
 
 thread_local! {
     static LEVEL_ROMS: RefCell<Option<umk3::roms::Roms>> = const { RefCell::new(None) };
+    /// The program ROM as read (patches are what differs from it), and
+    /// the edits' undo steps (a byte offset and the bytes there before).
+    static LEVEL_ORIG: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static LEVEL_UNDO: RefCell<Vec<(usize, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn level_prog<R>(f: impl FnOnce(&mut Vec<u8>) -> R) -> Option<R> {
+    LEVEL_ROMS.with(|r| r.borrow_mut().as_mut().map(|r| f(&mut r.prog)))
 }
 
 /// Reads the ROM set for the level viewer; the stages and their layers as
@@ -467,11 +475,24 @@ pub fn level_open(zip: Vec<u8>, zip2: Option<Vec<u8>>) -> Result<String, String>
         let name = level::stage_name(st.id).replace('"', "'");
         let _ = write!(j, "{}{{\"id\":{},\"name\":\"{}\",\"layers\":[", if i > 0 { "," } else { "" }, st.id, name);
         for (k, l) in st.layers.iter().enumerate() {
-            let _ = write!(j, "{}{{\"slot\":{},\"module\":\"{:08X}\",\"x\":{},\"y\":{}}}", if k > 0 { "," } else { "" }, l.slot, l.module, l.x, l.y);
+            let (mw, mh) = level::module_records(&roms.prog, l.module).map_or((0, 0), |r| r.0);
+            let _ = write!(
+                j,
+                "{}{{\"slot\":{},\"module\":\"{:08X}\",\"x\":{},\"y\":{},\"mw\":{},\"mh\":{}}}",
+                if k > 0 { "," } else { "" },
+                l.slot,
+                l.module,
+                l.x,
+                l.y,
+                mw,
+                mh
+            );
         }
         j.push_str("]}");
     }
     j.push(']');
+    LEVEL_ORIG.with(|o| *o.borrow_mut() = roms.prog.clone());
+    LEVEL_UNDO.with(|u| u.borrow_mut().clear());
     LEVEL_ROMS.with(|r| *r.borrow_mut() = Some(roms));
     Ok(j)
 }
@@ -523,4 +544,57 @@ pub fn level_blocks(module: &str) -> String {
         j.push(']');
         j
     })
+}
+
+/// Starts an edit of module `module` (hex): its blocks as they are now
+/// kept for [`level_undo`]. Then any number of [`level_set_block`].
+#[wasm_bindgen]
+pub fn level_edit_begin(module: &str) {
+    let Ok(m) = u32::from_str_radix(module, 16) else { return };
+    level_prog(|p| {
+        if let Some((_, at, n)) = umk3_port::native::level::module_records(p, m) {
+            LEVEL_UNDO.with(|u| u.borrow_mut().push((at, p[at..at + n * 8].to_vec())));
+        }
+    });
+}
+
+/// Sets block `index` of module `module` (hex): place, depth, flips. Its
+/// index after (the blocks are kept in x order), -1 if it is not one.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn level_set_block(module: &str, index: usize, x: i32, y: i32, z: u32, fx: bool, fy: bool) -> i32 {
+    let Ok(m) = u32::from_str_radix(module, 16) else { return -1 };
+    level_prog(|p| umk3_port::native::level::set_block(p, m, index, x, y, z, fx, fy)).flatten().map_or(-1, |i| i as i32)
+}
+
+/// Undoes the last edit: the module (hex) it changed, or empty if none.
+#[wasm_bindgen]
+pub fn level_undo() -> String {
+    let Some((at, old)) = LEVEL_UNDO.with(|u| u.borrow_mut().pop()) else { return String::new() };
+    level_prog(|p| p[at..at + old.len()].copy_from_slice(&old));
+    umk3_port::native::level::forget();
+    // (The module is found again by its records' place.)
+    LEVEL_ROMS.with(|r| {
+        let r = r.borrow();
+        let Some(roms) = r.as_ref() else { return String::new() };
+        umk3_port::native::level::module_at_records(&roms.prog, at).map_or(String::new(), |m| format!("{m:08X}"))
+    })
+}
+
+/// The edits as patch text (the words that differ from the ROM as read).
+#[wasm_bindgen]
+pub fn level_patch() -> String {
+    LEVEL_ORIG.with(|o| level_prog(|p| umk3_port::native::level::patch_text(&o.borrow(), p))).unwrap_or_default()
+}
+
+/// Drops every edit and applies patch `text` (empty: none) to the ROM as
+/// read: the number of words it writes.
+#[wasm_bindgen]
+pub fn level_load_patch(text: &str) -> Result<usize, String> {
+    LEVEL_UNDO.with(|u| u.borrow_mut().clear());
+    LEVEL_ORIG.with(|o| level_prog(|p| {
+        p.copy_from_slice(&o.borrow());
+        umk3_port::native::level::apply_patch(p, text)
+    }))
+    .unwrap_or(Err("no ROM set open".into()))
 }
