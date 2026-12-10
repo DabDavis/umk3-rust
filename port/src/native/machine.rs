@@ -153,6 +153,21 @@ const EXT_ENDS: &[(u32, char)] = &[
     (0xFFD0_9EF0, 'B'),
 ];
 
+/// Background layers' module ends not mirrored at all (module, side as in
+/// [`EXT_ENDS`]): the art just stops, the layers behind showing past it.
+/// The last columns given (the end's own piece) are also left out of the
+/// layer's underlay, which then carries the rest of it on behind.
+const NO_MIRROR: &[(u32, char, i32)] = &[
+    // Kahn's Tower: the wall's front layer ends in a ledge with a statue,
+    // which mirrored stood back to back with its twin.
+    (0xFFD0_9E60, 'B', 135),
+];
+
+/// The [`NO_MIRROR`] end's piece's width, if the end is one.
+fn no_mirror(module: u32, left: bool) -> Option<i32> {
+    NO_MIRROR.iter().find(|&&(m, l, _)| m == module && (l == if left { 'L' } else { 'R' } || l == 'B')).map(|e| e.2)
+}
+
 /// The graphics ROM's other empty stretch: grown layer ends' pixels.
 const EXT_BASE: usize = 0x100_0000;
 const EXT_END: usize = 0x140_0000;
@@ -1004,6 +1019,9 @@ fn mirror_apply(
                 if out || e == i32::MIN || e == i32::MAX {
                     return (None, false, None);
                 }
+                if no_mirror(module, left).is_some() {
+                    return (None, false, None);
+                }
                 let g = if left { gaps[li].0 } else { gaps[li].1 };
                 if let (true, None, true, Some(f), Some((_, ky))) = (use_ext(module, left), g, module != 0, firsts[li], info.k[li]) {
                     let page_top = (blits[f][draw::TOPCLIP] & 0x1ff) as i32;
@@ -1088,6 +1106,7 @@ fn mirror_apply(
     // shows (Pit 3's back wall, open in its upper rows just past the 4:3
     // picture) had shown the backdrop as bars.
     if std::env::var_os("UMK3_NOUNDERLAY").is_none() {
+        let (mut hb, mut ht, mut hm) = (Vec::new(), Vec::new(), Vec::new());
         for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
             let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
             let mo = motion.get(i).copied().flatten();
@@ -1098,23 +1117,50 @@ fn mirror_apply(
                 if g.is_some() {
                     continue;
                 }
-                let near = if left { x0 < edge_l + margin && x1 > edge_l } else { x1 > edge_r - margin && x0 < edge_r };
-                if !near {
+                // (Not an end piece left unmirrored: in front of the layer
+                // carried on, it stood back to back with its twin.)
+                // (By its block's place in the module: the layer's drawn
+                // ends can be taken for wrapped round.)
+                let piece = |n: i32| {
+                    let (Some(v), Some(j)) = (info.blocks[l as usize].as_ref(), info.block.get(i).copied().flatten()) else { return false };
+                    let Some(&(b0, b1, _, _)) = v.get(j as usize) else { return false };
+                    if left { b0 < v.iter().map(|b| b.0).min().unwrap() + n } else { b1 > v.iter().map(|b| b.1).max().unwrap() - n }
+                };
+                let cut = no_mirror(info.module[l as usize], left);
+                if cut.is_some_and(piece) {
                     continue;
                 }
+                // The piece's columns, a hole in the copy: the rest copied
+                // again behind, moved as far towards the edge, fills it.
+                let hole = cut.and_then(|n| {
+                    let v = info.blocks[l as usize].as_ref()?;
+                    let (lo, hi) = (v.iter().map(|b| b.0).min()?, v.iter().map(|b| b.1).max()?);
+                    Some(if left { v.iter().filter(|b| b.0 < lo + n).map(|b| b.1).max()? - lo } else { hi - v.iter().filter(|b| b.1 > hi - n).map(|b| b.0).min()? })
+                });
                 let e = if left { edge_l } else { edge_r };
-                let mut m = *b;
-                m[XSTART] = ((2 * e - 1 - col(b[XSTART])) & 0x3ff) as u16;
-                m[COMMAND] ^= 0x10;
-                let clip = if left { clip_col(e - 1, false) } else { clip_col(e, true) };
-                let Some(v) = clip else { continue };
-                (m[LEFTCLIP], m[RIGHTCLIP]) = if left { (0, v) } else { (v, 0x3ff) };
-                nb.push(m);
-                // (Its own tags: mirror copies' bits and bit 29.)
-                nt.push(t ^ if left { 0xA000_0000 } else { 0x6000_0000 });
-                nm.push(mo.map(|(dx, dy)| (-dx, dy)));
+                for shift in [0].into_iter().chain(hole) {
+                    let near = if left { x0 < edge_l + margin + shift && x1 > edge_l } else { x1 > edge_r - margin - shift && x0 < edge_r };
+                    if !near {
+                        continue;
+                    }
+                    let mut m = *b;
+                    m[XSTART] = ((2 * e - 1 - col(b[XSTART]) + if left { shift } else { -shift }) & 0x3ff) as u16;
+                    m[COMMAND] ^= 0x10;
+                    let clip = if left { clip_col(e - 1, false) } else { clip_col(e, true) };
+                    let Some(v) = clip else { continue };
+                    (m[LEFTCLIP], m[RIGHTCLIP]) = if left { (0, v) } else { (v, 0x3ff) };
+                    // (Its own tags: mirror copies' bits and bit 29.)
+                    let (q, r, s) = if shift == 0 { (&mut nb, &mut nt, &mut nm) } else { (&mut hb, &mut ht, &mut hm) };
+                    q.push(m);
+                    r.push(t ^ if left { 0xA000_0000 } else { 0x6000_0000 });
+                    s.push(mo.map(|(dx, dy)| (-dx, dy)));
+                }
             }
         }
+        // (The second copies behind the first.)
+        nb.splice(0..0, hb);
+        nt.splice(0..0, ht);
+        nm.splice(0..0, hm);
     }
     for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
         let mo = motion.get(i).copied().flatten();
