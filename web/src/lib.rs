@@ -497,8 +497,8 @@ fn stage_json(j: &mut String, prog: &[u8], st: &umk3_port::native::level::Stage)
     let name = level::stage_name(st.id).replace('"', "'");
     let _ = write!(
         j,
-        "{{\"id\":{},\"name\":\"{}\",\"camera\":{},\"wl\":{},\"wr\":{},\"wratio\":{},\"layers\":[",
-        st.id, name, st.camera, st.world.0, st.world.1, st.world_ratio
+        "{{\"id\":{},\"name\":\"{}\",\"camera\":{},\"cy\":{},\"wl\":{},\"wr\":{},\"wratio\":{},\"layers\":[",
+        st.id, name, st.camera, st.camera_y, st.world.0, st.world.1, st.world_ratio
     );
     for (k, l) in st.layers.iter().enumerate() {
         let (mw, mh) = level::module_records(prog, l.module).map_or((0, 0), |r| r.0);

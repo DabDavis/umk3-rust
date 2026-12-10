@@ -97,6 +97,11 @@ pub struct Stage {
     /// a block at module column x is on screen at x - that scroll (from
     /// the 4:3 picture's left edge).
     pub camera: i32,
+    /// The camera's y at rest (header +10h; shake_y's start): every layer
+    /// is drawn at its rows less the one y scroll (scroll_y, 105D8A0),
+    /// which only the camera's tilt after high jumps (a little up) and
+    /// stage fatalities (Pit 3's: down the module to row 2329) move.
+    pub camera_y: i32,
     pub world: (i32, i32),
     pub world_ratio: u32,
 }
@@ -165,7 +170,8 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
         }
         if !layers.is_empty() {
             let world = (rom.rd(header + 0x40) as i16 as i32, rom.rd(header + 0x50) as i16 as i32);
-            v.push(Stage { id, header, layers, camera, world, world_ratio: ratios[8] });
+            let camera_y = rom.rd(header + 0x10) as i16 as i32;
+            v.push(Stage { id, header, layers, camera, camera_y, world, world_ratio: ratios[8] });
         }
     }
     v

@@ -240,7 +240,8 @@ function pick(v) {
   sel = null;
   block = -1;
   $('sx').value = stage.wr > stage.wl && stage.wratio > 0 ? Math.round((stage.camera - stage.wl) / (stage.wr - stage.wl) * 1000) : 500;
-  $('sy').value = 0;
+  const [ya, yb] = yRange();
+  $('sy').value = yb > ya ? Math.round(((stage.cy || 0) - ya) / (yb - ya) * 1000) : 0;
   listLayers();
   draw();
 }
@@ -430,13 +431,28 @@ function camera() {
   return stage.wl + (stage.wr - stage.wl) * (+$('sx').value / 1000);
 }
 const scrolls = () => view === 'scene' && screenW > 0 && stage && stage.wratio > 0 && stage.wr > stage.wl;
+// The camera's y: one scroll for every layer (a row is drawn at row - y),
+// the slider over every row a layer has; at rest where the stage starts.
+function yRange() {
+  let top = stage.cy || 0, bottom = stage.cy || 0;
+  for (const l of layers) {
+    if (!l.canvas) continue;
+    top = Math.min(top, l.y + l.y0);
+    bottom = Math.max(bottom, l.y + l.y0 + l.h - SCREEN_H);
+  }
+  return [top, bottom];
+}
+function cameraY() {
+  const [a, b] = yRange();
+  return Math.round(a + (b - a) * (+$('sy').value / 1000));
+}
 function placeOf(l, vw, vh) {
   const tx = +$('sx').value / 1000, ty = +$('sy').value / 1000;
-  const sy = Math.max(0, l.y + l.y0 + l.h - vh) * ty;
   if (scrolls()) {
     const lx = l.scroll + (camera() - stage.camera) * l.ratio / stage.wratio;
-    return { x: Math.round(l.x + l.x0 - lx + (vw - 400) / 2), y: Math.round(l.y + l.y0 - sy) };
+    return { x: Math.round(l.x + l.x0 - lx + (vw - 400) / 2), y: l.y + l.y0 - cameraY() };
   }
+  const sy = Math.max(0, l.y + l.y0 + l.h - vh) * ty;
   return { x: Math.round(l.x + l.x0 - sx), y: Math.round(l.y + l.y0 - sy) };
 }
 
@@ -447,7 +463,9 @@ function draw() {
   $('widths').hidden = whole;
   $('sx-grp').hidden = whole || screenW === 0;
   const ext = extent();
-  $('sy-grp').hidden = whole || ext.h <= SCREEN_H + 64;
+  const [ya, yb] = yRange();
+  $('sy-grp').hidden = whole || (scrolls() ? yb - ya < 8 : ext.h <= SCREEN_H + 64);
+  $('cam').textContent = scrolls() ? `camera ${Math.round(camera())}, ${cameraY()}` : '';
   if (whole) return drawWhole();
   const vw = screenW || ext.w;
   const vh = SCREEN_H;
@@ -579,7 +597,8 @@ function hookScene(c) {
       const vw = screenW || ext.w;
       // (Dragged with the fighters' plane: the camera's own move; else by
       // the widest layer.)
-      const span = scrolls() ? (stage.wr - stage.wl) : Math.max(1, ext.w - vw), spanY = Math.max(1, ext.h - SCREEN_H);
+      const span = scrolls() ? (stage.wr - stage.wl) : Math.max(1, ext.w - vw);
+      const spanY = Math.max(1, scrolls() ? yRange()[1] - yRange()[0] : ext.h - SCREEN_H);
       $('sx').value = Math.max(0, Math.min(1000, drag.sx - (e.clientX - drag.x) * k / span * 1000));
       $('sy').value = Math.max(0, Math.min(1000, drag.sy - (e.clientY - drag.y) * k / spanY * 1000));
       draw();

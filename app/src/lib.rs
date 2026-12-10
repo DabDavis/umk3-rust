@@ -586,13 +586,14 @@ fn level(o: &Opts, args: &[String]) -> ExitCode {
     let out = arg(args, "--out").map(std::path::PathBuf::from);
     for st in level::stages(&roms.prog).into_iter().filter(|s| only.is_none_or(|i| i == s.id)) {
         println!(
-            "{:02X} {} (header {:08X}), camera {} in {}..{}, fighters' ratio {:.3}",
+            "{:02X} {} (header {:08X}), camera {} in {}..{} at y {}, fighters' ratio {:.3}",
             st.id,
             level::stage_name(st.id),
             st.header,
             st.camera,
             st.world.0,
             st.world.1,
+            st.camera_y,
             st.world_ratio as f64 / 65536.0
         );
         for l in &st.layers {
