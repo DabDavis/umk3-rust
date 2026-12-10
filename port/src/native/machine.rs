@@ -288,6 +288,16 @@ struct LayerInfo {
     blocks: [Option<Vec<(i32, i32, i32, i32)>>; 8],
     /// Each layer's module (its art's address): what a mirror axis is kept for.
     module: [u32; 8],
+    /// Each layer's module's place (its list entry's x, y), and the offset
+    /// from module to blit columns and rows.
+    place: [(i32, i32); 8],
+    k: [Option<(i32, i32)>; 8],
+    /// Which of its layer's blocks each blit is (the game's own blits).
+    block: Vec<Option<u32>>,
+    /// The palette slots' colours' addresses (as palette_get_bg finds them).
+    slots: Vec<u32>,
+    /// With UMK3_PANODUMP: the layers' colours as in ROM (by address).
+    colours: super::FastMap<u32, Vec<u16>>,
 }
 
 fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin: i32) -> LayerInfo {
@@ -301,6 +311,7 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
     let mut flags = [0u32; 8];
     let mut art: [Option<Vec<(i32, i32, i32, i32)>>; 8] = Default::default();
     let mut modules = [0u32; 8];
+    let mut places = [(0i32, 0i32); 8];
     for i in 0..8 {
         let t = BG_LAYER_TABLE + i as u32 * 0x80;
         flags[i] = rl(mem, t).wrapping_sub(8);
@@ -342,19 +353,22 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
         }
         art[i] = Some(v);
         modules[i] = module;
+        places[i] = (mx, my);
     }
-    let mut info = LayerInfo { module: modules, ..Default::default() };
+    let mut info = LayerInfo { module: modules, place: places, ..Default::default() };
     // Layer to blit columns: the commonest offset among a layer's
     // blits from their blocks' places in the module.
     let mut ks: Vec<std::collections::HashMap<(i32, i32), u32>> = vec![Default::default(); 8];
     for (b, &t) in blits.iter().zip(tags) {
         let l = if t == 0 || t >> 48 == frame::TAG_FLOOR >> 48 {
+            info.block.push(None);
             None
         } else {
             // A background block's object holds its flag byte's address.
             let obj = ((t >> 32) as u32 & 0x00FF_FFFE) | 0x0100_0000;
             let s = rl(mem, obj + 0x20);
             let l = flags.iter().position(|&f| (f..f + BG_FLAGS_LEN).contains(&s));
+            info.block.push(l.map(|l| s.wrapping_sub(flags[l]).wrapping_sub(1)));
             if let Some(l) = l {
                 // Its block: the flag bit's index, less one.
                 let j = s.wrapping_sub(flags[l]).wrapping_sub(1) as usize;
@@ -405,6 +419,7 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
                 None => None,
             }
         });
+        info.k[i] = kxy.filter(|_| art[i].is_some());
         info.blocks[i] = match (art[i].take(), kxy) {
             (Some(v), Some((kx, ky))) => {
                 Some(v.into_iter().map(|(x0, x1, y0, y1)| (x0 + kx, x1 + kx, (y0 + ky).rem_euclid(512), (y0 + ky).rem_euclid(512) + (y1 - y0))).collect())
@@ -413,6 +428,317 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
         };
     }
     info
+}
+
+/// A module's block as drawn: its place in the module, size, image
+/// (graphics offset), blitter command, palette (its colours' address).
+#[derive(Clone, Copy)]
+struct Block {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    offset: u32,
+    command: u16,
+    colours: u32,
+    /// Its object's depth (+C0h): a layer's objects are kept sorted by it,
+    /// then by y (obj_insert_list).
+    z: u32,
+}
+
+thread_local! {
+    static MODULES: std::cell::RefCell<super::FastMap<u32, std::rc::Rc<Vec<Block>>>> = Default::default();
+}
+
+fn module_blocks_cached(module: u32) -> Option<std::rc::Rc<Vec<Block>>> {
+    MODULES.with(|m| m.borrow().get(&module).cloned())
+}
+
+/// A module's blocks (as bg_block_obj and image_blit_regs_b make their
+/// objects), read once: the module is in ROM.
+fn module_blocks(mem: &mut dyn Mem, module: u32) -> std::rc::Rc<Vec<Block>> {
+    if let Some(v) = MODULES.with(|m| m.borrow().get(&module).cloned()) {
+        return v;
+    }
+    let rw = |m: &mut dyn Mem, a: u32| m.rd(a);
+    let rl = |m: &mut dyn Mem, a: u32| m.rd(a) as u32 | (m.rd(a + 16) as u32) << 16;
+    let (n, blocks, sizes, colours) = (rw(mem, module + 0x20) as u32, rl(mem, module + 0x30), rl(mem, module + 0x50), rl(mem, module + 0x70));
+    let mut v = Vec::with_capacity(n as usize);
+    for j in 0..n.min(BG_FLAGS_LEN) {
+        let b = blocks + j * 0x40;
+        let (w0, w30) = (rw(mem, b) as u32, rw(mem, b + 0x30) as u32);
+        let hd = sizes + (w30 & 0xfff) * 0x50;
+        // Flags: 8002h, +1 unless bit 6, flips from bits 4-5; the image's
+        // +40h ORed in. Colours: (bits 0-3, +30h's top 4 bits above) into
+        // the module's colour table.
+        let flags = 0x8002 | (w0 >> 6 & 1 ^ 1) | (w0 >> 4 & 3) << 4;
+        let pal = (w0 & 0xf) + (w30 >> 12 << 4);
+        v.push(Block {
+            x: rw(mem, b + 0x10) as i16 as i32,
+            y: rw(mem, b + 0x20) as i16 as i32,
+            w: rw(mem, hd) as i16 as i32,
+            h: rw(mem, hd + 0x10) as i16 as i32,
+            offset: rl(mem, hd + 0x20),
+            command: (flags | rw(mem, hd + 0x40) as u32) as u16,
+            colours: rl(mem, colours + pal * 0x20),
+            z: w0 >> 8 & 0xff,
+        });
+    }
+    let v = std::rc::Rc::new(v);
+    MODULES.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() > 64 {
+            m.clear();
+        }
+        m.insert(module, v.clone());
+    });
+    v
+}
+
+/// The whole of each background layer near the screen, not only what the
+/// game streamed in: each of its module's blocks the game did not draw
+/// this frame, within `extra` columns of the wide picture, drawn as the
+/// game would (from its module, at the layer's offset, with the palette
+/// the game loaded for its colours; one not loaded is left out), behind
+/// the layer's own blits. Tagged per block (scenery).
+fn layer_fill(mem: &mut dyn Mem, info: &mut LayerInfo, out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>, margin: i32) {
+    use draw::{COMMAND, HEIGHT, OFFSETHI, OFFSETLO, PALETTE, WIDTH, XSTART, YSTART};
+    let (blits, tags) = out;
+    let width = WIDTH as i32 + 2 * margin;
+    let extra = 160.min((1024 - width) / 2 - 8);
+    let (vl, vr) = (PAGE_X - margin - extra, PAGE_X + WIDTH as i32 + margin + extra);
+    // Colours' address -> palette slot, as palette_get_bg finds it.
+    let rl = |m: &mut dyn Mem, a: u32| m.rd(a) as u32 | (m.rd(a + 16) as u32) << 16;
+    let slots: Vec<u32> = (0..0x5A).map(|i| rl(mem, 0x0105_BB30 + i * 0x40)).collect();
+    info.slots = slots.clone();
+    if std::env::var_os("UMK3_PANODUMP").is_some() {
+        // (A count, then the colours, a word each.)
+        for l in 0..8 {
+            let m = info.module[l];
+            if m == 0 || info.k[l].is_none() {
+                continue;
+            }
+            for b in module_blocks(mem, m).iter() {
+                if !info.colours.contains_key(&b.colours) {
+                    let n = mem.rd(b.colours).min(256) as u32;
+                    let v = (0..n).map(|i| mem.rd(b.colours + 0x10 + i * 0x10)).collect();
+                    info.colours.insert(b.colours, v);
+                }
+            }
+        }
+    }
+    let mut add: Vec<(usize, Vec<(frame::Blit, u64)>)> = vec![];
+    for l in 0..8 {
+        let (Some((kx, ky)), m) = (info.k[l], info.module[l]) else { continue };
+        let Some(first) = info.layer.iter().position(|&x| x == Some(l as u8)) else { continue };
+        let template = blits[first];
+        let drawn: std::collections::HashSet<u32> =
+            info.layer.iter().zip(&info.block).filter(|(x, _)| **x == Some(l as u8)).filter_map(|(_, j)| *j).collect();
+        let (mx, my) = info.place[l];
+        // Rows: unwrapped, from the layer's blits wholly inside the page's
+        // rows (a module can be taller than the screen: Pit 3's shaft
+        // below the bridge; wrapped at 512 its blocks came up on screen).
+        let (top, bot) = ((template[draw::TOPCLIP] & 0x1ff) as i32, (template[draw::BOTCLIP] & 0x1ff) as i32);
+        let blocks = module_blocks(mem, m);
+        let mut kys: super::FastMap<i32, u32> = Default::default();
+        for i in first..blits.len() {
+            let (Some(j), true) = (info.block[i], info.layer[i] == Some(l as u8)) else { continue };
+            let Some(b) = blocks.get(j as usize) else { continue };
+            let y = (blits[i][YSTART] & 0x1ff) as i32 - if b.command & 0x20 != 0 { b.h - 1 } else { 0 };
+            if y >= top && y + b.h <= bot + 1 {
+                *kys.entry(y - (b.y + my)).or_default() += 1;
+            }
+        }
+        let Some(kyt) = kys.iter().max_by_key(|e| (*e.1, *e.0)).map(|e| *e.0) else { continue };
+        let mut v = vec![];
+        let check = std::env::var_os("UMK3_FILLCHECK").is_some();
+        for (j, b) in module_blocks(mem, m).iter().enumerate() {
+            let x = b.x + mx + kx;
+            if check && drawn.contains(&(j as u32)) {
+                // UMK3_FILLCHECK=1: the game's own blits of a block against
+                // the one made here (stderr).
+                let slot = slots.iter().position(|&c| c == b.colours);
+                let y = b.y + my + ky;
+                let mine = [
+                    b.command,
+                    b.offset as u16,
+                    (b.offset >> 16) as u16,
+                    ((x + if b.command & 0x10 != 0 { b.w - 1 } else { 0 }) & 0x3ff) as u16,
+                    ((y + if b.command & 0x20 != 0 { b.h - 1 } else { 0 }) & 0x1ff) as u16,
+                    b.w as u16,
+                    b.h as u16,
+                    slot.map_or(0xffff, |s| s as u16 * 0x101),
+                ];
+                for (i, g) in blits.iter().enumerate().filter(|(i, _)| info.layer[*i] == Some(l as u8) && info.block[*i] == Some(j as u32)) {
+                    let theirs = [g[COMMAND], g[OFFSETLO], g[OFFSETHI], g[XSTART] & 0x3ff, g[YSTART] & 0x1ff, g[WIDTH], g[HEIGHT], g[PALETTE]];
+                    eprintln!("fillcheck l{l} j{j} {} {:04X?} {:04X?} @{i}", if mine == theirs { "ok" } else { "BAD" }, mine, theirs);
+                }
+            }
+            if drawn.contains(&(j as u32)) || x + b.w <= vl || x >= vr || b.w <= 0 || b.h <= 0 {
+                continue;
+            }
+            let Some(slot) = slots.iter().position(|&c| c == b.colours) else { continue };
+            let y = b.y + my + kyt;
+            if y + b.h <= top || y > bot {
+                continue;
+            }
+            let mut n = template;
+            n[COMMAND] = b.command;
+            n[OFFSETLO] = b.offset as u16;
+            n[OFFSETHI] = (b.offset >> 16) as u16;
+            n[WIDTH] = b.w as u16;
+            n[HEIGHT] = b.h as u16;
+            n[PALETTE] = (slot as u16) * 0x101;
+            // (Flipped images start from the far edge.)
+            n[XSTART] = ((x + if b.command & 0x10 != 0 { b.w - 1 } else { 0 }) & 0x3ff) as u16;
+            n[YSTART] = ((y + if b.command & 0x20 != 0 { b.h - 1 } else { 0 }) & 0x1ff) as u16;
+            let tag = (0xE0_0000 | (l as u64) << 17 | (j as u64) << 1) << 32 | frame::TAG_SCENERY;
+            v.push(((b.z, y), n, tag));
+        }
+        // Each before the first of the layer's own blits it sorts before or
+        // equal to, as obj_insert_list puts a new object (else after the
+        // last of them).
+        let own: Vec<(usize, (u32, i32))> = (first..blits.len())
+            .filter(|&i| info.layer[i] == Some(l as u8))
+            .filter_map(|i| info.block[i].and_then(|j| blocks.get(j as usize)).map(|b| (i, (b.z, b.y + my + kyt))))
+            .collect();
+        let last = (first..blits.len()).filter(|&i| info.layer[i] == Some(l as u8)).last().unwrap_or(first);
+        v.sort_by_key(|e| e.0);
+        for (key, n, tag) in v {
+            let at = own.iter().find(|(_, k)| key <= *k).map_or(last + 1, |e| e.0);
+            add.push((at, vec![(n, tag)]));
+        }
+    }
+    if add.is_empty() {
+        return;
+    }
+    // (Stable: blocks going before one blit stay in their order.)
+    add.sort_by_key(|a| a.0);
+    let n = blits.len() + add.iter().map(|a| a.1.len()).sum::<usize>();
+    let (mut nb, mut nt, mut nm, mut nl, mut nj) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+    let mut next = add.into_iter().peekable();
+    for i in 0..=blits.len() {
+        while let Some((_, v)) = next.next_if(|a| a.0 == i) {
+            // (Of the layer of the blit it goes before, or after.)
+            let k = if i < blits.len() && info.layer[i].is_some() { i } else { i - 1 };
+            let l = info.layer[k];
+            let mo = motion.get(k).copied().flatten();
+            for (b, t) in v {
+                nb.push(b);
+                nt.push(t);
+                nm.push(mo);
+                nl.push(l);
+                nj.push(None);
+            }
+        }
+        if i == blits.len() {
+            break;
+        }
+        nb.push(blits[i]);
+        nt.push(tags[i]);
+        nm.push(motion.get(i).copied().flatten());
+        nl.push(info.layer[i]);
+        nj.push(info.block[i]);
+    }
+    *blits = nb;
+    *tags = nt;
+    *motion = nm;
+    info.layer = nl;
+    info.block = nj;
+}
+
+/// UMK3_PANODUMP=DIR: each background layer's whole module as one picture
+/// (DIR/FRAME.lN.ppm), and all of them as this frame lines them up, the
+/// whole level at once (DIR/FRAME.all.ppm). Once per set of modules.
+fn pano_dump(dir: &std::path::Path, frame: u64, info: &LayerInfo, out: &(Vec<frame::Blit>, Vec<u64>), gfx: &[u8], palette: &[u16]) {
+    thread_local! {
+        static DONE: std::cell::Cell<[u32; 8]> = const { std::cell::Cell::new([0; 8]) };
+    }
+    // (UMK3_PANOFRAME=N: at that frame, else on a new set's first sight.)
+    let at: Option<u64> = std::env::var("UMK3_PANOFRAME").ok().and_then(|v| v.parse().ok());
+    if info.module.iter().all(|&m| m == 0) || info.k.iter().all(Option::is_none) || at.map_or(DONE.with(|d| d.get()) == info.module, |a| a != frame) {
+        return;
+    }
+    DONE.with(|d| d.set(info.module));
+    let mut scratch = super::list::Scratch::default();
+    // The layers in the order the frame draws them, each block's pixels at
+    // its blit column and row in the page (rows from the page's top).
+    let mut order: Vec<usize> = vec![];
+    for l in info.layer.iter().flatten() {
+        if !order.contains(&(*l as usize)) {
+            order.push(*l as usize);
+        }
+    }
+    let page_top = out.0.iter().zip(&info.layer).find(|(_, l)| l.is_some()).map_or(0, |(b, _)| (b[draw::TOPCLIP] & 0x100) as i32);
+    let mut layers: Vec<(usize, Vec<(i32, i32, super::list::Sprite, Option<u32>)>)> = vec![];
+    for &l in &order {
+        let (Some((kx, ky)), m) = (info.k[l], info.module[l]) else { continue };
+        let Some(blocks) = module_blocks_cached(m) else { continue };
+        let (mx, my) = info.place[l];
+        let mut v = vec![];
+        for b in blocks.iter() {
+            // (Its palette's slot if the game loaded it: its colours as they
+            // are now; else 0 and the colours from ROM.)
+            let slot = info.slots.iter().position(|&c| c == b.colours).unwrap_or(0);
+            let mut n = [0u16; 18];
+            n[draw::COMMAND] = b.command;
+            n[draw::OFFSETLO] = b.offset as u16;
+            n[draw::OFFSETHI] = (b.offset >> 16) as u16;
+            n[draw::WIDTH] = b.w as u16;
+            n[draw::HEIGHT] = b.h as u16;
+            n[draw::PALETTE] = slot as u16 * 0x101;
+            n[draw::SCALE_X] = 0x100;
+            n[draw::SCALE_Y] = 0x100;
+            n[draw::CONFIG] = 0x30;
+            if let Some(sp) = super::list::decode(&n, gfx, &mut scratch) {
+                // (decode's offsets are from where the blit starts: a
+                // flipped one at its far edge.)
+                let x = b.x + mx + kx + if b.command & 0x10 != 0 { b.w - 1 } else { 0 };
+                let y = b.y + my + ky - page_top + if b.command & 0x20 != 0 { b.h - 1 } else { 0 };
+                v.push((x + sp.dx, y + sp.dy, sp, (slot == 0).then_some(b.colours)));
+            }
+        }
+        layers.push((l, v));
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let write = |name: String, pics: &[&(usize, Vec<(i32, i32, super::list::Sprite, Option<u32>)>)]| {
+        let all = pics.iter().flat_map(|p| p.1.iter());
+        let (x0, x1) = all.clone().fold((i32::MAX, i32::MIN), |(a, b), (x, _, s, _)| (a.min(*x), b.max(x + s.w as i32)));
+        let (y0, y1) = all.clone().fold((i32::MAX, i32::MIN), |(a, b), (_, y, s, _)| (a.min(*y), b.max(y + s.h as i32)));
+        let (w, h) = ((x1 - x0).max(1) as usize, (y1 - y0).max(1) as usize);
+        let mut img = vec![0u8; w * h * 3];
+        for p in pics {
+            for (x, y, s, rom) in &p.1 {
+                let rom = rom.and_then(|a| info.colours.get(&a));
+                for j in 0..s.h as i32 {
+                    let yy = y + j - y0;
+                    if !(0..h as i32).contains(&yy) {
+                        continue;
+                    }
+                    for i in 0..s.w as i32 {
+                        let v = s.px[(j * s.w as i32 + i) as usize];
+                        if v == super::list::NONE {
+                            continue;
+                        }
+                        let c = match rom {
+                            Some(r) => r.get((v & 0xff) as usize).copied().unwrap_or(0),
+                            None => palette[(v & 0x7fff) as usize],
+                        };
+                        let o = (yy as usize * w + (x + i - x0) as usize) * 3;
+                        img[o..o + 3].copy_from_slice(&[((c >> 10 & 31) << 3) as u8, ((c >> 5 & 31) << 3) as u8, ((c & 31) << 3) as u8]);
+                    }
+                }
+            }
+        }
+        let mut f = format!("P6\n{w} {h}\n255\n").into_bytes();
+        f.extend_from_slice(&img);
+        let _ = std::fs::write(dir.join(&name), f);
+        eprintln!("panodump {name}: {w}x{h}, columns {x0}..{x1}, rows {y0}..{y1}");
+    };
+    for p in &layers {
+        write(format!("{frame:06}.l{}.ppm", p.0), &[p]);
+    }
+    write(format!("{frame:06}.all.ppm"), &layers.iter().collect::<Vec<_>>());
 }
 
 /// A blit column as a signed number (the 1024 columns wrap).
@@ -2849,8 +3175,11 @@ impl Board {
                     crate::funcs::bg::bg_stream(&mut c);
                 }
                 super::set_stream_extra(0);
-                let (b, mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
-                let info = if no_mirror { LayerInfo::default() } else { mirror_layers(&mut ov, &b.0, &b.1, margin as i32) };
+                let (mut b, mut mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
+                let mut info = if no_mirror { LayerInfo::default() } else { mirror_layers(&mut ov, &b.0, &b.1, margin as i32) };
+                if !no_mirror && std::env::var_os("UMK3_NOFILL").is_none() {
+                    layer_fill(&mut ov, &mut info, &mut b, &mut mo, margin as i32);
+                }
                 (b, mo, info)
             }));
             super::set_stream_extra(0);
@@ -2866,6 +3195,9 @@ impl Board {
         };
         self.quiet = false;
         let (mut out, mut motion, info) = blits;
+        if let Some(d) = std::env::var_os("UMK3_PANODUMP") {
+            pano_dump(std::path::Path::new(&d), self.frames, &info, &out, &self.gfx, &self.palette);
+        }
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &self.gfx, &self.palette, &mut out, &mut motion);
