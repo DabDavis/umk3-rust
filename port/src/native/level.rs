@@ -79,6 +79,10 @@ pub struct Layer {
     pub module: u32,
     pub x: i32,
     pub y: i32,
+    /// Its x scroll when the stage starts (whole pixels), and its scroll
+    /// speed (16.16) per unit of the camera's factor: see [`Stage`].
+    pub scroll: i32,
+    pub ratio: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -86,6 +90,15 @@ pub struct Stage {
     pub id: u32,
     pub header: u32,
     pub layers: Vec<Layer>,
+    /// The camera: its scroll when the stage starts and the world's left
+    /// and right ends it stays within (header +30h, +40h, +50h), and the
+    /// fighters' plane's ratio (stage_layer_ratios' last). A layer's
+    /// scroll is its own start plus (camera - start) * its ratio / this;
+    /// a block at module column x is on screen at x - that scroll (from
+    /// the 4:3 picture's left edge).
+    pub camera: i32,
+    pub world: (i32, i32),
+    pub world_ratio: u32,
 }
 
 /// The stages with a background (stage_bg_setup's layer list: a module
@@ -100,9 +113,17 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
         }
         let mut layers = vec![];
         let (mut a, mut slot) = (header + 0xE0, 0);
+        let camera = rom.rd(header + 0x30) as i16 as i32;
+        // stage_layer_ratios: nine longs; layer slot s scrolls by the
+        // (7 - s)th (its layer_x, bg_layer_table +40h, is that one of
+        // the nine), the fighters' plane by the last.
+        let table = rom.rl(header + 0x80);
+        let ratios: Vec<u32> = (0..9).map(|k| rom.rl(table + k * 0x20)).collect();
+        let mut end = 0;
         while slot < 8 {
             let m = rom.rl(a);
             if m == 0xFFFF_FFFF || m == 0xFFFF_FFFE {
+                end = m;
                 break;
             }
             if m == 1 {
@@ -113,12 +134,38 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
             if !rom.ok(m) {
                 break;
             }
-            layers.push(Layer { entry: a, slot, module: m, x: rom.rd(a + 0x20) as i16 as i32, y: rom.rd(a + 0x30) as i16 as i32 });
+            layers.push(Layer {
+                entry: a,
+                slot,
+                module: m,
+                x: rom.rd(a + 0x20) as i16 as i32,
+                y: rom.rd(a + 0x30) as i16 as i32,
+                scroll: camera,
+                ratio: ratios[7 - slot as usize],
+            });
             a += 0x40;
             slot += 1;
         }
+        // FFFFFFFEh: then pairs (a width word's address, a layer_x) until
+        // 0: that layer starts centred, at width / 2 - C7h.
+        if end == 0xFFFF_FFFE {
+            let mut f = a + 0x20;
+            for _ in 0..16 {
+                let w = rom.rl(f);
+                if w == 0 || !rom.ok(w) {
+                    break;
+                }
+                let dest = rom.rl(f + 0x20);
+                let start = (rom.rd(w) as i32 >> 1) - 0xC7;
+                if let Some(l) = layers.iter_mut().find(|l| 0x0105_DAB0u32.wrapping_sub(l.slot * 0x20) == dest) {
+                    l.scroll = start;
+                }
+                f += 0x40;
+            }
+        }
         if !layers.is_empty() {
-            v.push(Stage { id, header, layers });
+            let world = (rom.rd(header + 0x40) as i16 as i32, rom.rd(header + 0x50) as i16 as i32);
+            v.push(Stage { id, header, layers, camera, world, world_ratio: ratios[8] });
         }
     }
     v

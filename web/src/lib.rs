@@ -489,24 +489,31 @@ pub fn level_open(zip: Vec<u8>, zip2: Option<Vec<u8>>) -> Result<String, String>
     Ok(j)
 }
 
-/// A stage as JSON: `{id, name, layers: [{slot, module, x, y, mw, mh}]}`.
+/// A stage as JSON: `{id, name, camera, wl, wr, wratio, layers: [{slot,
+/// module, x, y, mw, mh, scroll, ratio}]}` (see `level::Stage`).
 fn stage_json(j: &mut String, prog: &[u8], st: &umk3_port::native::level::Stage) {
     use std::fmt::Write;
     use umk3_port::native::level;
     let name = level::stage_name(st.id).replace('"', "'");
-    let _ = write!(j, "{{\"id\":{},\"name\":\"{}\",\"layers\":[", st.id, name);
+    let _ = write!(
+        j,
+        "{{\"id\":{},\"name\":\"{}\",\"camera\":{},\"wl\":{},\"wr\":{},\"wratio\":{},\"layers\":[",
+        st.id, name, st.camera, st.world.0, st.world.1, st.world_ratio
+    );
     for (k, l) in st.layers.iter().enumerate() {
         let (mw, mh) = level::module_records(prog, l.module).map_or((0, 0), |r| r.0);
         let _ = write!(
             j,
-            "{}{{\"slot\":{},\"module\":\"{:08X}\",\"x\":{},\"y\":{},\"mw\":{},\"mh\":{}}}",
+            "{}{{\"slot\":{},\"module\":\"{:08X}\",\"x\":{},\"y\":{},\"mw\":{},\"mh\":{},\"scroll\":{},\"ratio\":{}}}",
             if k > 0 { "," } else { "" },
             l.slot,
             l.module,
             l.x,
             l.y,
             mw,
-            mh
+            mh,
+            l.scroll,
+            l.ratio
         );
     }
     j.push_str("]}");

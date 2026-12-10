@@ -585,7 +585,16 @@ fn level(o: &Opts, args: &[String]) -> ExitCode {
     let only = args.get(2).and_then(|s| u32::from_str_radix(s.trim_start_matches("0x"), 16).ok());
     let out = arg(args, "--out").map(std::path::PathBuf::from);
     for st in level::stages(&roms.prog).into_iter().filter(|s| only.is_none_or(|i| i == s.id)) {
-        println!("{:02X} {} (header {:08X})", st.id, level::stage_name(st.id), st.header);
+        println!(
+            "{:02X} {} (header {:08X}), camera {} in {}..{}, fighters' ratio {:.3}",
+            st.id,
+            level::stage_name(st.id),
+            st.header,
+            st.camera,
+            st.world.0,
+            st.world.1,
+            st.world_ratio as f64 / 65536.0
+        );
         for l in &st.layers {
             let t = std::time::Instant::now();
             let Some(p) = level::draw_module(&roms.prog, &roms.gfx, l.module) else {
@@ -593,8 +602,19 @@ fn level(o: &Opts, args: &[String]) -> ExitCode {
                 continue;
             };
             println!(
-                "   slot {} module {:08X} at {},{}: {}x{} from {},{}, {} blocks ({:?})",
-                l.slot, l.module, l.x, l.y, p.w, p.h, p.x0, p.y0, p.blocks, t.elapsed()
+                "   slot {} module {:08X} at {},{}: {}x{} from {},{}, {} blocks, scroll {} ratio {:.3} ({:?})",
+                l.slot,
+                l.module,
+                l.x,
+                l.y,
+                p.w,
+                p.h,
+                p.x0,
+                p.y0,
+                p.blocks,
+                l.scroll,
+                l.ratio as f64 / 65536.0,
+                t.elapsed()
             );
             if let Some(d) = &out {
                 let _ = std::fs::create_dir_all(d);

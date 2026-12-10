@@ -239,7 +239,7 @@ function pick(v) {
   layers = stage.layers.map((l) => ({ ...l, ...(picture(l.module) || { w: 0, h: 0, x0: 0, y0: 0, blocks: 0, canvas: null }), hidden: false }));
   sel = null;
   block = -1;
-  $('sx').value = 500;
+  $('sx').value = stage.wr > stage.wl && stage.wratio > 0 ? Math.round((stage.camera - stage.wl) / (stage.wr - stage.wl) * 1000) : 500;
   $('sy').value = 0;
   listLayers();
   draw();
@@ -422,10 +422,21 @@ function extent() {
   }
   return { w, h };
 }
+// In a screen view of a fight stage, as the game scrolls them: the
+// camera between the world's ends (the slider), each layer's scroll its
+// start plus the camera's move times its ratio over the fighters' plane's;
+// a module column x is at x - that from the 4:3 picture's left edge.
+function camera() {
+  return stage.wl + (stage.wr - stage.wl) * (+$('sx').value / 1000);
+}
+const scrolls = () => view === 'scene' && screenW > 0 && stage && stage.wratio > 0 && stage.wr > stage.wl;
 function placeOf(l, vw, vh) {
   const tx = +$('sx').value / 1000, ty = +$('sy').value / 1000;
-  const sx = Math.max(0, l.x + l.x0 + l.w - vw) * tx;
   const sy = Math.max(0, l.y + l.y0 + l.h - vh) * ty;
+  if (scrolls()) {
+    const lx = l.scroll + (camera() - stage.camera) * l.ratio / stage.wratio;
+    return { x: Math.round(l.x + l.x0 - lx + (vw - 400) / 2), y: Math.round(l.y + l.y0 - sy) };
+  }
   return { x: Math.round(l.x + l.x0 - sx), y: Math.round(l.y + l.y0 - sy) };
 }
 
@@ -566,8 +577,9 @@ function hookScene(c) {
     if (drag && drag.moved) {
       const ext = extent();
       const vw = screenW || ext.w;
-      // (Dragged by the front layer's speed: the widest.)
-      const span = Math.max(1, ext.w - vw), spanY = Math.max(1, ext.h - SCREEN_H);
+      // (Dragged with the fighters' plane: the camera's own move; else by
+      // the widest layer.)
+      const span = scrolls() ? (stage.wr - stage.wl) : Math.max(1, ext.w - vw), spanY = Math.max(1, ext.h - SCREEN_H);
       $('sx').value = Math.max(0, Math.min(1000, drag.sx - (e.clientX - drag.x) * k / span * 1000));
       $('sy').value = Math.max(0, Math.min(1000, drag.sy - (e.clientY - drag.y) * k / spanY * 1000));
       draw();
