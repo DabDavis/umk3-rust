@@ -854,8 +854,9 @@ impl Wide {
 }
 
 /// Floors (their pictures' graphics addresses, FLOOR_SRC) whose ends are
-/// shadow, mended by [`floor_ends`]: Kahn's Tower's, under its end ledges.
-const FLOOR_ENDS: &[u32] = &[0x0531_95C0];
+/// shadow, mended by [`floor_ends`]: Kahn's Tower's, under its end ledges;
+/// Jade's Desert's, a dark wedge at its right end.
+const FLOOR_ENDS: &[u32] = &[0x0531_95C0, 0x070D_1C40];
 /// The floor's picture (floor_rows' FLOOR_SRC).
 const FLOOR_SRC: u32 = 0x0105_F420;
 
