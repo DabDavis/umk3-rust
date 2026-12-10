@@ -139,10 +139,10 @@ struct LayerExt {
 /// [`mirror_apply`]): module, side (L, R or B for both), picked by eye
 /// from each stage's ends grown and mirrored (UMK3_EXTDUMP).
 const EXT_ENDS: &[(u32, char)] = &[
-    // Soul Chamber: the brick wall, a niche no longer repeated in the
-    // margins. (Others tried: the Tomb's and Rooftop's walls and the
+    // Kahn's Tower: the brick wall, a niche no longer repeated in the
+    // margins. (Others tried: the Subway's and Rooftop's walls and the
     // River's water never show; the Desert's sky, the Bridge, the Lair's
-    // lava, Pit 3 and the Chamber's floor and statues came out as blocks,
+    // lava, Pit 3 and the Tower's floor and statues came out as blocks,
     // stray fragments or holes; the rest no better than mirrored.)
     (0xFFD0_9EF0, 'B'),
 ];
@@ -474,17 +474,17 @@ fn mirror_layers(mem: &mut dyn Mem, blits: &[frame::Blit], tags: &[u64], margin:
 /// A module's block as drawn: its place in the module, size, image
 /// (graphics offset), blitter command, palette (its colours' address).
 #[derive(Clone, Copy)]
-struct Block {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    offset: u32,
-    command: u16,
-    colours: u32,
+pub(super) struct Block {
+    pub(super) x: i32,
+    pub(super) y: i32,
+    pub(super) w: i32,
+    pub(super) h: i32,
+    pub(super) offset: u32,
+    pub(super) command: u16,
+    pub(super) colours: u32,
     /// Its object's depth (+C0h): a layer's objects are kept sorted by it,
     /// then by y (obj_insert_list).
-    z: u32,
+    pub(super) z: u32,
 }
 
 thread_local! {
@@ -497,7 +497,7 @@ fn module_blocks_cached(module: u32) -> Option<std::rc::Rc<Vec<Block>>> {
 
 /// A module's blocks (as bg_block_obj and image_blit_regs_b make their
 /// objects), read once: the module is in ROM.
-fn module_blocks(mem: &mut dyn Mem, module: u32) -> std::rc::Rc<Vec<Block>> {
+pub(super) fn module_blocks(mem: &mut dyn Mem, module: u32) -> std::rc::Rc<Vec<Block>> {
     if let Some(v) = MODULES.with(|m| m.borrow().get(&module).cloned()) {
         return v;
     }

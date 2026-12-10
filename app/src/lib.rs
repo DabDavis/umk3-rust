@@ -87,7 +87,14 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 }
 
 pub fn load(o: &Opts) -> Result<Machine, String> {
-    let roms = if let Some(z) = &o.zip {
+    let roms = load_roms(o)?;
+    let cmos = o.cmos.as_ref().or(o.cmos_init.as_ref()).and_then(|p| std::fs::read(p).ok());
+    Ok(machine(roms, o.wide, cmos.as_deref()))
+}
+
+/// The ROM images: from --zip's sets, else the files.
+fn load_roms(o: &Opts) -> Result<roms::Roms, String> {
+    Ok(if let Some(z) = &o.zip {
         let data: Vec<Vec<u8>> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect::<Result<_, _>>()?;
         let mut r = roms::from_zips(&data.iter().map(Vec::as_slice).collect::<Vec<_>>())?;
         if o.snd == "none" {
@@ -99,9 +106,7 @@ pub fn load(o: &Opts) -> Result<Machine, String> {
         let gfx = std::fs::read(&o.gfx).map_err(|e| format!("{}: {e}", o.gfx))?;
         let snd = (o.snd != "none").then(|| std::fs::read(&o.snd).map_err(|e| eprintln!("{}: {e} (no sound)", o.snd)).ok()).flatten();
         roms::Roms { prog, gfx, snd }
-    };
-    let cmos = o.cmos.as_ref().or(o.cmos_init.as_ref()).and_then(|p| std::fs::read(p).ok());
-    Ok(machine(roms, o.wide, cmos.as_deref()))
+    })
 }
 
 /// The machine from the ROM images: `wide` columns each side (0: 4:3),
@@ -547,6 +552,47 @@ pub fn cli() -> ExitCode {
             let every = arg(&args, "--every").and_then(|s| s.parse().ok()).unwrap_or(0);
             headless(&o, frames, arg(&args, "--ppm"), every, &args)
         }
+        Some("level") => level(&o, &args),
         _ => window::play(o),
     }
+}
+
+/// `umk3 level [ID] [--out DIR]`: the stages' layers from the ROMs (the
+/// level viewer's pictures): a line per layer, and with --out each layer
+/// as DIR/ID.SLOT.MODULE.ppm.
+fn level(o: &Opts, args: &[String]) -> ExitCode {
+    use umk3_port::native::level;
+    let roms = match load_roms(o) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let only = args.get(2).and_then(|s| u32::from_str_radix(s.trim_start_matches("0x"), 16).ok());
+    let out = arg(args, "--out").map(std::path::PathBuf::from);
+    for st in level::stages(&roms.prog).into_iter().filter(|s| only.is_none_or(|i| i == s.id)) {
+        println!("{:02X} {} (header {:08X})", st.id, level::stage_name(st.id), st.header);
+        for l in &st.layers {
+            let t = std::time::Instant::now();
+            let Some(p) = level::draw_module(&roms.prog, &roms.gfx, l.module) else {
+                println!("   slot {} module {:08X}: nothing drawn", l.slot, l.module);
+                continue;
+            };
+            println!(
+                "   slot {} module {:08X} at {},{}: {}x{} from {},{}, {} blocks ({:?})",
+                l.slot, l.module, l.x, l.y, p.w, p.h, p.x0, p.y0, p.blocks, t.elapsed()
+            );
+            if let Some(d) = &out {
+                let _ = std::fs::create_dir_all(d);
+                let mut f = format!("P6\n{} {}\n255\n", p.w, p.h).into_bytes();
+                // (Empty: a dark grey.)
+                for px in p.rgba.chunks(4) {
+                    f.extend_from_slice(if px[3] == 0 { &[40, 40, 40] } else { &px[..3] });
+                }
+                let _ = std::fs::write(d.join(format!("{:02X}.{}.{:08X}.ppm", st.id, l.slot, l.module)), f);
+            }
+        }
+    }
+    ExitCode::SUCCESS
 }

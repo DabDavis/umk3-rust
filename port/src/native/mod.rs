@@ -15,6 +15,7 @@ pub mod list;
 pub mod machine;
 pub mod dcs;
 pub mod dcs_prog;
+pub mod level;
 pub mod still;
 pub mod texlib;
 

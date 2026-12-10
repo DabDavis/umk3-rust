@@ -442,3 +442,55 @@ impl Game {
         perf_add(4, 1.0);
     }
 }
+
+// ---- the level viewer (web/page/levels.html): the stages' backgrounds
+// from the ROM set, no game running.
+
+thread_local! {
+    static LEVEL_ROMS: RefCell<Option<umk3::roms::Roms>> = const { RefCell::new(None) };
+}
+
+/// Reads the ROM set for the level viewer; the stages and their layers as
+/// JSON: `[{id, name, layers: [{slot, module, x, y}]}]` (module as hex).
+#[wasm_bindgen]
+pub fn level_open(zip: Vec<u8>, zip2: Option<Vec<u8>>) -> Result<String, String> {
+    use std::fmt::Write;
+    use umk3_port::native::level;
+    let mut zips: Vec<&[u8]> = vec![&zip];
+    if let Some(z) = &zip2 {
+        zips.push(z);
+    }
+    let mut roms = umk3::roms::from_zips(&zips)?;
+    roms.snd = None;
+    let mut j = String::from("[");
+    for (i, st) in level::stages(&roms.prog).iter().enumerate() {
+        let name = level::stage_name(st.id).replace('"', "'");
+        let _ = write!(j, "{}{{\"id\":{},\"name\":\"{}\",\"layers\":[", if i > 0 { "," } else { "" }, st.id, name);
+        for (k, l) in st.layers.iter().enumerate() {
+            let _ = write!(j, "{}{{\"slot\":{},\"module\":\"{:08X}\",\"x\":{},\"y\":{}}}", if k > 0 { "," } else { "" }, l.slot, l.module, l.x, l.y);
+        }
+        j.push_str("]}");
+    }
+    j.push(']');
+    LEVEL_ROMS.with(|r| *r.borrow_mut() = Some(roms));
+    Ok(j)
+}
+
+/// Module `module` (hex) drawn whole: 16 bytes of i32 (width, height, its
+/// first column and row in the module, little-endian), the block count
+/// (i32), then RGBA. Empty if nothing draws.
+#[wasm_bindgen]
+pub fn level_picture(module: &str) -> Vec<u8> {
+    let Ok(m) = u32::from_str_radix(module, 16) else { return vec![] };
+    LEVEL_ROMS.with(|r| {
+        let r = r.borrow();
+        let Some(roms) = r.as_ref() else { return vec![] };
+        let Some(p) = umk3_port::native::level::draw_module(&roms.prog, &roms.gfx, m) else { return vec![] };
+        let mut v = Vec::with_capacity(20 + p.rgba.len());
+        for n in [p.w as i32, p.h as i32, p.x0, p.y0, p.blocks as i32] {
+            v.extend_from_slice(&n.to_le_bytes());
+        }
+        v.extend_from_slice(&p.rgba);
+        v
+    })
+}

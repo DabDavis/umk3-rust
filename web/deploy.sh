@@ -9,9 +9,9 @@ DEST="${UMK3_WEB_DEST:-10.8.0.1:/home/sdg/www/tpacks.art/umk3/}"
 DEST="${DEST%/}/"
 BUILD="$(cat build.txt 2>/dev/null)"
 [ -n "$BUILD" ] && [ -d "v/$BUILD" ] || { echo "no build in web/dist: run web/build.sh" >&2; exit 1; }
-for f in "v/$BUILD"/*.js "v/$BUILD"/*.wasm index.html; do gzip -9 -k -f "$f"; done
+for f in "v/$BUILD"/*.js "v/$BUILD"/*.wasm index.html levels.html; do gzip -9 -k -f "$f"; done
 rsync -aR "v/$BUILD/" "$DEST"
-rsync -a index.html index.html.gz "$DEST"
+rsync -a index.html index.html.gz levels.html levels.html.gz "$DEST"
 echo "published build $BUILD to $DEST"
 PRUNE='cd "$1" && [ -d v ] || exit 0
 ls -1t v | tail -n +4 | while read -r b; do

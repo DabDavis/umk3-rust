@@ -25,11 +25,14 @@ if command -v wasm-opt >/dev/null; then
         wasm-opt -O2 --all-features "$STAGE/$w.wasm" -o "$STAGE/$w.wasm"
     done
 fi
-cp web/page/main.js web/page/sound.js web/page/vworker.js web/page/icon.svg "$STAGE/"
-BUILD="$( { (cd "$STAGE" && sha256sum -- *); sha256sum < web/page/index.html; } | sha256sum | cut -c1-12)"
+cp web/page/main.js web/page/sound.js web/page/vworker.js web/page/levels.js web/page/icon.svg "$STAGE/"
+BUILD="$( { (cd "$STAGE" && sha256sum -- *); sha256sum < web/page/index.html; sha256sum < web/page/levels.html; } | sha256sum | cut -c1-12)"
 mkdir -p web/dist/v
 mv "$STAGE" "web/dist/v/$BUILD"
 sed -e "s|src=\"\./main\.js\"|src=\"./v/$BUILD/main.js\"|" -e "s|href=\"\./icon\.svg\"|href=\"./v/$BUILD/icon.svg\"|" web/page/index.html > web/dist/index.html
 grep -q "src=\"./v/$BUILD/main.js\"" web/dist/index.html || { echo "web/page/index.html: its script is not ./main.js" >&2; exit 1; }
+# The level viewer (levels.html): the same build's files.
+sed -e "s|src=\"\./levels\.js\"|src=\"./v/$BUILD/levels.js\"|" -e "s|href=\"\./icon\.svg\"|href=\"./v/$BUILD/icon.svg\"|" web/page/levels.html > web/dist/levels.html
+grep -q "src=\"./v/$BUILD/levels.js\"" web/dist/levels.html || { echo "web/page/levels.html: its script is not ./levels.js" >&2; exit 1; }
 echo "$BUILD" > web/dist/build.txt
 ls -la web/dist "web/dist/v/$BUILD"
