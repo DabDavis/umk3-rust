@@ -2860,6 +2860,8 @@ pub struct Board {
     held: [Option<Held>; 2],
     /// The CPU wrote into the page since its list was made.
     cpu_dirty: [bool; 2],
+    /// VRAM words the CPU wrote into each page since it was last taken.
+    cpu_writes: [u32; 2],
     /// The title's still is on screen, on this page ([`Board::still_frame`]).
     still_on: Option<usize>,
     /// The CPU's writes into VRAM so far, and as last seen by the still.
@@ -2939,6 +2941,7 @@ impl Board {
             still: Default::default(),
             held: [None, None],
             cpu_dirty: [false; 2],
+            cpu_writes: [0; 2],
             still_on: None,
             vram_writes: 0,
             still_writes: 0,
@@ -3046,6 +3049,7 @@ impl Board {
         self.vram_writes += 1;
         if o / 512 < 512 {
             self.cpu_dirty[(o / 512 >> 8) & 1] = true;
+            self.cpu_writes[(o / 512 >> 8) & 1] += 1;
         }
         if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
             let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
@@ -3241,7 +3245,10 @@ impl Board {
                 }
             }
             if self.cpu_dirty[p] {
-                self.held_snapshot(p);
+                // (A few rows written, as between two attract demos: still
+                // the page as blits left it; a bitmap writes thousands.)
+                const FEW: u32 = 2048;
+                self.held_snapshot(p, self.cpu_writes[p] <= FEW);
             } else if p == self.build_page && done.erased {
                 list.erased = true;
                 list.pure = true;
@@ -3259,7 +3266,7 @@ impl Board {
                             h.last = list.blits;
                         }
                     }
-                    _ => self.held_snapshot(p),
+                    _ => self.held_snapshot(p, true),
                 }
             }
             if let Some(h) = &mut self.held[p] {
@@ -3274,7 +3281,7 @@ impl Board {
 
     /// Page `p` as it is now becomes its list: one picture (the wide
     /// picture's columns, or VRAM's).
-    fn held_snapshot(&mut self, p: usize) {
+    fn held_snapshot(&mut self, p: usize, blitted: bool) {
         self.wide_flush();
         let (c0, row0) = self.list_origin();
         let row0 = (row0 & 0xff) | (p as u32) << 8;
@@ -3291,9 +3298,10 @@ impl Board {
         let hash = super::still::hash(&sprite);
         let blank = sprite.px[0];
         let pic = super::list::Pic { x: c0 as u16, y: row0 as u16, sprite: std::sync::Arc::new(sprite), hash, settled: false };
-        let list = super::list::DisplayList { erased: true, pure: true, blank, pics: vec![pic], ..Default::default() };
+        let list = super::list::DisplayList { erased: true, pure: true, blank, pics: vec![pic], blitted, ..Default::default() };
         self.held[p] = Some(Held { list, last: Vec::new(), age: 0, layers: None });
         self.cpu_dirty[p] = false;
+        self.cpu_writes[p] = 0;
     }
 
     /// The display list of the page on screen now: its list at the last

@@ -118,6 +118,9 @@ pub struct Prep {
     /// The last frame's palette slots' sources and palette RAM.
     slots_prev: Vec<u32>,
     palette_prev: Vec<u16>,
+    /// At the last change of a slot's source: the frame, and the slots'
+    /// sources and palette RAM before it.
+    before: Option<(u64, Vec<u32>, Vec<u16>)>,
 }
 
 impl Prep {
@@ -324,14 +327,44 @@ impl Prep {
         // palettes already loaded into its slots (the game drew it whole at
         // the interrupt; the board's blitter had mostly not got to it): its
         // colours would be garbage for this frame. Shown with last frame's.
+        // A held page's picture the frame after (between two attract demos,
+        // the old fight's page, taken whole as blits left it; not a bitmap
+        // the CPU just wrote, as the title's): with the palette from
+        // before the change.
         let slots = crate::sprite::slot_sources(b);
-        let stale = !self.slots_prev.is_empty()
-            && l.blits.iter().any(|bl| {
-                let r = (bl[umk3_port::native::draw::PALETTE] >> 8 & 0x7f) as usize;
-                slots.get(r).is_some_and(|&s| s != 0 && self.slots_prev[r] != 0 && s != self.slots_prev[r])
-            });
+        let differ = |old: &[u32]| -> Vec<bool> {
+            slots.iter().enumerate().map(|(r, &s)| old.get(r).is_some_and(|&p| s != 0 && p != 0 && s != p)).collect()
+        };
+        let changed = differ(&self.slots_prev);
+        let stale = changed.iter().any(|&c| c)
+            && l.blits.iter().any(|bl| changed.get((bl[umk3_port::native::draw::PALETTE] >> 8 & 0x7f) as usize) == Some(&true));
+        if changed.iter().any(|&c| c) && self.palette_prev.len() == b.palette.len() {
+            self.before = Some((b.frames, std::mem::take(&mut self.slots_prev), self.palette_prev.clone()));
+        }
+        // (Pixels looked at only for a couple of frames after a change.)
+        const HOLD: u64 = 2;
+        let held_stale = match &self.before {
+            Some((f, old, _)) if b.frames - f <= HOLD && !stale && l.blitted && !l.pics.is_empty() => {
+                let changed = differ(old);
+                changed.iter().any(|&c| c)
+                    && l.pics.iter().any(|p| {
+                        let mut seen = [false; 128];
+                        p.sprite.px.iter().filter(|&&v| v != umk3_port::native::list::NONE).any(|&v| {
+                            let r = (v >> 8 & 0x7f) as usize;
+                            !std::mem::replace(&mut seen[r], true) && changed.get(r) == Some(&true)
+                        })
+                    })
+            }
+            _ => false,
+        };
+        if std::env::var_os("UMK3_STALEDBG").is_some() && (stale || held_stale) {
+            eprintln!("stale palette: frame {} blits {} pics {} ({})", b.frames, l.blits.len(), l.pics.len(), if stale { "list" } else { "held page" });
+        }
         self.slots_prev = slots;
-        let palette = if stale && self.palette_prev.len() == b.palette.len() {
+        let palette = if held_stale {
+            self.palette_prev.clone_from(&b.palette);
+            self.before.as_ref().unwrap().2.clone()
+        } else if stale && self.palette_prev.len() == b.palette.len() {
             std::mem::replace(&mut self.palette_prev, b.palette.clone())
         } else {
             self.palette_prev.clone_from(&b.palette);

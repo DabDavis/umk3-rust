@@ -35,6 +35,9 @@ pub struct DisplayList {
     /// Pictures not drawn by blits, under the blits (the title screen's
     /// still picture and its wide-screen margins: [`super::still`]).
     pub pics: Vec<Pic>,
+    /// Its pictures are the page as blits left it, shown again (a held
+    /// page taken whole), not something the CPU just wrote (a bitmap).
+    pub blitted: bool,
 }
 
 /// A picture in the display list that no blit draws: its pixels, and its
