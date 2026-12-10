@@ -75,11 +75,37 @@ fn seam(e: &[i64], w: usize, h: usize) -> Vec<usize> {
     path
 }
 
+/// The title's margins: [`grid_margins`] with blocks from its [`POOL`].
+pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, Sprite)> {
+    let pick = |k: i32, _side: usize, col: i32, row: i32, _x0: i32, _y0: i32| {
+        let (sx, sy, _, _) = POOL[k as usize % POOL.len()];
+        vec![(sx, sy, (k / POOL.len() as i32 + col + row) % 2 == 1)]
+    };
+    grid_margins(page, palette, margin, &Grid { cw: CW, ch: CH, o: O, pick: &pick, choose: 1 })
+}
+
+/// How [`grid_margins`] lays its blocks: their step across (`cw`) and
+/// down (`ch`), their overlap (`o`), and where each is cut from: `pick`
+/// (block number, side: 0 left, 1 right, column out from the page, row,
+/// its left column counted in from the screen's outer edge, its top row
+/// in the picture; the top row may be negative) gives the sources it may be cut
+/// from: their top left in the page and whether flipped. Of several, the
+/// one whose overlap differs least from what is there already is taken,
+/// or with `choose`, one of the `choose` least, by the block number.
+pub struct Grid<'a> {
+    pub cw: i32,
+    pub ch: i32,
+    pub o: i32,
+    pub pick: &'a dyn Fn(i32, usize, i32, i32, i32, i32) -> Vec<(i32, i32, bool)>,
+    pub choose: usize,
+}
+
 /// The pictures for both margins of a picture `margin` columns wider each
 /// side than `page` (WIDTH x HEIGHT pixels, drawn with `palette`, palette
 /// RAM): one a side, each with its top left in the wide picture. Each
-/// reaches `O` columns into the page, drawn there only where a block won.
-pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, Sprite)> {
+/// reaches `o` columns into the page, drawn there only where a block won.
+pub fn grid_margins(page: &[u16], palette: &[u16], margin: usize, grid: &Grid) -> Vec<(i32, i32, Sprite)> {
+    let (step_x, step_y, o) = (grid.cw, grid.ch, grid.o);
     let m = margin as i32;
     let (w, h) = (WIDTH as i32, HEIGHT as i32);
     let width = w + 2 * m;
@@ -95,10 +121,10 @@ pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, S
         let (p, q) = (rgb(a), rgb(b));
         (0..3).map(|c| (p[c] - q[c]) * (p[c] - q[c])).sum::<i64>()
     };
-    let (pw, ph) = (CW + O, CH + O);
+    let (pw, ph) = (step_x + o, step_y + o);
     // Each side worked out with x counting in from the screen's outer edge
-    // (the right side mirrored): the margin, then the page's first O columns.
-    let cw = (m + O) as usize;
+    // (the right side mirrored): the margin, then the page's first o columns.
+    let cw = (m + o) as usize;
     for side in 0..2 {
         let mut canvas = vec![NONE; cw * HEIGHT];
         let mut filled = vec![false; cw * HEIGHT];
@@ -111,28 +137,66 @@ pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, S
             }
         }
         let mut k = side * 2;
+        // (The page's own edge counts as placed, its columns by the margin
+        // as the source, so the first blocks do not mirror nor repeat it.)
+        let edge_sx = if side == 0 { 0 } else { w - pw };
+        let mut placed: Vec<(i32, i32, i32, i32)> = (0..h).step_by(step_y.max(1) as usize).map(|y| (m, y, edge_sx, y)).collect();
         let mut col = 0;
-        let mut x0 = m + O - pw;
+        let mut x0 = m + o - pw;
         while x0 + pw > 0 {
-            let mut y0 = if col % 2 == 1 { -CH / 2 } else { 0 };
+            let mut y0 = if col % 2 == 1 { -step_y / 2 } else { 0 };
             let mut row = 0;
             while y0 < h {
-                let (sx, sy, _, _) = POOL[k as usize % POOL.len()];
-                let flip = (k / POOL.len() as i32 + col + row) % 2 == 1;
-                k += 3;
+                let cands = (grid.pick)(k, side as usize, col, row, x0, y0);
                 let (xa, xb) = (x0.max(0), x0 + pw);
                 let (ya, yb) = (y0.max(0), (y0 + ph).min(h));
                 let (bw, bh) = ((xb - xa) as usize, (yb - ya) as usize);
+                let at = |i: usize, j: usize| (ya as usize + j) * cw + xa as usize + i;
+                // (Not cut from by where its neighbours were: one flipped
+                // against its neighbour's own source mirrors it.)
+                let near = |&&(sx, sy, _): &&(i32, i32, bool)| {
+                    !placed.iter().any(|&(px0, py0, psx, psy): &(i32, i32, i32, i32)| {
+                        (px0 - x0).abs() <= step_x && (py0 - y0).abs() <= step_y + o && (psx - sx).abs() < pw && (psy - sy).abs() < ph
+                    })
+                };
+                let far: Vec<(i32, i32, bool)> = cands.iter().filter(near).copied().collect();
+                let cands = if far.is_empty() { cands } else { far };
+                let (sx, sy, flip) = if cands.len() == 1 {
+                    cands[0]
+                } else {
+                    // Each source's difference over what is filled already.
+                    let mut cost: Vec<(i64, usize)> = cands
+                        .iter()
+                        .enumerate()
+                        .map(|(n, &(sx, sy, flip))| {
+                            let mut e = 0;
+                            for j in 0..bh {
+                                for i in 0..bw {
+                                    if filled[at(i, j)] {
+                                        let bi = xa - x0 + i as i32;
+                                        let si = if flip { pw - 1 - bi } else { bi };
+                                        e += diff(page[(sy + ya - y0 + j as i32) as usize * WIDTH + (sx + si) as usize], canvas[at(i, j)]);
+                                    }
+                                }
+                            }
+                            (e, n)
+                        })
+                        .collect();
+                    cost.sort();
+                    let n = grid.choose.clamp(1, cost.len());
+                    cands[cost[(k as usize).wrapping_mul(2654435761) % n].1]
+                };
+                k += 3;
+                placed.push((x0, y0, sx, sy));
                 let block = |i: usize, j: usize| {
                     let bi = xa - x0 + i as i32;
                     let si = if flip { pw - 1 - bi } else { bi };
                     page[(sy + ya - y0 + j as i32) as usize * WIDTH + (sx + si) as usize]
                 };
-                let at = |i: usize, j: usize| (ya as usize + j) * cw + xa as usize + i;
                 let err = |i: usize, j: usize| if filled[at(i, j)] { diff(block(i, j), canvas[at(i, j)]) } else { 0 };
                 let mut take = vec![true; bw * bh];
                 // Against what is to its right (inward), down the overlap.
-                let ov = (O as usize).min(bw);
+                let ov = (o as usize).min(bw);
                 let e: Vec<i64> = (0..bh).flat_map(|j| (bw - ov..bw).map(move |i| (i, j))).map(|(i, j)| err(i, j)).collect();
                 for (j, p) in seam(&e, ov, bh).into_iter().enumerate() {
                     for i in bw - ov + p + 1..bw {
@@ -141,7 +205,7 @@ pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, S
                 }
                 // Against the block above, across the overlap.
                 if y0 > 0 {
-                    let n = (O as usize).min(bh);
+                    let n = (o as usize).min(bh);
                     let e: Vec<i64> = (0..bw).flat_map(|i| (0..n).map(move |j| (i, j))).map(|(i, j)| err(i, j)).collect();
                     for (i, p) in seam(&e, n, bw).into_iter().enumerate() {
                         for j in 0..=p {
@@ -159,10 +223,10 @@ pub fn margins(page: &[u16], palette: &[u16], margin: usize) -> Vec<(i32, i32, S
                         }
                     }
                 }
-                y0 += CH;
+                y0 += step_y;
                 row += 1;
             }
-            x0 -= CW;
+            x0 -= step_x;
             col += 1;
         }
         // Back to screen order; the page's columns only where a block won.

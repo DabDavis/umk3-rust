@@ -2267,7 +2267,6 @@ fn bank_split(px: &[u16], palette: &[u16]) -> Vec<(u16, Vec<u16>)> {
 /// the graphics ROM's empty end. Its blits (page 0's rows; each side an
 /// underlay and its other banks' pixels).
 fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32, relight: bool, below: Option<(&super::texlib::Image, usize, usize)>) -> Vec<frame::Blit> {
-    use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART};
     use super::texlib::{quilt, Image};
     // Each side: the picture's KNOWN columns by the edge, then the
     // margin grown from them (and taken from the seam on, inside the
@@ -2403,62 +2402,73 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
                 px[y * cols + o] = if kept { super::list::NONE } else { canvas.at(c, y) };
             }
         }
-        let x0 = if left { PAGE_X - mw as i32 } else { PAGE_X + WIDTH as i32 - OVER as i32 };
-        // Its palette banks: the one most of it is in first, as an
-        // underlay of the whole picture (the others' colours as their
-        // nearest in it), then each other bank's own pixels over it.
-        // (A blit for each bank alone left holes between them, which
-        // vector mode's smoothed edges opened onto the erase colour;
-        // the underlay alone lost shades its bank does not have.)
-        let mut count = [0usize; 128];
-        for &v in px.iter().filter(|&&v| v != super::list::NONE) {
-            count[(v >> 8 & 0x7f) as usize] += 1;
-        }
-        let main = (0..128).max_by_key(|&k| count[k]).unwrap_or(0) as u16;
-        let rgb = |v: u16| {
-            let k = palette[(v & 0x7fff) as usize];
-            [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
-        };
-        let mut near: std::collections::HashMap<u16, u16> = Default::default();
-        let under: Vec<u16> = px
-            .iter()
-            .map(|&v| {
-                if v == super::list::NONE || v >> 8 & 0x7f == main {
-                    return v;
-                }
-                let want = rgb(v);
-                *near.entry(v).or_insert_with(|| {
-                    (1..256u16).map(|i| main << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(main << 8)
-                })
+        made.extend(margin_blits(w, gfx, palette, &px, cols, OVER, left));
+    }
+    made
+}
+
+/// A margin's pixels (`cols` wide, HEIGHT rows, screen order; reaching
+/// `over` columns into the picture) as blits of texture written into the
+/// graphics ROM's empty end.
+fn margin_blits(w: &mut Wide, gfx: &mut [u8], palette: &[u16], px: &[u16], cols: usize, over: usize, left: bool) -> Vec<frame::Blit> {
+    use draw::{BOTCLIP, COMMAND, HEIGHT as H, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, TOPCLIP, WIDTH as W, XSTART};
+    let mw = w.margin;
+    let mut made = vec![];
+    let x0 = if left { PAGE_X - mw as i32 } else { PAGE_X + WIDTH as i32 - over as i32 };
+    // Its palette banks: the one most of it is in first, as an
+    // underlay of the whole picture (the others' colours as their
+    // nearest in it), then each other bank's own pixels over it.
+    // (A blit for each bank alone left holes between them, which
+    // vector mode's smoothed edges opened onto the erase colour;
+    // the underlay alone lost shades its bank does not have.)
+    let mut count = [0usize; 128];
+    for &v in px.iter().filter(|&&v| v != super::list::NONE) {
+        count[(v >> 8 & 0x7f) as usize] += 1;
+    }
+    let main = (0..128).max_by_key(|&k| count[k]).unwrap_or(0) as u16;
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
+    };
+    let mut near: std::collections::HashMap<u16, u16> = Default::default();
+    let under: Vec<u16> = px
+        .iter()
+        .map(|&v| {
+            if v == super::list::NONE || v >> 8 & 0x7f == main {
+                return v;
+            }
+            let want = rgb(v);
+            *near.entry(v).or_insert_with(|| {
+                (1..256u16).map(|i| main << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(main << 8)
             })
-            .collect();
-        let mut layers = vec![(main, under)];
-        for k in (0..128u16).filter(|&k| k != main && count[k as usize] > 0) {
-            layers.push((k, px.iter().map(|&v| if v != super::list::NONE && v >> 8 & 0x7f == k { v } else { super::list::NONE }).collect()));
+        })
+        .collect();
+    let mut layers = vec![(main, under)];
+    for k in (0..128u16).filter(|&k| k != main && count[k as usize] > 0) {
+        layers.push((k, px.iter().map(|&v| if v != super::list::NONE && v >> 8 & 0x7f == k { v } else { super::list::NONE }).collect()));
+    }
+    for (bank, layer) in layers {
+        let size = cols * HEIGHT;
+        if w.tex_next + size > TEX_END {
+            w.tex_next = TEX_BASE;
         }
-        for (bank, layer) in layers {
-            let size = cols * HEIGHT;
-            if w.tex_next + size > TEX_END {
-                w.tex_next = TEX_BASE;
-            }
-            let at = w.tex_next;
-            w.tex_next += size;
-            for (k, &v) in layer.iter().enumerate() {
-                gfx[at + k] = if v != super::list::NONE { v as u8 } else { 0 };
-            }
-            let mut b: frame::Blit = [0; 18];
-            let bits = (at * 8) as u32;
-            b[COMMAND] = 0x8002;
-            (b[OFFSETLO], b[OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
-            b[XSTART] = (x0 & 0x3ff) as u16;
-            (b[W], b[H]) = (cols as u16, HEIGHT as u16);
-            b[PALETTE] = bank << 8 | bank;
-            (b[10], b[11]) = (0x100, 0x100);
-            (b[TOPCLIP], b[BOTCLIP]) = (0, HEIGHT as u16 - 1);
-            let (c0, c1) = if left { (x0, PAGE_X - 1 + OVER as i32) } else { (x0, x0 + cols as i32 - 1) };
-            (b[LEFTCLIP], b[RIGHTCLIP]) = (clip_col(c0, true).unwrap_or(0), clip_col(c1, false).unwrap_or(0x3ff));
-            made.push(b);
+        let at = w.tex_next;
+        w.tex_next += size;
+        for (k, &v) in layer.iter().enumerate() {
+            gfx[at + k] = if v != super::list::NONE { v as u8 } else { 0 };
         }
+        let mut b: frame::Blit = [0; 18];
+        let bits = (at * 8) as u32;
+        b[COMMAND] = 0x8002;
+        (b[OFFSETLO], b[OFFSETHI]) = (bits as u16, (bits >> 16) as u16);
+        b[XSTART] = (x0 & 0x3ff) as u16;
+        (b[W], b[H]) = (cols as u16, HEIGHT as u16);
+        b[PALETTE] = bank << 8 | bank;
+        (b[10], b[11]) = (0x100, 0x100);
+        (b[TOPCLIP], b[BOTCLIP]) = (0, HEIGHT as u16 - 1);
+        let (c0, c1) = if left { (x0, PAGE_X - 1 + over as i32) } else { (x0, x0 + cols as i32 - 1) };
+        (b[LEFTCLIP], b[RIGHTCLIP]) = (clip_col(c0, true).unwrap_or(0), clip_col(c1, false).unwrap_or(0x3ff));
+        made.push(b);
     }
     made
 }
@@ -2546,7 +2556,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, name: "mode" };
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, name: "mode" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2555,9 +2565,218 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// its boxes), in place of the mirror's (which showed the logo's letters
 /// backwards).
 fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, name: "cont" };
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, name: "cont" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
+
+/// The bios' backdrop's margins from the texture library: fire and ground
+/// grown from each edge out of the art's plain fire and ground (not its
+/// portal nor its bridge), in place of the mirror's (which showed a second
+/// bridge and portal, back to back with the first).
+fn bio_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), name: "bio" };
+    wall_texture(w, gfx, palette, out, motion, &wall);
+}
+
+/// The bios' blocks: across, down, overlap.
+const BIO_GRID: (i32, i32, i32) = (28, 28, 10);
+/// Of how many best-matching sources each block is picked.
+const BIO_CHOOSE: usize = 4;
+
+/// A backdrop's margins laid as the title's ([`super::still::grid_margins`]),
+/// its scene kept: fire (sky) above, a bridge's ground below an edge that
+/// runs on outwards at its slope. The edge: where the fire ends going up
+/// each of the art's outer `EDGE_COLS` columns, a line fitted to it each
+/// side. Blocks across the edge are cut from by it there, moved up or
+/// down so its edge lies on the line's; the sky's from fire, the ground's
+/// from ground, anywhere clear of `solid` and holes within `SKY_ROWS` of
+/// their own rows. Each picked of the best matching (by `key`), the way
+/// round its side's art is (none mirrors another).
+fn grid_made(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, solid: &[(i32, i32, i32, i32)], key: u64, (cw, ch, o): (i32, i32, i32)) -> Vec<frame::Blit> {
+    const EDGE_COLS: i32 = 64;
+    const SKY_ROWS: i32 = 60;
+    let (pw, ph) = (cw + o, ch + o);
+    let (wd, ht) = (WIDTH as i32, HEIGHT as i32);
+    let none = super::list::NONE;
+    let fire = |x: i32, y: i32| {
+        let v = src.at(x as usize, y as usize);
+        if v == none {
+            return false;
+        }
+        let k = palette[(v & 0x7fff) as usize];
+        let (r, g, b) = ((k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32);
+        r >= 12 && r * 20 >= (g + b) * 13 && r - b >= 8
+    };
+    // Going up each column, the first of three fire rows in a row.
+    let edge_at = |x: i32| {
+        let mut run = 0;
+        for y in (0..ht).rev() {
+            run = if fire(x, y) { run + 1 } else { 0 };
+            if run >= 3 {
+                return Some(y + 3);
+            }
+        }
+        None
+    };
+    // Least squares, again without points more than 8 rows off.
+    let fit = |cols: std::ops::Range<i32>| -> Option<(f32, f32)> {
+        let pts: Vec<(f32, f32)> = cols.filter_map(|x| edge_at(x).map(|y| (x as f32, y as f32))).collect();
+        let lsq = |p: &[(f32, f32)]| {
+            let n = p.len() as f32;
+            let (sx, sy) = p.iter().fold((0.0, 0.0), |a, q| (a.0 + q.0, a.1 + q.1));
+            let (mx, my) = (sx / n, sy / n);
+            let (sxy, sxx) = p.iter().fold((0.0, 0.0), |a, q| (a.0 + (q.0 - mx) * (q.1 - my), a.1 + (q.0 - mx) * (q.0 - mx)));
+            let k = if sxx > 0.0 { sxy / sxx } else { 0.0 };
+            (k, my - k * mx)
+        };
+        if pts.len() < EDGE_COLS as usize / 3 {
+            return None;
+        }
+        let (k, c) = lsq(&pts);
+        let near: Vec<(f32, f32)> = pts.iter().copied().filter(|q| (q.1 - (k * q.0 + c)).abs() <= 8.0).collect();
+        Some(if near.len() >= pts.len() / 2 { lsq(&near) } else { (k, c) })
+    };
+    let lines = [fit(0..EDGE_COLS), fit(wd - EDGE_COLS..wd)];
+    // The edge's row at a column (of the page; outside it too), by its side's line.
+    let edge = |x: i32| -> Option<i32> {
+        let l = lines[if 2 * x < wd { 0 } else { 1 }]?;
+        Some((l.0 * x as f32 + l.1).round() as i32)
+    };
+    let m = w.margin as i32;
+    let mix = |k: i32| {
+        let mut h = key ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        h ^= h >> 29;
+        h = h.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        h ^ h >> 32
+    };
+    let pick = |k: i32, side: usize, _col: i32, _row: i32, x0: i32, y0: i32| {
+        let (ya, yb) = (y0.max(0), (y0 + ph).min(ht));
+        // Source rows sy + (ya - y0) .. sy + (yb - y0), all clear.
+        let clear = |sx: i32, sy: i32| {
+            let (ra, rb) = (sy + ya - y0, sy + yb - y0);
+            ra >= 0
+                && rb <= ht
+                && solid.iter().all(|&(x0, y0, x1, y1)| sx + pw <= x0 || sx > x1 || rb <= y0 || ra > y1)
+                && (ra..rb).all(|y| (sx..sx + pw).all(|x| src.at(x as usize, y as usize) != none))
+        };
+        // (Way round: flipped when from the art's right half, as the right
+        // margin is laid mirrored.)
+        let way = |sx: i32| 2 * sx + pw > wd;
+        // The block's middle column in the page's columns, and the edge's row there.
+        let out = m - (x0 + pw / 2);
+        let px = if side == 0 { -out } else { wd - 1 + out };
+        let mut cands = vec![];
+        match edge(px) {
+            Some(tb) if y0 + ph > tb - 2 * ch && y0 < tb + ch => {
+                // Across the edge (or near it): from the outer columns, moved
+                // so the edge lies on the line.
+                for sx in (0..=EDGE_COLS - pw).chain(wd - EDGE_COLS..=wd - pw).step_by(2) {
+                    let Some(sb) = edge(sx + pw / 2) else { continue };
+                    let sy = y0 - (tb - sb);
+                    if clear(sx, sy) {
+                        cands.push((sx, sy, way(sx)));
+                    }
+                }
+            }
+            tb => {
+                // Sky (above the edge) from fire above its edge; ground below
+                // from ground below it.
+                let sky = tb.is_none_or(|tb| y0 < tb);
+                for sx in (0..=wd - pw).step_by(4) {
+                    for sy in (y0 - SKY_ROWS..=y0 + SKY_ROWS).step_by(6) {
+                        let (ra, rb) = (sy + ya - y0, sy + yb - y0);
+                        let ok = match (edge(sx), edge(sx + pw - 1)) {
+                            (Some(e0), Some(e1)) => if sky { rb <= e0.min(e1) - 4 } else { ra >= e0.max(e1) + 4 },
+                            _ => sky,
+                        };
+                        if ok && clear(sx, sy) {
+                            cands.push((sx, sy, way(sx)));
+                        }
+                    }
+                }
+            }
+        }
+        if cands.is_empty() {
+            return vec![(0, y0.clamp(0, ht - ph), mix(k) & 1 == 1)];
+        }
+        cands
+    };
+    let mut made = vec![];
+    let grid = super::still::Grid { cw, ch, o, pick: &pick, choose: BIO_CHOOSE };
+    for (n, (_, _, mut s)) in super::still::grid_margins(&src.px, palette, w.margin, &grid).into_iter().enumerate() {
+        // Solid through its columns over the page (the page's own pixels
+        // where it won), so it ends in a straight line over the same
+        // pixels: vector mode traced its ragged seam as an outline.
+        let sw = s.w as usize;
+        for y in 0..HEIGHT {
+            for i in 0..o as usize {
+                let (c, px) = if n == 0 { (sw - o as usize + i, i) } else { (i, WIDTH - o as usize + i) };
+                if s.px[y * sw + c] == none {
+                    s.px[y * sw + c] = src.at(px, y);
+                }
+            }
+        }
+        // Each pixel in the bank most of its row's pixels about it are in
+        // (its colour the nearest in it): solid runs, not specks of other
+        // banks drawn over the main one, which left shapes with holes that
+        // vector mode traced as outlined blobs.
+        const RUN: usize = 12;
+        let rgb = |v: u16| {
+            let k = palette[(v & 0x7fff) as usize];
+            [(k >> 10 & 31) as i32, (k >> 5 & 31) as i32, (k & 31) as i32]
+        };
+        let mut near: std::collections::HashMap<(u16, u16), u16> = Default::default();
+        for y in 0..HEIGHT {
+            let row: Vec<u16> = s.px[y * sw..][..sw].to_vec();
+            for x in 0..sw {
+                let v = row[x];
+                if v == none {
+                    continue;
+                }
+                let mut count = [0usize; 128];
+                for &u in &row[x.saturating_sub(RUN)..(x + RUN + 1).min(sw)] {
+                    if u != none {
+                        count[(u >> 8 & 0x7f) as usize] += 1;
+                    }
+                }
+                let bank = (0..128).max_by_key(|&k| (count[k], k == (v >> 8 & 0x7f) as usize)).unwrap_or(0) as u16;
+                if v >> 8 & 0x7f == bank {
+                    continue;
+                }
+                let want = rgb(v);
+                s.px[y * sw + x] = *near.entry((v, bank)).or_insert_with(|| {
+                    (1..256u16).map(|i| bank << 8 | i).min_by_key(|&c| (0..3).map(|k| (rgb(c)[k] - want[k]).pow(2)).sum::<i32>()).unwrap_or(bank << 8)
+                });
+            }
+        }
+        made.extend(margin_blits(w, gfx, palette, &s.px, sw, o as usize, n == 0));
+    }
+    made
+}
+
+/// The bios' backdrop: its pictures (graphics ROM addresses) and the rows
+/// they start at; the ground (row 155) is drawn twice, once flipped.
+const BIO_ART: [(u32, u16); 10] = [
+    (0x07F0_EEF4, 0),
+    (0x07F8_6568, 0),
+    (0x07F3_345C, 128),
+    (0x07FA_80E8, 128),
+    (0x07FC_B7F8, 155),
+    (0x07FE_3040, 128),
+    (0x07FE_598C, 135),
+    (0x07FE_6656, 143),
+    (0x07FE_799E, 131),
+    (0x07FE_8AD0, 128),
+];
+/// Its portal and its bridge (columns and rows of the 4:3 picture).
+const BIO_SOLID: [(i32, i32, i32, i32); 6] = [
+    (75, 0, 330, 185),
+    (100, 125, 150, 220),
+    (148, 130, 178, 190),
+    (170, 138, 232, 175),
+    (236, 126, 268, 198),
+    (290, 124, 348, 244),
+];
 
 /// A wall of stone the texture library grows margins for ([`wall_texture`]).
 struct WallArt<'a> {
@@ -2584,6 +2803,10 @@ struct WallArt<'a> {
     /// Its margins brought to the light they should have after (where
     /// its bright stone is only in a corner).
     relight: bool,
+    /// Its margins laid as the title's are ([`super::still::grid_margins`]:
+    /// blocks across, down and their overlap), each block cut from the
+    /// same rows of the art clear of `solid`, in place of grown.
+    grid: Option<(i32, i32, i32)>,
     name: &'static str,
 }
 
@@ -2602,9 +2825,12 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         return;
     }
     // Each piece once (the first drawn).
+    // (By flips too: the bio's ground is one picture drawn twice, the
+    // second flipped.)
+    let same = |m: &frame::Blit, b: &frame::Blit| addr(m) == addr(b) && m[COMMAND] & 0x30 == b[COMMAND] & 0x30;
     let mut mine: Vec<frame::Blit> = vec![];
     for (b, &t) in blits.iter().zip(tags.iter()) {
-        if game(b, t) && !mine.iter().any(|m| addr(m) == addr(b)) {
+        if game(b, t) && !mine.iter().any(|m| same(m, b)) {
             mine.push(*b);
         }
     }
@@ -2632,6 +2858,16 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         }
         if !lit(&src, palette) {
             return;
+        }
+        // UMK3_WALLDUMP=DIR: the art as composed (DIR/NAME.ppm, magenta
+        // where nothing is).
+        if let Some(d) = std::env::var_os("UMK3_WALLDUMP") {
+            let mut o = format!("P6\n{WIDTH} {HEIGHT}\n255\n").into_bytes();
+            for &v in &src.px {
+                let k = if v == super::list::NONE { 0x7c1f } else { palette[(v & 0x7fff) as usize] };
+                o.extend([(k >> 10 & 31) as u8 * 8, (k >> 5 & 31) as u8 * 8, (k & 31) as u8 * 8]);
+            }
+            let _ = std::fs::write(std::path::Path::new(&d).join(format!("{}.ppm", art.name)), o);
         }
         // (A dark line down an edge of the art, as the continue screen's
         // left has: not continued; the texture covers it.)
@@ -2679,7 +2915,10 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         // (No clock in the browser: only when asked for.)
         let t0 = std::env::var_os("UMK3_TEXDBG").map(|_| std::time::Instant::now());
         let below = art.unlike_fade.map(|(a, b)| (&low, a, b));
-        let made = grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below);
+        let made = match art.grid {
+            Some(g) => grid_made(w, gfx, palette, &src, art.solid, key, g),
+            None => grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below),
+        };
         if let Some(t0) = t0 {
             eprintln!("{} texture made: {} blits, {:?}", art.name, made.len(), t0.elapsed());
         }
@@ -3891,6 +4130,7 @@ impl Board {
             if std::env::var_os("UMK3_NOTEX").is_none() {
                 mode_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 cont_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
+                bio_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
             if std::env::var_os("UMK3_WIDEDUMP").is_some() {
