@@ -19,6 +19,33 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlCanvasElement, KeyboardEvent};
 
+/// A Start short of credits: a coin held for frames 1..=.0, nothing up to
+/// .1 (the credit counted: another coin if still short), Start held up to
+/// .2 (page frames); at most AUTO_COINS coins.
+const AUTO_COIN: (u32, u32, u32) = (6, 20, 28);
+const AUTO_COINS: u32 = 4;
+
+/// Players start with this many credits: put in once a page load, when the
+/// game has booted (a new browser's CMOS is restored to factory settings
+/// at boot first), board frame CREDITS_AT.
+const START_CREDITS: u16 = 30;
+const CREDITS_AT: u64 = 1200;
+
+/// The credits (CMOS byte 1401AA0h) raised to `n`, the coin bytes'
+/// checksum (seven bytes from there, summed, complemented: 1401B10h)
+/// rewritten; nothing if that checksum is bad (the game is to reset them).
+fn credits_top_up(cmos: &mut [u16], n: u16) {
+    let at = |a: u32| ((a - 0x0140_0000) >> 4) as usize;
+    let Some(sum_at) = Some(at(0x0140_1B10)).filter(|&i| i < cmos.len()) else { return };
+    let sum = |c: &[u16]| !(0..7).fold(0u16, |s, i| s.wrapping_add(c[at(0x0140_1AA0) + i] & 0xff)) & 0xff;
+    if sum(cmos) != cmos[sum_at] & 0xff || cmos[at(0x0140_1AA0)] & 0xff >= n {
+        return;
+    }
+    let i = at(0x0140_1AA0);
+    cmos[i] = (cmos[i] & 0xff00) | n;
+    cmos[sum_at] = (cmos[sum_at] & 0xff00) | sum(cmos);
+}
+
 #[wasm_bindgen]
 extern "C" {
     /// Samples at the DCS rate (31250 Hz), -1..1.
@@ -40,6 +67,9 @@ extern "C" {
     /// texels (nothing more: none); empty when there is none.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = vecTake)]
     fn js_vec_take() -> Vec<u32>;
+    /// The two players' gamepad control bits (the page reads the pads).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = padBits)]
+    fn js_pad_bits() -> Vec<u32>;
     /// The worker has failed.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = vecBroken)]
     fn js_vec_broken() -> bool;
@@ -161,7 +191,9 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         canvas: canvas.clone(),
         gpu: None,
         keys: HashSet::new(),
-        pads: input::Pads::new(),
+        pads: [0; 2],
+        start_held: [false; 2],
+        auto_coin: [(0, 0); 2],
         rgba: vec![0; pw * HEIGHT * 4],
         prep: {
             let mut p = listgpu::Prep::default();
@@ -319,7 +351,12 @@ struct Game {
     gpu: Option<(Gpu, (u32, u32))>,
     /// Held keys by code (KeyboardEvent.code).
     keys: HashSet<String>,
-    pads: input::Pads,
+    /// The gamepads' control bits, as the page last read them.
+    pads: [u16; 2],
+    /// Each player's Start held, and the coins dropped for a Start short of
+    /// credits: page frames since the last one (0: none), and how many.
+    start_held: [bool; 2],
+    auto_coin: [(u32, u32); 2],
     rgba: Vec<u8>,
     prep: listgpu::Prep,
     use_list: bool,
@@ -341,7 +378,38 @@ struct Game {
 impl Game {
     fn keys_changed(&mut self) {
         let pad = |map: &[(&str, u16)]| map.iter().filter(|(k, _)| self.keys.contains(*k)).fold(0, |a, (_, b)| a | b);
-        let p = input::ports(pad(&input::P1) | self.pads.bits(0), pad(&input::P2) | self.pads.bits(1), false, self.keys.contains("F3"));
+        let mut bits = [pad(&input::P1) | self.pads[0], pad(&input::P2) | self.pads[1]];
+        // Start without the credits a start costs: coins first, one at a
+        // time until there are enough (players did not know a pad's Select
+        // drops one), then Start.
+        let cmos = &self.machine.board.cmos;
+        let byte = |a: u32| cmos.get(((a - 0x0140_0000) >> 4) as usize).map_or(0, |w| (w & 0xff) as u32);
+        // An adjustment: four bytes from 1408000h + n * 40h.
+        let adj = |n: u32| (0..4).fold(0, |v, i| v << 8 | byte(0x0140_8000 + n * 0x40 + i * 0x10));
+        let short = adj(0x12) == 0 && byte(0x0140_1AA0) < adj(0x0B).clamp(1, 9);
+        for (n, b) in bits.iter_mut().enumerate() {
+            let start = *b & input::START != 0;
+            if start && !self.start_held[n] && self.auto_coin[n].0 == 0 && short {
+                self.auto_coin[n] = (1, 1);
+            }
+            self.start_held[n] = start;
+            let (t, coins) = self.auto_coin[n];
+            if t == 0 {
+                continue;
+            }
+            *b &= !input::START;
+            if t <= AUTO_COIN.0 {
+                *b |= input::COIN;
+            } else if t == AUTO_COIN.1 && short && coins < AUTO_COINS {
+                self.auto_coin[n] = (1, coins + 1);
+                *b |= input::COIN;
+            } else if t > AUTO_COIN.1 && t <= AUTO_COIN.2 {
+                *b |= input::START;
+            } else if t > AUTO_COIN.2 {
+                self.auto_coin[n] = (0, 0);
+            }
+        }
+        let p = input::ports(bits[0], bits[1], false, self.keys.contains("F3"));
         self.ports.set(p);
     }
 
@@ -350,7 +418,14 @@ impl Game {
         if self.gpu.is_none() {
             return;
         }
-        if self.pads.poll() {
+        let v = js_pad_bits();
+        let pads = [v.first().copied().unwrap_or(0) as u16, v.get(1).copied().unwrap_or(0) as u16];
+        // (While a coin goes in, each frame steps it on.)
+        for t in self.auto_coin.iter_mut().filter(|t| t.0 > 0) {
+            t.0 += 1;
+        }
+        if pads != self.pads || self.auto_coin.iter().any(|t| t.0 > 0) {
+            self.pads = pads;
             self.keys_changed();
         }
         let Some((g, size)) = self.gpu.as_mut() else { return };
@@ -409,6 +484,9 @@ impl Game {
                 js_sound(&self.pcm);
             }
             self.count += 1;
+            if self.count == CREDITS_AT {
+                credits_top_up(&mut b.cmos, START_CREDITS);
+            }
             FRAMES.with(|f| f.set(b.frames as f64));
             if self.count % 274 == 0 {
                 if b.cmos != self.saved {

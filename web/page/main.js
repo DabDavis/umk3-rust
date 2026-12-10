@@ -83,7 +83,74 @@ function vecPost(lo, hi, w, h, idx, pal) {
   }
 }
 
+// ---- gamepads, read here (the wasm asks padBits() each frame): the
+// browser's standard layout when it gives one, else the Linux Xbox driver's
+// order (buttons A B X Y LB RB Back Start, axes LX LY LT RX RY RT, d-pad
+// as axes 6/7 or a hat axis), which most pads the browser leaves unmapped
+// follow. The control bits are app/src/input.rs's.
+const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, HP = 16, BLOCK = 32, HK = 64, LP = 128, LK = 256, RUN = 512, COIN = 1024, START = 2048;
+const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, BLOCK], [7, BLOCK], [8, COIN], [9, START],
+  [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
+const UNMAPPED = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, COIN], [7, START]];
+const padSeen = new Map();
+const showPads = new URLSearchParams(location.search).has('pads');
+let padNote = 0;
+function padLine(t) {
+  const el = $('pads');
+  el.textContent = t;
+  el.hidden = !t;
+  clearTimeout(padNote);
+  if (t && !showPads) padNote = setTimeout(() => { el.hidden = true; }, 8000);
+}
+function padRead(p) {
+  const on = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
+  const ax = (i) => p.axes[i] ?? 0;
+  let bits = 0;
+  for (const [i, bit] of p.mapping === 'standard' ? STANDARD : UNMAPPED) if (on(i)) bits |= bit;
+  if (p.mapping !== 'standard') {
+    // Triggers as axes (resting at -1, or at 0 before first touched).
+    if (p.axes.length >= 6 && (ax(2) > 0.3 || ax(5) > 0.3)) bits |= BLOCK;
+    if (p.axes.length >= 8) {
+      if (ax(6) < -0.5) bits |= LEFT;
+      if (ax(6) > 0.5) bits |= RIGHT;
+      if (ax(7) < -0.5) bits |= UP;
+      if (ax(7) > 0.5) bits |= DOWN;
+    }
+    // A hat: one axis stepping -1 (up) to 1 by sevenths clockwise; at
+    // rest past 1 (some browsers give 1.29).
+    for (let i = 0; i < p.axes.length; i++) {
+      const v = ax(i);
+      if (padSeen.get(p.index)?.hat !== i || v > 1.01 || v < -1.01) continue;
+      const k = Math.round((v + 1) * 3.5);
+      bits |= [UP, UP | RIGHT, RIGHT, RIGHT | DOWN, DOWN, DOWN | LEFT, LEFT, UP | LEFT][k] ?? 0;
+    }
+  }
+  if (ax(0) < -0.5) bits |= LEFT;
+  if (ax(0) > 0.5) bits |= RIGHT;
+  if (ax(1) < -0.5) bits |= UP;
+  if (ax(1) > 0.5) bits |= DOWN;
+  return bits;
+}
+function padBits() {
+  const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
+  for (const p of pads) {
+    if (!padSeen.has(p.index)) {
+      // (A hat axis rests outside -1..1.)
+      const hat = p.mapping === 'standard' ? -1 : p.axes.findIndex((v) => v > 1.1);
+      padSeen.set(p.index, { hat });
+      padLine(`Gamepad ${padSeen.size}: ${p.id} (${p.mapping === 'standard' ? 'standard layout' : 'not mapped by the browser: Xbox order assumed'})`);
+    }
+  }
+  const bits = pads.slice(0, 2).map(padRead);
+  if (showPads && pads.length) {
+    padLine(pads.map((p, n) => `P${n + 1} ${p.id} [${p.mapping || 'unmapped'}] buttons ${p.buttons.map((b, i) => (b.pressed || b.value > 0.5) ? i : null).filter((x) => x !== null).join(',') || '-'} axes ${p.axes.map((v) => v.toFixed(2)).join(' ')}`).join(' | '));
+  }
+  return [bits[0] ?? 0, bits[1] ?? 0];
+}
+window.addEventListener('gamepaddisconnected', (e) => { padSeen.delete(e.gamepad.index); });
+
 window.umk3Page = {
+  padBits,
   vecPost,
   vecTake: () => vdone.shift() ?? new Uint32Array(0),
   vecBroken: () => vbroken,

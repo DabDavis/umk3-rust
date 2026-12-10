@@ -35,12 +35,14 @@
   #status { position: fixed; left: 12px; bottom: 10px; color: var(--dim); font-size: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; }
   body.playing #status { opacity: 0; transition: opacity 1s 4s; }
   #notice { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100% - 32px)); padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: 8px; font-size: 13px; box-shadow: 0 4px 16px #0009; display: flex; gap: 10px; align-items: center; }
+  #pads { position: fixed; left: 12px; top: 10px; z-index: 15; max-width: calc(100% - 24px); padding: 6px 10px; background: #000a; color: var(--text); font-size: 12px; border-radius: 6px; pointer-events: none; overflow-wrap: anywhere; }
   #notice span { flex: 1; overflow-wrap: anywhere; }
   #notice button { flex: 0 0 auto; padding: 6px 10px; font-weight: 500; }
 </style>
 </head>
 <body>
 <canvas id="umk3" tabindex="0"></canvas>
+<div id="pads" hidden></div>
 <div id="notice" hidden><span id="notice-text"></span><button type="button" id="notice-reload">Reload</button></div>
 <div id="panel">
   <form id="gate" class="card">
@@ -67,7 +69,7 @@
         <tr><td>Low punch · Run · Low kick</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd></td></tr>
         <tr><td>Coin · Start</td><td><kbd>5</kbd> <kbd>1</kbd></td><td><kbd>6</kbd> <kbd>2</kbd></td></tr>
       </table>
-      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, double-click for full screen.</div>
+      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). You start with 30 credits; Start puts coins in by itself when they run out. A pad's name shows when it is first pressed; add <code>?pads</code> to the address to see what the browser reads from it. <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, double-click for full screen.</div>
     </details>
     <div class="error" id="error"></div>
     <div class="row"><button type="submit" id="go" class="primary" disabled>Loading…</button></div>
