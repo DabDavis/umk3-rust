@@ -853,6 +853,158 @@ impl Wide {
     }
 }
 
+/// Floors (their pictures' graphics addresses, FLOOR_SRC) whose ends are
+/// shadow, mended by [`floor_ends`]: Kahn's Tower's, under its end ledges.
+const FLOOR_ENDS: &[u32] = &[0x0531_95C0];
+/// The floor's picture (floor_rows' FLOOR_SRC).
+const FLOOR_SRC: u32 = 0x0105_F420;
+
+/// The floor's ends: its picture (rows three screens wide) goes dark past
+/// where the 4:3 screen ever looks (under the stage's end ledges), and the
+/// rows widened into the margins read on into that. Per row and side,
+/// where the art past the 4:3 edge falls below FLOOR_DARK of its
+/// brightness just inside the edge (a line fitted down the rows), the row
+/// stops and is drawn on from there mirrored about that column. Only the
+/// floors in [`FLOOR_ENDS`] (`src`: the floor's picture): elsewhere dark
+/// floor past the 4:3 picture is the stage's own ground (Kahn's Kave).
+fn floor_ends(w: &Wide, src: u32, gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    if !FLOOR_ENDS.contains(&src) && std::env::var_os("UMK3_FLOORENDS").is_none() {
+        return;
+    }
+    use draw::{COMMAND, HEIGHT, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, WIDTH as W, XSTART};
+    const FLOOR_DARK: f32 = 0.5;
+    const REF: i32 = 48;
+    const RUN: i32 = 24;
+    let m = w.margin as i32;
+    if m == 0 {
+        return;
+    }
+    let (edge_l, edge_r) = (PAGE_X, PAGE_X + WIDTH as i32);
+    let (blits, tags) = out;
+    // Per row: its index, the row as widened, and the dark's first column
+    // each side.
+    let mut rows: Vec<(usize, frame::Blit, [Option<i32>; 2])> = Vec::new();
+    for i in 0..blits.len() {
+        let (b, t) = (blits[i], tags[i]);
+        if t >> 48 != frame::TAG_FLOOR >> 48 || b[HEIGHT] != 1 || b[W] != WIDTH as u16 || b[COMMAND] & 0x10 != 0 {
+            continue;
+        }
+        let bpp = match (b[COMMAND] >> 12) & 7 {
+            0 => 8,
+            n => n as u32,
+        };
+        let mut off = b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16;
+        if off >= 0xf800_0000 {
+            off -= 0xf800_0000;
+        }
+        let x0 = col(b[XSTART]);
+        let bank = (b[PALETTE] & 0x7f00) as usize;
+        let lum = |c: i32| -> f32 {
+            let p = super::draw::extract(gfx, off.wrapping_add(((c - x0) * bpp as i32) as u32), (1 << bpp) - 1) as usize;
+            if p == 0 {
+                return 0.0;
+            }
+            let k = palette[bank | p];
+            ((k >> 10 & 31) + (k >> 5 & 31) + (k & 31)) as f32
+        };
+        // Brightness from the left margin's outer edge to the right's
+        // (prefix sums). Dark for RUN columns: a dark stone, rail or seam
+        // in the art is narrower.
+        let (lo, hi) = (edge_l - m, edge_r + m);
+        let mut sum = vec![0f32; (hi - lo + 1) as usize];
+        for c in lo..hi {
+            sum[(c - lo + 1) as usize] = sum[(c - lo) as usize] + lum(c);
+        }
+        let mean = |a: i32, b: i32| (sum[(b - lo) as usize] - sum[(a - lo) as usize]) / (b - a).max(1) as f32;
+        let (ref_l, ref_r) = (mean(edge_l, edge_l + REF), mean(edge_r - REF, edge_r));
+        let d = [
+            (ref_l >= 6.0).then(|| (lo + RUN..=edge_l).rev().find(|&c| mean(c - RUN, c) < FLOOR_DARK * ref_l)).flatten(),
+            (ref_r >= 6.0).then(|| (edge_r..hi - RUN).find(|&c| mean(c, c + RUN) < FLOOR_DARK * ref_r)).flatten(),
+        ];
+        let mut wide = b;
+        let o = (b[OFFSETLO] as u32 | (b[OFFSETHI] as u32) << 16).wrapping_sub(bpp * m as u32);
+        (wide[OFFSETLO], wide[OFFSETHI]) = (o as u16, (o >> 16) as u16);
+        wide[W] = (WIDTH as i32 + 2 * m) as u16;
+        wide[XSTART] = ((x0 - m) & 0x3ff) as u16;
+        rows.push((i, wide, d));
+    }
+    // The dark's edge is a straight line down the rows (the floor's
+    // slant): each side's columns fitted with one (least squares, then again
+    // without those off it by more than OFF), so the texture's own dark
+    // stones do not make every row's mirror jump.
+    const OFF: f32 = 12.0;
+    let mut fit: [Option<(f32, f32)>; 2] = [None; 2];
+    for side in 0..2 {
+        let mut pts: Vec<(f32, f32)> = rows.iter().filter_map(|r| r.2[side].map(|d| ((blits[r.0][draw::YSTART] & 0x1ff) as f32, d as f32))).collect();
+        // (In a third of the floor's rows at least.)
+        if pts.len() * 3 < rows.len() {
+            continue;
+        }
+        for _ in 0..2 {
+            if pts.len() < 4 {
+                break;
+            }
+            let n = pts.len() as f32;
+            let (sx, sy) = pts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+            let (mx, my) = (sx / n, sy / n);
+            let (sxx, sxy) = pts.iter().fold((0.0, 0.0), |a, p| (a.0 + (p.0 - mx) * (p.0 - mx), a.1 + (p.0 - mx) * (p.1 - my)));
+            let k = if sxx > 0.0 { sxy / sxx } else { 0.0 };
+            let f = (my - k * mx, k);
+            fit[side] = Some(f);
+            pts.retain(|p| (f.0 + f.1 * p.0 - p.1).abs() <= OFF);
+        }
+    }
+    if std::env::var_os("UMK3_FLOORDBG").is_some() {
+        let n = |k: usize| rows.iter().filter(|r| r.2[k].is_some()).count();
+        eprintln!("floor: {src:08X} rows {} dark {} {} fit {fit:?}", rows.len(), n(0), n(1));
+    }
+    let mut add: Vec<(usize, frame::Blit, u64, Option<(i16, i16)>)> = Vec::new();
+    for &(i, wide, _) in &rows {
+        let (t, x0) = (tags[i], col(blits[i][XSTART]));
+        let y = (blits[i][draw::YSTART] & 0x1ff) as f32;
+        let mo = motion.get(i).copied().flatten();
+        for (side, left) in [(0, true), (1, false)] {
+            // (Every row of the side: the top rows, dim all along, find
+            // no dark of their own.)
+            let Some((a, k)) = fit[side] else { continue };
+            let d = (a + k * y).round() as i32;
+            let d = if left { d.clamp(edge_l - m, edge_l) } else { d.clamp(edge_r, edge_r + m) };
+            let (Some(main), Some(copy)) = (if left { clip_col(d, true) } else { clip_col(d - 1, false) }, if left { clip_col(d - 1, false) } else { clip_col(d, true) }) else {
+                continue;
+            };
+            if left {
+                blits[i][LEFTCLIP] = main;
+            } else {
+                blits[i][RIGHTCLIP] = main;
+            }
+            let mut c = wide;
+            c[XSTART] = ((2 * d - 1 - (x0 - m)) & 0x3ff) as u16;
+            c[COMMAND] ^= 0x10;
+            (c[LEFTCLIP], c[RIGHTCLIP]) = if left { (0, copy) } else { (copy, 0x3ff) };
+            add.push((i, c, t ^ if left { 0xA000_0000 } else { 0x6000_0000 }, mo.map(|(dx, dy)| (-dx, dy))));
+        }
+    }
+    if add.is_empty() {
+        return;
+    }
+    // Each copy right after its row.
+    let n = blits.len();
+    let (mut nb, mut nt, mut nm) = (Vec::with_capacity(n + add.len()), Vec::with_capacity(n + add.len()), Vec::with_capacity(n + add.len()));
+    let mut k = 0;
+    for i in 0..n {
+        nb.push(blits[i]);
+        nt.push(tags[i]);
+        nm.push(motion.get(i).copied().flatten());
+        while k < add.len() && add[k].0 == i {
+            nb.push(add[k].1);
+            nt.push(add[k].2);
+            nm.push(add[k].3);
+            k += 1;
+        }
+    }
+    (*blits, *tags, *motion) = (nb, nt, nm);
+}
+
 /// Pictures made for the 4:3 screen's corners (the VS screen's dragon
 /// spotlights): a blit, not of a background layer, whose drawn columns
 /// start or end at (or within 6 of) the 4:3 picture's left or right edge
@@ -3705,9 +3857,13 @@ impl Board {
         if let Some(d) = std::env::var_os("UMK3_PANODUMP") {
             pano_dump(std::path::Path::new(&d), self.frames, &info, &out, &self.gfx, &self.palette);
         }
+        let floor_src = self.ram_w(FLOOR_SRC) as u32 | (self.ram_w(FLOOR_SRC + 16) as u32) << 16;
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &mut self.gfx, &self.palette, &mut out, &mut motion);
+            if std::env::var_os("UMK3_NOFLOOREND").is_none() {
+                floor_ends(w, floor_src, &self.gfx, &self.palette, &mut out, &mut motion);
+            }
             select_margins(&self.gfx, &self.palette, &mut out, &mut motion);
             if std::env::var_os("UMK3_NOTEX").is_none() {
                 select_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);

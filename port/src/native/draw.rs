@@ -61,7 +61,7 @@ struct State {
 
 /// `o` bits into `rom`, `mask` wide (MAME's EXTRACTGEN). Reads past the end
 /// return zero bits.
-fn extract(rom: &[u8], o: u32, mask: u32) -> u32 {
+pub(super) fn extract(rom: &[u8], o: u32, mask: u32) -> u32 {
     let b = (o >> 3) as usize;
     let lo = *rom.get(b).unwrap_or(&0) as u32;
     let hi = *rom.get(b + 1).unwrap_or(&0) as u32;
