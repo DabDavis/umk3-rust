@@ -2267,9 +2267,11 @@ fn bank_split(px: &[u16], palette: &[u16]) -> Vec<(u16, Vec<u16>)> {
 /// `relight`: then brought to the light it should have
 /// ([`relight_canvas`]); `keep`: the picture's pixels left as they are (not matched, not drawn
 /// over: a logo cut by the edge; [`super::list::NONE`] elsewhere); its pixels written into
-/// the graphics ROM's empty end. Its blits (page 0's rows; each side an
+/// the graphics ROM's empty end; `band`: rows (first, last + 1) that repeat
+/// every so many columns (a trim's run of shapes), carried on so, over the
+/// grown stone, faded into over `BAND_FADE` rows each end. Its blits (page 0's rows; each side an
 /// underlay and its other banks' pixels).
-fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32, relight: bool, below: Option<(&super::texlib::Image, usize, usize)>) -> Vec<frame::Blit> {
+fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texlib::Image, keep: Option<&super::texlib::Image>, cand: &super::texlib::Image, light: &super::texlib::Image, key: u64, patch: usize, blur: i32, relight: bool, below: Option<(&super::texlib::Image, usize, usize)>, band: Option<(usize, usize, usize)>) -> Vec<frame::Blit> {
     use super::texlib::{quilt, Image};
     // Each side: the picture's KNOWN columns by the edge, then the
     // margin grown from them (and taken from the seam on, inside the
@@ -2349,6 +2351,7 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
         }
         let light_w = if relight { RELIGHT_W } else { super::texlib::LIGHT };
         let before = canvas.clone();
+        let art = canvas.clone();
         quilt(&from, &mut canvas, KNOWN, &guide, palette, key ^ left as u64, patch, light_w);
         if let Some((other, y0, y1)) = below {
             let other = if left { other.flipped() } else { other.clone() };
@@ -2391,6 +2394,12 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
         }
         if relight {
             relight_canvas(&mut canvas, &guide, palette, KNOWN, 8);
+        }
+        if let Some((y0, y1, period)) = band {
+            band_repeat(&mut canvas, src, palette, KNOWN, left, y0, y1, period);
+        }
+        if std::env::var_os("UMK3_NOSEAMMATCH").is_none() {
+            seam_match(&mut canvas, &art, palette, KNOWN);
         }
         // The part to draw, in screen order, and its first game column.
         let cols = OVER + mw;
@@ -2476,6 +2485,130 @@ fn margin_blits(w: &mut Wide, gfx: &mut [u8], palette: &[u16], px: &[u16], cols:
     made
 }
 
+/// How many rows a [`band_repeat`] fades in over, each end.
+const BAND_FADE: usize = 4;
+
+/// `canvas`'s margin (as [`grow_margins`] lays it) in rows `y0..y1` made
+/// the art's same rows `period` columns (or a multiple) back in from the
+/// edge: a trim's shapes carried on in step. Each end faded into from the
+/// grown stone over [`BAND_FADE`] rows (each colour the nearest in its
+/// bank); the art's holes left grown.
+fn band_repeat(canvas: &mut super::texlib::Image, src: &super::texlib::Image, palette: &[u16], known: usize, left: bool, y0: usize, y1: usize, period: usize) {
+    let none = super::list::NONE;
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as f32, (k >> 5 & 31) as f32, (k & 31) as f32]
+    };
+    let mut near: std::collections::HashMap<(u16, u16, u8), u16> = Default::default();
+    for y in y0..y1.min(HEIGHT) {
+        let into = (y - y0 + 1).min(y1 - y) as f32 / (BAND_FADE + 1) as f32;
+        let t = into.min(1.0);
+        for c in known..canvas.w {
+            let mut x = if left { known as i32 - 1 - c as i32 } else { (WIDTH - known + c) as i32 };
+            while x < 0 {
+                x += period as i32;
+            }
+            while x >= WIDTH as i32 {
+                x -= period as i32;
+            }
+            let b = src.at(x as usize, y);
+            let i = y * canvas.w + c;
+            let a = canvas.px[i];
+            if b == none {
+                continue;
+            }
+            if t >= 1.0 || a == none {
+                canvas.px[i] = b;
+                continue;
+            }
+            let q = (t * 16.0).round() as u8;
+            canvas.px[i] = *near.entry((a, b, q)).or_insert_with(|| {
+                let (ca, cb) = (rgb(a), rgb(b));
+                let want: Vec<f32> = (0..3).map(|k| ca[k] + (cb[k] - ca[k]) * q as f32 / 16.0).collect();
+                let bank = if q < 8 { a & 0x7f00 } else { b & 0x7f00 };
+                (1..256u16)
+                    .map(|j| bank | j)
+                    .min_by(|&x, &z| {
+                        let d = |c: u16| rgb(c).iter().zip(&want).map(|(p, q)| (p - q) * (p - q)).sum::<f32>();
+                        d(x).total_cmp(&d(z))
+                    })
+                    .unwrap_or(a)
+            });
+        }
+    }
+}
+
+/// A grown margin's colour matched to the art's where they meet: each
+/// row's mean colour (per channel, over `SEAM_ROWS` rows round it) in the
+/// art's last `SEAM_COLS` columns before the edge against the margin's
+/// first, and the margin's pixels (and the quilt's over the art) scaled
+/// by their ratio, fully at the edge and less out to `SEAM_RAMP` columns,
+/// each colour the nearest in its bank. (The quilt matches the art's
+/// texture at the seam, not its light: a line showed down the edge.)
+/// `canvas` and `art` as [`grow_margins`] lays them: the art's columns to
+/// `known`, then the margin's.
+fn seam_match(canvas: &mut super::texlib::Image, art: &super::texlib::Image, palette: &[u16], known: usize) {
+    const SEAM_COLS: usize = 6;
+    const SEAM_ROWS: i32 = 6;
+    const SEAM_RAMP: usize = 24;
+    let none = super::list::NONE;
+    let rgb = |v: u16| {
+        let k = palette[(v & 0x7fff) as usize];
+        [(k >> 10 & 31) as f32, (k >> 5 & 31) as f32, (k & 31) as f32]
+    };
+    let w = canvas.w;
+    let mean = |img: &super::texlib::Image, cols: std::ops::Range<usize>, y: i32| {
+        let (mut s, mut n) = ([0f32; 3], 0f32);
+        for yy in (y - SEAM_ROWS).max(0)..(y + SEAM_ROWS + 1).min(HEIGHT as i32) {
+            for c in cols.clone() {
+                let v = img.at(c, yy as usize);
+                if v != none {
+                    let k = rgb(v);
+                    (0..3).for_each(|i| s[i] += k[i]);
+                    n += 1.0;
+                }
+            }
+        }
+        (n >= 4.0).then(|| s.map(|v| v / n))
+    };
+    let ratios: Vec<Option<[f32; 3]>> = (0..HEIGHT as i32)
+        .map(|y| {
+            let (a, m) = (mean(art, known - SEAM_COLS..known, y)?, mean(canvas, known..known + SEAM_COLS, y)?);
+            Some([0, 1, 2].map(|i| if m[i] > 0.5 { (a[i] / m[i]).clamp(0.5, 2.0) } else { 1.0 }))
+        })
+        .collect();
+    let mut near: std::collections::HashMap<(u16, [u16; 3]), u16> = Default::default();
+    for y in 0..HEIGHT {
+        let Some(r) = ratios[y] else { continue };
+        for c in 0..w.min(known + SEAM_RAMP) {
+            let i = y * w + c;
+            let v = canvas.px[i];
+            // (The art's own pixels stay.)
+            if v == none || (c < known && v == art.px[i]) {
+                continue;
+            }
+            let t = if c < known { 1.0 } else { 1.0 - (c - known) as f32 / SEAM_RAMP as f32 };
+            let f = r.map(|x| 1.0 + (x - 1.0) * t);
+            let q = f.map(|x| (x * 64.0).round() as u16);
+            if q == [64; 3] {
+                continue;
+            }
+            canvas.px[i] = *near.entry((v, q)).or_insert_with(|| {
+                let k = rgb(v);
+                let want = [0, 1, 2].map(|j| (k[j] * q[j] as f32 / 64.0).min(31.0));
+                let bank = v & 0x7f00;
+                (1..256u16)
+                    .map(|j| bank | j)
+                    .min_by(|&a, &b| {
+                        let d = |c: u16| rgb(c).iter().zip(&want).map(|(x, y)| (x - y) * (x - y)).sum::<f32>();
+                        d(a).total_cmp(&d(b))
+                    })
+                    .unwrap_or(v)
+            });
+        }
+    }
+}
+
 /// The fighter select's margins from the texture library
 /// ([`super::texlib`]): marble grown outwards from each edge of the 4:3
 /// picture out of the picture's own marble, in place of the mirrored
@@ -2524,7 +2657,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
         if !lit(&src, palette) {
             return;
         }
-        let made = grow_margins(w, gfx, palette, &src, None, &src, &src, key, 20, 20, false, None);
+        let made = grow_margins(w, gfx, palette, &src, None, &src, &src, key, 20, 20, false, None, None);
         // UMK3_TEXDBG=1: how long it took (stderr).
         if let Some(t0) = t0 {
             eprintln!("texture made: {} blits, {:?}", made.len(), t0.elapsed());
@@ -2559,7 +2692,7 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
 /// each edge of the wall out of its plain stone (not its boxes), in place
 /// of [`mode_margins`]' strips.
 fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, round: false, spot: false, name: "mode" };
+    let wall = WallArt { pieces: &MODE_ROWS, boxes: &MODE_BOXES, solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0x9e37_79b9_7f4a_7c15, tag: 0x2500_0000, patch: 16, blur: 24, relight: false, grid: None, round: false, spot: false, band: None, name: "mode" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2568,7 +2701,7 @@ fn mode_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// its boxes), in place of the mirror's (which showed the logo's letters
 /// backwards).
 fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), ground: &[], seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, round: false, spot: false, name: "cont" };
+    let wall = WallArt { pieces: &CONT_WALL, boxes: &CONT_BOXES, solid: &CONT_LOGO, unlike: &CONT_PALE, unlike_fade: Some((16, 64)), ground: &[], seed: 0x6a09_e667_f3bc_c908, tag: 0x2600_0000, patch: 16, blur: 24, relight: true, grid: None, round: false, spot: false, band: Some(CONT_RIDGE), name: "cont" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2577,7 +2710,7 @@ fn cont_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
 /// portal nor its bridge), in place of the mirror's (which showed a second
 /// bridge and portal, back to back with the first).
 fn bio_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, ground: &[BIO_ART[4].0], seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), round: false, spot: false, name: "bio" };
+    let wall = WallArt { pieces: &BIO_ART, boxes: &[], solid: &BIO_SOLID, unlike: &[], unlike_fade: None, ground: &[BIO_ART[4].0], seed: 0xbb67_ae85_84ca_a73b, tag: 0x2700_0000, patch: 16, blur: 24, relight: false, grid: Some(BIO_GRID), round: false, spot: false, band: None, name: "bio" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2591,7 +2724,7 @@ fn portal_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
     if bio {
         return;
     }
-    let wall = WallArt { pieces: &BIO_ART[..4], boxes: &[], solid: &PORTAL_SOLID, unlike: &[], unlike_fade: None, ground: &[], seed: 0x3c6e_f372_fe94_f82b, tag: 0x2800_0000, patch: 16, blur: 24, relight: false, grid: Some(PORTAL_GRID), round: false, spot: false, name: "portal" };
+    let wall = WallArt { pieces: &BIO_ART[..4], boxes: &[], solid: &PORTAL_SOLID, unlike: &[], unlike_fade: None, ground: &[], seed: 0x3c6e_f372_fe94_f82b, tag: 0x2800_0000, patch: 16, blur: 24, relight: false, grid: Some(PORTAL_GRID), round: false, spot: false, band: None, name: "portal" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -2608,7 +2741,7 @@ const PORTAL_GRID: (i32, i32, i32, i32, i64) = (28, 28, 10, 256, 16);
 /// flipped): margins from its dark sides, lit as its edges are, in place
 /// of the mirror's (a spotlight each side again).
 fn vs_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    let wall = WallArt { pieces: &VS_ART, boxes: &[], solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0xa54f_f53a_5f1d_36f1, tag: 0x2900_0000, patch: 16, blur: 24, relight: false, grid: None, round: false, spot: true, name: "vs" };
+    let wall = WallArt { pieces: &VS_ART, boxes: &[], solid: &[], unlike: &[], unlike_fade: None, ground: &[], seed: 0xa54f_f53a_5f1d_36f1, tag: 0x2900_0000, patch: 16, blur: 24, relight: false, grid: None, round: false, spot: true, band: None, name: "vs" };
     wall_texture(w, gfx, palette, out, motion, &wall);
 }
 
@@ -3029,6 +3162,8 @@ struct WallArt<'a> {
     round: bool,
     /// Its margins a spotlight's pool carried on ([`spot_made`]).
     spot: bool,
+    /// Rows repeating every so many columns, carried on so ([`grow_margins`]'s `band`).
+    band: Option<(usize, usize, usize)>,
     name: &'static str,
 }
 
@@ -3117,9 +3252,16 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
             let v: Vec<f32> = (0..HEIGHT).map(|y| src.at(x, y)).filter(|&v| v != super::list::NONE).map(lum).collect();
             v.iter().sum::<f32>() / v.len().max(1) as f32
         };
+        // (Grown, the art's outermost column is the next one's again: it
+        // is lighter or darker on some walls, unseen at the arcade's
+        // screen edge but a line beside a margin.)
+        let grown = art.grid.is_none() && !art.spot;
         for (edge, next) in [(0, 1), (WIDTH - 1, WIDTH - 2)] {
-            if col_mean(&src, edge) < col_mean(&src, next) * 0.6 {
-                for y in 0..HEIGHT {
+            let dark = col_mean(&src, edge) < col_mean(&src, next) * 0.6;
+            for y in 0..HEIGHT {
+                if grown {
+                    src.px[y * WIDTH + edge] = src.px[y * WIDTH + next];
+                } else if dark {
                     src.px[y * WIDTH + edge] = super::list::NONE;
                 }
             }
@@ -3156,7 +3298,7 @@ fn wall_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<fr
         let made = match art.grid {
             _ if art.spot => spot_made(w, gfx, palette, &src),
             Some(g) => grid_made(w, gfx, palette, &src, &ground, art.solid, key, g, art.round),
-            None => grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below),
+            None => grow_margins(w, gfx, palette, &src, Some(&keep), &cand, &light, key, art.patch, art.blur, art.relight, below, art.band),
         };
         if let Some(t0) = t0 {
             eprintln!("{} texture made: {} blits, {:?}", art.name, made.len(), t0.elapsed());
@@ -3229,6 +3371,9 @@ const CONT_WALL: [(u32, u16); 10] = [
 ];
 /// Its boxes and its logo (within the wall: it starts 3 rows down).
 const CONT_BOXES: [(i32, i32, i32, i32); 2] = [(13, 152, 188, 247), (210, 152, 386, 247)];
+/// The continue screen's trim (its ridge of humps under the logo, and
+/// the ledge below them): rows, and its humps' spacing.
+const CONT_RIDGE: (usize, usize, usize) = (110, 151, 100);
 const CONT_LOGO: [(i32, i32, i32, i32); 1] = [(6, 25, 399, 101)];
 /// Its light's pale smooth patch in the top left corner (above the logo,
 /// which hides where it turns to the grainy stone).
