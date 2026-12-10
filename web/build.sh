@@ -10,7 +10,8 @@
 # (`cargo install wasm-bindgen-cli --version X`); wasm-opt is used if found.
 set -e
 cd "$(dirname "$0")/.."
-export PATH="$HOME/.cargo/bin:$PATH"
+# (target/tools: wasm-opt may be put there.)
+export PATH="$PWD/target/tools:$HOME/.cargo/bin:$PATH"
 web/build-wasm.sh
 rm -rf web/dist
 STAGE=web/dist/stage
@@ -22,7 +23,9 @@ RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unk
 wasm-bindgen --target web --no-typescript --out-dir "$STAGE" --out-name umk3_vworker target/vworker/wasm32-unknown-unknown/release/umk3_vworker.wasm
 if command -v wasm-opt >/dev/null; then
     for w in umk3_bg umk3_vworker_bg; do
-        wasm-opt -O2 --all-features "$STAGE/$w.wasm" -o "$STAGE/$w.wasm"
+        # (Only what browsers have: --all-features makes modules they refuse.)
+        wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
+            --enable-reference-types --enable-multivalue --enable-simd --enable-exception-handling "$STAGE/$w.wasm" -o "$STAGE/$w.wasm"
     done
 fi
 cp web/page/main.js web/page/sound.js web/page/vworker.js web/page/levels.js web/page/icon.svg "$STAGE/"

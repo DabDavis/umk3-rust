@@ -87,6 +87,9 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
         return;
     }
     let scol: Vec<[i32; 3]> = src.px.iter().map(|&v| if v == NONE { [0; 3] } else { rgb(v) }).collect();
+    // (As 16 bits, for the comparing.)
+    let narrow = |c: [i32; 3]| [c[0] as i16, c[1] as i16, c[2] as i16, 0];
+    let snarrow: Vec<[i16; 4]> = scol.iter().map(|&c| narrow(c)).collect();
     // Patches with nothing missing: an integral image of the holes.
     let mut holes = vec![0u32; (sw + 1) * (sh + 1)];
     for y in 0..sh {
@@ -150,7 +153,8 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
     ys.push(ch - p);
     let x_start = from.saturating_sub(o);
     let mut x = x_start;
-    let mut used: Vec<(usize, usize)> = vec![];
+    // (Where a patch's corner would be near one already taken.)
+    let mut used = vec![false; sw * sh];
     while x < canvas.w {
         for &y in &ys {
             // The light wanted here: the guide's mean over the patch.
@@ -171,24 +175,36 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             // pixels already there, given up once past `limit`.
             // (Over the pixels already there, listed once: their colour,
             // and where in a patch they are.)
-            let mut pts: Vec<([i32; 3], usize)> = vec![];
+            // (In runs along the rows: where in a patch, and how many.)
+            let mut pts: Vec<[i16; 4]> = vec![];
+            let mut runs: Vec<(usize, usize)> = vec![];
             for j in 0..p {
+                let mut last = p;
                 for i in 0..p {
                     let r = (y + j) * cw + x + i;
                     if known[r] {
-                        pts.push((col[r], j * sw + i));
+                        match runs.last_mut() {
+                            Some(n) if last + 1 == i => n.1 += 1,
+                            _ => runs.push((j * sw + i, 1)),
+                        }
+                        last = i;
+                        pts.push(narrow(col[r]));
                     }
                 }
             }
             let cost = |(sx, sy): (usize, usize), limit: i64| -> i64 {
                 let base = sy * sw + sx;
                 let mut c = 0i64;
-                for chunk in pts.chunks(32) {
-                    for &(a, o) in chunk {
-                        let b = scol[base + o];
-                        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-                        c += (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) as i64;
+                let mut pts = &pts[..];
+                for &(o, n) in &runs {
+                    let (a, rest) = pts.split_at(n);
+                    pts = rest;
+                    let mut s = 0i32;
+                    for (a, b) in a.as_flattened().iter().zip(snarrow[base + o..][..n].as_flattened()) {
+                        let d = a - b;
+                        s += d as i32 * d as i32;
                     }
+                    c += s as i64;
                     if c > limit {
                         return c;
                     }
@@ -200,7 +216,9 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             while scored.is_empty() {
                 let mut best = i64::MAX;
                 // Up to BUDGET of them, at random.
-                let mut pool: Vec<&(usize, usize, f32)> = cands.iter().filter(|c| c.1.abs_diff(y) <= near).collect();
+                // (They are in their rows' order.)
+                let rows = cands.partition_point(|c| c.1 + near < y)..cands.partition_point(|c| c.1 <= y + near);
+                let mut pool: Vec<&(usize, usize, f32)> = cands[rows].iter().collect();
                 if pool.len() > BUDGET {
                     for k in 0..BUDGET {
                         let j = k + (rand() % (pool.len() - k) as u64) as usize;
@@ -210,7 +228,7 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
                 }
                 for &&(cx, cy, cl) in &pool {
                     let light = want.map_or(0, |w| (light_w * (p * p) as f32 * (cl - w) * (cl - w)) as i64);
-                    let again = used.iter().any(|u| u.0.abs_diff(cx) < NEAR_USED && u.1.abs_diff(cy) < NEAR_USED);
+                    let again = used[cy * sw + cx];
                     let scale = if again { REUSE } else { 1.0 };
                     let limit = if best == i64::MAX { i64::MAX } else { best + (best as f32 * TOL) as i64 + 1 };
                     if (light as f32 * scale) as i64 > limit {
@@ -230,7 +248,9 @@ pub fn quilt(src: &Image, canvas: &mut Image, from: usize, guide: &[f32], palett
             let Some(best) = scored.iter().map(|s| s.0).min() else { continue };
             let good: Vec<(usize, usize)> = scored.iter().filter(|s| s.0 <= best + (best as f32 * TOL) as i64).map(|s| s.1).collect();
             let (sx, sy) = good[(rand() % good.len() as u64) as usize];
-            used.push((sx, sy));
+            for uy in sy.saturating_sub(NEAR_USED - 1)..(sy + NEAR_USED).min(sh) {
+                used[uy * sw..][sx.saturating_sub(NEAR_USED - 1)..(sx + NEAR_USED).min(sw)].fill(true);
+            }
             // The seam: through the left overlap top to bottom, and the
             // top overlap left to right, each the cheapest path through
             // the differences; the patch is taken right of and below them.

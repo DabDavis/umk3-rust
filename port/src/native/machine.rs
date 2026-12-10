@@ -89,7 +89,7 @@ pub struct Wide {
     /// ([`Wide::flush`]): with the display list on, the picture is only
     /// wanted for screens without one.
     pub buf: Vec<u16>,
-    pub lazy: bool,
+    lazy: bool,
     pending: Vec<WideOp>,
     /// The game's bg_stream count when last seen, and the frame it changed.
     streams: u64,
@@ -187,7 +187,7 @@ impl Wide {
         Wide {
             margin: margin.min(300),
             buf: vec![0; Self::STRIDE * 512],
-            lazy: std::env::var_os("UMK3_WIDELAZY").is_some(),
+            lazy: false,
             pending: Vec::new(),
             streams: 0,
             streamed_at: 0,
@@ -276,55 +276,74 @@ impl Wide {
     pub fn flush(&mut self, gfx: &[u8]) {
         let mut pending = std::mem::take(&mut self.pending);
         for op in pending.drain(..) {
-            match op {
-                WideOp::Blit(r) => {
-                    draw::execute_to(&r, gfx, &mut self.buf, Self::STRIDE);
-                }
-                WideOp::Write(at, v) => self.buf[at..at + 2].copy_from_slice(&v),
-            }
+            op.run(&mut self.buf, Self::STRIDE, gfx);
         }
         self.pending = pending;
     }
 
-    /// Rows `y0`.. (`n` of them, mod 512) are about to be filled whole:
-    /// what waits to be drawn only into them is dropped. What draws only
-    /// elsewhere can still come after the fill; if anything waiting
-    /// touches them in part, all is drawn now.
-    fn erasing(&mut self, y0: usize, n: usize, gfx: &[u8]) {
-        let inside = |r: usize| (r + 512 - y0) % 512 < n;
-        // A blit's rows (it draws only within its clip window's): all
-        // inside, none, or some.
-        let rows = |op: &WideOp| -> (bool, bool) {
-            match op {
-                WideOp::Blit(b) => {
-                    let (t, bt) = ((b[draw::TOPCLIP] & 0x1ff) as usize, (b[draw::BOTCLIP] & 0x1ff) as usize);
-                    if t > bt {
-                        return (false, false);
-                    }
-                    let k = (t..=bt).filter(|&r| inside(r)).count();
-                    (k == bt - t + 1, k == 0)
-                }
-                WideOp::Write(at, _) => {
-                    let i = inside(at / Self::STRIDE);
-                    (i, !i)
-                }
-            }
-        };
-        self.pending.retain(|op| !rows(op).0);
-        if self.pending.iter().any(|op| !rows(op).1) {
-            self.flush(gfx);
+    /// The page's rows from `y0` filled with `row` (one line, all
+    /// [`Wide::STRIDE`] columns). What waits to be drawn only into them
+    /// is dropped.
+    fn erase(&mut self, y0: usize, row: Vec<u16>) {
+        if self.lazy {
+            self.pending.retain(|op| !op.inside(y0, Self::STRIDE));
+            self.pending.push(WideOp::Erase(y0, row));
+        } else {
+            erase_rows(&mut self.buf, Self::STRIDE, y0, &row);
         }
     }
 }
 
-/// Drawing into the wide picture that waits ([`Wide::lazy`]).
+/// Drawing that waits, into the wide picture ([`Wide::lazy`]) or VRAM
+/// ([`Board::set_lazy`]).
 enum WideOp {
     Blit([u16; 18]),
     Write(usize, [u16; 2]),
+    /// A page's rows filled: the first, and what with.
+    Erase(usize, Vec<u16>),
 }
 
-/// Waiting drawing past which it is done anyway.
-const PENDING_MAX: usize = 1 << 16;
+/// The rows an erase fills.
+const ERASE_ROWS: usize = 254;
+
+impl WideOp {
+    /// Draws only into the rows an erase from `y0` fills (the rows mod 512).
+    fn inside(&self, y0: usize, stride: usize) -> bool {
+        let within = |t: usize, n: usize| ((t + 512 - y0) & 511) + n <= ERASE_ROWS;
+        match self {
+            // (A blit draws only within its clip window's rows.)
+            WideOp::Blit(b) => {
+                let (t, bt) = ((b[draw::TOPCLIP] & 0x1ff) as usize, (b[draw::BOTCLIP] & 0x1ff) as usize);
+                t > bt || within(t, bt - t + 1)
+            }
+            WideOp::Write(at, _) => within(at / stride, 1),
+            WideOp::Erase(y, _) => *y == y0,
+        }
+    }
+
+    fn run(&self, buf: &mut [u16], stride: usize, gfx: &[u8]) {
+        match self {
+            WideOp::Blit(r) => {
+                draw::execute_to(r, gfx, buf, stride);
+            }
+            WideOp::Write(at, v) => buf[*at..*at + 2].copy_from_slice(v),
+            WideOp::Erase(y0, row) => erase_rows(buf, stride, *y0, row),
+        }
+    }
+}
+
+/// (VRAM has 1024 rows, and the board's erase runs on into the second 512;
+/// the wide picture's wrap.)
+fn erase_rows(buf: &mut [u16], stride: usize, y0: usize, row: &[u16]) {
+    let rows = buf.len() / stride;
+    for r in 0..ERASE_ROWS {
+        buf[((y0 + r) % rows) * stride..][..stride].copy_from_slice(row);
+    }
+}
+
+/// Waiting drawing past which it is done anyway (a few frames' worth: all
+/// of it at once is not to be a stall).
+const PENDING_MAX: usize = 1 << 11;
 
 /// bg_layer_table: 8 x (block flags base, &scroll_y, &layer_x, &module list).
 const BG_LAYER_TABLE: u32 = 0xFF94_7CD0;
@@ -588,7 +607,7 @@ fn layer_fill(mem: &mut dyn Mem, info: &mut LayerInfo, out: &mut (Vec<frame::Bli
     let rl = |m: &mut dyn Mem, a: u32| m.rd(a) as u32 | (m.rd(a + 16) as u32) << 16;
     let slots: Vec<u32> = (0..0x5A).map(|i| rl(mem, 0x0105_BB30 + i * 0x40)).collect();
     info.slots = slots.clone();
-    if std::env::var_os("UMK3_PANODUMP").is_some() {
+    if super::env_flag!("UMK3_PANODUMP").is_some() {
         // (A count, then the colours, a word each.)
         for l in 0..8 {
             let m = info.module[l];
@@ -628,7 +647,7 @@ fn layer_fill(mem: &mut dyn Mem, info: &mut LayerInfo, out: &mut (Vec<frame::Bli
         }
         let Some(kyt) = kys.iter().max_by_key(|e| (*e.1, *e.0)).map(|e| *e.0) else { continue };
         let mut v = vec![];
-        let check = std::env::var_os("UMK3_FILLCHECK").is_some();
+        let check = super::env_flag!("UMK3_FILLCHECK").is_some();
         for (j, b) in module_blocks(mem, m).iter().enumerate() {
             let x = b.x + mx + kx;
             if check && drawn.contains(&(j as u32)) {
@@ -878,7 +897,7 @@ const FLOOR_SRC: u32 = 0x0105_F420;
 /// floors in [`FLOOR_ENDS`] (`src`: the floor's picture): elsewhere dark
 /// floor past the 4:3 picture is the stage's own ground (Kahn's Kave).
 fn floor_ends(w: &Wide, src: u32, gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
-    if !FLOOR_ENDS.contains(&src) && std::env::var_os("UMK3_FLOORENDS").is_none() {
+    if !FLOOR_ENDS.contains(&src) && super::env_flag!("UMK3_FLOORENDS").is_none() {
         return;
     }
     use draw::{COMMAND, HEIGHT, LEFTCLIP, OFFSETHI, OFFSETLO, PALETTE, RIGHTCLIP, WIDTH as W, XSTART};
@@ -964,7 +983,7 @@ fn floor_ends(w: &Wide, src: u32, gfx: &[u8], palette: &[u16], out: &mut (Vec<fr
             pts.retain(|p| (f.0 + f.1 * p.0 - p.1).abs() <= OFF);
         }
     }
-    if std::env::var_os("UMK3_FLOORDBG").is_some() {
+    if super::env_flag!("UMK3_FLOORDBG").is_some() {
         let n = |k: usize| rows.iter().filter(|r| r.2[k].is_some()).count();
         eprintln!("floor: {src:08X} rows {} dark {} {} fit {fit:?}", rows.len(), n(0), n(1));
     }
@@ -1063,7 +1082,7 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
         } else {
             continue;
         };
-        if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+        if super::env_flag!("UMK3_MIRRORDBG").is_some() {
             eprintln!("pin: {t:016X} columns {x0}..{x1} rows {y0}+{h} by {dx}");
         }
         b[XSTART] = ((col(b[XSTART]) + dx) & 0x3ff) as u16;
@@ -1138,7 +1157,7 @@ fn mirror_apply(
             (ok(runs[1].0 - runs[0].1), ok(runs[n - 1].0 - runs[n - 2].1))
         })
         .collect();
-    if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+    if super::env_flag!("UMK3_MIRRORDBG").is_some() {
         eprintln!("mirror0: drawn {drawn:?} ends {ends:?} gaps {gaps:?}");
     }
     // The 4:3 picture's edges: never drawn over but for the few columns
@@ -1167,8 +1186,8 @@ fn mirror_apply(
     // and sky well, but scenery (statues, windows, skylines) came out as
     // jumbled patches, there the mirror stays. (UMK3_EXT=1: every end,
     // UMK3_NOEXT: none.)
-    let ext_all = std::env::var_os("UMK3_EXT").is_some();
-    let ext_none = std::env::var_os("UMK3_NOEXT").is_some();
+    let ext_all = super::env_flag!("UMK3_EXT").is_some();
+    let ext_none = super::env_flag!("UMK3_NOEXT").is_some();
     let use_ext = |module: u32, left: bool| {
         !ext_none && (ext_all || EXT_ENDS.iter().any(|&(m, l)| m == module && (l == if left { 'L' } else { 'R' } || l == 'B')))
     };
@@ -1238,7 +1257,7 @@ fn mirror_apply(
                         // Kave's cave wall.)
                         const EASE: i32 = 4;
                         let c = t - x;
-                        let a = if c <= 0 || t >= EASE * c || std::env::var_os("UMK3_NOEASE").is_some() { x } else { t - (c * t + EASE * c / 2) / (EASE * c) };
+                        let a = if c <= 0 || t >= EASE * c || super::env_flag!("UMK3_NOEASE").is_some() { x } else { t - (c * t + EASE * c / 2) / (EASE * c) };
                         (a.max(0), a > 0)
                     } else {
                         // Art ending inside the 4:3 picture: mirrored about
@@ -1266,7 +1285,7 @@ fn mirror_apply(
             (side(a, true), side(b, false))
         })
         .collect();
-    if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+    if super::env_flag!("UMK3_MIRRORDBG").is_some() {
         let ends: Vec<_> = ends.iter().map(|e| e.map(|(a, b)| (a.max(-9999), b.min(9999)))).collect();
         let axes: Vec<_> = axes.iter().map(|&((a, _, la), (b, _, lb))| (a, b, la, lb)).collect();
         eprintln!("mirror: ends {ends:?} axes {axes:?}");
@@ -1279,7 +1298,7 @@ fn mirror_apply(
     // where nothing else draws: holes in a layer's art the original never
     // shows (Pit 3's back wall, open in its upper rows just past the 4:3
     // picture) had shown the backdrop as bars.
-    if std::env::var_os("UMK3_NOUNDERLAY").is_none() {
+    if super::env_flag!("UMK3_NOUNDERLAY").is_none() {
         let (mut hb, mut ht, mut hm) = (Vec::new(), Vec::new(), Vec::new());
         for (i, (b, &t)) in blits.iter().zip(tags.iter()).enumerate() {
             let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
@@ -1550,7 +1569,7 @@ impl Wide {
                 }
             }
         }
-        if std::env::var_os("UMK3_TEXDBG").is_some() {
+        if super::env_flag!("UMK3_TEXDBG").is_some() {
             eprintln!("layer_ext {module:08X} layer {li} {} {ext_cols}x{rows}: {:?}", if left { "left" } else { "right" }, started.map(|s| s.elapsed()));
         }
         // UMK3_EXTDUMP=DIR: the art by the end, then grown (top) and
@@ -1710,7 +1729,7 @@ impl Wide {
             let inward = |j: i32| if left { kept + j } else { kept - j };
             let holes = rows.iter().filter(|&&y| px(kept, y).is_none() && (1..NEAR).any(|j| px(inward(j), y).is_some())).count() as i64;
             score = score * 16 / n + d as i64 * 12 + holes * 8000 / n;
-            if std::env::var_os("UMK3_AXISDBG").is_some() {
+            if super::env_flag!("UMK3_AXISDBG").is_some() {
                 eprintln!("  axis layer {li} left {left} d {d} holes {holes}/{n} score {score} max_d {max_d}");
             }
             if score < best.0 {
@@ -1718,7 +1737,7 @@ impl Wide {
             }
         }
         let d = t + best.1;
-        if std::env::var_os("UMK3_MIRRORDBG").is_some() {
+        if super::env_flag!("UMK3_MIRRORDBG").is_some() {
             eprintln!("pick_axis: layer {li} module {module:08X} left {left} end {e0} trim {t} d {d} rows {y0}..{y1} near {:?}", near.iter().map(|&i| (span[i], blits[i][draw::WIDTH], blits[i][draw::HEIGHT], blits[i][draw::YSTART], blits[i][draw::COMMAND])).collect::<Vec<_>>());
         }
         self.axes.insert(k, (d, t));
@@ -2398,7 +2417,7 @@ fn grow_margins(w: &mut Wide, gfx: &mut [u8], palette: &[u16], src: &super::texl
         if let Some((y0, y1, period)) = band {
             band_repeat(&mut canvas, src, palette, KNOWN, left, y0, y1, period);
         }
-        if std::env::var_os("UMK3_NOSEAMMATCH").is_none() {
+        if super::env_flag!("UMK3_NOSEAMMATCH").is_none() {
             seam_match(&mut canvas, &art, palette, KNOWN);
         }
         // The part to draw, in screen order, and its first game column.
@@ -3802,7 +3821,15 @@ pub struct Board {
     pub cmos: Vec<u16>,
     cmos_write_enable: bool,
     /// 512 x 1024 pixels: colour index (low byte) and palette (high byte).
-    pub vram: Vec<u16>,
+    vram: Vec<u16>,
+    /// Drawing into VRAM waits in `vram_pending` until something looks at
+    /// VRAM ([`Board::set_lazy`]).
+    vram_lazy: bool,
+    vram_pending: Vec<WideOp>,
+    /// Changes to VRAM so far (blits, writes, erases), and as of the last
+    /// frame that showed the title's still, with that page's first row.
+    vram_ops: u64,
+    still_ops: Option<(u64, u32, u32)>,
     /// The wide-screen picture, if wanted.
     pub wide: Option<Wide>,
     /// Keep display lists ([`Board::shown`]) for a renderer of its own.
@@ -3906,6 +3933,10 @@ impl Board {
             cmos: vec![0xffff; 0x6_0000 / 16],
             cmos_write_enable: false,
             vram: vec![0; 512 * 1024],
+            vram_lazy: false,
+            vram_pending: Vec::new(),
+            vram_ops: 0,
+            still_ops: None,
             wide: None,
             lists: false,
             early: false,
@@ -4001,7 +4032,66 @@ impl Board {
         }
     }
 
-    fn vram_read(&self, a: u32) -> u16 {
+    /// With a display list to show ([`Board::display_list`]), the picture
+    /// itself is only wanted now and then (screens without a list, the
+    /// game reading VRAM): `on`, drawing it waits until it is.
+    pub fn set_lazy(&mut self, on: bool) {
+        if on == self.vram_lazy {
+            return;
+        }
+        if !on {
+            self.vram_flush();
+            self.wide_flush();
+        }
+        self.vram_lazy = on;
+        if let Some(w) = self.wide.as_mut() {
+            w.lazy = on;
+        }
+    }
+
+    /// VRAM's waiting drawing done.
+    fn vram_flush(&mut self) {
+        for op in self.vram_pending.drain(..) {
+            op.run(&mut self.vram, 512, &self.gfx);
+        }
+    }
+
+    fn vram_blit(&mut self, regs: &[u16; 18]) {
+        self.vram_ops += 1;
+        if !self.vram_lazy {
+            draw::execute(regs, &self.gfx, &mut self.vram);
+            return;
+        }
+        self.vram_pending.push(WideOp::Blit(*regs));
+        if self.vram_pending.len() > PENDING_MAX {
+            self.vram_flush();
+        }
+    }
+
+    /// The page's rows from `y0` filled with VRAM's row 510, which is returned.
+    fn vram_erase(&mut self, y0: usize) -> Vec<u16> {
+        self.vram_ops += 1;
+        // (What waits to be drawn over row 510 is needed first.)
+        let covers = |op: &WideOp| match op {
+            WideOp::Blit(b) => (b[draw::TOPCLIP] & 0x1ff) <= 510 && (b[draw::BOTCLIP] & 0x1ff) >= 510,
+            WideOp::Erase(y, _) => *y <= 510 && y + ERASE_ROWS > 510,
+            WideOp::Write(..) => true,
+        };
+        if self.vram_pending.iter().any(covers) {
+            self.vram_flush();
+        }
+        let blank = self.vram[510 * 512..511 * 512].to_vec();
+        if self.vram_lazy {
+            self.vram_pending.retain(|op| !op.inside(y0, 512));
+            self.vram_pending.push(WideOp::Erase(y0, blank.clone()));
+        } else {
+            erase_rows(&mut self.vram, 512, y0, &blank);
+        }
+        blank
+    }
+
+    fn vram_read(&mut self, a: u32) -> u16 {
+        self.vram_flush();
         let o = ((a >> 4) as usize & 0x3_ffff) * 2;
         let (p0, p1) = (self.vram[o], self.vram[o + 1]);
         if self.control & 0x0800 != 0 {
@@ -4012,6 +4102,7 @@ impl Board {
     }
 
     fn vram_write(&mut self, a: u32, d: u16) {
+        self.vram_flush();
         let o = ((a >> 4) as usize & 0x3_ffff) * 2;
         if self.control & 0x0800 != 0 {
             let pal = self.dma[DMA_PALETTE];
@@ -4024,6 +4115,7 @@ impl Board {
         self.building.pure = false;
         self.drawn_late |= !self.in_irq;
         self.vram_writes += 1;
+        self.vram_ops += 1;
         if o / 512 < 512 {
             self.cpu_dirty[(o / 512 >> 8) & 1] = true;
             self.cpu_writes[(o / 512 >> 8) & 1] += 1;
@@ -4054,7 +4146,8 @@ impl Board {
         self.dma[r] = d;
         if r == DMA_COMMAND && d & 0x8000 != 0 {
             self.drawn_late |= !self.in_irq;
-            draw::execute(&self.dma, &self.gfx, &mut self.vram);
+            let regs = self.dma;
+            self.vram_blit(&regs);
             if let Some(w) = self.wide.as_mut() {
                 w.blit(&self.dma, &self.gfx);
             }
@@ -4160,24 +4253,20 @@ impl Board {
         self.build_page = (self.ram_l(PAGE_Y) >> 24) as usize & 1;
         if self.ram_w(frame::ERASE_ON) != 0 {
             let y = self.ram_l(PAGE_Y);
-            frame::erase_page(&mut self.vram, y);
-            self.building.blank = self.vram[510 * 512];
+            let y0 = (y >> 16) as usize & 0x1ff;
+            let blank = self.vram_erase(y0);
+            self.building.blank = blank[0];
             if let Some(w) = self.wide.as_mut() {
-                let blank = &self.vram[510 * 512..511 * 512];
-                let y0 = (y >> 16) as usize & 0x1ff;
                 // The page's 400 columns start at its x (PAGE_Y's low word).
+                // The margins get the erase colour too (a stage's backdrop
+                // colour shows through its sky's gaps); the page's columns
+                // start `margin` past its x.
                 let x0 = (y & 0x1ff) as usize;
-                w.erasing(y0, 254, &self.gfx);
-                for r in 0..254 {
-                    let row = &mut w.buf[((y0 + r) & 0x1ff) * Wide::STRIDE..][..Wide::STRIDE];
-                    // The margins get the erase colour too (a stage's
-                    // backdrop colour shows through its sky's gaps); the
-                    // page's columns start `margin` past its x.
-                    row.fill(blank[x0 & 0x1ff]);
-                    for x in 0..WIDTH {
-                        row[(x0 + w.margin + x) % Wide::STRIDE] = blank[(x0 + x) & 0x1ff];
-                    }
+                let mut row = vec![blank[x0 & 0x1ff]; Wide::STRIDE];
+                for x in 0..WIDTH {
+                    row[(x0 + w.margin + x) % Wide::STRIDE] = blank[(x0 + x) & 0x1ff];
                 }
+                w.erase(y0, row);
             }
         }
         if let Some(pc) = self.irq_call(PAL_QUEUE_FLUSH) {
@@ -4198,7 +4287,7 @@ impl Board {
                 Ok((blits, tags)) => {
                     self.dma = regs;
                     for b in &blits {
-                        draw::execute(b, &self.gfx, &mut self.vram);
+                        self.vram_blit(b);
                     }
                     if let Some(w) = self.wide.as_mut() {
                         for b in &wide {
@@ -4299,6 +4388,7 @@ impl Board {
     /// picture's columns, or VRAM's).
     fn held_snapshot(&mut self, p: usize, blitted: bool) {
         self.wide_flush();
+        self.vram_flush();
         let (c0, row0) = self.list_origin();
         let row0 = (row0 & 0xff) | (p as u32) << 8;
         let width = self.picture_width();
@@ -4370,6 +4460,15 @@ impl Board {
         let skipped = self.ram_w(0x0106_32F0) != 0;
         let (c0, row0) = self.origin_from(self.io[io::DPYSTRT]);
         let margin = self.wide.as_ref().map_or(0, |w| w.margin);
+        // (The same page, nothing drawn since it was the still: it is.)
+        let now = (self.vram_ops, c0, row0);
+        if self.still_on.is_some() && self.still_ops == Some(now) && !skipped && self.still.same(super::bitmaps()) {
+            return;
+        }
+        self.still_ops = None;
+        if self.still.looks(super::bitmaps(), wrote, skipped) {
+            self.vram_flush();
+        }
         let vram = &self.vram;
         let page = || {
             let mut px = Vec::with_capacity(WIDTH * HEIGHT);
@@ -4406,6 +4505,7 @@ impl Board {
             }
         }
         self.still_on = Some((row0 as usize >> 8) & 1);
+        self.still_ops = Some(now);
     }
 
     /// The wide picture's waiting drawing done ([`Wide::lazy`]).
@@ -4518,7 +4618,7 @@ impl Board {
         }
         let stream = frames.saturating_sub(w.streamed_at) <= 16;
         let mut regs = self.dma;
-        let no_mirror = std::env::var_os("UMK3_NOMIRROR").is_some();
+        let no_mirror = super::env_flag!("UMK3_NOMIRROR").is_some();
         // No beam, interrupt or stale-word accounting for the pass.
         self.quiet = true;
         let blits = {
@@ -4536,11 +4636,11 @@ impl Board {
                 }
                 super::set_stream_extra(0);
                 let (mut b, mut mo) = frame::frame(&mut ov, &mut regs, margin as u16).map(|b| (b, frame::motion())).unwrap_or_default();
-                if std::env::var_os("UMK3_NOWIDEPAL").is_none() {
+                if super::env_flag!("UMK3_NOWIDEPAL").is_none() {
                     wide_palettes(&mut ov, &mut b.0, frames);
                 }
                 let mut info = if no_mirror { LayerInfo::default() } else { mirror_layers(&mut ov, &b.0, &b.1, margin as i32) };
-                if !no_mirror && std::env::var_os("UMK3_NOFILL").is_none() {
+                if !no_mirror && super::env_flag!("UMK3_NOFILL").is_none() {
                     layer_fill(&mut ov, &mut info, &mut b, &mut mo, margin as i32);
                 }
                 (b, mo, info)
@@ -4549,7 +4649,7 @@ impl Board {
             match r {
                 Ok(b) => b,
                 Err(e) => {
-                    if std::env::var_os("UMK3_WIDEDBG").is_some() {
+                    if super::env_flag!("UMK3_WIDEDBG").is_some() {
                         eprintln!("wide pass: {:?}", e.downcast_ref::<String>());
                     }
                     Default::default()
@@ -4558,22 +4658,22 @@ impl Board {
         };
         self.quiet = false;
         let (mut out, mut motion, info) = blits;
-        if let Some(d) = std::env::var_os("UMK3_PANODUMP") {
+        if let Some(d) = super::env_flag!("UMK3_PANODUMP") {
             pano_dump(std::path::Path::new(&d), self.frames, &info, &out, &self.gfx, &self.palette);
         }
         let floor_src = self.ram_w(FLOOR_SRC) as u32 | (self.ram_w(FLOOR_SRC + 16) as u32) << 16;
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
             mirror_apply(w, &info, &mut self.gfx, &self.palette, &mut out, &mut motion);
-            if std::env::var_os("UMK3_NOFLOOREND").is_none() {
+            if super::env_flag!("UMK3_NOFLOOREND").is_none() {
                 floor_ends(w, floor_src, &self.gfx, &self.palette, &mut out, &mut motion);
             }
             select_margins(&self.gfx, &self.palette, &mut out, &mut motion);
-            if std::env::var_os("UMK3_NOTEX").is_none() {
+            if super::env_flag!("UMK3_NOTEX").is_none() {
                 select_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             mode_margins(w, &self.gfx, &self.palette, &mut out, &mut motion);
-            if std::env::var_os("UMK3_NOTEX").is_none() {
+            if super::env_flag!("UMK3_NOTEX").is_none() {
                 mode_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 cont_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
                 bio_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
@@ -4581,7 +4681,7 @@ impl Board {
                 vs_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
             }
             // UMK3_WIDEDUMP=1: the wide pass's blits each frame (stderr).
-            if std::env::var_os("UMK3_WIDEDUMP").is_some() {
+            if super::env_flag!("UMK3_WIDEDUMP").is_some() {
                 for (b, t) in out.0.iter().zip(&out.1) {
                     eprintln!("wd {} {t:016X} x {} y {} w {} h {} cmd {:04X} off {:04X}{:04X} pal {:04X} clip {} {}", self.frames, col(b[draw::XSTART]), b[draw::YSTART] & 0x1ff, b[draw::WIDTH], b[draw::HEIGHT], b[draw::COMMAND], b[draw::OFFSETHI], b[draw::OFFSETLO], b[draw::PALETTE], b[draw::LEFTCLIP], b[draw::RIGHTCLIP]);
                 }
@@ -4631,6 +4731,7 @@ impl Board {
     /// rows, `margin` more columns each side.
     pub fn scanout(&mut self, out: &mut [u8]) {
         self.wide_flush();
+        self.vram_flush();
         out.fill(0);
         let io = &self.io;
         if io[io::DPYCTL] & 0x8000 == 0 {
@@ -4870,7 +4971,7 @@ impl Machine {
                 self.history.remove(0);
             }
             self.history.push(pc);
-            if std::env::var_os("UMK3_TRACE").is_some() {
+            if super::env_flag!("UMK3_TRACE").is_some() {
                 let sp = c.sp;
                 c.mem.uncounted(true);
                 let top = c.rl(sp);

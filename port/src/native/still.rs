@@ -310,6 +310,16 @@ pub struct Still {
 const TAKE_WITHIN: u64 = 30;
 
 impl Still {
+    /// Whether the still taken is of this [`super::bitmaps`].
+    pub fn same(&self, bitmaps: u64) -> bool {
+        bitmaps == self.seen && !self.page.is_empty()
+    }
+
+    /// Whether [`Still::frame`] with these will look at the page.
+    pub fn looks(&self, bitmaps: u64, wrote: bool, skipped: bool) -> bool {
+        !(skipped || bitmaps == 0 || wrote) && (bitmaps != self.seen || !self.page.is_empty() || (!self.taken && self.since < TAKE_WITHIN))
+    }
+
     /// A frame went by: `bitmaps` is [`super::bitmaps`], `wrote` whether
     /// the CPU wrote into VRAM in it, `skipped` whether a coin cut the
     /// decoding short, `page` reads the shown page's 4:3 picture. True if

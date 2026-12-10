@@ -304,7 +304,7 @@ fn animate(game: Rc<RefCell<Game>>) {
 
 thread_local! {
     /// The picture filter (F7): off, soft, CRT.
-    static FILTER: Cell<u8> = const { Cell::new(0) };
+    static FILTER: Cell<u8> = const { Cell::new(2) };
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
     /// Time spent (ms) since the last perf(): board frames run, list
@@ -463,11 +463,9 @@ impl Game {
             let [a, b, c] = self.ports.borrow_mut().take();
             let board = &mut self.machine.board;
             (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
-            // With the display list the wide picture is drawn only when
+            // With the display list the picture is drawn only when
             // a screen needs it (scanout draws what waits).
-            if let Some(w) = board.wide.as_mut() {
-                w.lazy = self.use_list;
-            }
+            board.set_lazy(self.use_list);
             self.inner.set(0);
             let t0 = now();
             let r = self.machine.run_frame();

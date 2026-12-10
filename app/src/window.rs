@@ -77,20 +77,27 @@ impl Pacer {
             crate::save_cmos_board(b, &self.opts);
         }
         let fast = self.shared.fast.load(Ordering::Relaxed);
-        if self.shared.use_list.load(Ordering::Relaxed) && (!fast || b.frames % 8 == 0) {
+        // Fast-forward: show every 8th frame, do not wait.
+        if !fast || b.frames % 8 == 0 {
+            let use_list = self.shared.use_list.load(Ordering::Relaxed);
+            // (The board's own picture is drawn only for screens without a list.)
+            b.set_lazy(use_list);
             let mut ups = Vec::new();
-            self.prep.set_vector(self.shared.vector.load(Ordering::Relaxed), &mut ups);
-            let f = self.prep.prepare(b, &mut ups);
+            let mut f = None;
+            if use_list {
+                self.prep.set_vector(self.shared.vector.load(Ordering::Relaxed), &mut ups);
+                f = self.prep.prepare(b, &mut ups);
+            }
+            // The picture before the list that says to show it.
+            if f.is_none() {
+                b.scanout(&mut self.rgba);
+                let mut p = self.shared.picture.lock().unwrap();
+                p.0 = b.frames;
+                p.1.copy_from_slice(&self.rgba);
+            }
             let mut l = self.shared.list.lock().unwrap();
             l.0.extend(ups);
             l.1 = Some((b.frames, f));
-        }
-        // Fast-forward: show every 8th frame, do not wait.
-        if !fast || b.frames % 8 == 0 {
-            b.scanout(&mut self.rgba);
-            let mut p = self.shared.picture.lock().unwrap();
-            p.0 = b.frames;
-            p.1.copy_from_slice(&self.rgba);
         }
         if !fast {
             let now = Instant::now();
@@ -127,6 +134,7 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
     };
     machine.board.lists = true;
     machine.board.early = true;
+    machine.board.set_lazy(!opts.exact);
     let prep = match crate::prep_for(&opts) {
         Ok(p) => p,
         Err(e) => {
@@ -216,22 +224,10 @@ impl Renderer {
                 g.upload(&self.rgba);
             }
         }
-        let (ups, list) = {
-            let mut l = self.shared.list.lock().unwrap();
-            (std::mem::take(&mut l.0), l.1.take())
-        };
-        g.list.upload(&g.queue, ups);
-        if let Some((n, f)) = list {
-            if n != self.list_n {
-                self.list_n = n;
-                self.list_at = Instant::now();
-                g.list.frame(f);
-            }
-        }
-        let use_list = self.shared.use_list.load(Ordering::Relaxed);
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
         g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
-        g.draw_to(frame, use_list, t);
+        // (No list: the picture.)
+        g.draw_to(frame, true, t);
     }
 }
 
@@ -326,8 +322,10 @@ impl ApplicationHandler for App {
                 w.set_title("UMK3 (native) - stopped, see the terminal");
             }
         }
-        // (Keys come as events; gamepads are looked at this often.)
-        el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(2)));
+        // (Keys come as events; gamepads are looked at this often, with
+        // none only for one being plugged in.)
+        let wait = if self.pads.any() { 2 } else { 100 };
+        el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(wait)));
     }
 
     /// The renderer ends while its window and display are still there.

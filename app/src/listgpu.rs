@@ -699,6 +699,9 @@ struct U { pic: vec2<f32>, blank: u32, srgb: u32, snap: vec2<f32>, pad: vec2<f32
 @group(0) @binding(0) var atlas: texture_2d<u32>;
 @group(0) @binding(1) var pal: texture_2d<u32>;
 @group(0) @binding(2) var<uniform> u: U;
+// The palette again as colours, as the target's are stored (an sRGB
+// texture for an sRGB target): no conversion for each pixel.
+@group(0) @binding(3) var rgb: texture_2d<f32>;
 
 struct VIn {
     @location(0) pos: vec2<f32>,
@@ -745,6 +748,17 @@ fn colour(v: u32) -> vec3<f32> {
 }
 
 const RANGE: f32 = 4.0;
+
+// Without vector mode: the sprite's own pixels.
+@fragment
+fn fs_plain(i: VOut) -> @location(0) vec4<f32> {
+    var v = u.blank;
+    if i.src.x >= 0.0 {
+        v = textureLoad(atlas, vec2<i32>(i.src + clamp(floor(i.local), vec2<f32>(0.0), i.srcsize - 1.0)), 0).r;
+        if v == 0xffffu { discard; }
+    }
+    return textureLoad(rgb, vec2<i32>(i32(v & 255u), i32((v >> 8u) & 127u)), 0);
+}
 
 @fragment
 fn fs(i: VOut) -> @location(0) vec4<f32> {
@@ -803,10 +817,15 @@ const STRIDE: usize = 10;
 pub struct ListGpu {
     atlas: wgpu::Texture,
     pal: wgpu::Texture,
+    rgb: wgpu::Texture,
+    /// The palette in both, as last sent.
+    sent: Vec<u16>,
     uniform: wgpu::Buffer,
     inst: wgpu::Buffer,
     bind: wgpu::BindGroup,
+    /// Vector mode's sprites, and (faster) a list without any.
     pipeline: wgpu::RenderPipeline,
+    plain: wgpu::RenderPipeline,
     /// The last two game frames (previous, current).
     prev: Option<FrameData>,
     cur: Option<FrameData>,
@@ -833,6 +852,8 @@ impl ListGpu {
         };
         let atlas = tex("atlas", ATLAS, ATLAS, wgpu::TextureFormat::R32Uint);
         let pal = tex("palette", 256, 128, wgpu::TextureFormat::R16Uint);
+        let srgb = format.remove_srgb_suffix() != format;
+        let rgb = tex("palette colours", 256, 128, if srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("list uniform"),
             size: 32,
@@ -845,11 +866,11 @@ impl ListGpu {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let utex = |binding| wgpu::BindGroupLayoutEntry {
+        let itex = |binding, sample_type| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Uint,
+                sample_type,
                 view_dimension: wgpu::TextureViewDimension::D2,
                 multisampled: false,
             },
@@ -858,8 +879,9 @@ impl ListGpu {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
-                utex(0),
-                utex(1),
+                itex(0, wgpu::TextureSampleType::Uint),
+                itex(1, wgpu::TextureSampleType::Uint),
+                itex(3, wgpu::TextureSampleType::Float { filterable: false }),
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -870,19 +892,22 @@ impl ListGpu {
         });
         let av = atlas.create_view(&wgpu::TextureViewDescriptor::default());
         let pv = pal.create_view(&wgpu::TextureViewDescriptor::default());
+        let cv = rgb.create_view(&wgpu::TextureViewDescriptor::default());
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&av) },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&pv) },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&cv) },
                 wgpu::BindGroupEntry { binding: 2, resource: uniform.as_entire_binding() },
             ],
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: None, source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&layout)], ..Default::default() });
         let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32x2, 4 => Float32x2];
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        // (Vector-mode outlines are partly covered pixels.)
+        let make = |fs, blend| device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("list"),
             layout: Some(&pl),
             vertex: wgpu::VertexState {
@@ -893,9 +918,8 @@ impl ListGpu {
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs"),
-                // Vector-mode outlines are partly covered pixels.
-                targets: &[Some(wgpu::ColorTargetState { format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })],
+                entry_point: Some(fs),
+                targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })],
                 compilation_options: Default::default(),
             }),
             primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
@@ -904,7 +928,8 @@ impl ListGpu {
             multiview_mask: None,
             cache: None,
         });
-        ListGpu { atlas, pal, uniform, inst, bind, pipeline, prev: None, cur: None, back: HashMap::new(), srgb: format.remove_srgb_suffix() != format }
+        let (pipeline, plain) = (make("fs", Some(wgpu::BlendState::ALPHA_BLENDING)), make("fs_plain", None));
+        ListGpu { atlas, pal, rgb, sent: Vec::new(), uniform, inst, bind, pipeline, plain, prev: None, cur: None, back: HashMap::new(), srgb }
     }
 
     /// Atlas changes from the game thread, in order.
@@ -947,19 +972,42 @@ impl ListGpu {
         self.cur.as_ref().is_some_and(|f| f.quads.iter().any(|q| q.vpal.is_some()))
     }
 
+    /// The game frame drawn now.
+    pub fn n(&self) -> Option<u64> {
+        self.cur.as_ref().map(|f| f.n)
+    }
+
+    /// The palette's rows that changed since it was last sent.
+    fn send_palette(&mut self, queue: &wgpu::Queue) {
+        let Some(f) = &self.cur else { return };
+        if f.palette == self.sent || f.palette.len() != 256 * 128 {
+            return;
+        }
+        let changed = |r: &usize| self.sent.get(r * 256..r * 256 + 256) != Some(&f.palette[r * 256..r * 256 + 256]);
+        let (first, last) = ((0..128).find(&changed).unwrap_or(0), (0..128).rev().find(&changed).unwrap_or(127));
+        let rows = &f.palette[first * 256..(last + 1) * 256];
+        let c8 = |v: u16| ((v & 31) << 3 | (v & 31) >> 2) as u8;
+        let bytes: Vec<u8> = rows.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let rgba: Vec<u8> = rows.iter().flat_map(|&v| [c8(v >> 10), c8(v >> 5), c8(v), 255]).collect();
+        for (texture, d, n) in [(&self.pal, &bytes, 2), (&self.rgb, &rgba, 4)] {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d { x: 0, y: first as u32, z: 0 }, aspect: wgpu::TextureAspect::All },
+                d,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(256 * n), rows_per_image: None },
+                wgpu::Extent3d { width: 256, height: (last + 1 - first) as u32, depth_or_array_layers: 1 },
+            );
+        }
+        self.sent.clone_from(&f.palette);
+    }
+
     /// Draws the current frame, each tagged quad `t` (0..1) of the way
     /// from where it was in the previous frame (jumps of more than 64
     /// pixels are not smoothed). `snap`: the target is this whole number
     /// of times the picture, and quads are put on its pixels.
-    pub fn draw(&self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass, t: f32, snap: Option<[u32; 2]>) {
+    pub fn draw(&mut self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass, t: f32, snap: Option<[u32; 2]>) {
+        self.send_palette(queue);
+        let vector = self.vector();
         let Some(f) = &self.cur else { return };
-        let bytes: Vec<u8> = f.palette.iter().flat_map(|v| v.to_le_bytes()).collect();
-        queue.write_texture(
-            self.pal.as_image_copy(),
-            &bytes,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(512), rows_per_image: Some(128) },
-            wgpu::Extent3d { width: 256, height: 128, depth_or_array_layers: 1 },
-        );
         let mut u = Vec::with_capacity(16);
         for v in [f.width as f32, HEIGHT as f32] {
             u.extend_from_slice(&v.to_le_bytes());
@@ -983,7 +1031,7 @@ impl ListGpu {
         }
         let bytes: Vec<u8> = data.iter().flat_map(|v| v.to_le_bytes()).collect();
         queue.write_buffer(&self.inst, 0, &bytes);
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(if vector { &self.pipeline } else { &self.plain });
         pass.set_bind_group(0, &self.bind, &[]);
         pass.set_vertex_buffer(0, self.inst.slice(..));
         pass.draw(0..4, 0..(data.len() / STRIDE) as u32);

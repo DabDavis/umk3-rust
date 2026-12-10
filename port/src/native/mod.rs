@@ -9,6 +9,16 @@
 //! - [`machine`]: the board's memory map, the display interrupt and the
 //!   trampoline that runs the rewrites frame by frame.
 
+/// An environment variable, looked up once (some are asked for with every
+/// blit): an `Option<&OsString>`.
+macro_rules! env_flag {
+    ($n:literal) => {{
+        static V: std::sync::OnceLock<Option<std::ffi::OsString>> = std::sync::OnceLock::new();
+        V.get_or_init(|| std::env::var_os($n)).as_ref()
+    }};
+}
+pub(crate) use env_flag;
+
 pub mod draw;
 pub mod frame;
 pub mod list;

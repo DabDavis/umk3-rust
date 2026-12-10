@@ -17,7 +17,7 @@
 //! Keys (cabinet layout: top row HP BL HK, bottom row LP RN LK):
 //!   P1  arrows move    Q HP  W BL  E HK   A LP  S RN  D LK   5 coin  1 start
 //!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
-//!   F2 test   F3 service coin   Tab fast-forward   F7 filter (off, soft, CRT)   F8 vector mode   F9 GPU/CPU drawing   Esc quit
+//!   F2 test   F3 service coin   Tab fast-forward   F7 filter (CRT, off, soft)   F8 vector mode   F9 GPU/CPU drawing   Esc quit
 
 #[cfg(not(target_arch = "wasm32"))]
 mod audio;
@@ -50,7 +50,7 @@ pub struct Opts {
     pub wide: usize,
     /// Window: start with the CPU's picture (F9 switches).
     pub exact: bool,
-    /// Window: the picture filter at start (F7): 0 off, 1 soft, 2 CRT.
+    /// Window: the picture filter at start (F7): 0 off, 1 soft, 2 CRT (the default).
     pub filter: u8,
     /// Vector mode at start (see [`vecmode`]).
     pub vector: bool,
@@ -266,6 +266,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
         v.sync = std::env::var_os("UMK3_VECASYNC").is_none();
     }
     m.board.lists = listcheck || listmode;
+    // UMK3_LAZY=1: the picture drawn only when looked at, as in the window.
+    m.board.set_lazy(std::env::var_os("UMK3_LAZY").is_some());
     // UMK3_EARLY=1: the picture as the window shows it (Board::early).
     m.board.early = std::env::var_os("UMK3_EARLY").is_some();
     // UMK3_GPUCHECK=1 (with UMK3_LISTCHECK): the same through wgpu, offscreen.
@@ -550,7 +552,7 @@ pub fn cli() -> ExitCode {
         cmos: arg(&args, "--cmos"),
         cmos_init: None,
         exact: args.iter().any(|a| a == "--exact"),
-        filter: arg(&args, "--filter").and_then(|s| s.parse().ok()).unwrap_or(0),
+        filter: arg(&args, "--filter").and_then(|s| s.parse().ok()).unwrap_or(2),
         vector: args.iter().any(|a| a == "--vector"),
         vector_cache: arg(&args, "--vector-cache"),
         patch: arg(&args, "--patch"),

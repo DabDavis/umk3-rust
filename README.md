@@ -137,10 +137,10 @@ resolution:
   picture of its own (`port/src/native/still.rs`), so the title is drawn
   by the GPU path and vector mode smooths it and its margins, in 4:3 too.
 - **Picture filter** (`--filter 0|1|2`, F7 in the window and the browser):
-  off, bilinear, or a CRT (scanlines, an aperture grille, a glow around what
-  is bright). The list is drawn offscreen at a whole number of times the
-  picture and averaged over one game pixel's area, which is bilinear
-  sampling wherever smooth motion has put each sprite. Scanlines fade out
+  a CRT (2, the default: scanlines, an aperture grille, a glow around what
+  is bright), off, or bilinear. The list is drawn offscreen at a whole number
+  of times the picture and averaged over one game pixel's width, a row a line,
+  which is bilinear sampling wherever smooth motion has put each sprite. Scanlines fade out
   below 3.5 screen pixels a line. Vector mode takes only the CRT.
 - **Vector mode** (`--vector`, F8 in the window and the browser). Each
   sprite, the first time it is drawn, is made smooth on a worker thread

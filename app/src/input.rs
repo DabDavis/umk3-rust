@@ -161,6 +161,11 @@ impl Pads {
         }
     }
 
+    /// Whether a pad is connected.
+    pub fn any(&self) -> bool {
+        self.slot.iter().any(|s| s.is_some())
+    }
+
     /// Takes the pending events; true when anything changed.
     pub fn poll(&mut self) -> bool {
         let mut changed = false;

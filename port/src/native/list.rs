@@ -124,19 +124,19 @@ pub fn decode(b: &Blit, gfx: &[u8], scratch: &mut Scratch) -> Option<Sprite> {
     let step = |s: u16| if s == 0 { 0x100 } else { s as u32 };
     let w = (((r[WIDTH] as u32 & 0x3ff) << 8) / step(r[SCALE_X]) + 2).min(1024);
     let h = (((r[HEIGHT] as u32 & 0x3ff) << 8) / step(r[SCALE_Y]) + 2).min(512);
-    let cols = |i: u32| if xflip { 1023 - i } else { i } as usize;
     let rows = |j: u32| if yflip { 511 - j } else { j } as usize;
     let (mut xl, mut xh, mut yl, mut yh) = (u32::MAX, 0, u32::MAX, 0);
+    // (The columns it may have drawn, as one run left to right.)
+    let run = if xflip { 1024 - w as usize..1024 } else { 0..w as usize };
     for j in 0..h {
-        let row = rows(j) * 1024;
-        for i in 0..w {
-            if scratch.0[row + cols(i)] != NONE {
-                xl = xl.min(i);
-                xh = xh.max(i);
-                yl = yl.min(j);
-                yh = yh.max(j);
-            }
-        }
+        let row = &scratch.0[rows(j) * 1024..][run.clone()];
+        let Some(a) = row.iter().position(|&v| v != NONE) else { continue };
+        let b = row.iter().rposition(|&v| v != NONE).unwrap_or(a);
+        let (lo, hi) = if xflip { (w - 1 - b as u32, w - 1 - a as u32) } else { (a as u32, b as u32) };
+        xl = xl.min(lo);
+        xh = xh.max(hi);
+        yl = yl.min(j);
+        yh = yh.max(j);
     }
     if xl == u32::MAX {
         return None;
@@ -148,11 +148,8 @@ pub fn decode(b: &Blit, gfx: &[u8], scratch: &mut Scratch) -> Option<Sprite> {
     for y in top..top + sh {
         px.extend_from_slice(&scratch.0[y as usize * 1024 + left as usize..][..sw as usize]);
     }
-    for j in 0..h {
-        let row = rows(j) * 1024;
-        for i in 0..w {
-            scratch.0[row + cols(i)] = NONE;
-        }
+    for y in top..top + sh {
+        scratch.0[y as usize * 1024 + left as usize..][..sw as usize].fill(NONE);
     }
     let dx = left as i32 - x0 as i32;
     let dy = top as i32 - y0 as i32;

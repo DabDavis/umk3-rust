@@ -33,33 +33,30 @@ fn over(a: f32, r: f32, n: f32) -> vec2<f32> {
     return max(min(vec2<f32>(n + 1.0, n + 2.0), vec2<f32>(a + r)) - max(vec2<f32>(n, n + 1.0), vec2<f32>(a)), vec2<f32>(0.0));
 }
 
-// The mean over one game pixel's area around the point (KX x KY texels, at
-// most 5): the same as bilinear sampling of each sprite's own pixels,
-// wherever the sprite is on the grid. Each linear sample is two texels.
+// One texel row for each of the picture's lines: at a line's centre, the
+// mean over a game pixel's width around the point (KX texels; two rows or
+// one, between which the line's centre is). Sampled linearly, that is
+// bilinear sampling of each sprite's own pixels, wherever the sprite is
+// on the grid. Each linear sample is two texels.
 const KX: f32 = 1.0;
-const KY: f32 = 1.0;
 @fragment
-fn fs_soft(i: Out) -> @location(0) vec4<f32> {
+fn fs_lines(i: Out) -> @location(0) vec4<f32> {
     let dim = vec2<f32>(textureDimensions(tex));
-    let k = vec2<f32>(KX, KY);
-    let a = i.uv * dim - k * 0.5;
+    let a = i.uv.x * dim.x - KX * 0.5;
     let n = floor(a);
     var c = vec4<f32>(0.0);
-    for (var y = 0; y < 3; y++) {
-        let ny = n.y + f32(y) * 2.0;
-        let oy = over(a.y, k.y, ny);
-        let wy = oy.x + oy.y;
-        if wy <= 0.0 { continue; }
-        for (var x = 0; x < 3; x++) {
-            let nx = n.x + f32(x) * 2.0;
-            let ox = over(a.x, k.x, nx);
-            let wx = ox.x + ox.y;
-            if wx <= 0.0 { continue; }
-            let p = vec2<f32>(nx + 0.5 + ox.y / wx, ny + 0.5 + oy.y / wy);
-            c += textureSampleLevel(tex, smp, p / dim, 0.0) * wx * wy;
-        }
+    for (var x = 0; x < i32(ceil((KX + 1.0) * 0.5)); x++) {
+        let nx = n + f32(x) * 2.0;
+        let o = over(a, KX, nx);
+        let w = o.x + o.y;
+        c += textureSampleLevel(tex, smp, vec2<f32>((nx + 0.5 + o.y / max(w, 0.0001)) / dim.x, i.uv.y), 0.0) * w;
     }
-    return c / (k.x * k.y);
+    return c / KX;
+}
+
+@fragment
+fn fs_show(i: Out) -> @location(0) vec4<f32> {
+    return textureSampleLevel(tex, smp, i.uv, 0.0);
 }
 
 // What glows: the bright of the softened picture, at the glow's size.
@@ -68,25 +65,24 @@ const GLOW_FROM: f32 = 0.38;
 fn fs_bright(i: Out) -> @location(0) vec4<f32> {
     let f = fwidth(i.uv);
     var c = vec3<f32>(0.0);
-    for (var n = 0; n < 16; n++) {
-        let o = (vec2<f32>(f32(n % 4), f32(n / 4)) - 1.5) / 4.0;
+    for (var n = 0; n < 8; n++) {
+        let o = (vec2<f32>(f32(n % 4), f32(n / 4) * 2.0 + 0.5) - 1.5) / 4.0;
         let s = textureSampleLevel(tex, smp, i.uv + o * f, 0.0).rgb;
         let m = max(s.r, max(s.g, s.b));
         c += s * max(m - GLOW_FROM, 0.0) / max(m * (1.0 - GLOW_FROM), 0.001);
     }
-    return vec4<f32>(c / 16.0, 1.0);
+    return vec4<f32>(c / 8.0, 1.0);
 }
 
 fn blur(uv: vec2<f32>, d: vec2<f32>) -> vec4<f32> {
     let step = d / vec2<f32>(textureDimensions(tex));
-    var c = vec3<f32>(0.0);
-    var w = 0.0;
-    for (var n = -8; n <= 8; n++) {
-        let g = exp(-f32(n * n) / 26.0);
-        c += textureSampleLevel(tex, smp, uv + step * f32(n), 0.0).rgb * g;
-        w += g;
-    }
-    return vec4<f32>(c / w, 1.0);
+    // (Two texels a sample: exp(-n * n / 26), n to 8.)
+    var c = textureSampleLevel(tex, smp, uv, 0.0).rgb * 0.112678;
+    c += (textureSampleLevel(tex, smp, uv + step * 1.47119, 0.0).rgb + textureSampleLevel(tex, smp, uv - step * 1.47119, 0.0).rgb) * 0.205037;
+    c += (textureSampleLevel(tex, smp, uv + step * 3.43310, 0.0).rgb + textureSampleLevel(tex, smp, uv - step * 3.43310, 0.0).rgb) * 0.140604;
+    c += (textureSampleLevel(tex, smp, uv + step * 5.39578, 0.0).rgb + textureSampleLevel(tex, smp, uv - step * 5.39578, 0.0).rgb) * 0.071294;
+    c += (textureSampleLevel(tex, smp, uv + step * 7.35964, 0.0).rgb + textureSampleLevel(tex, smp, uv - step * 7.35964, 0.0).rgb) * 0.026726;
+    return vec4<f32>(c, 1.0);
 }
 @fragment
 fn fs_blur_h(i: Out) -> @location(0) vec4<f32> { return blur(i.uv, vec2<f32>(1.0, 0.0)); }
@@ -113,10 +109,12 @@ fn fs_crt(i: Out) -> @location(0) vec4<f32> {
     let y = i.uv.y * ROWS;
     let n = floor(y - 0.5);
     let lines = beam(i.uv.x, n, y) + beam(i.uv.x, n + 1.0, y);
-    let plain = textureSampleLevel(tex, smp, i.uv, 0.0).rgb;
+    var c = lines * 1.18;
     // Too few screen pixels a line for a beam: no lines, not moire.
-    let k = smoothstep(2.0, 3.5, LINE);
-    var c = mix(plain, lines * 1.18, k);
+    if LINE < 3.5 {
+        let plain = textureSampleLevel(tex, smp, i.uv, 0.0).rgb;
+        c = mix(plain, c, smoothstep(2.0, 3.5, LINE));
+    }
     let stripe = u32(i.pos.x / DOT) % 3u;
     let m = vec3<f32>(f32(stripe == 0u), f32(stripe == 1u), f32(stripe == 2u));
     c *= mix(vec3<f32>(1.0 - MASK), vec3<f32>(1.0), m) / (1.0 - MASK * 0.667);
@@ -143,9 +141,9 @@ impl Filter {
     }
 }
 
-/// Offscreen pixels per game pixel at most (fs_soft's reach): the steps
-/// smooth motion moves in.
-const MAX_K: u32 = 4;
+/// Offscreen pixels per game pixel at most, across and down: the steps
+/// smooth motion moves in. (Down: fs_lines samples one place a line, so 2.)
+const MAX_K: [u32; 2] = [4, 2];
 
 /// A picture drawn into, then sampled from.
 struct Target {
@@ -155,12 +153,14 @@ struct Target {
 
 /// The filter's passes, for one window size.
 struct Passes {
-    /// The place and size they were made for.
+    /// The size on screen they were made for, and whether for vector mode.
     rect: [u32; 2],
+    vector: bool,
     k: [u32; 2],
     /// The list, at `k` times the picture.
     big: Target,
-    /// Softened, at the window's resolution.
+    /// Softened: as wide as on screen, a row a line (vector mode: the
+    /// list at the window's resolution).
     soft: Target,
     /// Softening `big`, and the CPU's picture (one texel a pixel).
     p_big: wgpu::RenderPipeline,
@@ -172,13 +172,17 @@ struct Passes {
     p_blur_h: wgpu::RenderPipeline,
     p_blur_v: wgpu::RenderPipeline,
     p_crt: wgpu::RenderPipeline,
+    p_show: wgpu::RenderPipeline,
+    /// The game frame the glow was made from.
+    glow_n: Option<u64>,
 }
 
 pub struct Gpu {
     /// Called just before each present (winit's pre_present_notify).
     notify: Option<Box<dyn Fn() + Send>>,
-    surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
+    /// (None: drawing only into textures, [`Gpu::offscreen`].)
+    surface: Option<wgpu::Surface<'static>>,
+    pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
@@ -245,6 +249,39 @@ impl Gpu {
         };
         surface.configure(&device, &config);
 
+        let mut g = Self::on(&adapter, device, queue, config, format, pw);
+        (g.surface, g.notify) = (Some(surface), notify);
+        Ok(g)
+    }
+
+    /// Without a window or canvas, its pictures `size` pixels: for
+    /// [`Gpu::draw_view`] (measuring and checking).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn offscreen(size: (u32, u32), pw: u32) -> Result<Self, String> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).map_err(|e| e.to_string())?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("umk3"),
+            required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+            ..Default::default()
+        }))
+        .map_err(|e| e.to_string())?;
+        let format = wgpu::TextureFormat::Bgra8UnormSrgb;
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: size.0,
+            height: size.1,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            desired_maximum_frame_latency: 1,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            view_formats: vec![],
+            color_space: wgpu::SurfaceColorSpace::Auto,
+        };
+        Ok(Self::on(&adapter, device, queue, config, format, pw))
+    }
+
+    fn on(adapter: &wgpu::Adapter, device: wgpu::Device, queue: wgpu::Queue, config: wgpu::SurfaceConfiguration, format: wgpu::TextureFormat, pw: u32) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("frame"),
             size: wgpu::Extent3d { width: pw, height: HEIGHT as u32, depth_or_array_layers: 1 },
@@ -293,7 +330,7 @@ impl Gpu {
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Ok(Gpu { adapter, notify, surface, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Off, layout, sampler, pl, pl2, passes: None })
+        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None }
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -303,7 +340,9 @@ impl Gpu {
     pub fn resize(&mut self, w: u32, h: u32) {
         self.config.width = w.max(1);
         self.config.height = h.max(1);
-        self.surface.configure(&self.device, &self.config);
+        if let Some(s) = &self.surface {
+            s.configure(&self.device, &self.config);
+        }
     }
 
     /// A new CPU picture.
@@ -327,10 +366,11 @@ impl Gpu {
     /// The surface's next picture to draw into; in a window this waits
     /// for the display, so what is drawn is best looked up after it.
     pub fn acquire(&mut self) -> Option<wgpu::SurfaceTexture> {
-        match self.surface.get_current_texture() {
+        let surface = self.surface.as_ref()?;
+        match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => Some(f),
             _ => {
-                self.surface.configure(&self.device, &self.config);
+                surface.configure(&self.device, &self.config);
                 None
             }
         }
@@ -339,6 +379,15 @@ impl Gpu {
     /// [`Gpu::draw`] into an acquired picture, and shows it.
     pub fn draw_to(&mut self, frame: wgpu::SurfaceTexture, use_list: bool, t: f32) {
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(self.format), ..Default::default() });
+        self.draw_view(&view, use_list, t);
+        if let Some(n) = &self.notify {
+            n();
+        }
+        self.queue.present(frame);
+    }
+
+    /// [`Gpu::draw`] into a texture of the window's size and format.
+    pub fn draw_view(&mut self, view: &wgpu::TextureView, use_list: bool, t: f32) {
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         // The largest rectangle of the picture's shape in the window,
         // centred: 400 columns fill 4:3, as on the cabinet's monitor.
@@ -350,23 +399,28 @@ impl Gpu {
         let vector = use_list && self.list.vector();
         let filter = if vector && self.filter == Filter::Soft { Filter::Off } else { self.filter };
         if filter != Filter::Off {
-            self.make_passes([vw.round().max(1.0) as u32, vh.round().max(1.0) as u32]);
+            self.make_passes([vw.round().max(1.0) as u32, vh.round().max(1.0) as u32], vector);
         }
+        // (The glow: once a game frame, however often the display draws.)
+        let n = if use_list { self.list.n() } else { None };
+        let ps = self.passes.as_mut().filter(|_| filter != Filter::Off);
+        let glow_due = filter == Filter::Crt && ps.is_some_and(|p| n.is_none() || std::mem::replace(&mut p.glow_n, n) != n);
         let ps = self.passes.as_ref().filter(|_| filter != Filter::Off);
         if let Some(p) = ps {
-            if use_list && !vector {
-                let mut pass = begin(&mut enc, &p.big.view);
-                self.list.draw(&self.queue, &mut pass, t, Some(p.k));
-            }
-            if filter == Filter::Crt {
-                {
-                    let mut pass = begin(&mut enc, &p.soft.view);
-                    if vector {
-                        self.list.draw(&self.queue, &mut pass, t, None);
-                    } else {
-                        soften(&mut pass, p, use_list, &self.bind);
-                    }
+            if vector {
+                let mut pass = begin(&mut enc, &p.soft.view);
+                self.list.draw(&self.queue, &mut pass, t, None);
+            } else {
+                if use_list {
+                    let mut pass = begin(&mut enc, &p.big.view);
+                    self.list.draw(&self.queue, &mut pass, t, Some(p.k));
                 }
+                let mut pass = begin(&mut enc, &p.soft.view);
+                pass.set_pipeline(if use_list { &p.p_big } else { &p.p_cpu });
+                pass.set_bind_group(0, if use_list { &p.big.bind } else { &self.bind }, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            if filter == Filter::Crt && glow_due {
                 for (to, pipe, from) in [(&p.glow, &p.p_bright, &p.soft), (&p.glow_h, &p.p_blur_h, &p.glow), (&p.glow, &p.p_blur_v, &p.glow_h)] {
                     let mut pass = begin(&mut enc, &to.view);
                     pass.set_pipeline(pipe);
@@ -376,18 +430,19 @@ impl Gpu {
             }
         }
         {
-            let mut pass = begin(&mut enc, &view);
+            let mut pass = begin(&mut enc, view);
             pass.set_viewport((w - vw) / 2.0, (h - vh) / 2.0, vw, vh, 0.0, 1.0);
-            match (filter, ps) {
-                (Filter::Soft, Some(p)) => soften(&mut pass, p, use_list, &self.bind),
-                (Filter::Crt, Some(p)) => {
-                    pass.set_pipeline(&p.p_crt);
+            match ps {
+                Some(p) => {
+                    pass.set_pipeline(if filter == Filter::Crt { &p.p_crt } else { &p.p_show });
                     pass.set_bind_group(0, &p.soft.bind, &[]);
-                    pass.set_bind_group(1, &p.glow.bind, &[]);
+                    if filter == Filter::Crt {
+                        pass.set_bind_group(1, &p.glow.bind, &[]);
+                    }
                     pass.draw(0..3, 0..1);
                 }
-                _ if use_list => self.list.draw(&self.queue, &mut pass, t, None),
-                _ => {
+                None if use_list => self.list.draw(&self.queue, &mut pass, t, None),
+                None => {
                     pass.set_pipeline(&self.pipeline);
                     pass.set_bind_group(0, &self.bind, &[]);
                     pass.draw(0..3, 0..1);
@@ -395,20 +450,23 @@ impl Gpu {
             }
         }
         self.queue.submit([enc.finish()]);
-        if let Some(n) = &self.notify {
-            n();
+    }
+
+    /// The next draw makes the glow again (for measuring).
+    pub fn fresh_glow(&mut self) {
+        if let Some(p) = self.passes.as_mut() {
+            p.glow_n = None;
         }
-        self.queue.present(frame);
     }
 
     /// Makes [`Gpu::passes`] for a picture of that size on screen.
-    fn make_passes(&mut self, rect: [u32; 2]) {
-        if self.passes.as_ref().is_some_and(|p| p.rect == rect) {
+    fn make_passes(&mut self, rect: [u32; 2], vector: bool) {
+        if self.passes.as_ref().is_some_and(|p| p.rect == rect && p.vector == vector) {
             return;
         }
         let rows = HEIGHT as u32;
-        let near = |v: u32, p: u32| ((v as f32 / p as f32).round() as u32).clamp(1, MAX_K);
-        let k = [near(rect[0], self.pw), near(rect[1], rows)];
+        let near = |n: usize, p: u32| ((rect[n] as f32 / p as f32).round() as u32).clamp(1, MAX_K[n]);
+        let k = [near(0, self.pw), near(1, rows)];
         let target = |size: [u32; 2]| {
             let tex = self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("filter"),
@@ -430,13 +488,16 @@ impl Gpu {
         let pipe = |f, c: &[(&str, f64)]| pipeline(&self.device, if f == "fs_crt" { &self.pl2 } else { &self.pl }, self.format, f, c);
         let p = Passes {
             rect,
+            vector,
+            glow_n: None,
             k,
             big: target([k[0] * self.pw, k[1] * rows]),
-            soft: target(rect),
-            p_big: pipe("fs_soft", &[("KX", k[0] as f64), ("KY", k[1] as f64)]),
-            p_cpu: pipe("fs_soft", &[("KX", 1.0), ("KY", 1.0)]),
+            soft: target([rect[0], if vector { rect[1] } else { rows }]),
+            p_big: pipe("fs_lines", &[("KX", k[0] as f64)]),
+            p_cpu: pipe("fs_lines", &[]),
             glow: target(small),
             glow_h: target(small),
+            p_show: pipe("fs_show", &[]),
             p_bright: pipe("fs_bright", &[]),
             p_blur_h: pipe("fs_blur_h", &[]),
             p_blur_v: pipe("fs_blur_v", &[]),
@@ -444,12 +505,6 @@ impl Gpu {
         };
         self.passes = Some(p);
     }
-}
-
-fn soften(pass: &mut wgpu::RenderPass, p: &Passes, list: bool, cpu: &wgpu::BindGroup) {
-    pass.set_pipeline(if list { &p.p_big } else { &p.p_cpu });
-    pass.set_bind_group(0, if list { &p.big.bind } else { cpu }, &[]);
-    pass.draw(0..3, 0..1);
 }
 
 fn pipeline(device: &wgpu::Device, pl: &wgpu::PipelineLayout, format: wgpu::TextureFormat, fs: &str, constants: &[(&str, f64)]) -> wgpu::RenderPipeline {

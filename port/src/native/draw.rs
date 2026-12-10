@@ -114,7 +114,7 @@ pub fn execute_to(regs: &[u16; 18], rom: &[u8], vram: &mut [u16], stride: usize)
         return 0; // out of range: nothing drawn, done at once
     }
     s.offset = gfxoffset;
-    if std::env::var_os("UMK3_BLITLOG").is_some() {
+    if super::env_flag!("UMK3_BLITLOG").is_some() {
         eprintln!(
             "BLIT cmd={command:04X} off={gfxoffset:08X} pos=({},{}) w={} h={} clip=({},{})-({},{}) pal={:04X} col={:04X} lrskip={:04X} scale={:04X},{:04X} cfg={:04X}",
             s.xpos, s.ypos, s.width, s.height, s.leftclip, s.topclip, s.rightclip, s.botclip,
