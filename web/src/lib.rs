@@ -300,6 +300,8 @@ fn animate(game: Rc<RefCell<Game>>) {
 }
 
 thread_local! {
+    /// Whole-number pixels (the page's check box, F7).
+    static INTEGER: Cell<bool> = const { Cell::new(false) };
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
     /// Time spent (ms) since the last perf(): board frames run, list
@@ -327,6 +329,12 @@ pub fn perf() -> String {
         "{{\"board\":{:.2},\"list\":{:.2},\"cpu_pic\":{:.2},\"draw\":{:.2},\"anim_frames\":{},\"board_frames\":{}}}",
         a[0] / bf, a[1] / bf, a[2] / bf, a[3] / af, a[4], a[5]
     )
+}
+
+/// Whole-number pixels with borders, or even ones filling the window.
+#[wasm_bindgen]
+pub fn set_integer(on: bool) {
+    INTEGER.with(|i| i.set(on));
 }
 
 /// Board frames run so far (the page's own checks).
@@ -521,6 +529,7 @@ impl Game {
         }
         let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
         let t3 = now();
+        g.integer = INTEGER.with(|i| i.get());
         g.draw(self.use_list, lt);
         perf_add(3, now() - t3);
         perf_add(4, 1.0);

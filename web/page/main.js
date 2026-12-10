@@ -2,7 +2,7 @@
 // player's own ROM set, then the game on the canvas. The wasm reads the
 // zip here; nothing is uploaded. What the wasm calls back is umk3Page:
 // its status line, sound, the CMOS to keep, and its stopping.
-import init, { start, frames, perf } from './umk3.js';
+import init, { start, frames, perf, set_integer } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (t) => { $('status').textContent = t; };
@@ -273,6 +273,21 @@ $('gate').addEventListener('submit', async (e) => {
   }
 });
 
+// whole-number pixels: the check box, or F7 in the game; remembered
+const INTEGER_KEY = 'umk3-integer';
+try { $('integer').checked = localStorage.getItem(INTEGER_KEY) === '1'; } catch { /* not kept */ }
+function setInteger(on) {
+  $('integer').checked = on;
+  set_integer(on);
+  try { localStorage.setItem(INTEGER_KEY, on ? '1' : '0'); } catch { /* not kept */ }
+}
+$('integer').addEventListener('change', () => { if (wasmReady) setInteger($('integer').checked); });
+addEventListener('keydown', (e) => {
+  if (e.code !== 'F7' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !document.body.classList.contains('playing')) return;
+  e.preventDefault();
+  setInteger(!$('integer').checked);
+});
+
 // double-click: full screen
 $('umk3').addEventListener('dblclick', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -281,6 +296,7 @@ $('umk3').addEventListener('dblclick', () => {
 
 init().then(() => {
   wasmReady = true;
+  setInteger($('integer').checked);
   status('');
   update();
 }).catch((e) => {
