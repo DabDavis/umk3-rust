@@ -73,6 +73,8 @@ impl Rom<'_> {
 /// (its first column and row).
 #[derive(Clone, Debug)]
 pub struct Layer {
+    /// Its entry in the stage's header (the module's address there).
+    pub entry: u32,
     pub slot: u32,
     pub module: u32,
     pub x: i32,
@@ -111,7 +113,7 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
             if !rom.ok(m) {
                 break;
             }
-            layers.push(Layer { slot, module: m, x: rom.rd(a + 0x20) as i16 as i32, y: rom.rd(a + 0x30) as i16 as i32 });
+            layers.push(Layer { entry: a, slot, module: m, x: rom.rd(a + 0x20) as i16 as i32, y: rom.rd(a + 0x30) as i16 as i32 });
             a += 0x40;
             slot += 1;
         }
@@ -268,6 +270,10 @@ pub fn module_records(prog: &[u8], module: u32) -> Option<((i32, i32), usize, us
 /// x: out of order, some would never be spawned). Its index after.
 #[allow(clippy::too_many_arguments)]
 pub fn set_block(prog: &mut [u8], module: u32, index: usize, x: i32, y: i32, z: u32, flip_x: bool, flip_y: bool) -> Option<usize> {
+    // (The real stages are only looked at.)
+    if !is_custom(module) {
+        return None;
+    }
     let (_, at, n) = module_records(prog, module)?;
     if index >= n {
         return None;
@@ -335,4 +341,199 @@ pub fn forget() {
 /// The stage module whose block records start at byte `at` of `prog`.
 pub fn module_at_records(prog: &[u8], at: usize) -> Option<u32> {
     stages(prog).iter().flat_map(|s| s.layers.iter()).map(|l| l.module).find(|&m| module_records(prog, m).is_some_and(|(_, a, _)| a == at))
+}
+
+// ---- adding and removing blocks. A module's records are packed in ROM
+// one after another: one that grows is moved, the first time, into the
+// program ROM's unused stretch (all FFh in the ROM as made), its pointer
+// (+30h) changed; that stretch's first word holds the next free record
+// (so a patch carries where it put things). Its count is +20h.
+
+/// The program ROM's unused stretch (bytes), and its header's mark.
+const FREE_START: usize = 0xBE900;
+const FREE_END: usize = 0xCF000;
+const FREE_MARK: u16 = 0x4C56;
+
+/// The byte ranges an edit of `module` may change (for undo): its header,
+/// its records with one more after them, the free stretch's header.
+pub fn edit_ranges(prog: &[u8], module: u32) -> Vec<(usize, usize)> {
+    let mut v = vec![];
+    if let Some((_, at, n)) = module_records(prog, module) {
+        let m = ((module - ROM_BASE) >> 3) as usize;
+        v.push((m, 0x50 / 8));
+        v.push((at, ((n + 1) * 8).min(prog.len() - at)));
+        // (A move: the records' new place, from the free stretch's next.)
+        let next = free_next(prog);
+        v.push((next, ((n + 1) * 8).min(FREE_END.saturating_sub(next))));
+    }
+    v.push((FREE_START, 4));
+    v
+}
+
+/// The free stretch's next free byte.
+fn free_next(prog: &[u8]) -> usize {
+    let w = |o: usize| u16::from_le_bytes([prog[o], prog[o + 1]]);
+    if prog.len() < FREE_END || w(FREE_START) != FREE_MARK {
+        return FREE_START + 8;
+    }
+    FREE_START + 8 + w(FREE_START + 2) as usize * 8
+}
+
+fn set_free_next(prog: &mut [u8], next: usize) {
+    prog[FREE_START..FREE_START + 2].copy_from_slice(&FREE_MARK.to_le_bytes());
+    prog[FREE_START + 2..FREE_START + 4].copy_from_slice(&(((next - FREE_START - 8) / 8) as u16).to_le_bytes());
+}
+
+fn set_count(prog: &mut [u8], module: u32, n: usize) {
+    let m = ((module - ROM_BASE) >> 3) as usize + 0x20 / 8;
+    prog[m..m + 2].copy_from_slice(&(n as u16).to_le_bytes());
+}
+
+/// Room for one more record after `module`'s: moved into the free stretch
+/// unless already at its end. The records' byte offset after.
+fn grow(prog: &mut [u8], module: u32) -> Result<usize, String> {
+    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+    let next = free_next(prog);
+    if at + n * 8 == next && (FREE_START..FREE_END).contains(&at) {
+        if next + 8 > FREE_END {
+            return Err("the ROM's free space is full".into());
+        }
+        set_free_next(prog, next + 8);
+        return Ok(at);
+    }
+    if next + (n + 1) * 8 > FREE_END {
+        return Err("the ROM's free space is full".into());
+    }
+    prog.copy_within(at..at + n * 8, next);
+    let ptr = ROM_BASE + (next as u32) * 8;
+    let m = ((module - ROM_BASE) >> 3) as usize + 0x30 / 8;
+    prog[m..m + 2].copy_from_slice(&(ptr as u16).to_le_bytes());
+    prog[m + 2..m + 4].copy_from_slice(&((ptr >> 16) as u16).to_le_bytes());
+    set_free_next(prog, next + (n + 1) * 8);
+    Ok(next)
+}
+
+/// A copy of block `index` of `module`, `dx` columns along (kept inside
+/// the module): its index after (the blocks sorted by x again).
+pub fn copy_block(prog: &mut [u8], module: u32, index: usize, dx: i32) -> Result<usize, String> {
+    if !is_custom(module) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let ((w, _), _, n) = module_records(prog, module).ok_or("not a module")?;
+    if index >= n {
+        return Err("no such block".into());
+    }
+    if n as u32 >= BG_LIMIT {
+        return Err("the module has as many blocks as the game allows".into());
+    }
+    let (_, old_at, _) = module_records(prog, module).unwrap();
+    let rec: [u8; 8] = prog[old_at + index * 8..old_at + index * 8 + 8].try_into().unwrap();
+    let at = grow(prog, module)?;
+    prog[at + n * 8..at + n * 8 + 8].copy_from_slice(&rec);
+    set_count(prog, module, n + 1);
+    // Its place: dx along, inside the module.
+    let x = i16::from_le_bytes([rec[2], rec[3]]) as i32;
+    let bw = draw_width(prog, module, &rec);
+    let nx = (x + dx).clamp(0.min(x), (w - bw).max(x));
+    let (z, fx, fy) = ((u16::from_le_bytes([rec[0], rec[1]]) >> 8) as u32, rec[0] & 0x10 != 0, rec[0] & 0x20 != 0);
+    set_block(prog, module, n, nx, i16::from_le_bytes([rec[4], rec[5]]) as i32, z, fx, fy).ok_or_else(|| "could not place it".into())
+}
+
+/// Removes block `index` of `module` (not its last one).
+pub fn remove_block(prog: &mut [u8], module: u32, index: usize) -> Result<(), String> {
+    if !is_custom(module) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+    if index >= n {
+        return Err("no such block".into());
+    }
+    if n == 1 {
+        return Err("a module keeps at least one block".into());
+    }
+    prog.copy_within(at + (index + 1) * 8..at + n * 8, at + index * 8);
+    // (The freed record back to the ROM's unused value.)
+    prog[at + (n - 1) * 8..at + n * 8].fill(0xFF);
+    set_count(prog, module, n - 1);
+    super::machine::modules_forget();
+    Ok(())
+}
+
+/// Sets block `index`'s image and palette (entries in its module's sizes
+/// and colour tables).
+pub fn set_image(prog: &mut [u8], module: u32, index: usize, image: u32, palette: u32) -> Result<(), String> {
+    if !is_custom(module) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let (_, at, n) = module_records(prog, module).ok_or("not a module")?;
+    if index >= n || image > 0xfff || palette > 0xff {
+        return Err("no such block".into());
+    }
+    let r = at + index * 8;
+    let w0 = (u16::from_le_bytes([prog[r], prog[r + 1]]) & !0xf) | (palette & 0xf) as u16;
+    let w30 = (image as u16) | ((palette >> 4) as u16) << 12;
+    prog[r..r + 2].copy_from_slice(&w0.to_le_bytes());
+    prog[r + 6..r + 8].copy_from_slice(&w30.to_le_bytes());
+    super::machine::modules_forget();
+    Ok(())
+}
+
+/// The most blocks a module may have (module_blocks reads no more).
+const BG_LIMIT: u32 = 0xC80;
+
+/// A record's image's width (its module's sizes table).
+fn draw_width(prog: &[u8], module: u32, rec: &[u8; 8]) -> i32 {
+    let mut rom = Rom(prog);
+    let sizes = rom.rl(module + 0x50);
+    let idx = (u16::from_le_bytes([rec[6], rec[7]]) & 0xfff) as u32;
+    rom.rd(sizes + idx * 0x50) as i16 as i32
+}
+
+// ---- custom levels: the real stages are only looked at; a custom level
+// is a stage's copy, made in the free stretch (each module's header and
+// records copied, the stage's layer entries pointed at the copies). As a
+// patch it plays in place of that stage (and the others sharing its
+// header).
+
+/// The words a module's header holds (width, height, count, blocks,
+/// sizes, colours: to +90h bits), as bytes.
+const MODULE_HEADER: usize = 0x90 / 8;
+
+/// `bytes` (whole records) taken from the free stretch: their offset.
+fn alloc(prog: &mut [u8], bytes: usize) -> Result<usize, String> {
+    let next = free_next(prog);
+    let n = bytes.div_ceil(8) * 8;
+    if next + n > FREE_END {
+        return Err("the ROM's free space is full".into());
+    }
+    set_free_next(prog, next + n);
+    Ok(next)
+}
+
+/// Makes stage `id` a custom level in `prog` (the ROM as read): its
+/// modules copied into the free stretch, its layers pointed at them.
+pub fn make_custom(prog: &mut [u8], id: u32) -> Result<(), String> {
+    let st = stages(prog).into_iter().find(|s| s.id == id).ok_or("no such stage")?;
+    for l in &st.layers {
+        let (_, at, n) = module_records(prog, l.module).ok_or("a layer without blocks")?;
+        let m = ((l.module - ROM_BASE) >> 3) as usize;
+        let header = alloc(prog, MODULE_HEADER)?;
+        prog.copy_within(m..m + MODULE_HEADER, header);
+        let recs = alloc(prog, n * 8)?;
+        prog.copy_within(at..at + n * 8, recs);
+        let put_long = |p: &mut [u8], o: usize, v: u32| {
+            p[o..o + 2].copy_from_slice(&(v as u16).to_le_bytes());
+            p[o + 2..o + 4].copy_from_slice(&((v >> 16) as u16).to_le_bytes());
+        };
+        put_long(prog, header + 0x30 / 8, ROM_BASE + recs as u32 * 8);
+        let e = ((l.entry - ROM_BASE) >> 3) as usize;
+        put_long(prog, e, ROM_BASE + header as u32 * 8);
+    }
+    super::machine::modules_forget();
+    Ok(())
+}
+
+/// Whether `module` is a custom level's (its header in the free stretch).
+pub fn is_custom(module: u32) -> bool {
+    module >= ROM_BASE && (FREE_START..FREE_END).contains(&(((module - ROM_BASE) >> 3) as usize))
 }

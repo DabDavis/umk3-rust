@@ -2,7 +2,7 @@
 // whole by the wasm (level_open / level_picture) from the player's own ROM
 // set, read here and never uploaded. The game's page keeps a remembered
 // ROM set's handle in IndexedDB; it is offered here too.
-import init, { level_open, level_picture, level_blocks, level_edit_begin, level_set_block, level_undo, level_patch, level_load_patch } from './umk3.js';
+import init, { level_open, level_picture, level_blocks, level_edit_begin, level_set_block, level_undo, level_patch, level_load_patch, level_stage, level_custom_new, level_copy_block, level_remove_block, level_set_image } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 // (The wasm's imports from the game's page: unused here.)
@@ -62,11 +62,6 @@ $('open').addEventListener('submit', async (e) => {
     const f2 = $('zip2').files[0];
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
     stages = JSON.parse(level_open(zip, zip2));
-    // (Edits kept in this browser from last time: put back.)
-    const kept = localStorage.getItem(PATCH_KEY);
-    if (kept) {
-      try { const n = level_load_patch(kept); edits(n ? `Your edits from last time are back (${n} words).` : ''); } catch (err) { edits(`Your kept edits did not load: ${err}`); }
-    } else edits('');
     $('gate').hidden = true;
     $('app').hidden = false;
     showStages();
@@ -76,16 +71,28 @@ $('open').addEventListener('submit', async (e) => {
   }
 });
 
-// ---- edits: kept in this browser as patch text after each one; saved
-// to a file, loaded from one.
-const PATCH_KEY = 'umk3-level-patch';
-function edits(note) {
-  const text = level_patch();
-  const n = text.split('\n').filter((l) => l && !l.startsWith('#')).length;
-  try { if (n) localStorage.setItem(PATCH_KEY, text); else localStorage.removeItem(PATCH_KEY); } catch { /* full */ }
-  $('edit-count').textContent = n ? `${n} ROM words changed` : 'No edits';
-  $('save').disabled = $('revert').disabled = !n;
-  if (note !== undefined) $('edit-note').textContent = note;
+// ---- custom levels. The real stages are only looked at (and their
+// blocks picked, for checking); a custom level is a stage's copy (its
+// modules copied into the ROM's free space by the wasm), edited, kept in
+// this browser as patch text with its name and the stage it plays in
+// place of, saved to and loaded from a file.
+const CUSTOM_KEY = 'umk3-custom-levels';
+let customs = (() => { try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)) || []; } catch { return []; } })();
+let current = null; // the custom level open, or null (a real stage)
+const editable = () => current !== null;
+function keepCustoms() {
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customs)); } catch (e) { note(`Not kept in this browser: ${e}`); }
+}
+function note(t) { $('edit-note').textContent = t; }
+function patchOf(c) {
+  return `# level: ${c.name.replace(/\n/g, ' ')}\n# base: ${hex2(c.base)}\n` + level_patch();
+}
+// After an edit: the level kept.
+function edits(t) {
+  if (!current) return;
+  current.patch = patchOf(current);
+  keepCustoms();
+  if (t !== undefined) note(t);
 }
 function reloadAll() {
   pictures.clear();
@@ -95,36 +102,67 @@ function reloadAll() {
 }
 $('undo').onclick = () => undo();
 function undo() {
-  const m = level_undo();
-  if (!m) return edits('Nothing to undo.');
+  if (!editable()) return;
+  if (!level_undo()) return note('Nothing to undo.');
   block = -1;
   reloadAll();
   edits('');
 }
-$('save').onclick = () => {
+function download(name, text) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([level_patch()], { type: 'text/plain' }));
-  a.download = 'umk3-level-patch.txt';
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('save').onclick = () => current && download(`${current.name.replace(/[^\w -]+/g, '_') || 'level'}.umk3level.txt`, current.patch);
+$('new').onclick = () => {
+  if (current || !stage) return;
+  const name = prompt('Name for your level:', `My ${stage.name || `stage ${hex2(stage.id)}`}`);
+  if (!name) return;
+  try {
+    level_custom_new(stage.id);
+    const c = { key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, base: stage.id, patch: '' };
+    current = c;
+    c.patch = patchOf(c);
+    customs.push(c);
+    keepCustoms();
+    showStages(`c:${c.key}`);
+    note(`Made "${name}" from ${stage.name}. It plays in place of that stage.`);
+  } catch (err) { note(`Not made: ${err}`); }
 };
 $('load').onchange = async () => {
   const f = $('load').files[0];
-  if (!f) return;
-  try {
-    const n = level_load_patch(await f.text());
-    block = -1;
-    reloadAll();
-    edits(`Loaded ${f.name}: ${n} words.`);
-  } catch (err) { edits(`${f.name} did not load: ${err}`); }
   $('load').value = '';
+  if (!f) return;
+  const text = await f.text();
+  const base = parseInt((text.match(/^# base: ([0-9a-f]+)/im) || [])[1], 16);
+  const name = (text.match(/^# level: (.*)$/m) || [])[1] || f.name.replace(/\.umk3level\.txt$|\.txt$/, '');
+  if (!stages.some((s) => s.id === base)) return note(`${f.name} is not a level file (no "# base:" line naming its stage).`);
+  try {
+    level_load_patch(text);
+    const c = { key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name, base, patch: text };
+    customs.push(c);
+    keepCustoms();
+    showStages(`c:${c.key}`);
+    note(`Loaded "${name}".`);
+  } catch (err) { note(`${f.name} did not load: ${err}`); }
 };
-$('revert').onclick = () => {
-  if (!confirm('Drop every edit?')) return;
-  level_load_patch('');
-  block = -1;
-  reloadAll();
-  edits('Back to the ROM as it is.');
+$('rename').onclick = () => {
+  if (!current) return;
+  const name = prompt('New name:', current.name);
+  if (!name) return;
+  current.name = name;
+  edits('');
+  showStages(`c:${current.key}`);
+};
+$('delete').onclick = () => {
+  if (!current || !confirm(`Delete "${current.name}"? (Save it to a file first to keep it.)`)) return;
+  customs = customs.filter((c) => c !== current);
+  keepCustoms();
+  const base = current.base;
+  current = null;
+  showStages(`r:${base}`);
 };
 
 // ---- the viewer
@@ -161,24 +199,43 @@ function picture(module) {
 
 function hex2(n) { return n.toString(16).toUpperCase().padStart(2, '0'); }
 
-function showStages() {
+// The stage list: the real stages (looked at only), then the custom
+// levels. Values r:ID and c:KEY.
+function showStages(want) {
   const s = $('stages');
   s.innerHTML = '';
-  for (const st of stages) {
-    const o = document.createElement('option');
-    o.value = st.id;
-    o.textContent = `${hex2(st.id)}  ${st.name || '(unnamed)'}`;
-    s.appendChild(o);
+  const group = (label) => { const g = document.createElement('optgroup'); g.label = label; s.appendChild(g); return g; };
+  const real = group('Stages (look only)');
+  for (const st of stages) real.appendChild(new Option(`${hex2(st.id)}  ${st.name || '(unnamed)'}`, `r:${st.id}`));
+  if (customs.length) {
+    const mine = group('My levels');
+    for (const c of customs) mine.appendChild(new Option(`${c.name}  (${(stages.find((x) => x.id === c.base) || {}).name || hex2(c.base)})`, `c:${c.key}`));
   }
-  const want = parseInt((location.hash.match(/stage=([0-9a-f]+)/i) || [])[1], 16);
-  s.value = stages.some((x) => x.id === want) ? want : stages[0].id;
-  s.onchange = () => pick(+s.value);
-  pick(+s.value);
+  if (!want) {
+    const h = location.hash.match(/(stage|level)=([\w]+)/i);
+    want = h ? (h[1] === 'stage' ? `r:${parseInt(h[2], 16)}` : `c:${h[2]}`) : '';
+  }
+  s.value = [...s.options].some((o) => o.value === want) ? want : `r:${stages[0].id}`;
+  s.onchange = () => pick(s.value);
+  pick(s.value);
 }
 
-function pick(id) {
-  stage = stages.find((x) => x.id === id);
-  history.replaceState(null, '', `#stage=${hex2(id)}`);
+function pick(v) {
+  const [kind, k] = [v.slice(0, 1), v.slice(2)];
+  pictures.clear();
+  if (kind === 'c') {
+    current = customs.find((c) => c.key === k);
+    try { level_load_patch(current.patch); } catch (err) { note(`"${current.name}" did not load: ${err}`); }
+    stage = JSON.parse(level_stage(current.base) || 'null') || stages.find((x) => x.id === current.base);
+    history.replaceState(null, '', `#level=${current.key}`);
+  } else {
+    current = null;
+    stage = stages.find((x) => x.id === +k);
+    history.replaceState(null, '', `#stage=${hex2(stage.id)}`);
+  }
+  $('edit-real').hidden = editable();
+  $('edit-mine').hidden = !editable();
+  if (current) $('level-name').textContent = current.name;
   layers = stage.layers.map((l) => ({ ...l, ...(picture(l.module) || { w: 0, h: 0, x0: 0, y0: 0, blocks: 0, canvas: null }), hidden: false }));
   sel = null;
   block = -1;
@@ -237,14 +294,43 @@ function setBlock(f) {
   refresh(sel);
   draw();
 }
+// Copy, delete, image: each a whole edit (the wasm keeps its undo step).
+function tryEdit(f) {
+  if (!editable() || !sel || block < 0) return;
+  try {
+    const r = f();
+    if (typeof r === 'number') block = r;
+    refresh(sel);
+    if (block >= blocksOf(sel).length) block = blocksOf(sel).length - 1;
+    listLayers();
+    draw();
+    edits('');
+  } catch (err) { edits(String(err && err.message ? err.message : err)); }
+}
+const copyBlock = () => tryEdit(() => level_copy_block(sel.module, block));
+const removeBlock = () => tryEdit(() => { level_remove_block(sel.module, block); block = -1; });
+const setImage = (image, palette) => tryEdit(() => level_set_image(sel.module, block, image, palette));
+
 // A whole edit from a key: begun, set, kept.
 function editKey(f) {
-  if (!sel || block < 0) return;
+  if (!editable() || !sel || block < 0) return;
   level_edit_begin(sel.module);
   const b = blocksOf(sel)[block];
   setBlock(typeof f === 'function' ? f(b) : f);
   listLayers();
   edits('');
+}
+
+// The image and palette pairs the module's blocks use, as options.
+function images(list, b) {
+  const seen = new Map();
+  for (const x of list) {
+    const k = `${x.image},${x.palette}`;
+    if (!seen.has(k)) seen.set(k, `image #${x.image}, palette #${x.palette}, ${x.w}×${x.h}`);
+  }
+  const cur = `${b.image},${b.palette}`;
+  return [...seen].sort((a, c) => a[0].localeCompare(c[0], undefined, { numeric: true }))
+    .map(([k, t]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${t}</option>`).join('');
 }
 
 function blocksOf(l) {
@@ -280,10 +366,17 @@ function showBlock() {
       row('flips', [b.fx && 'x', b.fy && 'y'].filter(Boolean).join(' ') || 'none') +
       row('image', `#${b.image} (gfx ${b.gfx})`) + row('palette', `#${b.palette} (${b.colours})`) +
       row('in ROM', b.address) + (b.drawn ? '' : row('', 'draws nothing')) + '</table>' +
-      '<div class="note">Drag it, or <kbd>←↑→↓</kbd> (<kbd>Shift</kbd>: 8). <kbd>X</kbd> <kbd>Y</kbd> flip, <kbd>+</kbd> <kbd>-</kbd> depth, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</div>';
+      (!editable() ? '<div class="note">A real stage: looked at only. Make your own level from it to change it (below).</div>' : (`<div class="edits"><button id="copy" title="C">Copy</button><button id="remove" title="Delete">Delete</button></div>` +
+      `<label style="margin:8px 0 2px">Image (the ones this module's blocks use)</label><select id="image" style="width:100%">${images(list, b)}</select>` +
+      '<div class="note">Drag it, or <kbd>←↑→↓</kbd> (<kbd>Shift</kbd>: 8). <kbd>X</kbd> <kbd>Y</kbd> flip, <kbd>+</kbd> <kbd>-</kbd> depth, <kbd>C</kbd> copy, <kbd>Del</kbd> delete, <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo.</div>'));
   }
   $('prev').onclick = () => step(-1);
   $('next').onclick = () => step(1);
+  if (block >= 0 && editable()) {
+    $('copy').onclick = copyBlock;
+    $('remove').onclick = removeBlock;
+    $('image').onchange = () => { const [i, p] = $('image').value.split(',').map(Number); setImage(i, p); };
+  }
 }
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || $('app').hidden) return;
@@ -295,6 +388,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === '[') step(-1);
   else if (e.key === 'Escape') { block = -1; listLayers(); draw(); }
   else if (moves[e.key] && sel && block >= 0) { e.preventDefault(); const [dx, dy] = moves[e.key]; editKey((b) => ({ x: b.x + dx, y: b.y + dy })); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && block >= 0) { e.preventDefault(); removeBlock(); }
+  else if (e.key.toLowerCase() === 'c' && sel && block >= 0) copyBlock();
   else if (e.key.toLowerCase() === 'x') editKey((b) => ({ fx: !b.fx }));
   else if (e.key.toLowerCase() === 'y') editKey((b) => ({ fy: !b.fy }));
   else if (e.key === '+' || e.key === '=') editKey((b) => ({ z: b.z + 1 }));
@@ -434,7 +529,7 @@ function hookScene(c) {
     const r = c.getBoundingClientRect();
     const k = c.width / r.width;
     const h = hit(c, Math.floor((e.clientX - r.left) * k), Math.floor((e.clientY - r.top) * k));
-    if (h && h[0] === sel && block >= 0 && sel.owner[h[2] * sel.w + h[1]] === block + 1) {
+    if (editable() && h && h[0] === sel && block >= 0 && sel.owner[h[2] * sel.w + h[1]] === block + 1) {
       const b = blocksOf(sel)[block];
       drag.block = { x: b.x, y: b.y, k, begun: false };
     }

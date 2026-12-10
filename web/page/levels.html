@@ -80,19 +80,26 @@
     <select id="stages"></select>
     <h2>Layers <span style="text-transform:none;letter-spacing:0">(front first)</span></h2>
     <div id="layers"></div>
-    <div class="note">Click the scene to pick a block, drag it to scroll. Click a layer to pick it; the eye hides it.</div>
+    <div class="note">Click the scene to pick a block, drag to scroll. Click a layer to pick it; the eye hides it.</div>
     <h2>Block</h2>
     <div id="block"></div>
-    <h2>Edits</h2>
-    <div id="edit-count" class="note">No edits</div>
-    <div class="edits">
-      <button id="undo" title="Ctrl+Z">Undo</button>
-      <button id="save" disabled>Save patch</button>
-      <label class="file">Load patch<input id="load" type="file" accept=".txt,text/plain"></label>
-      <button id="revert" disabled>Revert all</button>
+    <h2>Your levels</h2>
+    <div id="edit-real">
+      <div class="note">The real stages are only looked at. To change one, make your own level from it: a copy that plays in its place.</div>
+      <div class="edits"><button id="new" style="grid-column: 1 / 3">New level from this stage</button>
+      <label class="file" style="grid-column: 1 / 3">Load a level file<input id="load" type="file" accept=".txt,text/plain"></label></div>
+    </div>
+    <div id="edit-mine" hidden>
+      <div class="note">Editing <b id="level-name"></b>, kept in this browser after each change.</div>
+      <div class="edits">
+        <button id="undo" title="Ctrl+Z">Undo</button>
+        <button id="save">Save to a file</button>
+        <button id="rename">Rename</button>
+        <button id="delete">Delete level</button>
+      </div>
+      <div class="note"><a href="./" target="_blank" style="color: var(--accent)">Play it</a>: pick it on the game's start screen.</div>
     </div>
     <div id="edit-note" class="note"></div>
-    <div class="note"><a href="./" target="_blank" style="color: var(--accent)">Play with these edits</a> (the game picks up your kept edits when it opens).</div>
     <div class="note">Edits change this page's copy of the ROM only, and are kept in this browser. A patch file lists the changed words: share it, not the ROM.</div>
   </aside>
   <main id="main">

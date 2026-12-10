@@ -103,13 +103,14 @@ window.umk3Page = {
 };
 $('notice-reload').onclick = () => location.reload();
 
-// ---- the level editor's edits (levels.html keeps them as patch text)
-const keptPatch = (() => { try { return localStorage.getItem('umk3-level-patch'); } catch { return null; } })();
-if (keptPatch) {
-  const n = keptPatch.split('\n').filter((l) => l && !l.startsWith('#')).length;
-  $('edits-what').textContent = `${n} changed words from the level editor`;
-  $('edits-row').hidden = false;
+// ---- custom levels from the level editor (levels.html keeps them as
+// patch text): one may play in place of the stage it was made from.
+const customs = (() => { try { return JSON.parse(localStorage.getItem('umk3-custom-levels')) || []; } catch { return []; } })();
+if (customs.length) {
+  for (const c of customs) $('level').appendChild(new Option(`${c.name} (in place of stage ${c.base.toString(16).toUpperCase().padStart(2, '0')})`, c.key));
+  $('level-row').hidden = false;
 }
+const levelPatch = () => (customs.find((c) => c.key === $('level').value) || {}).patch;
 
 // ---- remembered ROM sets: a File System Access handle in IndexedDB
 // (Chromium), never the file itself.
@@ -196,7 +197,7 @@ $('gate').addEventListener('submit', async (e) => {
     const zip = new Uint8Array(await (await fileOf(picked)).arrayBuffer());
     const f2 = $('zip2').files[0];
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
-    start(zip, zip2, keptCmos(), $('wide').checked, false, $('edits').checked ? keptPatch : undefined);
+    start(zip, zip2, keptCmos(), $('wide').checked, false, levelPatch());
     document.body.classList.add('playing');
     $('umk3').focus();
   } catch (err) {
