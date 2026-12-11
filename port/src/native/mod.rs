@@ -20,6 +20,7 @@ macro_rules! env_flag {
 pub(crate) use env_flag;
 
 pub mod draw;
+pub mod edges;
 pub mod frame;
 pub mod list;
 pub mod machine;

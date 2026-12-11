@@ -120,6 +120,8 @@ pub struct Wide {
     /// Palettes only the margins use ([`wide_palettes`]): bank
     /// [`WIDE_BANK`] + i holds the ROM palette `.0`, last used in frame `.1`.
     pal_banks: Vec<(u32, u64)>,
+    /// Where the fight stages' layers are carried on past their ends.
+    edges: super::edges::Edges,
 }
 
 /// Palette RAM banks the game never uses (its slots are 0-59h of 80h).
@@ -203,6 +205,7 @@ impl Wide {
             ext_next: EXT_BASE,
             ext_seen: Default::default(),
             pal_banks: vec![(0, 0); 0x80 - WIDE_BANK as usize],
+            edges: Default::default(),
         }
     }
     /// The picture's width.
@@ -1034,6 +1037,33 @@ fn floor_ends(w: &Wide, src: u32, gfx: &[u8], palette: &[u16], out: &mut (Vec<fr
     (*blits, *tags, *motion) = (nb, nt, nm);
 }
 
+/// The Subway's rails: two strips as wide as the 4:3 screen and fixed to
+/// it, the same all along: laid again end to end over the margins.
+fn subway_rails(w: &Wide, out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>) {
+    const RAILS: [u32; 2] = [0x05BC_EC35, 0x05BD_2742];
+    if w.margin == 0 {
+        return;
+    }
+    let (blits, tags) = out;
+    motion.resize(blits.len(), None);
+    let mut i = 0;
+    while i < blits.len() {
+        let b = blits[i];
+        let off = b[draw::OFFSETLO] as u32 | (b[draw::OFFSETHI] as u32) << 16;
+        if RAILS.contains(&off) && b[draw::WIDTH] == 402 {
+            for (k, dx) in [-402, 402].into_iter().enumerate() {
+                let mut c = b;
+                c[draw::XSTART] = ((col(b[draw::XSTART]) + dx) & 0x3ff) as u16;
+                i += 1;
+                blits.insert(i, c);
+                tags.insert(i, tags[i - 1 - k] ^ if k == 0 { 0x8000_0000 } else { 0x4000_0000 });
+                motion.insert(i, motion[i - 1 - k]);
+            }
+        }
+        i += 1;
+    }
+}
+
 /// Pictures made for the 4:3 screen's corners (the VS screen's dragon
 /// spotlights): a blit, not of a background layer, whose drawn columns
 /// start or end at (or within 6 of) the 4:3 picture's left or right edge
@@ -1094,7 +1124,7 @@ fn pin_corners(w: &mut Wide, layer: &[Option<u8>], gfx: &[u8], out: &mut (Vec<fr
 type Axis = (Option<i32>, bool, Option<i32>);
 
 fn mirror_apply(
-    w: &mut Wide, info: &LayerInfo, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
+    w: &mut Wide, info: &LayerInfo, rom: &[u16], gfx: &mut [u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<u64>), motion: &mut Vec<Option<(i16, i16)>>,
 ) {
     use draw::{COMMAND, LEFTCLIP, RIGHTCLIP, XSTART};
     let layer = &info.layer[..];
@@ -1191,6 +1221,20 @@ fn mirror_apply(
     let use_ext = |module: u32, left: bool| {
         !ext_none && (ext_all || EXT_ENDS.iter().any(|&(m, l)| m == module && (l == if left { 'L' } else { 'R' } || l == 'B')))
     };
+    // A fight stage's layers are stills: each one's art carried on past its
+    // ends at columns of its own, fixed ([`super::edges`]), so the whole of
+    // it only scrolls.
+    let still: Vec<Option<[Option<i32>; 2]>> = (0..8)
+        .map(|l| {
+            let cut = w.cut;
+            let v = w.edges.get(info.module[l], rom, gfx, cut)?;
+            let (kx, _) = info.k[l]?;
+            if super::env_flag!("UMK3_EDGEDBG").is_some() {
+                eprintln!("scroll {:08X} {}", info.module[l], PAGE_X - kx - info.place[l].0);
+            }
+            Some(v.map(|x| x.map(|x| x + info.place[l].0 + kx)))
+        })
+        .collect();
     let axes: Vec<(Axis, Axis)> = ends
         .iter()
         .enumerate()
@@ -1200,7 +1244,7 @@ fn mirror_apply(
             let (d0, d1) = drawn[li].unwrap();
             let mut side = |e: i32, left: bool| -> Axis {
                 let out = if left { e <= view_l - AHEAD } else { e >= view_r + AHEAD };
-                if out || e == i32::MIN || e == i32::MAX {
+                if still[li].is_none() && (out || e == i32::MIN || e == i32::MAX) {
                     return (None, false, None);
                 }
                 if no_mirror(module, left).is_some() {
@@ -1217,6 +1261,10 @@ fn mirror_apply(
                         exts[li][left as usize] = Some((x, e, kyp));
                         return (None, false, None);
                     }
+                }
+                if let Some(x) = still[li] {
+                    let x = x[!left as usize].filter(|&x| if left { x > view_l } else { x < view_r });
+                    return (x, true, None);
                 }
                 // (Past this the copy is clipped away wholly: see below.)
                 let inside = if left { e >= edge_l + 2 * INSET + margin } else { e <= edge_r - 2 * INSET - margin };
@@ -1282,6 +1330,11 @@ fn mirror_apply(
                 let on = if left { x > view_l } else { x < view_r };
                 (on.then_some(if x == 0 || x == 0x200 { x + 1 } else { x }), ax.1, lim)
             };
+            // (A still's ends are its blocks', however the frame drew it.)
+            let (a, b) = match (still[li], info.blocks[li].as_ref()) {
+                (Some(_), Some(v)) => (v.iter().map(|b| b.0).min().unwrap_or(a), v.iter().map(|b| b.1).max().unwrap_or(b)),
+                _ => (a, b),
+            };
             (side(a, true), side(b, false))
         })
         .collect();
@@ -1304,6 +1357,11 @@ fn mirror_apply(
             let (Some(l), Some((x0, x1))) = (layer[i], span[i]) else { continue };
             let mo = motion.get(i).copied().flatten();
             for left in [true, false] {
+                // (Not the fights' stills: about the screen's edge it slides
+                // against them.)
+                if still[l as usize].is_some() {
+                    continue;
+                }
                 // (Not sparse layers: the dark between the lair's pillars is
                 // its backdrop, and a pillar mirrored there a butterfly.)
                 let g = if left { gaps[l as usize].0 } else { gaps[l as usize].1 };
@@ -1363,6 +1421,30 @@ fn mirror_apply(
             nm.push(mo);
             continue;
         };
+        // A still's wall carried on behind it ([`super::edges::wall`]).
+        if let (true, Some(wall), Some((kx, _))) = (firsts[l as usize] == Some(i), super::edges::wall(info.module[l as usize]), info.k[l as usize]) {
+            let dx = info.place[l as usize].0 + kx;
+            for (a, left) in [(wall[0] + dx, true), (wall[1] + dx, false)] {
+                if if left { a <= view_l } else { a >= view_r } {
+                    continue;
+                }
+                let clip = if left { clip_col(a - 1, false).or(clip_col(a, false)) } else { clip_col(a, true).or(clip_col(a - 1, true)) };
+                let Some(v) = clip else { continue };
+                for k in i..blits.len() {
+                    let (true, Some((x0, x1))) = (layer[k] == Some(l), span[k]) else { continue };
+                    if blits[k][draw::WIDTH] < 48 || x0 < wall[0] + dx || x1 > wall[1] + dx || if left { x0 >= 2 * a - view_l } else { x1 <= 2 * a - view_r } {
+                        continue;
+                    }
+                    let mut m = blits[k];
+                    m[XSTART] = ((2 * a - 1 - col(m[XSTART])) & 0x3ff) as u16;
+                    m[COMMAND] ^= 0x10;
+                    (m[LEFTCLIP], m[RIGHTCLIP]) = if left { (0, v) } else { (v, 0x3ff) };
+                    nb.push(m);
+                    nt.push(tags[k] ^ if left { 0xA000_0000 } else { 0x6000_0000 });
+                    nm.push(motion.get(k).copied().flatten());
+                }
+            }
+        }
         if lasts[l as usize] == Some(i) {
             // Before the layer's last blit (behind its art at the seam): its
             // grown ends, moving with it.
@@ -1407,12 +1489,13 @@ fn mirror_apply(
         let ((al, ml, ll), (ar, mr, lr)) = axes[l as usize];
         // The original, cut at the axes.
         let mut o = *b;
-        if let Some(v) = al.and_then(|a| clip_col(a, true)) {
+        // (A column a clip cannot name: the next one in.)
+        if let Some(v) = al.and_then(|a| clip_col(a, true).or(clip_col(a + 1, true))) {
             if o[LEFTCLIP] == 0 || clip_dec(o[LEFTCLIP]) < clip_dec(v) {
                 o[LEFTCLIP] = v;
             }
         }
-        if let Some(v) = ar.and_then(|a| clip_col(a - 1, false)) {
+        if let Some(v) = ar.and_then(|a| clip_col(a - 1, false).or(clip_col(a - 2, false))) {
             if o[RIGHTCLIP] & 0x3ff >= 0x1ff || clip_dec(o[RIGHTCLIP]) > clip_dec(v) {
                 o[RIGHTCLIP] = v;
             }
@@ -1440,13 +1523,13 @@ fn mirror_apply(
                 if c <= view_l {
                     continue;
                 }
-                let Some(v) = clip_col(c - 1, false) else { continue };
+                let Some(v) = clip_col(c - 1, false).or(clip_col(c, false)) else { continue };
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (0, v);
             } else {
                 if c >= view_r {
                     continue;
                 }
-                let Some(v) = clip_col(c, true) else { continue };
+                let Some(v) = clip_col(c, true).or(clip_col(c - 1, true)) else { continue };
                 (m[LEFTCLIP], m[RIGHTCLIP]) = (v, 0x3ff);
             }
             nb.push(m);
@@ -4669,10 +4752,11 @@ impl Board {
         let floor_src = self.ram_w(FLOOR_SRC) as u32 | (self.ram_w(FLOOR_SRC + 16) as u32) << 16;
         if let Some(w) = self.wide.as_mut() {
             pin_corners(w, &info.layer, &self.gfx, &mut out, &motion);
-            mirror_apply(w, &info, &mut self.gfx, &self.palette, &mut out, &mut motion);
+            mirror_apply(w, &info, &self.rom, &mut self.gfx, &self.palette, &mut out, &mut motion);
             if super::env_flag!("UMK3_NOFLOOREND").is_none() {
                 floor_ends(w, floor_src, &self.gfx, &self.palette, &mut out, &mut motion);
             }
+            subway_rails(w, &mut out, &mut motion);
             select_margins(&self.gfx, &self.palette, &mut out, &mut motion);
             if super::env_flag!("UMK3_NOTEX").is_none() {
                 select_texture(w, &mut self.gfx, &self.palette, &mut out, &mut motion);
