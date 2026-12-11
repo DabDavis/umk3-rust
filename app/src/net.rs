@@ -19,7 +19,7 @@ use umk3_port::native::machine::{Machine, Saved, Stop, FRAME_SECONDS};
 use crate::input;
 
 /// The protocol's version: both sides must have the same.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// Frames from a button's press to its effect, at least and most.
 const DELAY: i64 = 2;
 const DELAY_MAX: i64 = 14;
@@ -51,10 +51,12 @@ const BOOT_MAX: u32 = 20_000;
 const FRAME_MAX: u64 = 100_000_000;
 
 impl Boot {
-    pub fn new(m: &mut Machine, seed: u32) -> Boot {
+    /// `mode`: the lobby's choice of match (0 one on one, 1 two on two).
+    pub fn new(m: &mut Machine, seed: u32, mode: u32) -> Boot {
         let b = &mut m.board;
         b.mute = true;
         b.menu.versus = true;
+        (b.menu.mode, b.menu.set) = (mode & 1, true);
         // The boot check's "any button to continue" waits inside one frame.
         let mut inner = 0u32;
         b.on_inner_frame = Some(Box::new(move |b| {
@@ -97,6 +99,9 @@ pub enum Step {
     Ran,
     /// None: the other side is to catch up.
     Waited,
+    /// The match is over, for good: the side that won (-1: neither). The
+    /// packets go on a little, for the other side to get here too.
+    Over(i32),
 }
 
 /// How it goes, for the host to show.
@@ -157,6 +162,8 @@ pub struct Session {
     to_play: Vec<u16>,
     played: VecDeque<(i64, u16)>,
     orphans: Vec<(i64, u16)>,
+    /// The frames whose buttons have gone on the tape ([`Session::tape`]).
+    taped: i64,
 }
 
 impl Session {
@@ -190,6 +197,7 @@ impl Session {
             to_play: Vec::new(),
             played: VecDeque::new(),
             orphans: Vec::new(),
+            taped: 0,
         }
     }
 
@@ -206,6 +214,10 @@ impl Session {
         let them = 1 - self.me;
         self.roll_back(m)?;
         self.settle();
+        // (Not while it may yet be taken back: it ended on a guess.)
+        if let Some(won) = m.board.menu.over.filter(|_| self.conf[them] >= self.frame - 1) {
+            return Ok(Step::Over(won));
+        }
         let whole = m.board.whole();
         if self.heard_any {
             let there = self.remote.0 as f64 + (now - self.remote.1) / 1000.0 / FRAME_SECONDS;
@@ -356,6 +368,25 @@ impl Session {
         d.render(&mut m.board.sound.samples, n);
     }
 
+    /// What those who watch are to be sent: both players' buttons, for the
+    /// frames they are known for and have not gone yet (`all`: however few).
+    pub fn tape(&mut self, all: bool) -> Option<Vec<u8>> {
+        let known = self.conf[0].min(self.conf[1]) + 1;
+        let n = (known - self.taped).min(200);
+        if n < if all { 1 } else { 8 } {
+            return None;
+        }
+        let mut p = vec![TAPE];
+        p.extend((self.taped as u32).to_le_bytes());
+        for f in self.taped..self.taped + n {
+            for i in &self.inputs {
+                p.extend(i[f as usize % RING].to_le_bytes());
+            }
+        }
+        self.taped += n;
+        Some(p)
+    }
+
     /// The other player's buttons as the last frame was run with them.
     pub fn guessed(&self) -> u16 {
         self.used[(self.frame - 1) as usize % RING]
@@ -420,5 +451,107 @@ impl Session {
                 self.roll_to = Some(self.roll_to.map_or(f, |t| t.min(f)));
             }
         }
+    }
+}
+
+// ------------------------------------------------------------- watching
+
+/// A tape message's first byte; then its first frame, then both players'
+/// buttons by frame.
+pub const TAPE: u8 = b'W';
+/// Frames kept in hand, so that the picture does not stop and go.
+const IN_HAND: usize = 24;
+/// Frames behind at which it is run faster, and still faster unseen.
+const BEHIND: usize = 60;
+
+/// Another two players' match, from its tape.
+pub struct Watch {
+    s: Session,
+    tape: VecDeque<[u16; 2]>,
+    /// The frames received so far.
+    got: i64,
+    /// Waiting for frames in hand.
+    filling: bool,
+    /// The tape has a hole in it.
+    pub torn: bool,
+}
+
+impl Watch {
+    pub fn new(s: Session) -> Watch {
+        Watch { s, tape: VecDeque::new(), got: 0, filling: true, torn: false }
+    }
+
+    pub fn dcs(&mut self) -> &mut Option<Box<Dcs>> {
+        &mut self.s.dcs
+    }
+
+    pub fn frame(&self) -> i64 {
+        self.s.frame
+    }
+
+    /// Frames received and not yet run.
+    pub fn behind(&self) -> usize {
+        self.tape.len()
+    }
+
+    /// A piece of the tape. Not trusted.
+    pub fn receive(&mut self, p: &[u8]) {
+        if p.len() < 5 || p[0] != TAPE || (p.len() - 5) % 4 != 0 {
+            return;
+        }
+        let from = u32::from_le_bytes(p[1..5].try_into().unwrap()) as i64;
+        if from > self.got {
+            self.torn = true;
+            return;
+        }
+        for (i, w) in p[5..].chunks_exact(4).enumerate() {
+            if from + i as i64 == self.got {
+                let at = |i: usize| u16::from_le_bytes([w[i], w[i + 1]]) & BUTTONS;
+                self.tape.push_back([at(0), at(2)]);
+                self.got += 1;
+            }
+        }
+    }
+
+    /// Runs the frames due (one; more when behind, as long as `more` says).
+    pub fn step(&mut self, m: &mut Machine, mut more: impl FnMut() -> bool) -> Result<Step, Stop> {
+        let mut ran = false;
+        loop {
+            if let Some(won) = m.board.menu.over {
+                return Ok(Step::Over(won));
+            }
+            let behind = self.tape.len();
+            // (What is left once the players have done comes without a wait.)
+            self.filling &= behind < IN_HAND;
+            let Some(b) = self.tape.front().copied().filter(|_| !self.filling) else {
+                self.filling = true;
+                break;
+            };
+            self.tape.pop_front();
+            let s = &mut self.s;
+            for n in 0..2 {
+                s.inputs[n][s.frame as usize % RING] = b[n];
+                s.conf[n] = s.frame;
+            }
+            // (Unseen only where the next picture is drawn whole.)
+            let unseen = behind > BEHIND && m.board.whole();
+            s.run(m, unseen)?;
+            s.played.clear();
+            ran = true;
+            if behind > BEHIND {
+                s.to_play.clear();
+            } else {
+                s.sound(m);
+            }
+            if behind <= BEHIND || !more() {
+                break;
+            }
+        }
+        Ok(if ran { Step::Ran } else { Step::Waited })
+    }
+
+    /// No more will come: what is here is run to its end.
+    pub fn finish(&mut self) {
+        self.filling = false;
     }
 }

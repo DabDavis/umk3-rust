@@ -90,7 +90,13 @@ pub struct Menu {
     pub want_online: bool,
     /// Online: the mode of the last match (0 one on one, 1 two on two),
     /// and the frames of this choice.
-    mode: u32,
+    pub mode: u32,
+    /// The mode is the lobby's: nothing to choose.
+    pub set: bool,
+    /// The match is over: the side that won (-1: neither).
+    pub over: Option<i32>,
+    /// Sounds the host's own screens (the lobby) want played.
+    pub beeps: Vec<u32>,
     clock: u32,
     /// The controls' names, by slot (set by the host): for each player the
     /// keys of [`ACTIONS`], then the pad's buttons of [`PAD_ACTIONS`].
@@ -167,12 +173,21 @@ pub fn free(c: &mut Ctx) -> bool {
     c.mem.menu().is_some_and(|m| m.practice || m.versus)
 }
 
+/// Each side's matches won.
+const MATCHES: [u32; 2] = [0x0106_22F0, 0x0106_2300];
+
 /// Online, after a match (the credits screen would come): the next one.
 /// True when it went.
 pub fn next_match(c: &mut Ctx) -> bool {
     if !c.mem.menu().is_some_and(|m| m.versus) {
         return false;
     }
+    let won = MATCHES.map(|a| c.rf(a, 16) as u16 as i16 > 0);
+    menu(c).over = Some(match won {
+        [true, false] => 0,
+        [false, true] => 1,
+        _ => -1,
+    });
     to_menu(c);
     true
 }
@@ -297,6 +312,9 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
     c.a = keep;
     let m = menu(c);
     m.short = short;
+    if m.versus && m.set {
+        return Vec::new();
+    }
     if m.versus {
         let small = |text: String, y: u32| Line { text, x: 200, y, big: false, lit: false };
         return vec![
@@ -422,6 +440,9 @@ fn top_shown(c: &mut Ctx, on: bool) {
 pub fn tick(c: &mut Ctx) -> bool {
     if menu(c).versus {
         return choose(c);
+    }
+    for n in std::mem::take(&mut menu(c).beeps) {
+        beep(c, n);
     }
     if std::mem::take(&mut menu(c).redraw) {
         to_menu(c);
@@ -554,7 +575,7 @@ fn choose(c: &mut Ctx) -> bool {
     m.dirty |= m.clock % 55 == 0;
     let (clock, was) = (m.clock, c.a[11]);
     let to = match () {
-        _ if first => menu(c).mode,
+        _ if first || menu(c).set => menu(c).mode,
         _ if new & LEFT != 0 => 0,
         _ if new & RIGHT != 0 => 1,
         _ => was,
@@ -568,7 +589,9 @@ fn choose(c: &mut Ctx) -> bool {
     let mode = c.a[11];
     menu(c).mode = mode;
     let (one, two) = (new & GO[0] != 0, new & GO[1] != 0);
-    if clock >= CHOOSE || clock >= CHOOSE_FROM && (one || two) {
+    if menu(c).set && clock >= 4 {
+        both_in(c, 0, mode);
+    } else if clock >= CHOOSE || clock >= CHOOSE_FROM && (one || two) {
         both_in(c, (two && !one) as usize, mode);
     } else {
         sleep_top(c);

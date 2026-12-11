@@ -1,0 +1,60 @@
+//! The lobby's pages as pictures (from the decomp's ROM images): lobbypic OUT [WIDTH].
+use umk3::lobby::{Lobby, Press};
+use umk3_port::native::machine::HEIGHT;
+
+fn main() {
+    let out = std::env::args().nth(1).expect("OUT");
+    let w: usize = std::env::args().nth(2).map_or(534, |s| s.parse().unwrap());
+    let read = |f: &str| std::fs::read(format!("../umk3/build/umk3_l12_{f}.bin")).unwrap();
+    let rom: Vec<u16> = read("prog").chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
+    let mut l = Lobby::new(w);
+    let t = std::time::Instant::now();
+    l.dress(&rom, &read("gfx"));
+    println!("dressed in {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+    let mut shot = |l: &mut Lobby, name: &str| {
+        let t = std::time::Instant::now();
+        let px = l.picture(2500.0);
+        println!("{name}: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+        let mut d = format!("P6\n{w} {HEIGHT}\n255\n").into_bytes();
+        d.extend(px.chunks_exact(4).flat_map(|c| [c[0], c[1], c[2]]));
+        std::fs::write(format!("{out}{name}.ppm"), d).unwrap();
+    };
+    l.open("Kombatant", 18, "");
+    l.connected(true);
+    l.message(r#"{"t":"hi","id":1,"name":"KOMBATANT"}"#);
+    l.message(r#"{"t":"lobby","online":7,"players":[{"name":"KOMBATANT","face":18,"where":0},{"name":"EDDY","face":0,"where":2,"room":"EDDY'S ROOM"},{"name":"NOOB","face":20,"where":1,"room":""}],"rooms":[{"code":"AAAA","name":"EDDY'S ROOM","host":"EDDY","face":0,"n":2,"max":4,"mode":0,"fight":true,"ok":true},{"code":"BBBB","name":"2 ON 2 ALL NIGHT LONG","host":"SINDELLA","face":6,"n":3,"max":8,"mode":1,"ok":true},{"code":"CCCC","name":"SECRET","host":"NOOB","face":20,"n":1,"max":2,"lock":true,"ok":true},{"code":"DDDD","name":"OLD ONE","host":"JOHNNY","face":4,"n":1,"max":2,"ok":false},{"code":"EEEE","name":"FULL HOUSE","host":"KABAL","face":10,"n":2,"max":2,"ok":true}]}"#);
+    l.message(r#"{"t":"chat","room":false,"fresh":true,"lines":[{"u":"EDDY","x":"anyone up for a few rounds?"},{"u":"NOOB","x":"in a minute"},{"u":"SINDELLA","x":"my room has a seat, two on two"},{"u":"","x":"The server is restarting, back in a moment."}]}"#);
+    shot(&mut l, "rooms");
+    (0..3).for_each(|_| l.press(Press::Down));
+    shot(&mut l, "card");
+    l.press(Press::Chat);
+    "gg wp, one more? and this is a long line".chars().for_each(|c| drop(l.key("", &c.to_string())));
+    shot(&mut l, "chat");
+    l.press(Press::Back);
+    l.press(Press::Players);
+    shot(&mut l, "players");
+    l.press(Press::Back);
+    l.press(Press::Right);
+    l.press(Press::Go);
+    shot(&mut l, "setup");
+    l.press(Press::Back);
+    l.press(Press::Down);
+    l.press(Press::Go);
+    "AB".chars().for_each(|c| drop(l.key("", &c.to_string())));
+    shot(&mut l, "code");
+    l.press(Press::Back);
+    l.press(Press::Right);
+    l.press(Press::Go);
+    shot(&mut l, "name");
+    l.press(Press::Back);
+    let line = |n: usize| (0..n).map(|i| format!(r#"{{"id":{},"name":"{}","face":{},"ready":{},"sit":{},"ms":{},"wins":{}}}"#, i + 1, ["KOMBATANT", "EDDY", "SINDELLA", "NOOB", "LONGNAMEHERE", "KABAL"][i], [18, 0, 6, 20, 13, 10][i], i == 1, i == 5, i * 31 + 9, 2 * (i == 0) as i32)).collect::<Vec<_>>().join(",");
+    let room = |n: usize, count: i32, fight: bool| format!(r#"{{"t":"room","code":"QXZW","name":"EDDY'S ROOM","mode":0,"max":8,"listed":true,"host":1,"me":1,"fight":{fight},"count":{count},"up":[1{}],"line":[{}]}}"#, if n > 1 { ",2" } else { "" }, line(n));
+    l.message(r#"{"t":"chat","room":true,"fresh":true,"lines":[{"u":"","x":"EDDY is here."},{"u":"EDDY","x":"ready when you are"}]}"#);
+    l.message(&room(1, -1, false));
+    shot(&mut l, "room1");
+    l.message(&room(6, 2800, false));
+    shot(&mut l, "room");
+    l.message(&room(6, -1, true));
+    l.say("COPIED: SEND IT TO SOMEONE.", false);
+    shot(&mut l, "roomfight");
+}

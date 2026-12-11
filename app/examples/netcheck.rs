@@ -40,7 +40,7 @@ fn main() {
         let mut m = main.board.lend();
         m.board.set_lazy(wide > 0);
         let t = Instant::now();
-        let mut boot = net::Boot::new(&mut m, seed as u32);
+        let mut boot = net::Boot::new(&mut m, seed as u32, 0);
         let mut s = loop {
             if let Some(s) = boot.step(&mut m, me).unwrap() {
                 break s;
@@ -61,6 +61,8 @@ fn main() {
         m.board.scanout(&mut v);
         v
     };
+    let mut over = [None; 2];
+    let mut tape = vec![];
     let (mut now, mut states, mut shown) = (0.0, [(0u64, 0u64); 32], -1i32);
     while sides.iter().any(|s| s.s.stats.frame < frames) {
         now += 1.0;
@@ -74,6 +76,9 @@ fn main() {
             });
             if now < side.due {
                 continue;
+            }
+            if over[n].is_some() && over[1 - n].is_some() {
+                break;
             }
             side.due += FRAME_SECONDS * 1000.0 * if n == 1 { 1.0 + drift / 100.0 } else { 1.0 };
             let t = Instant::now();
@@ -113,6 +118,11 @@ fn main() {
                         }
                     }
                 }
+                Ok(net::Step::Over(won)) => {
+                    println!("side {n}: over at frame {}, won by {won}", side.s.stats.frame);
+                    over[n] = Some(won);
+                    side.s.stats.frame = frames;
+                }
                 Ok(_) => {}
                 Err(e) => {
                     println!("side {n} stopped at frame {}: {e:?}", side.s.stats.frame);
@@ -120,6 +130,9 @@ fn main() {
                 }
             }
             side.m.board.sound.samples.clear();
+            if n == 0 {
+                tape.extend(side.s.tape(over[0].is_some()));
+            }
             let p = side.s.packet();
             if rnd() * 100.0 >= loss {
                 let at = now + way + rnd() * jit;
@@ -150,6 +163,24 @@ fn main() {
             println!("OUT OF STEP at frame {f}");
             std::process::exit(1);
         }
+    }
+    // Someone who watched: the same end, at the same frame.
+    if over[0].is_some() {
+        let side = mk(0, 0);
+        let (mut m, mut w) = (side.m, net::Watch::new(side.s));
+        for p in &tape {
+            w.receive(p);
+        }
+        w.finish();
+        let t = Instant::now();
+        let end = loop {
+            match w.step(&mut m, || true).unwrap() {
+                net::Step::Over(won) => break Some(won),
+                net::Step::Waited => break None,
+                net::Step::Ran => m.board.sound.samples.clear(),
+            }
+        };
+        println!("watched: {} messages, torn {}, over at frame {}: {end:?}, {:.1} s", tape.len(), w.torn, w.frame(), t.elapsed().as_secs_f64());
     }
     for (n, s) in sides.iter_mut().enumerate() {
         s.cost.sort_by(f64::total_cmp);

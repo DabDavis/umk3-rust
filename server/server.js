@@ -1,29 +1,45 @@
 'use strict';
-// UMK3 online: finds two players for a match and passes what they send each
-// other (their buttons). No dependencies (Node 20+); the WebSocket code is
+// UMK3 online: the lobby (rooms, chat, who is here) and what two players in
+// a fight send each other. No dependencies (Node 20+); the WebSocket code is
 // Fightsim's. It knows nothing of the game and has nothing of it.
 //
 //   node server/server.js [port]        (default 8098, on 127.0.0.1: nginx in front)
 //
 // Text messages are JSON. From a player:
-//   {t:'hi', name, ver}   ver: what must be the same on both sides
-//   {t:'quick'}           join the longest waiting open game, or open one
-//   {t:'host'}            a private game: only by its code
-//   {t:'join', code}   {t:'leave'}   {t:'sig', d} (WebRTC's, to the other player)
+//   {t:'hi', v:2, name, face, ver}   ver: what must be the same on both sides
+//   {t:'quick'}   the first open room with a seat, or a new one; ready at once
+//   {t:'create', name, pass, listed, max, mode}   {t:'join', code, pass}
+//   {t:'set', ...create's}   {t:'kick', id}   (the host's)
+//   {t:'ready', on}   {t:'sit', on}   {t:'watch', on}   {t:'leave'}
+//   {t:'chat', text}   the room's, or the main chat's out of one
+//   {t:'sig', d}   WebRTC's, to the other fighter
+//   {t:'result', w}   the fight is over: the side that won, -1 neither
+//   {t:'ping', at, ms}   its last round trip
 // To a player:
-//   {t:'lobby', online, games: [{code, name}]}   {t:'room', code, open}
-//   {t:'start', side, seed, name}   {t:'sig', d}   {t:'gone'}   {t:'err', m}
-// A binary message goes to the other player as it is.
+//   {t:'hi', id, name}   {t:'lobby', rooms, players}   {t:'room', ...}
+//   {t:'chat', room, lines, fresh}   {t:'left', why}   {t:'err', m, pass?}
+//   {t:'start', side, seed, mode, name}   {t:'watch', seed, mode, names}
+//   {t:'over', w, why}   {t:'sig', d}   {t:'gone'}   {t:'pong', at}
+// A room is a line of players: its first two (not sitting out) fight once
+// both are ready; the winner stays, the loser goes to the end.
+// A fighter's binary message goes to the other as it is; one that starts
+// with a W is the fight's tape (both sides' buttons), for those who watch.
+// A line for everyone: curl -d '{"text":"..."}' http://127.0.0.1:8098/notice
 const http = require('http');
 const crypto = require('crypto');
 const reports = require('./reports.js');
+const { offends, mask } = require('./filter.js');
 
 const PORT = +(process.argv[2] || process.env.PORT || 8098);
 const HOST = process.env.HOST || '127.0.0.1';
-const LIMITS = { clients: 400, text: 16384, binary: 1024, perSec: 150, burst: 400, queued: 65536 };
+const LIMITS = { clients: 400, rooms: 200, members: 8, text: 16384, binary: 1100, perSec: 150, burst: 400, queued: 65536, tape: 4 << 20 };
+const COUNT_MS = 3000;
+const CHAT_KEEP = 50;
 
 const clients = new Set();
-const rooms = new Map(); // code -> {code, open, host, guest}
+const rooms = new Map(); // code -> room
+const mainChat = [];
+let nextId = 1;
 
 // ---------------------------------------------------------------- lobby
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -35,82 +51,271 @@ function newCode() {
   }
 }
 const clean = (s, n) => String(s ?? '').replace(/[^\x20-\x7e]/g, '').trim().slice(0, n);
+const whole = (v, lo, hi, d) => { const n = Math.floor(Number(v)); return n >= lo && n <= hi ? n : d; };
 const send = (c, msg) => { if (c.sock.writable) frame(c.sock, 1, Buffer.from(JSON.stringify(msg))); };
+const err = (c, m, more) => send(c, { t: 'err', m, ...more });
 
 let lobbyTimer = null;
 function lobbyChanged() {
   lobbyTimer ??= setTimeout(() => {
     lobbyTimer = null;
-    for (const c of clients) if (c.ver && !playing(c)) send(c, lobbyFor(c));
+    const here = [...clients].filter((c) => c.ver);
+    const players = here.slice(0, 100).map((c) => ({ name: c.name, face: c.face, room: c.room && c.room.listed ? c.room.name : '', where: !c.room ? 0 : c.room.fight ? 2 : 1 }));
+    for (const c of here) if (!fighting(c)) send(c, lobbyFor(c, players, here.length));
   }, 250);
 }
-const playing = (c) => !!c.room && !!c.room.guest;
-function lobbyFor(c) {
-  const games = [];
+function lobbyFor(c, players, online) {
+  const list = [];
   for (const r of rooms.values()) {
-    if (r.open && !r.guest && r.host !== c && r.host.ver === c.ver && games.length < 20) games.push({ code: r.code, name: r.host.name });
+    if (!r.listed || list.length >= 50) continue;
+    const h = r.line[0] && r.host;
+    list.push({ code: r.code, name: r.name, host: h.name, face: h.face, n: r.line.length, max: r.max, mode: r.mode, lock: !!r.pass, fight: !!r.fight, ok: h.ver === c.ver });
   }
-  return { t: 'lobby', online: clients.size, games };
+  return { t: 'lobby', rooms: list, players, online };
 }
-function host(c, open) {
+
+// ---- chat
+function say(list, line) {
+  list.push(line);
+  if (list.length > CHAT_KEEP) list.shift();
+}
+function roomSay(r, u, x) {
+  const line = { u, x };
+  say(r.chat, line);
+  for (const m of r.line) send(m, { t: 'chat', room: true, lines: [line] });
+}
+function mainSay(u, x) {
+  const line = { u, x };
+  say(mainChat, line);
+  for (const m of clients) if (m.ver && !m.room) send(m, { t: 'chat', room: false, lines: [line] });
+}
+function notice(text) {
+  const line = { u: '', x: text };
+  say(mainChat, line);
+  for (const r of rooms.values()) say(r.chat, line);
+  for (const m of clients) if (m.ver) send(m, { t: 'chat', room: !!m.room, lines: [line], notice: true });
+}
+function chat(c, text) {
+  const x = mask(clean(text, 120));
+  if (!x) return;
+  const now = Date.now();
+  c.said = c.said.filter((t) => now - t < 10000);
+  if (c.said.length >= 6) return err(c, 'Easy: that is a lot of chat.');
+  c.said.push(now);
+  if (c.room) roomSay(c.room, c.name, x); else mainSay(c.name, x);
+}
+
+// ---- rooms
+const next = (r) => r.line.filter((m) => !m.sit).slice(0, 2);
+const fighting = (c) => !!c.room && !!c.room.fight && c.room.fight.p.includes(c);
+const rival = (c) => c.room.fight.p[c.room.fight.p[0] === c ? 1 : 0];
+function roomChanged(r) {
+  // (Those to fight next, ready or no longer.)
+  const two = r.fight ? [] : next(r);
+  const on = two.length === 2 && two.every((m) => m.ready);
+  const same = r.count && r.count.two.every((m, i) => m === two[i]);
+  if (r.count && !(on && same)) { clearTimeout(r.count.timer); r.count = null; }
+  if (on && !r.count) r.count = { two, at: Date.now() + COUNT_MS, timer: setTimeout(() => startFight(r, two), COUNT_MS) };
+  if (!r.told) {
+    r.told = true;
+    setImmediate(() => { r.told = false; for (const m of r.line) send(m, roomFor(r, m)); });
+  }
+}
+function roomFor(r, c) {
+  const up = r.fight ? r.fight.p : next(r);
+  return {
+    t: 'room', code: r.code, name: r.name, mode: r.mode, max: r.max, listed: r.listed, pass: c === r.host ? r.pass : '', lock: !!r.pass,
+    host: r.host.id, me: c.id, fight: !!r.fight, count: r.count ? Math.max(0, r.count.at - Date.now()) : -1,
+    up: up.map((m) => m.id),
+    line: r.line.map((m) => ({ id: m.id, name: m.name, face: m.face, ready: m.ready, sit: m.sit, ms: m.ms, wins: m.wins })),
+  };
+}
+function settings(c, m, was) {
+  const name = clean(m.name, 24) || `${c.name}'s room`;
+  if (offends(name)) { err(c, 'Not with that name.'); return null; }
+  return { name, pass: clean(m.pass, 12).toUpperCase(), listed: m.listed !== false, mode: whole(m.mode, 0, 1, 0), max: Math.max(whole(m.max, 2, LIMITS.members, 4), was ? was.line.length : 0) };
+}
+function create(c, m) {
+  const s = settings(c, m);
+  if (!s) return null;
+  if (rooms.size >= LIMITS.rooms) { err(c, 'There are too many rooms.'); return null; }
   leave(c);
-  const r = { code: newCode(), open, host: c, guest: null };
+  const r = { code: newCode(), ...s, host: c, line: [], chat: [], kicked: new Set(), fight: null, count: null, told: false };
   rooms.set(r.code, r);
-  c.room = r;
-  send(c, { t: 'room', code: r.code, open });
-  lobbyChanged();
+  enter(c, r);
+  return r;
 }
-function join(c, r) {
+function enter(c, r) {
   leave(c);
-  r.guest = c;
-  c.room = r;
-  const seed = crypto.randomInt(0x7fffffff);
-  send(r.host, { t: 'start', side: 0, seed, name: c.name });
-  send(c, { t: 'start', side: 1, seed, name: r.host.name });
+  Object.assign(c, { room: r, ready: false, sit: false, wins: 0 });
+  r.line.push(c);
+  send(c, { t: 'chat', room: true, lines: r.chat, fresh: true });
+  roomSay(r, '', `${c.name} is here.`);
+  roomChanged(r);
   lobbyChanged();
 }
-function leave(c) {
+function join(c, m) {
+  const r = rooms.get(clean(m.code, 8).toUpperCase());
+  if (!r) return err(c, 'There is no room with that code.');
+  if (r === c.room) return;
+  if (r.host.ver !== c.ver) return err(c, 'That room has another version of the game (or a custom level). Both reload the page.');
+  if (r.kicked.has(c.id)) return err(c, 'The host put you out of that room.');
+  if (r.line.length >= r.max) return err(c, 'That room is full.');
+  if (r.pass && clean(m.pass, 12).toUpperCase() !== r.pass) {
+    const now = Date.now();
+    c.tries = c.tries.filter((t) => now - t < 60000);
+    if (m.pass) c.tries.push(now);
+    if (c.tries.length > 8) return err(c, 'Too many wrong passwords: wait a minute.');
+    return err(c, m.pass ? 'That is not its password.' : 'That room has a password.', { pass: r.code });
+  }
+  enter(c, r);
+}
+function quick(c) {
+  let to = null;
+  for (const r of rooms.values()) {
+    if (r === c.room || !r.listed || r.pass || r.line.length >= r.max || r.host.ver !== c.ver || r.kicked.has(c.id)) continue;
+    // (One without a fight first.)
+    if (!to || (to.fight && !r.fight)) to = r;
+  }
+  if (to) enter(c, to); else if (!create(c, { max: 4 })) return;
+  c.ready = true;
+  roomChanged(c.room);
+}
+function leave(c, why) {
   const r = c.room;
   if (!r) return;
-  rooms.delete(r.code);
-  for (const o of [r.host, r.guest]) {
-    if (!o) continue;
-    o.room = null;
-    if (o !== c) send(o, { t: 'gone' });
+  if (r.fight) {
+    r.fight.watch.delete(c);
+    if (r.fight.p.includes(c)) endFight(r, -1, `${c.name} left.`, c);
   }
+  r.line = r.line.filter((m) => m !== c);
+  Object.assign(c, { room: null, ready: false, sit: false, wins: 0 });
+  if (clients.has(c)) send(c, { t: 'left', why: why || '' });
+  if (!r.line.length) {
+    if (r.count) clearTimeout(r.count.timer);
+    rooms.delete(r.code);
+  } else {
+    roomSay(r, '', why ? `${c.name} was put out.` : `${c.name} left.`);
+    if (r.host === c) {
+      r.host = r.line[0];
+      roomSay(r, '', `${r.host.name} is the host now.`);
+    }
+    roomChanged(r);
+  }
+  if (clients.has(c)) send(c, { t: 'chat', room: false, lines: mainChat, fresh: true });
   lobbyChanged();
 }
+
+// ---- fights
+function startFight(r, two) {
+  r.count = null;
+  const seed = crypto.randomInt(0x7fffffff);
+  r.fight = { p: two, seed, names: two.map((m) => m.name), tape: [], size: 0, watch: new Set(), votes: [null, null], timer: null };
+  two.forEach((m, side) => { m.ready = false; send(m, { t: 'start', side, seed, mode: r.mode, name: two[1 - side].name }); });
+  for (const m of r.line) if (!two.includes(m) && !m.sit) watch(m);
+  roomChanged(r);
+  lobbyChanged();
+}
+function watch(c) {
+  const f = c.room && c.room.fight;
+  if (!f || f.p.includes(c) || f.watch.has(c) || f.size > LIMITS.tape) return;
+  send(c, { t: 'watch', seed: f.seed, mode: c.room.mode, names: f.names });
+  for (const d of f.tape) frame(c.sock, 2, d);
+  f.watch.add(c);
+}
+// A side's word that the fight is over; the other's is waited for.
+function result(c, w) {
+  const r = c.room, f = r.fight;
+  f.votes[f.p.indexOf(c)] = w;
+  const [a, b] = f.votes;
+  if (a !== null && b !== null) endFight(r, a === b ? a : -1);
+  else f.timer ??= setTimeout(() => { if (r.fight === f) endFight(r, w); }, 3000);
+}
+// (by: who left, which ended it.)
+function endFight(r, w, why, by) {
+  const f = r.fight;
+  clearTimeout(f.timer);
+  r.fight = null;
+  for (const m of f.p) m.ready = false;
+  if (w === 0 || w === 1) {
+    const won = f.p[w], lost = f.p[1 - w];
+    won.wins++;
+    lost.wins = 0;
+    r.line = [won, ...r.line.filter((m) => m !== won && m !== lost), lost];
+    roomSay(r, '', won.wins > 1 ? `${won.name} beats ${lost.name}: ${won.wins} in a row!` : `${won.name} beats ${lost.name}.`);
+  }
+  for (const m of f.p) if (m !== by) send(m, why ? { t: 'gone', why } : { t: 'over', w });
+  for (const m of f.watch) send(m, { t: 'over', w, why });
+  roomChanged(r);
+  lobbyChanged();
+}
+
 function onText(c, text) {
   let m;
   try { m = JSON.parse(text); } catch { return; }
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hi') {
-    c.name = clean(m.name, 16) || 'Kombatant';
-    c.ver = clean(m.ver, 64) || '?';
-    send(c, lobbyFor(c));
+    if (m.v !== 2) return err(c, 'There is a new version of the game: reload the page.');
+    let name = clean(m.name, 12).toUpperCase() || 'KOMBATANT';
+    if (offends(name)) return err(c, 'Not with that name.', { name: true });
+    const taken = new Set([...clients].filter((o) => o !== c && o.ver).map((o) => o.name));
+    for (let n = 2, base = name.slice(0, 10); taken.has(name); n++) name = base + n;
+    const first = !c.ver;
+    Object.assign(c, { name, face: whole(m.face, 0, 63, 0), ver: clean(m.ver, 64) || '?' });
+    send(c, { t: 'hi', id: c.id, name });
+    if (first) send(c, { t: 'chat', room: false, lines: mainChat, fresh: true });
+    if (c.room) roomChanged(c.room);
     lobbyChanged();
     return;
   }
   if (!c.ver) return;
-  if (m.t === 'quick') {
-    for (const r of rooms.values()) if (r.open && !r.guest && r.host !== c && r.host.ver === c.ver) return join(c, r);
-    host(c, true);
-  } else if (m.t === 'host') {
-    host(c, false);
-  } else if (m.t === 'join') {
-    const r = rooms.get(clean(m.code, 8).toUpperCase());
-    if (!r || r.guest || r.host === c) send(c, { t: 'err', m: 'There is no game waiting with that code.' });
-    else if (r.host.ver !== c.ver) send(c, { t: 'err', m: 'You two have different versions of the game (or of a custom level). Both reload the page.' });
-    else join(c, r);
-  } else if (m.t === 'leave') {
-    leave(c);
-  } else if (m.t === 'sig' && playing(c)) {
-    send(c.room.host === c ? c.room.guest : c.room.host, { t: 'sig', d: m.d });
+  const r = c.room;
+  switch (m.t) {
+    case 'ping': {
+      send(c, { t: 'pong', at: m.at });
+      const ms = whole(m.ms, 0, 9999, -1), moved = Math.abs(ms - c.ms) >= 15 || (c.ms < 0 && ms >= 0);
+      if (moved && ms >= 0) { c.ms = ms; if (r) roomChanged(r); }
+      break;
+    }
+    case 'quick': quick(c); break;
+    case 'create': create(c, m); break;
+    case 'join': join(c, m); break;
+    case 'leave': leave(c); break;
+    case 'chat': chat(c, m.text); break;
+    case 'ready': if (r && !fighting(c)) { c.ready = !!m.on; if (m.on) c.sit = false; roomChanged(r); } break;
+    case 'sit': if (r && !fighting(c)) {
+      c.sit = !!m.on;
+      c.ready = false;
+      r.line = [...r.line.filter((x) => x !== c), c];
+      roomChanged(r);
+    } break;
+    case 'watch': if (r && r.fight) { if (m.on) watch(c); else r.fight.watch.delete(c); } break;
+    case 'set': if (r && r.host === c) {
+      const s = settings(c, m, r);
+      if (s) { Object.assign(r, s); roomSay(r, '', 'The host changed the room.'); roomChanged(r); lobbyChanged(); }
+    } break;
+    case 'kick': if (r && r.host === c) {
+      const out = r.line.find((x) => x.id === m.id);
+      if (out && out !== c) { r.kicked.add(out.id); leave(out, 'The host put you out of the room.'); }
+    } break;
+    case 'sig': if (fighting(c)) send(rival(c), { t: 'sig', d: m.d }); break;
+    case 'result': if (fighting(c)) result(c, m.w === 0 || m.w === 1 ? m.w : -1); break;
   }
 }
 function onBinary(c, data) {
-  if (!playing(c) || data.length > LIMITS.binary) return;
-  const o = c.room.host === c ? c.room.guest : c.room.host;
+  if (!fighting(c) || data.length > LIMITS.binary) return;
+  const f = c.room.fight;
+  if (data[0] === 0x57) {
+    if (f.p[0] !== c || f.size > LIMITS.tape) return;
+    f.tape.push(data);
+    f.size += data.length;
+    for (const o of f.watch) {
+      if (o.sock.writableLength < LIMITS.tape) frame(o.sock, 2, data);
+      else { f.watch.delete(o); send(o, { t: 'over', w: -1, why: 'Your connection is too slow to watch.' }); }
+    }
+    return;
+  }
+  const o = rival(c);
   // (A player who cannot keep up misses some: each message repeats what is needed.)
   if (o.sock.writable && o.sock.writableLength < LIMITS.queued) frame(o.sock, 2, data);
 }
@@ -128,7 +333,7 @@ function upgrade(req, sock) {
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   sock.setNoDelay(true);
-  const c = { sock, name: '', ver: '', room: null, tokens: LIMITS.burst, at: Date.now(), alive: true };
+  const c = { sock, id: nextId++, name: '', face: 0, ver: '', room: null, ready: false, sit: false, wins: 0, ms: -1, said: [], tries: [], tokens: LIMITS.burst, at: Date.now(), alive: true };
   clients.add(c);
   let buf = Buffer.alloc(0), parts = [], partsOp = 0;
   sock.on('data', (d) => {
@@ -177,7 +382,20 @@ setInterval(() => {
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: clients.size, games: rooms.size }));
+    res.end(JSON.stringify({ ok: true, online: clients.size, rooms: rooms.size }));
+    return;
+  }
+  // (Not proxied: only from this machine.)
+  if (req.url === '/notice' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (d) => { if (body.length < 4096) body += d; });
+    req.on('end', () => {
+      let text = '';
+      try { text = clean(JSON.parse(body).text, 120); } catch { /* none */ }
+      if (text) notice(text);
+      res.writeHead(text ? 200 : 400);
+      res.end();
+    });
     return;
   }
   if (reports.handle(req, res)) return;
@@ -186,3 +404,9 @@ const server = http.createServer((req, res) => {
 });
 server.on('upgrade', (req, sock) => { if (req.url.split('?')[0].endsWith('/ws')) upgrade(req, sock); else sock.destroy(); });
 server.listen(PORT, HOST, () => console.log(`umk3 online on ${HOST}:${PORT}`));
+
+// A restart, said to everyone first.
+process.on('SIGTERM', () => {
+  notice('The server is restarting, back in a moment.');
+  setTimeout(() => process.exit(0), 1000);
+});

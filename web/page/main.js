@@ -90,8 +90,7 @@ function vecPost(lo, hi, w, h, idx, pal) {
 // order (buttons A B X Y LB RB Back Start, axes LX LY LT RX RY RT, d-pad
 // as axes 6/7 or a hat axis), which most pads the browser leaves unmapped
 // follow. What each button does is app/src/input.rs's Controls.
-const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, HP = 16, BLOCK = 32, HK = 64, LP = 128, LK = 256, RUN = 512, COIN = 1024, START = 2048;
-const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, BLOCK], [6, RUN], [7, BLOCK], [8, COIN], [9, START]];
+const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
 const UNMAPPED = { 6: 8, 7: 9, 9: 10, 10: 11, 8: 16 }; // its buttons' numbers in the standard layout
 const CONTROLS_KEY = 'umk3-controls';
 const padSeen = new Map();
@@ -160,26 +159,20 @@ function padsRead() {
   }
   return [...(bits[0] ?? [0, 0]), ...(bits[1] ?? [0, 0])];
 }
-// For the lobby: the two pads' control bits, by the first layout whatever
-// the controls are now.
-function padBits() {
-  const v = padsRead();
-  return [0, 2].map((n) => STANDARD.reduce((b, [i, bit]) => b | (v[n + 1] >>> i & 1 ? bit : 0), v[n]));
-}
 window.addEventListener('gamepaddisconnected', (e) => { padSeen.delete(e.gamepad.index); });
 
-net.usePads(() => (report.reporting() ? [0, 0] : padBits()));
 report.useGame({ running: () => document.body.classList.contains('playing'), state: () => report_state(), pause: (on) => pause(on) });
 
 window.umk3Page = {
-  // (The lobby's while it is up.)
-  padBits: () => (net.lobbyOpen() || report.reporting() ? [0, 0, 0, 0] : padsRead()),
+  padBits: () => (report.reporting() ? [0, 0, 0, 0] : padsRead()),
   loadControls: () => { try { return localStorage.getItem(CONTROLS_KEY) || ''; } catch { return ''; } },
   saveControls: (t) => { try { localStorage.setItem(CONTROLS_KEY, t); } catch (e) { console.warn(`controls not kept: ${e}`); } },
-  netOpen: () => net.openLobby(),
+  // (These are called from inside the game's frame: what they do comes after.)
+  netOpen: () => { queueMicrotask(() => net.openLobby()); },
+  lobbyDo: (json) => net.lobbyDo(json),
+  netOver: (w) => { queueMicrotask(() => net.netOver(w)); },
   netSend: (p) => net.netSend(p),
-  // (Called from inside the game's frame: what it does comes after.)
-  netEnded: (why) => { setTimeout(() => net.end(why, true)); },
+  netEnded: (why) => { queueMicrotask(() => net.end(why)); },
   // for checking
   netStats: () => JSON.parse(net_stats() || 'null'),
   vecPost,

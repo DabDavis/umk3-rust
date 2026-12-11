@@ -79,6 +79,12 @@ extern "C" {
     /// The menu's Online: the lobby.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = netOpen)]
     fn js_net_open();
+    /// What the lobby wants sent or done ([`umk3::lobby`]).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = lobbyDo)]
+    fn js_lobby_do(json: &str);
+    /// The online match is over: the side that won (-1: neither).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = netOver)]
+    fn js_net_over(won: i32);
     /// A packet for the other player.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = netSend)]
     fn js_net_send(p: &[u8]);
@@ -203,6 +209,10 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
     let game = Rc::new(RefCell::new(Game {
         machine,
         net: None,
+        lobby: umk3::lobby::Lobby::new(pw),
+        lobby_up: false,
+        lobby_at: 0.0,
+        nav: (0, 0.0),
         ports,
         inner,
         pw,
@@ -244,6 +254,14 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
                 e.prevent_default();
             }
             let mut g = g.borrow_mut();
+            // The lobby's, while it is up.
+            if g.lobby.open && !matches!(code.as_str(), "F4" | "F7" | "F8" | "F9") {
+                if down {
+                    g.lobby.key(&code, &e.key());
+                    g.lobby_done();
+                }
+                return;
+            }
             if down {
                 if code == "F9" && !e.repeat() {
                     g.use_list = !g.use_list;
@@ -429,8 +447,17 @@ struct Net {
     /// On its way to the mode select; then the session.
     boot: net::Boot,
     session: Option<net::Session>,
+    /// Watching: someone else's match, and its tape until it is up.
+    watching: bool,
+    watch: Option<net::Watch>,
+    tape: Vec<Vec<u8>>,
+    /// When it was over (ms): the last packets go on a little.
+    over: Option<f64>,
     dcs: Option<Box<umk3_port::native::dcs::Dcs>>,
 }
+
+/// Time (ms) the packets go on after the end, for the other side to get there.
+const OVER_MS: f64 = 1200.0;
 
 /// Time (ms) an animation frame gives to bringing a match's machine up.
 const BOOT_MS: f64 = 12.0;
@@ -453,27 +480,114 @@ pub fn net_id() -> String {
     .unwrap_or_default()
 }
 
-/// Starts an online match as player `side` (0, 1); both sides give the same `seed`.
+/// Starts an online match as player `side` (0, 1; 2: watching one); all
+/// give the same `seed` and `mode` (0 one on one, 1 two on two).
 #[wasm_bindgen]
-pub fn net_start(side: u32, seed: u32) {
+pub fn net_start(side: u32, seed: u32, mode: u32) {
     with_game(|g| {
         g.net_stop();
+        g.lobby.open = false;
         let mut m = g.machine.board.lend();
         let dcs = g.machine.board.sound.dcs.take();
-        let boot = net::Boot::new(&mut m, seed);
+        let boot = net::Boot::new(&mut m, seed, mode);
         std::mem::swap(&mut m, &mut g.machine);
-        g.net = Some(Net { parked: m, side: side as usize & 1, boot, session: None, dcs });
+        g.net = Some(Net { parked: m, side: side as usize & 1, boot, session: None, watching: side == 2, watch: None, tape: vec![], over: None, dcs });
         g.keys_changed();
     });
 }
 
-/// A packet from the other player.
+/// A packet from the other player, or a piece of the tape.
 #[wasm_bindgen]
 pub fn net_receive(p: &[u8]) {
     with_game(|g| {
-        if let Some(s) = g.net.as_mut().and_then(|n| n.session.as_mut()) {
+        let Some(n) = g.net.as_mut() else { return };
+        if let Some(w) = n.watch.as_mut() {
+            w.receive(p);
+        } else if n.watching {
+            n.tape.push(p.to_vec());
+        } else if let Some(s) = n.session.as_mut() {
             s.receive(p, now());
         }
+    });
+}
+
+/// No more of the tape will come.
+#[wasm_bindgen]
+pub fn net_finish() {
+    with_game(|g| {
+        if let Some(w) = g.net.as_mut().and_then(|n| n.watch.as_mut()) {
+            w.finish();
+        }
+    });
+}
+
+/// The lobby over the game, for a player's kept name and face, on the way
+/// to room `code` if given.
+#[wasm_bindgen]
+pub fn lobby_open(name: &str, face: i32, code: &str) {
+    with_game(|g| {
+        if g.lobby.bare() {
+            // (Both ROMs are there: the graphics are lent only to a match.)
+            let b = &g.machine.board;
+            g.lobby.dress(&b.rom, &b.gfx);
+        }
+        g.lobby.now = now();
+        g.lobby.open(name, face, code);
+        g.lobby_up = true;
+        g.keys.clear();
+        g.nav = (!0, 0.0);
+        g.keys_changed();
+        g.lobby_done();
+    });
+}
+
+#[wasm_bindgen]
+pub fn lobby_is_open() -> bool {
+    with_game(|g| g.lobby.open).unwrap_or(false)
+}
+
+/// The server is there (or no longer).
+#[wasm_bindgen]
+pub fn lobby_connected(on: bool) {
+    with_game(|g| {
+        g.lobby.connected(on);
+        g.lobby_done();
+    });
+}
+
+/// A message from the server.
+#[wasm_bindgen]
+pub fn lobby_message(text: &str) {
+    with_game(|g| {
+        g.lobby.now = now();
+        g.lobby.message(text);
+        g.lobby_done();
+    });
+}
+
+/// A note in the lobby's footer.
+#[wasm_bindgen]
+pub fn lobby_say(text: &str, bad: bool) {
+    with_game(|g| {
+        g.lobby.now = now();
+        g.lobby.say(text, bad);
+    });
+}
+
+/// The pointer (the page's coordinates) over the lobby; its wheel.
+#[wasm_bindgen]
+pub fn lobby_point(x: f64, y: f64, pressed: bool, wheel: i32) {
+    with_game(|g| {
+        if !g.lobby.open {
+            return;
+        }
+        // (Where Gpu::draw puts the picture.)
+        let (w, h) = (g.canvas.client_width() as f64, g.canvas.client_height() as f64);
+        let aspect = 4.0 / 3.0 * g.pw as f64 / 400.0;
+        let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
+        let (lx, ly) = ((x - (w - vw) / 2.0) / vw * g.pw as f64, (y - (h - vh) / 2.0) / vh * HEIGHT as f64);
+        g.lobby.point(lx, ly, pressed, wheel);
+        g.lobby_done();
     });
 }
 
@@ -487,9 +601,14 @@ pub fn net_end() {
 #[wasm_bindgen]
 pub fn net_stats() -> String {
     with_game(|g| {
-        let Some(s) = g.net.as_ref().map(|n| n.session.as_ref().map(|s| s.stats).unwrap_or_default()) else { return String::new() };
+        let Some(n) = g.net.as_ref() else { return String::new() };
+        let mut s = n.session.as_ref().map(|s| s.stats).unwrap_or_default();
+        let behind = n.watch.as_ref().map_or(-1, |w| w.behind() as i64);
+        if let Some(w) = &n.watch {
+            s.frame = w.frame();
+        }
         format!(
-            "{{\"frame\":{},\"ping\":{:.1},\"delay\":{},\"rollbacks\":{},\"again\":{},\"again_max\":{},\"waited\":{},\"agreed\":{},\"state\":{}}}",
+            "{{\"frame\":{},\"ping\":{:.1},\"delay\":{},\"rollbacks\":{},\"again\":{},\"again_max\":{},\"waited\":{},\"agreed\":{},\"behind\":{behind},\"state\":{}}}",
             s.frame, s.ping, s.delay, s.rollbacks, s.again, s.again_max, s.waited, s.agreed, g.machine.board.game_state()
         )
     })
@@ -499,6 +618,14 @@ pub fn net_stats() -> String {
 struct Game {
     machine: Machine,
     net: Option<Net>,
+    lobby: umk3::lobby::Lobby,
+    /// It was open when last looked at.
+    lobby_up: bool,
+    /// When its picture was last drawn (ms).
+    lobby_at: f64,
+    /// The pads' directions and buttons as it last saw them, and when a
+    /// direction held counts again (ms).
+    nav: (u32, f64),
     /// Input ports 0, 1 and 3 for the next frame (also read inside rewrites).
     ports: Rc<RefCell<input::Latch>>,
     /// Frames gone by inside the current run_frame.
@@ -544,7 +671,7 @@ impl Game {
         let ended = std::mem::replace(&mut self.machine, n.parked);
         let board = &mut self.machine.board;
         board.take_back(ended.board);
-        board.sound.dcs = n.session.and_then(|s| s.dcs).or(n.dcs);
+        board.sound.dcs = n.session.and_then(|s| s.dcs).or(n.watch.and_then(|mut w| w.dcs().take())).or(n.dcs);
         // (What the match left on.)
         if let Some(d) = board.sound.dcs.as_mut() {
             hush(d);
@@ -557,19 +684,103 @@ impl Game {
     /// the match is over.
     fn net_step(&mut self) -> Result<bool, String> {
         let Some(n) = self.net.as_mut() else { return Ok(false) };
+        let stopped = |e: Stop| format!("The match stopped: {e:?}");
+        if n.over.is_some() {
+            return Ok(false);
+        }
+        if let Some(w) = n.watch.as_mut() {
+            if w.torn {
+                return Err("The fight being watched broke off.".into());
+            }
+            let until = now() + BOOT_MS;
+            let r = w.step(&mut self.machine, || now() < until).map_err(stopped)?;
+            if let net::Step::Over(won) = r {
+                n.over = Some(now());
+                js_net_over(won);
+            }
+            return Ok(matches!(r, net::Step::Ran));
+        }
         let Some(s) = n.session.as_mut() else { return Ok(false) };
         let ports = &self.ports;
         let mut read = || {
             let [a, b, c] = ports.borrow_mut().take();
             (!a & 0x7f) | (!b & 7) << 7 | if c & 4 == 0 { input::START } else { 0 }
         };
-        let r = s.step(&mut self.machine, now(), &mut read).map_err(|e| format!("The match stopped: {e:?}"))?;
+        let r = s.step(&mut self.machine, now(), &mut read).map_err(stopped)?;
         js_net_send(&s.packet());
         if let Some(f) = s.desync {
             web_sys::console::error_1(&format!("online: out of step at frame {f}").into());
             return Err("The two games fell out of step.".into());
         }
+        // (Player 1's side sends what those who watch need.)
+        let over = matches!(r, net::Step::Over(_));
+        while n.side == 0 {
+            let Some(t) = s.tape(over) else { break };
+            js_net_send(&t);
+        }
+        if let net::Step::Over(won) = r {
+            n.over = Some(now());
+            js_net_over(won);
+        }
         Ok(matches!(r, net::Step::Ran))
+    }
+
+    /// What the lobby wants of the page and the game's sounds.
+    fn lobby_done(&mut self) {
+        for j in self.lobby.out.drain(..) {
+            js_lobby_do(&j);
+        }
+        // (A match's machine has no menu to play them.)
+        let beeps = std::mem::take(&mut self.lobby.beeps);
+        if self.net.is_none() && self.machine.board.game_state() == 0x14 {
+            self.machine.board.menu.beeps.extend(beeps);
+        }
+        if !self.lobby.open && std::mem::take(&mut self.lobby_up) && self.net.is_none() {
+            // The game has the controls again; what is held was for the lobby.
+            self.machine.board.menu.captured();
+            self.keys_changed();
+        }
+    }
+
+    /// The lobby's controls: either pad, and the picture.
+    fn lobby_frame(&mut self, t: f64) {
+        use umk3::lobby::Press;
+        const SETTLED: f64 = 400.0;
+        const AGAIN: f64 = 100.0;
+        let dirs = (self.pads[0].0 | self.pads[1].0) as u32 & 15;
+        let b = self.pads[0].1 | self.pads[1].1;
+        // (The standard layout's: A, B, X, Y, Select, Start.)
+        let buttons = [(0, Press::Go), (9, Press::Go), (1, Press::Back), (2, Press::Chat), (3, Press::Players), (8, Press::Players)];
+        let held = dirs | b << 4;
+        let mut new = held & !self.nav.0;
+        if new & 15 != 0 {
+            self.nav.1 = t + SETTLED;
+        } else if dirs != 0 && t > self.nav.1 {
+            new |= dirs;
+            self.nav.1 = t + AGAIN;
+        }
+        self.nav.0 = held;
+        for (i, p) in [Press::Up, Press::Down, Press::Left, Press::Right].into_iter().enumerate() {
+            if new >> i & 1 != 0 {
+                self.lobby.press(p);
+            }
+        }
+        for (i, p) in buttons {
+            if new >> 4 >> i & 1 != 0 && self.lobby.open {
+                self.lobby.press(p);
+            }
+        }
+        self.lobby_done();
+        if !self.lobby.open {
+            return;
+        }
+        // (About 30 pictures a second: it hardly moves.)
+        if t - self.lobby_at >= 30.0 {
+            self.lobby_at = t;
+            if let Some((g, _)) = self.gpu.as_mut() {
+                g.upload(self.lobby.picture(t));
+            }
+        }
     }
 
     /// The menu's wait for a key to give to a control.
@@ -597,6 +808,10 @@ impl Game {
         let pads = [0, 1].map(|p| self.pads[p].0 | controls.pad_bits(p, self.pads[p].1));
         let held = [0, 1].map(|p| controls.key_bits(p, |k| keys.contains(k)));
         if self.machine.board.menu.capture.is_some() {
+            self.ports.borrow_mut().set([0xffff; 3]);
+            return;
+        }
+        if self.lobby.open || self.net.as_ref().is_some_and(|n| n.watching) {
             self.ports.borrow_mut().set([0xffff; 3]);
             return;
         }
@@ -690,8 +905,18 @@ impl Game {
         if self.paused && self.net.is_none() {
             steps = 0;
         }
+        // (Its last packets have gone.)
+        if self.net.as_ref().and_then(|n| n.over).is_some_and(|at| t - at > OVER_MS) {
+            self.net_stop();
+        }
+        if let Some(n) = self.net.as_mut().filter(|n| n.over.is_some()) {
+            if let Some(s) = n.session.as_ref() {
+                js_net_send(&s.packet());
+            }
+            steps = 0;
+        }
         // An online match's machine, on its way to the mode select.
-        if let Some(n) = self.net.as_mut().filter(|n| n.session.is_none()) {
+        if let Some(n) = self.net.as_mut().filter(|n| n.session.is_none() && n.watch.is_none()) {
             let until = now() + BOOT_MS;
             while n.session.is_none() && now() < until {
                 match n.boot.step(&mut self.machine, n.side) {
@@ -699,6 +924,12 @@ impl Game {
                         s.dcs = n.dcs.take();
                         if let Some(d) = s.dcs.as_mut() {
                             hush(d);
+                        }
+                        if n.watching {
+                            let mut w = net::Watch::new(s);
+                            n.tape.drain(..).for_each(|p| w.receive(&p));
+                            n.watch = Some(w);
+                            break;
                         }
                         n.session = Some(s);
                     }
@@ -775,6 +1006,7 @@ impl Game {
             }
             let b = &mut self.machine.board;
             if std::mem::take(&mut b.menu.want_online) {
+                b.menu.captured();
                 js_net_open();
             }
             let samples = std::mem::take(&mut b.sound.samples);
@@ -797,7 +1029,7 @@ impl Game {
                     js_save_cmos(&d);
                 }
             }
-            if i + 1 == steps && ran {
+            if i + 1 == steps && ran && !self.lobby.open {
                 let t1 = now();
                 let mut listed = false;
                 if self.use_list {
@@ -822,11 +1054,15 @@ impl Game {
                 perf_add(2, now() - t2);
             }
         }
+        if self.lobby.open {
+            self.lobby_frame(t);
+        }
+        let lobby = self.lobby.open;
         let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
         let t3 = now();
         let Some((g, _)) = self.gpu.as_mut() else { return };
         g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
-        g.draw(self.use_list, lt);
+        g.draw(self.use_list && !lobby, lt);
         perf_add(3, now() - t3);
         perf_add(4, 1.0);
     }

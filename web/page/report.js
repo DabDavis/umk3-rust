@@ -85,7 +85,7 @@ function close() {
   up = false;
   $('report').hidden = true;
   try { game.pause(false); } catch { /* it has stopped */ }
-  if (game.running() && $('net').hidden) $('umk3').focus();
+  if (game.running()) $('umk3').focus();
 }
 function line(t, bad) { $('rp-line').textContent = t; $('rp-line').classList.toggle('bad', !!bad); }
 function platform() {

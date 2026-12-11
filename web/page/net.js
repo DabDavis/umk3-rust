@@ -1,10 +1,11 @@
-// Online play's page side: the lobby over the game, and the line to the
-// other player. The game itself (both sides' frames, rollback) is the
-// wasm's (app/src/net.rs); it is handed each packet and gives its own to
-// umk3Page.netSend. The server (server/server.js) brings two players
-// together; their packets then go straight to each other (a WebRTC data
-// channel) once that works, through the server until then, or if it never does.
-import { frames, net_id, net_start, net_receive, net_end, net_stats } from './umk3.js';
+// Online play's page side: the line to the lobby's server and the line to
+// the other player. The lobby itself is the wasm's (app/src/lobby), drawn
+// as the game's own; so is the game (app/src/net.rs: both sides' frames,
+// rollback), which is handed each packet and gives its own to
+// umk3Page.netSend. Two players' packets go straight to each other (a
+// WebRTC data channel) once that works, through the server until then, or
+// if it never does.
+import { frames, net_id, net_start, net_receive, net_end, net_finish, net_stats, lobby_open, lobby_is_open, lobby_connected, lobby_message, lobby_say, lobby_point } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 const BUILD = (import.meta.url.match(/\/v\/([0-9a-f]+)\//) || [])[1] || 'dev';
@@ -13,65 +14,95 @@ const query = new URLSearchParams(location.search);
 const SERVER = query.get('net') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws`;
 const RTC = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 const LOST_MS = 12000;
+const TAPE = 0x57;   // a packet for those who watch (app/src/net.rs)
 
 let ws = null;       // the server
 let pc = null;       // the other player, directly
 let dc = null;
-let match = null;    // {name, side, heard, timer}
-let open = false;    // the lobby is up
-let afterHello = null;
-
-export const lobbyOpen = () => open;
+let match = null;    // {name, side, watching, heard, timer, told, over}
+let running = false; // the game can be called
 
 // ---------------------------------------------------------------- the server
 function say(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
-function hello() {
-  const name = $('net-name').value.trim();
-  try { localStorage.setItem('umk3-name', name); } catch { /* not kept */ }
-  say({ t: 'hi', name, ver: `${BUILD}-${net_id()}` });
-}
 function connect() {
   if (ws && ws.readyState <= 1) return;
-  line('Connecting…');
   const w = ws = new WebSocket(SERVER);
   w.binaryType = 'arraybuffer';
-  w.onopen = () => {
-    line('');
-    hello();
-    if (afterHello) { afterHello(); afterHello = null; }
-  };
+  w.onopen = () => { if (ws === w) lobby_connected(true); };
   w.onclose = () => {
     if (ws !== w) return;
     ws = null;
+    lobby_connected(false);
     // (A match that goes straight to the other player goes on.)
-    if (match && !direct()) end('The connection was lost.');
-    if (open) { show('lobby'); line('The online server cannot be reached.', true); }
+    if (match && !match.over && !direct()) end('The connection was lost.');
+    if (lobby_is_open()) {
+      lobby_say('The online server cannot be reached.', true);
+      setTimeout(() => { if (!ws && lobby_is_open()) connect(); }, 3000);
+    }
   };
   w.onmessage = (e) => {
     if (typeof e.data !== 'string') return got(new Uint8Array(e.data));
     const m = JSON.parse(e.data);
-    if (m.t === 'lobby') lobby(m);
-    else if (m.t === 'room') {
-      $('net-code-shown').textContent = m.code;
-      $('net-wait-what').textContent = m.open ? 'Waiting for someone to fight. Anyone online can join.' : 'Waiting for your friend. Send them this code, or the link.';
-      show('wait');
-    } else if (m.t === 'start') begin(m);
-    else if (m.t === 'sig') signal(m.d);
-    else if (m.t === 'gone') { if (match && direct()) match.told = true; else if (match) end(`${match.name} left.`); }
-    else if (m.t === 'err') { show('lobby'); line(m.m, true); }
+    switch (m.t) {
+      case 'start': return begin(m);
+      case 'watch': return begin({ ...m, side: 2, name: m.names.join(' vs ') });
+      case 'sig': return signal(m.d);
+      case 'pong': lastMs = Math.round(performance.now() - m.at); return;
+      case 'gone':
+        if (match && !match.over && direct()) { match.told = true; return; }
+        if (match && !match.over) end(m.why);
+        return;
+      case 'over': return overThere(m);
+      case 'chat':
+        if (m.notice && match && !match.over) toast(m.lines.map((l) => l.x).join(' '), 8000);
+    }
+    lobby_message(e.data);
   };
+}
+let lastMs = -1;
+setInterval(() => say({ t: 'ping', at: performance.now(), ms: lastMs }), 4000);
+
+// What the lobby wants (called from inside the game's frame: after it).
+export function lobbyDo(json) { queueMicrotask(() => wanted(JSON.parse(json), json)); }
+function wanted(m, json) {
+  switch (m.do) {
+    case undefined: if (ws && ws.readyState === 1) ws.send(json); return;
+    case 'hi': return say({ t: 'hi', v: 2, name: m.name, face: m.face, ver: `${BUILD}-${net_id()}` });
+    case 'name': return keep(m.name, m.face);
+    case 'invite': return invite(m.code);
+    case 'close': {
+      const w = ws;
+      ws = null;
+      if (w) w.close();
+    }
+  }
+}
+const anyone = Math.floor(Math.random() * 22);
+function kept() {
+  try { return [localStorage.getItem('umk3-name') || '', +(localStorage.getItem('umk3-face') ?? anyone)]; } catch { return ['', anyone]; }
+}
+function keep(name, face) {
+  try { localStorage.setItem('umk3-name', name); localStorage.setItem('umk3-face', face); } catch { /* not kept */ }
+}
+async function invite(code) {
+  const u = new URL(location.href);
+  u.search = u.hash = '';
+  u.searchParams.set('join', code);
+  try { await navigator.clipboard.writeText(u.href); lobby_say('The link is copied: send it to someone.', false); } catch { prompt('The link:', u.href); }
 }
 
 // ---------------------------------------------------------------- a match
 const direct = () => !!dc && dc.readyState === 'open';
 function begin(m) {
-  match = { name: m.name, side: m.side, heard: performance.now(), timer: 0, direct: false, told: false };
-  close();
-  toast(`Fighting ${m.name}. You are player ${m.side + 1}.`, 6000);
-  try { net_start(m.side, m.seed); } catch (e) { return end(`The match did not start: ${e}`); }
+  if (match) drop();
+  const watching = m.side === 2;
+  match = { name: m.name, side: m.side, watching, heard: performance.now(), timer: 0, told: false, over: false };
+  $('umk3').focus();
+  toast(watching ? `Watching ${m.name}. Escape leaves.` : `Fighting ${m.name}. You are player ${m.side + 1}.`, 6000);
+  try { net_start(m.side, m.seed, m.mode); } catch (e) { return end(`The match did not start: ${e}`); }
   $('net-bar').hidden = false;
-  match.timer = setInterval(watch, 500);
-  if (!query.has('relay')) rtc(m.side === 0);
+  match.timer = setInterval(look, 500);
+  if (!watching && !query.has('relay')) rtc(m.side === 0);
 }
 function got(data) {
   if (!match) return;
@@ -81,29 +112,69 @@ function got(data) {
 export function netSend(p) {
   if (!match) return;
   // (A copy: p is in the wasm's memory.)
-  if (direct()) { if (dc.bufferedAmount < 8192) dc.send(p.slice()); } else if (ws && ws.readyState === 1 && ws.bufferedAmount < 8192) ws.send(p.slice());
+  if (p[0] === TAPE) { if (ws && ws.readyState === 1) ws.send(p.slice()); } else if (direct()) { if (dc.bufferedAmount < 8192) dc.send(p.slice()); } else if (ws && ws.readyState === 1 && ws.bufferedAmount < 8192) ws.send(p.slice());
 }
-function watch() {
-  if (!match) return;
-  const quiet = performance.now() - match.heard;
-  if (quiet > LOST_MS || (match.told && quiet > 2000)) return end(match.told ? `${match.name} left.` : `Lost touch with ${match.name}.`);
+function look() {
+  if (!match || match.over) return;
   let s;
   try { s = JSON.parse(net_stats()); } catch { return; }
+  if (match.watching) {
+    $('net-info').textContent = s.behind > 90 ? `${match.name} · catching up…` : `watching ${match.name}`;
+    return;
+  }
+  const quiet = performance.now() - match.heard;
+  if (quiet > LOST_MS || (match.told && quiet > 2000)) return end(match.told ? `${match.name} left.` : `Lost touch with ${match.name}.`);
   $('net-info').textContent = quiet > 1500 ? `waiting for ${match.name}…` : `${match.name} · ${Math.round(s.ping)} ms${direct() ? '' : ' (by the server)'}`;
 }
-// The match is over (why: shown); the game is told, if it did not say so itself.
-export function end(why, told) {
+// The match is done with, here.
+function drop() {
   if (!match) return;
   clearInterval(match.timer);
   match = null;
   if (pc) { pc.close(); pc = dc = null; }
   $('net-bar').hidden = true;
-  say({ t: 'leave' });
-  if (!told) net_end();
-  if (why) { openLobby(); line(why, true); }
+  net_end();
+}
+// It ended without a winner (why: shown).
+export function end(why) {
+  if (!match) return;
+  // (What it was is for the server to know, while it is there.)
+  if (match.watching) say({ t: 'watch', on: false });
+  else if (!match.over) say({ t: 'result', w: -1 });
+  drop();
+  openLobby();
+  if (why) lobby_say(why, true);
+}
+// It was fought to its end: the lobby again, and the line kept a little,
+// for the other side to get there too.
+export function netOver(w) {
+  if (!match || match.over) return;
+  const m = match;
+  m.over = true;
+  $('net-bar').hidden = true;
+  if (!m.watching) {
+    say({ t: 'result', w });
+    lobby_say(w < 0 ? 'A draw.' : w === m.side ? 'You won!' : `${m.name} won.`, false);
+  }
+  openLobby();
+  setTimeout(() => { if (match === m) drop(); }, 1500);
+}
+// The server says it is over.
+function overThere(m) {
+  const was = match;
+  if (!was || was.over) return;
+  if (m.why) return end(m.why);
+  if (was.watching) net_finish();
+  setTimeout(() => { if (match === was && !was.over) end(''); }, was.watching ? 10000 : 4000);
 }
 export function leave() {
-  if (match && confirm('Leave the match?')) end('You left the match.');
+  if (!match || match.over) return;
+  if (match.watching) return end('');
+  if (confirm('Leave the match?') && match) {
+    say({ t: 'leave' });
+    drop();
+    openLobby();
+  }
 }
 
 // Straight to the other player: side 0 offers.
@@ -114,7 +185,7 @@ async function rtc(offer) {
     c.binaryType = 'arraybuffer';
     c.onopen = () => { if (pc === p) dc = c; };
     c.onmessage = (e) => { if (pc === p && e.data instanceof ArrayBuffer) got(new Uint8Array(e.data)); };
-    c.onclose = () => { if (pc === p && dc === c) { dc = null; if (match && (match.told || !ws)) end(`${match.name} left.`); } };
+    c.onclose = () => { if (pc === p && dc === c) { dc = null; if (match && !match.over && (match.told || !ws)) end(`${match.name} left.`); } };
   };
   p.onicecandidate = (e) => { if (e.candidate && pc === p) say({ t: 'sig', d: { ice: e.candidate } }); };
   p.ondatachannel = (e) => channel(e.channel);
@@ -145,50 +216,21 @@ function signal(d) {
 }
 
 // ---------------------------------------------------------------- the lobby
-function line(t, bad) { const el = $('net-line'); el.textContent = t; el.classList.toggle('bad', !!bad); }
-function show(what) {
-  for (const n of ['lobby', 'wait']) $(`net-${n}`).hidden = n !== what;
-  if (what === 'wait') line('');
-  focus(what === 'wait' ? $('net-cancel') : $('net-quick'));
-}
-function lobby(m) {
-  $('net-online').textContent = m.online === 1 ? 'Only you are online.' : `${m.online} players online.`;
-  const held = document.activeElement?.dataset?.code;
-  $('net-games').replaceChildren(...m.games.map((g) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = `Fight ${g.name}`;
-    b.dataset.code = g.code;
-    b.onclick = () => join(g.code);
-    return b;
-  }));
-  if (held && $('net-wait').hidden) focus(document.querySelector(`#net-games [data-code="${held}"]`) || $('net-quick'));
-}
-const focus = (el) => { if (open && el) el.focus(); };
-function join(code) { if (code) { hello(); say({ t: 'join', code }); } }
-export function openLobby() {
-  open = true;
-  $('net').hidden = false;
+export function openLobby(code = '') {
+  lobby_open(...kept(), code);
   connect();
-  show('lobby');
-  padWas = ~0;
-  requestAnimationFrame(padLoop);
-}
-function close() {
-  open = false;
-  $('net').hidden = true;
   $('umk3').focus();
 }
-// The invited (…?join=CODE), once the game runs.
+// The invited (...?join=CODE), once the game runs.
 export function invited() {
-  const code = query.get('join');
+  running = true;
+  const code = (query.get('join') || '').slice(0, 4).toUpperCase();
   if (!code) return;
   // (Not before the game has booted: its sound board is set up then.)
   const ready = setInterval(() => {
     if (frames() < 450) return;
     clearInterval(ready);
-    afterHello = () => join(code);
-    openLobby();
+    openLobby(code);
   }, 200);
   const u = new URL(location.href);
   u.searchParams.delete('join');
@@ -196,55 +238,16 @@ export function invited() {
 }
 if (query.get('join')) $('net-invite').hidden = false;
 
-try { $('net-name').value = localStorage.getItem('umk3-name') || ''; } catch { /* none kept */ }
-$('net-quick').onclick = () => { hello(); say({ t: 'quick' }); };
-$('net-host').onclick = () => { hello(); say({ t: 'host' }); };
-$('net-join').onclick = () => join($('net-code').value.trim().toUpperCase());
-$('net-code').onkeydown = (e) => { if (e.key === 'Enter') $('net-join').click(); };
-$('net-cancel').onclick = () => { say({ t: 'leave' }); show('lobby'); };
-$('net-back').onclick = () => { say({ t: 'leave' }); close(); if (ws) { const w = ws; ws = null; w.close(); } };
 $('net-leave').onclick = leave;
-$('net-link').onclick = async () => {
-  const u = new URL(location.href);
-  u.search = u.hash = '';
-  u.searchParams.set('join', $('net-code-shown').textContent);
-  try { await navigator.clipboard.writeText(u.href); $('net-link').textContent = 'Copied'; } catch { prompt('The link:', u.href); }
-  setTimeout(() => { $('net-link').textContent = 'Copy the link'; }, 1500);
-};
-// While the lobby is up its keys are not the game's. (Window, capturing:
-// before the game's own listeners.) In a match, Escape leaves.
-for (const ev of ['keydown', 'keyup']) {
-  window.addEventListener(ev, (e) => {
-    if (open) {
-      if (ev === 'keydown' && e.key === 'Escape') (($('net-wait').hidden) ? $('net-back') : $('net-cancel')).click();
-      if (ev === 'keydown' && e.key === 'Enter' && e.target === $('net-code')) $('net-join').click();
-      if (ev === 'keydown' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { move(e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
-      e.stopImmediatePropagation();
-    } else if (match && ev === 'keydown' && e.key === 'Escape' && !document.fullscreenElement) {
-      setTimeout(leave);
-    }
-  }, true);
+// In a match, Escape leaves.
+window.addEventListener('keydown', (e) => {
+  if (match && !match.over && e.key === 'Escape' && !lobby_is_open() && !document.fullscreenElement) setTimeout(leave);
+}, true);
+// The pointer, over the lobby.
+for (const [ev, pressed] of [['pointermove', false], ['pointerdown', true]]) {
+  $('umk3').addEventListener(ev, (e) => { if (running) lobby_point(e.clientX, e.clientY, pressed, 0); });
 }
-function move(d) {
-  const all = [...document.querySelectorAll('#net button, #net input')].filter((e) => e.offsetParent && !e.disabled);
-  const i = all.indexOf(document.activeElement);
-  focus(all[(i + d + all.length) % all.length]);
-}
-// Pads too.
-let padWas = 0;
-let padBits = () => [0, 0];
-export const usePads = (f) => { padBits = f; };
-function padLoop() {
-  if (!open) return;
-  const b = padBits().reduce((x, y) => x | y, 0);
-  const now = b & ~padWas;
-  padWas = b;
-  if (now & 5) move(-1);
-  else if (now & 10) move(1);
-  else if (now & (16 | 64 | 128 | 2048)) document.activeElement?.click();
-  else if (now & 256) (($('net-wait').hidden) ? $('net-back') : $('net-cancel')).click();
-  requestAnimationFrame(padLoop);
-}
+$('umk3').addEventListener('wheel', (e) => { if (running && e.deltaY) lobby_point(e.clientX, e.clientY, false, e.deltaY < 0 ? 1 : -1); }, { passive: true });
 
 let toastTimer = 0;
 function toast(t, ms) {
@@ -253,4 +256,3 @@ function toast(t, ms) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('net-toast').hidden = true; }, ms);
 }
-addEventListener('pagehide', () => say({ t: 'leave' }));

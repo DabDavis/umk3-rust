@@ -25,6 +25,7 @@ pub mod bot;
 pub mod gpu;
 pub mod input;
 pub mod listgpu;
+pub mod lobby;
 pub mod net;
 pub mod sprite;
 pub mod vecmode;
