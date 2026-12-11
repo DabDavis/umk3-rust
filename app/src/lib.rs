@@ -395,8 +395,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                         }
                         let mut res = Vec::new();
                         for mode in 0..3 {
-                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow };
-                            let off = listgpu::offsets(&fd.quads, pq);
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow, still: fd.still };
+                            let off = fd.offsets(pq);
                             for q in g.quads.iter_mut() {
                                 if q.tag == 0 || mode == 0 {
                                     continue;
@@ -420,8 +420,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                         // UMK3_THALF=1 (with --ppm): the window's picture half-way
                         // from the previous frame (OUT.FRAME.half.ppm).
                         if let (Some(p), true) = (&ppm_out, std::env::var_os("UMK3_THALF").is_some()) {
-                            let off = listgpu::offsets(&fd.quads, pq);
-                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow };
+                            let off = fd.offsets(pq);
+                            let mut g = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow, still: fd.still };
                             for q in g.quads.iter_mut() {
                                 let d = off.get(&q.tag).copied().unwrap_or((0.0, 0.0));
                                 q.x = (q.x + d.0 * 0.5).floor();
@@ -440,11 +440,11 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                     // the erase colour shows through but the frame covers
                     // them (seams between sprites that move differently).
                     if let (Some(pq), true) = (&prev_quads, std::env::var_os("UMK3_GAPCHECK").is_some()) {
-                        let off = listgpu::offsets(&fd.quads, pq);
+                        let off = fd.offsets(pq);
                         let shown = |quads: Vec<listgpu::Quad>, atlas: &mut Vec<u32>| {
                             let mut v = Vec::new();
                             for blank in [fd.blank, fd.blank ^ 1] {
-                                let g = listgpu::FrameData { n: fd.n, quads: quads.clone(), palette: fd.palette.clone(), blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow };
+                                let g = listgpu::FrameData { n: fd.n, quads: quads.clone(), palette: fd.palette.clone(), blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow, still: fd.still };
                                 let mut c = vec![0u8; w * HEIGHT * 4];
                                 listgpu::raster(&g, atlas, &[], &mut c);
                                 v.push(c);
@@ -500,7 +500,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                     prev_quads = Some(fd.quads.clone());
                 }
                 if gpucheck {
-                    let fd2 = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow };
+                    let fd2 = listgpu::FrameData { n: fd.n, quads: fd.quads.clone(), palette: fd.palette.clone(), blank: fd.blank, blank_x: fd.blank_x, width: fd.width, glow: fd.glow, still: fd.still };
                     match listgpu::offscreen(fd2, std::mem::take(&mut all_ups), &mut gpu) {
                         Ok(g) => {
                             let n = a.chunks(4).zip(g.chunks(4)).filter(|(x, y)| x != y).count();

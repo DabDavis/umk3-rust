@@ -43,6 +43,9 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFA5_4EF0, move_slide_recover_2),
     f!(0xFFA5_4F80, move_slide_done),
     f!(0xFF9D_4DE0, release_none),
+    // (Sindel's air fireball again too soon; Cyrax's bombs let go too soon.)
+    f!(0xFF9D_1AD0, release_none),
+    f!(0xFF9D_6640, release_none),
     f!(0xFF9D_7300, do_move_hk),
     f!(0xFF9E_0E20, pre_reptile_bb_hplp),
     f!(0xFF9E_0E50, pre_reptile_bb_check),

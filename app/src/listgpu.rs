@@ -59,6 +59,16 @@ pub struct FrameData {
     pub width: u32,
     /// Whether it glows in full (CRT filter): the title.
     pub glow: bool,
+    /// Nothing moves here (the mode select, with the menu): its letters are
+    /// made anew as the cursor moves, in objects that were other letters.
+    pub still: bool,
+}
+
+impl FrameData {
+    /// [`offsets`] from the frame before.
+    pub fn offsets(&self, prev: &[Quad]) -> HashMap<u64, (f32, f32)> {
+        if self.still { HashMap::new() } else { offsets(&self.quads, prev) }
+    }
 }
 
 /// Changes to the atlas, in order.
@@ -375,6 +385,7 @@ impl Prep {
             b.palette.clone()
         };
         Some(FrameData {
+            still: b.game_state() == 0x14,
             n: b.frames,
             quads,
             palette,
@@ -972,7 +983,7 @@ impl ListGpu {
         match f {
             Some(f) => {
                 self.glow = f.glow;
-                self.back = offsets(&f.quads, self.cur.as_ref().map_or(&[][..], |c| &c.quads));
+                self.back = f.offsets(self.cur.as_ref().map_or(&[][..], |c| &c.quads));
                 self.prev = self.cur.take();
                 self.cur = Some(f);
             }
