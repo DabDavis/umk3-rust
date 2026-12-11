@@ -170,6 +170,8 @@ struct Passes {
     /// Softening `big`, and the CPU's picture (one texel a pixel).
     p_big: wgpu::RenderPipeline,
     p_cpu: wgpu::RenderPipeline,
+    /// The overlay, over either.
+    p_over: wgpu::RenderPipeline,
     /// The glow, and half blurred.
     glow: Target,
     glow_h: Target,
@@ -206,6 +208,10 @@ pub struct Gpu {
     pl: wgpu::PipelineLayout,
     pl2: wgpu::PipelineLayout,
     passes: Option<Passes>,
+    /// What is laid over the foot of the picture, and whether it is.
+    over: Option<(wgpu::Texture, wgpu::BindGroup, u32)>,
+    over_on: bool,
+    p_over: wgpu::RenderPipeline,
     /// The adapter and its backend, for the page's status line.
     adapter: String,
 }
@@ -333,11 +339,12 @@ impl Gpu {
         };
         // (The second: a picture and its glow.)
         let (pl, pl2) = (pl(&[Some(&layout)]), pl(&[Some(&layout), Some(&layout)]));
-        let pipeline = pipeline(&device, &pl, format, "fs", &[]);
+        let p_over = pipeline(&device, &pl, format, "fs", &[], true);
+        let pipeline = pipeline(&device, &pl, format, "fs", &[], false);
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None }
+        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over }
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -360,6 +367,34 @@ impl Gpu {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(self.pw * 4), rows_per_image: Some(HEIGHT as u32) },
             wgpu::Extent3d { width: self.pw, height: HEIGHT as u32, depth_or_array_layers: 1 },
         );
+    }
+
+    /// What is laid over the last lines of the picture from now on (RGBA, as
+    /// wide as the picture), if anything.
+    pub fn overlay(&mut self, rgba: Option<&[u8]>) {
+        self.over_on = rgba.is_some();
+        let Some(rgba) = rgba else { return };
+        let rows = rgba.len() as u32 / 4 / self.pw;
+        let size = wgpu::Extent3d { width: self.pw, height: rows, depth_or_array_layers: 1 };
+        if self.over.as_ref().is_none_or(|o| o.2 != rows) {
+            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("overlay"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+            let bind = bind_group(&self.device, &self.layout, &view, &self.sampler);
+            self.over = Some((tex, bind, rows));
+        }
+        let Some((tex, ..)) = &self.over else { return };
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(self.pw * 4), rows_per_image: Some(rows) };
+        self.queue.write_texture(tex.as_image_copy(), rgba, layout, size);
     }
 
     /// Draws the list (sprites `t` of the way from the last frame) if
@@ -413,10 +448,22 @@ impl Gpu {
         let ps = self.passes.as_mut().filter(|_| filter != Filter::Off);
         let glow_due = filter == Filter::Crt && ps.is_some_and(|p| n.is_none() || std::mem::replace(&mut p.glow_n, n) != n);
         let ps = self.passes.as_ref().filter(|_| filter != Filter::Off);
+        // The overlay, over the picture just drawn at `at` (x, y, w, h).
+        let over = self.over.as_ref().filter(|_| self.over_on);
+        let lay = |pass: &mut wgpu::RenderPass, pipe: &wgpu::RenderPipeline, at: [f32; 4]| {
+            let Some((_, bind, rows)) = over else { return };
+            let h = at[3] * *rows as f32 / HEIGHT as f32;
+            pass.set_viewport(at[0], at[1] + at[3] - h, at[2], h, 0.0, 1.0);
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, bind, &[]);
+            pass.draw(0..3, 0..1);
+        };
         if let Some(p) = ps {
+            let rect = p.rect.map(|v| v as f32);
             if vector {
                 let mut pass = begin(&mut enc, &p.soft.view);
                 self.list.draw(&self.queue, &mut pass, t, None);
+                lay(&mut pass, &self.p_over, [0.0, 0.0, rect[0], rect[1]]);
             } else {
                 if use_list {
                     let mut pass = begin(&mut enc, &p.big.view);
@@ -426,6 +473,7 @@ impl Gpu {
                 pass.set_pipeline(if use_list { &p.p_big } else { &p.p_cpu });
                 pass.set_bind_group(0, if use_list { &p.big.bind } else { &self.bind }, &[]);
                 pass.draw(0..3, 0..1);
+                lay(&mut pass, &p.p_over, [0.0, 0.0, rect[0], HEIGHT as f32]);
             }
             if filter == Filter::Crt && glow_due {
                 let bright = if self.list.glow() { &p.p_bright } else { &p.p_bright_rest };
@@ -455,6 +503,9 @@ impl Gpu {
                     pass.set_bind_group(0, &self.bind, &[]);
                     pass.draw(0..3, 0..1);
                 }
+            }
+            if ps.is_none() {
+                lay(&mut pass, &self.p_over, [(w - vw) / 2.0, (h - vh) / 2.0, vw, vh]);
             }
         }
         self.queue.submit([enc.finish()]);
@@ -493,7 +544,7 @@ impl Gpu {
         };
         // (The glow as wide on any screen: a texel about 1.5 game pixels.)
         let small = [self.pw * 2 / 3, rows * 2 / 3];
-        let pipe = |f, c: &[(&str, f64)]| pipeline(&self.device, if f == "fs_crt" { &self.pl2 } else { &self.pl }, self.format, f, c);
+        let pipe = |f, c: &[(&str, f64)]| pipeline(&self.device, if f == "fs_crt" { &self.pl2 } else { &self.pl }, self.format, f, c, false);
         let p = Passes {
             rect,
             vector,
@@ -503,6 +554,7 @@ impl Gpu {
             soft: target([rect[0], if vector { rect[1] } else { rows }]),
             p_big: pipe("fs_lines", &[("KX", k[0] as f64)]),
             p_cpu: pipe("fs_lines", &[]),
+            p_over: pipeline(&self.device, &self.pl, self.format, "fs_lines", &[], true),
             glow: target(small),
             glow_h: target(small),
             p_show: pipe("fs_show", &[]),
@@ -516,7 +568,7 @@ impl Gpu {
     }
 }
 
-fn pipeline(device: &wgpu::Device, pl: &wgpu::PipelineLayout, format: wgpu::TextureFormat, fs: &str, constants: &[(&str, f64)]) -> wgpu::RenderPipeline {
+fn pipeline(device: &wgpu::Device, pl: &wgpu::PipelineLayout, format: wgpu::TextureFormat, fs: &str, constants: &[(&str, f64)], blend: bool) -> wgpu::RenderPipeline {
     let mut src = SHADER.to_string();
     for (n, v) in constants {
         src = src.replace(&format!("const {n}: f32 = 1.0;"), &format!("const {n}: f32 = {v:.4};"));
@@ -529,7 +581,11 @@ fn pipeline(device: &wgpu::Device, pl: &wgpu::PipelineLayout, format: wgpu::Text
         fragment: Some(wgpu::FragmentState {
             module: shader,
             entry_point: Some(fs),
-            targets: &[Some(format.into())],
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: blend.then_some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
             compilation_options: Default::default(),
         }),
         primitive: wgpu::PrimitiveState::default(),

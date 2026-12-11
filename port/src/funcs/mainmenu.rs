@@ -9,6 +9,7 @@
 
 use crate::ctx::Ctx;
 use crate::Func;
+use std::collections::VecDeque;
 
 /// Resume points: addresses no ROM code has (RET = the process-stack
 /// call's own address + 70h).
@@ -65,6 +66,23 @@ struct Line {
     lit: bool,
 }
 
+/// Controls pressed at once.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pressed {
+    pub bits: u16,
+    /// With something pressed before still held.
+    pub with: bool,
+    /// A while after the one before.
+    pub later: bool,
+}
+
+/// The presses kept.
+const KEPT: usize = 32;
+/// Frames after which a press is a thing of its own, and up to which two
+/// buttons count as pressed at once.
+const LATER: u32 = 40;
+const AT_ONCE: u32 = 2;
+
 /// The menu's state, and what the window and the page share with it.
 #[derive(Default, Clone)]
 pub struct Menu {
@@ -76,6 +94,17 @@ pub struct Menu {
     let_go: bool,
     /// Each side's health last frame, and the frames since it changed.
     health: [(u16, u32); 2],
+    /// Practice: the fighters are on screen; what each side holds (bits as
+    /// the app's input.rs has them: the stick, HP BL HK, LP LK RN), what
+    /// it pressed lately, and whether the side not practising did at all.
+    pub fighting: bool,
+    pub pads: [u16; 2],
+    pub history: [VecDeque<Pressed>; 2],
+    pub other: bool,
+    /// Counts the changes of those.
+    pub pads_n: u32,
+    /// The frames since each side last pressed something.
+    since: [u32; 2],
     /// The picture filter and vector mode as they are (set by the host).
     pub filter: u8,
     pub vector: bool,
@@ -727,6 +756,7 @@ fn practice(c: &mut Ctx, side: usize) {
     m.side = side;
     m.let_go = false;
     m.health = Default::default();
+    m.fighting = false;
     both_in(c, side, 0);
 }
 
@@ -763,6 +793,50 @@ impl Menu {
         self.dirty = true;
     }
 
+    /// The side practising.
+    pub fn side(&self) -> usize {
+        self.side
+    }
+
+    /// Nothing has been pressed.
+    fn forget(&mut self) {
+        self.pads = [0; 2];
+        self.history = Default::default();
+        self.other = false;
+        self.since = [LATER; 2];
+        self.pads_n = self.pads_n.wrapping_add(1);
+    }
+
+    /// What the sides hold in this frame.
+    fn watch(&mut self, pads: [u16; 2]) {
+        for (n, held) in pads.into_iter().enumerate() {
+            let was = std::mem::replace(&mut self.pads[n], held);
+            self.since[n] = self.since[n].saturating_add(1);
+            if held == was {
+                continue;
+            }
+            self.pads_n = self.pads_n.wrapping_add(1);
+            let new = held & !was;
+            if new == 0 {
+                continue;
+            }
+            self.other |= n != self.side;
+            let since = std::mem::take(&mut self.since[n]);
+            let h = &mut self.history[n];
+            match h.back_mut() {
+                // (Two buttons are seldom pressed in the very same frame.)
+                Some(l) if since <= AT_ONCE && (new | l.bits) & 15 == 0 => l.bits |= new,
+                last => {
+                    let later = last.is_some() && since >= LATER;
+                    h.push_back(Pressed { bits: new, with: held & was != 0, later });
+                    if h.len() > KEPT {
+                        h.pop_front();
+                    }
+                }
+            }
+        }
+    }
+
     /// Practice's part of a frame, before the game's: `ram` reads and
     /// writes a word, `ports` are the inputs (the caller puts the real
     /// ones back after the frame).
@@ -771,7 +845,12 @@ impl Menu {
         if !self.practice {
             return out;
         }
-        match rd(GAME_STATE) {
+        let state = rd(GAME_STATE);
+        self.fighting = matches!(state, 2 | 5 | 7);
+        if state == 4 {
+            self.forget();
+        }
+        match state {
             1 => self.practice = false,
             // The fighter select: once this side has picked, its stick and
             // buttons are the other side's.
@@ -807,6 +886,31 @@ impl Menu {
             }
             _ => {}
         }
+        if self.fighting {
+            self.watch([0, 1].map(|n| !ports[0] >> (8 * n) & 0x7F | (!ports[1] >> (4 * n) & 7) << 7));
+        }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn presses() {
+        let mut m = Menu::default();
+        m.forget();
+        // Down, then forward with down held, then both punches a frame apart.
+        for (bits, frames) in [(2, 5), (2 | 8, 5), (8, 5), (0, 5), (0x10, 1), (0x90, 5), (0, 60), (1, 1)] {
+            for _ in 0..frames {
+                m.watch([bits, 0]);
+            }
+        }
+        let p = |bits, with, later| Pressed { bits, with, later };
+        assert_eq!(Vec::from(m.history[0].clone()), [p(2, false, false), p(8, true, false), p(0x90, false, false), p(1, false, true)]);
+        assert!(!m.other);
+        m.watch([1, 4]);
+        assert!(m.other);
     }
 }

@@ -211,6 +211,7 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         net: None,
         lobby: umk3::lobby::Lobby::new(pw),
         lobby_up: false,
+        hud: Default::default(),
         lobby_at: 0.0,
         nav: (0, 0.0),
         ports,
@@ -621,6 +622,8 @@ struct Game {
     lobby: umk3::lobby::Lobby,
     /// It was open when last looked at.
     lobby_up: bool,
+    /// Practice's controls and history.
+    hud: umk3::hud::Hud,
     /// When its picture was last drawn (ms).
     lobby_at: f64,
     /// The pads' directions and buttons as it last saw them, and when a
@@ -1062,6 +1065,10 @@ impl Game {
         let t3 = now();
         let Some((g, _)) = self.gpu.as_mut() else { return };
         g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
+        let b = &self.machine.board;
+        if let Some(strip) = self.hud.update(&b.menu, &b.rom, &b.gfx, self.pw) {
+            g.overlay(strip);
+        }
         g.draw(self.use_list && !lobby, lt);
         perf_add(3, now() - t3);
         perf_add(4, 1.0);

@@ -23,6 +23,7 @@
 mod audio;
 pub mod bot;
 pub mod gpu;
+pub mod hud;
 pub mod input;
 pub mod listgpu;
 pub mod lobby;

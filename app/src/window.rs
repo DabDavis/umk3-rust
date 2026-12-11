@@ -49,6 +49,8 @@ struct Shared {
     /// The picture filter (F7 steps through).
     filter: AtomicU8,
     controls: Mutex<input::Controls>,
+    /// Practice's strip as it is from now on, until the window takes it.
+    hud: Mutex<Option<Option<Vec<u8>>>>,
     /// The menu's wait for a key or button to give to a control.
     bind: Mutex<Bind>,
     /// Atlas changes not yet taken by the window, in order, and the latest
@@ -114,6 +116,7 @@ struct Pacer {
     next: Instant,
     rgba: Vec<u8>,
     prep: crate::listgpu::Prep,
+    hud: crate::hud::Hud,
 }
 
 impl Pacer {
@@ -182,6 +185,9 @@ impl Pacer {
                 p.0 = b.frames;
                 p.1.copy_from_slice(&self.rgba);
             }
+            if let Some(strip) = self.hud.update(&b.menu, &b.rom, &b.gfx, self.opts.picture_width()) {
+                *self.shared.hud.lock().unwrap() = Some(strip.map(<[u8]>::to_vec));
+            }
             let mut l = self.shared.list.lock().unwrap();
             l.0.extend(ups);
             l.1 = Some((b.frames, f));
@@ -230,7 +236,7 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
         }
     };
     let _ = ready.send(Ok(()));
-    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep }));
+    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep, hud: Default::default() }));
     let inner = pacer.clone();
     machine.board.on_inner_frame = Some(Box::new(move |b| inner.borrow_mut().frame_done(b)));
     loop {
@@ -328,6 +334,9 @@ impl Renderer {
                 drop(p);
                 g.upload(&self.rgba);
             }
+        }
+        if let Some(strip) = self.shared.hud.lock().unwrap().take() {
+            g.overlay(strip.as_deref());
         }
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
         g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
@@ -472,6 +481,7 @@ pub fn play(opts: Opts) -> ExitCode {
         filter: AtomicU8::new(opts.filter),
         controls: Mutex::new(controls_file().and_then(|p| std::fs::read_to_string(p).ok()).map_or_else(Default::default, |t| input::Controls::from_text(&t))),
         bind: Default::default(),
+        hud: Mutex::new(None),
         list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();
