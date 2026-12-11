@@ -9,7 +9,7 @@
 //! those with a "do" for the host itself ("hi", "close", "name", "invite").
 
 pub mod art;
-mod json;
+pub mod json;
 
 use art::{Art, Canvas, Font, Rgb, FACES, H};
 use json::{quote, Json};

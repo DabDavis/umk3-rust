@@ -158,7 +158,7 @@ function join(c, m) {
   const r = rooms.get(clean(m.code, 8).toUpperCase());
   if (!r) return err(c, 'There is no room with that code.');
   if (r === c.room) return;
-  if (r.host.ver !== c.ver) return err(c, 'That room has another version of the game (or a custom level). Both reload the page.');
+  if (r.host.ver !== c.ver) return err(c, 'That room has another version of the game (or a custom level). Both need the newest: reload the page, or download it again.');
   if (r.kicked.has(c.id)) return err(c, 'The host put you out of that room.');
   if (r.line.length >= r.max) return err(c, 'That room is full.');
   if (r.pass && clean(m.pass, 12).toUpperCase() !== r.pass) {
@@ -255,7 +255,7 @@ function onText(c, text) {
   try { m = JSON.parse(text); } catch { return; }
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hi') {
-    if (m.v !== 2) return err(c, 'There is a new version of the game: reload the page.');
+    if (m.v !== 2) return err(c, 'There is a new version of the game: reload the page, or download it again.');
     let name = clean(m.name, 12).toUpperCase() || 'KOMBATANT';
     if (offends(name)) return err(c, 'Not with that name.', { name: true });
     const taken = new Set([...clients].filter((o) => o !== c && o.ver).map((o) => o.name));

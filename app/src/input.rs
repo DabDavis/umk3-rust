@@ -311,7 +311,9 @@ pub struct Pads {
 
 impl Pads {
     pub fn new() -> Pads {
+        // (UMK3_NOPADS=1: none, for checks.)
         let gilrs = match gilrs::Gilrs::new() {
+            _ if std::env::var_os("UMK3_NOPADS").is_some() => None,
             Ok(g) => Some(g),
             Err(e) => {
                 eprintln!("gamepads: {e}");

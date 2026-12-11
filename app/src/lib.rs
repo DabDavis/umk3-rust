@@ -26,8 +26,12 @@ pub mod gpu;
 pub mod hud;
 pub mod input;
 pub mod listgpu;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod line;
 pub mod lobby;
 pub mod net;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod online;
 pub mod sprite;
 pub mod vecmode;
 pub mod roms;
@@ -59,6 +63,9 @@ pub struct Opts {
     pub vector: bool,
     /// Where vector mode keeps its results.
     pub vector_cache: Option<String>,
+    /// Online: another server than the usual (checks), and a room to go to.
+    pub server: Option<String>,
+    pub join: Option<String>,
     /// A level patch (the level editor's: program ROM words) applied to the ROM at start.
     pub patch: Option<String>,
 }
@@ -158,6 +165,21 @@ pub fn quiet_panics() {
             hook(i)
         }
     }));
+}
+
+/// The credits (CMOS byte 1401AA0h) raised to `n`, the coin bytes'
+/// checksum (seven bytes from there, summed, complemented: 1401B10h)
+/// rewritten; nothing if that checksum is bad (the game is to reset them).
+pub fn credits_top_up(cmos: &mut [u16], n: u16) {
+    let at = |a: u32| ((a - 0x0140_0000) >> 4) as usize;
+    let Some(sum_at) = Some(at(0x0140_1B10)).filter(|&i| i < cmos.len()) else { return };
+    let sum = |c: &[u16]| !(0..7).fold(0u16, |s, i| s.wrapping_add(c[at(0x0140_1AA0) + i] & 0xff)) & 0xff;
+    if sum(cmos) != cmos[sum_at] & 0xff || cmos[at(0x0140_1AA0)] & 0xff >= n {
+        return;
+    }
+    let i = at(0x0140_1AA0);
+    cmos[i] = (cmos[i] & 0xff00) | n;
+    cmos[sum_at] = (cmos[sum_at] & 0xff00) | sum(cmos);
 }
 
 pub fn save_cmos(m: &Machine, o: &Opts) {
@@ -557,11 +579,107 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     code
 }
 
+/// A file among the player's settings (its directory is made).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn config(file: &str) -> Option<std::path::PathBuf> {
+    let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    let dir = var("UMK3_CONFIG").or_else(|| {
+        let dir = var("XDG_CONFIG_HOME").or_else(|| var("APPDATA")).or_else(|| var("HOME").map(|h| h.join(".config")))?;
+        Some(dir.join("umk3-rust"))
+    })?;
+    let _ = std::fs::create_dir_all(&dir);
+    Some(dir.join(file))
+}
+
+/// Says why the game cannot go on: in the terminal, and in a box when
+/// there may be none.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn complain(why: &str) {
+    use std::io::IsTerminal;
+    eprintln!("{why}");
+    if !std::io::stderr().is_terminal() && std::env::var_os("UMK3_NODIALOG").is_none() {
+        rfd::MessageDialog::new().set_title("UMK3").set_description(why).set_level(rfd::MessageLevel::Error).show();
+    }
+}
+
+/// The ROM set, when none is named: umk3.zip (and mk3.zip, of a split set)
+/// beside the program, here, or where it was last time; else the player
+/// is asked.
+#[cfg(not(target_arch = "wasm32"))]
+fn find_zip() -> Result<String, String> {
+    let good = |z: &str| {
+        let data: Result<Vec<Vec<u8>>, String> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect();
+        data.and_then(|d| roms::from_zips(&d.iter().map(Vec::as_slice).collect::<Vec<_>>()).map(drop))
+    };
+    let kept = config("rom.txt");
+    let mut tries: Vec<String> = kept.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| s.trim().to_string()).into_iter().collect();
+    let mut dirs = vec![];
+    if let Ok(exe) = std::env::current_exe() {
+        // (A Mac's program is three directories down in its bundle.)
+        dirs.extend(exe.ancestors().skip(1).take(if cfg!(target_os = "macos") { 4 } else { 1 }).map(|d| d.to_path_buf()));
+    }
+    dirs.extend(std::env::current_dir());
+    dirs.extend(kept.as_ref().and_then(|p| p.parent()).map(|d| d.to_path_buf()));
+    for d in dirs {
+        let at = |f: &str| Some(d.join(f)).filter(|p| p.exists()).map(|p| p.to_string_lossy().into_owned());
+        if let Some(u) = at("umk3.zip") {
+            tries.push(u.clone());
+            tries.extend(at("mk3.zip").map(|m| format!("{u},{m}")));
+        }
+    }
+    if let Some(z) = tries.into_iter().find(|z| good(z).is_ok()) {
+        return Ok(z);
+    }
+    if std::env::var_os("UMK3_NODIALOG").is_some() {
+        return Err("no ROM set: umk3 --zip umk3.zip".into());
+    }
+    rfd::MessageDialog::new()
+        .set_title("UMK3")
+        .set_description("The game needs your own MAME ROM set of Ultimate Mortal Kombat 3 (umk3.zip): choose it next. Of a split set, choose umk3.zip and mk3.zip together.")
+        .show();
+    loop {
+        let Some(files) = rfd::FileDialog::new().set_title("Your umk3.zip").add_filter("ROM set", &["zip"]).pick_files() else {
+            return Err("no ROM set was chosen".into());
+        };
+        let z = files.iter().map(|f| f.to_string_lossy().into_owned()).collect::<Vec<_>>().join(",");
+        match good(&z) {
+            Ok(()) => {
+                if let Some(p) = &kept {
+                    let _ = std::fs::write(p, &z);
+                }
+                return Ok(z);
+            }
+            Err(e) => drop(rfd::MessageDialog::new().set_title("UMK3").set_description(format!("That is not the set: {e}")).set_level(rfd::MessageLevel::Error).show()),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const HELP: &str = "umk3 [OPTIONS]             the game, in a window
+umk3 run FRAMES [OPTIONS]  without one
+umk3 level [ID]            the stages' layers
+
+  --zip umk3.zip     your ROM set (umk3.zip,mk3.zip of a split one)
+  --wide W:H         the picture's shape (a window: 16:9 unless said; 4:3 is the arcade's)
+  --filter N         0 off, 1 smooth, 2 arcade CRT (F7 in the game)
+  --vector           vector mode (F8)
+  --join CODE        to a room of the online lobby
+  --cmos FILE        where the settings and scores are kept
+  --version";
+
 /// The command line (main.rs).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn cli() -> ExitCode {
     quiet_panics();
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{HELP}");
+        return ExitCode::SUCCESS;
+    }
+    if args.iter().any(|a| a == "--version") {
+        println!("umk3 {} {}-{}", env!("CARGO_PKG_VERSION"), net::VERSION, umk3_port::GAME);
+        return ExitCode::SUCCESS;
+    }
     let build = |f: &str| format!("../umk3/build/{f}");
     let o = Opts {
         prog: arg(&args, "--prog").or(std::env::var("UMK3_PROG").ok()).unwrap_or(build("umk3_l12_prog.bin")),
@@ -575,6 +693,8 @@ pub fn cli() -> ExitCode {
         vector: args.iter().any(|a| a == "--vector"),
         vector_cache: arg(&args, "--vector-cache"),
         patch: arg(&args, "--patch"),
+        server: arg(&args, "--server"),
+        join: arg(&args, "--join").map(|c| c.to_uppercase()),
         wide: match wide_margin(&args) {
             Ok(m) => m,
             Err(e) => {
@@ -592,7 +712,28 @@ pub fn cli() -> ExitCode {
             headless(&o, frames, arg(&args, "--ppm"), every, &args)
         }
         Some("level") => level(&o, &args),
-        _ => window::play(o),
+        _ => {
+            let mut o = o;
+            // (Dropped on the program: umk3 FILE.zip.)
+            let dropped: Vec<&str> = args[1..].iter().map(String::as_str).take_while(|a| a.to_lowercase().ends_with(".zip")).collect();
+            if o.zip.is_none() && !dropped.is_empty() {
+                o.zip = Some(dropped.join(","));
+            }
+            if o.zip.is_none() && !std::path::Path::new(&o.prog).exists() {
+                match find_zip() {
+                    Ok(z) => o.zip = Some(z),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            if !args.iter().any(|a| a == "--wide") {
+                o.wide = wide_margin(&["--wide".into()]).unwrap_or(0);
+            }
+            o.cmos = o.cmos.or_else(|| config("cmos.bin").map(|p| p.to_string_lossy().into_owned()));
+            window::play(o)
+        }
     }
 }
 

@@ -7,7 +7,7 @@ use umk3::{script, Opts};
 
 fn run(inputs: &str, pokes: &str, margin: usize, press: Option<(u64, usize, u16)>, end: u64, from: u64) -> Vec<u64> {
     let b = |f: &str| format!("../umk3/build/{f}");
-    let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: "none".into(), cmos: None, cmos_init: Some(b("play_cmos.bin")), wide: margin, exact: false, filter: 0, vector: false, vector_cache: None, patch: None };
+    let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: "none".into(), cmos: None, cmos_init: Some(b("play_cmos.bin")), wide: margin, exact: false, filter: 0, vector: false, vector_cache: None, patch: None, server: None, join: None };
     let mut m = umk3::load(&o).unwrap();
     m.board.lists = true;
     m.board.early = std::env::var_os("UMK3_LATE").is_none();

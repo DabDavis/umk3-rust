@@ -18,7 +18,17 @@ wgpu = "31"
 pollster = "0.4"
 winit = "0.30"
 cpal = "0.15"
-
+# Online play (line.rs): the lobby's WebSocket, and WebRTC as the browsers'.
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+webrtc = "0.14"
+bytes = "1"
+serde_json = "1"
+# The ROM set's file dialog; the invite link.
+rfd = { version = "0.18" }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # WebGL2 only: wgpu's WebGPU backend's closures are not unwind-safe, which

@@ -32,7 +32,7 @@ fn main() {
     let nth: i64 = std::env::var("UMK3_NETPIC").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let mk = |wide: usize, me: usize| {
         let b = |f: &str| format!("../umk3/build/{f}");
-        let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: b("umk3_snd.bin"), cmos: None, cmos_init: None, wide, exact: false, filter: 0, vector: false, vector_cache: None, patch: None };
+        let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: b("umk3_snd.bin"), cmos: None, cmos_init: None, wide, exact: false, filter: 0, vector: false, vector_cache: None, patch: None, server: None, join: None };
         let mut main = umk3::load(&o).unwrap();
         main.board.lists = wide > 0;
         main.board.early = true;

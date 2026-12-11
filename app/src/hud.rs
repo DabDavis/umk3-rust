@@ -38,13 +38,37 @@ pub struct Hud {
     art: Option<Art>,
     /// The menu's count when the strip was drawn.
     n: Option<u32>,
+    /// The note on the strip instead.
+    note: Option<String>,
     strip: Vec<u8>,
 }
 
 impl Hud {
     /// Draws the strip anew if it has changed: `Some` of what is to be
     /// shown from now on (`None`: nothing). `pw` is the picture's width.
-    pub fn update(&mut self, menu: &Menu, rom: &[u16], gfx: &[u8], pw: usize) -> Option<Option<&[u8]>> {
+    /// `note`: a line of text instead (a match's).
+    pub fn update(&mut self, menu: &Menu, note: Option<&str>, rom: &[u16], gfx: &[u8], pw: usize) -> Option<Option<&[u8]>> {
+        if note != self.note.as_deref() {
+            self.note = note.map(Into::into);
+            // (What is under it: anew.)
+            self.n = None;
+            let Some(note) = note else { return Some(None) };
+            let a = self.art.get_or_insert_with(|| Art::new(rom, gfx));
+            let mut cv = Canvas::new(pw);
+            cv.px.fill(0);
+            let text = a.cut(Font::Small, &note.to_uppercase(), pw as i32 - 24);
+            let w = a.width(Font::Small, &text) + 12;
+            let (x, y) = (pw as i32 - w - 4, H - 17);
+            solid(&mut cv, x, y, w, 14, 150, false);
+            cv.small(a, x + 6, y + 3, &text, WHITE);
+            solid(&mut cv, x, y, w, 14, 150, true);
+            self.strip.clear();
+            self.strip.extend_from_slice(&cv.px[TOP as usize * pw * 4..]);
+            return Some(Some(&self.strip));
+        }
+        if note.is_some() {
+            return None;
+        }
         if menu.practice && self.art.is_none() {
             self.art = Some(Art::new(rom, gfx));
         }

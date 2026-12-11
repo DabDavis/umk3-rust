@@ -31,21 +31,6 @@ const AUTO_COINS: u32 = 4;
 const START_CREDITS: u16 = 30;
 const CREDITS_AT: u64 = 1200;
 
-/// The credits (CMOS byte 1401AA0h) raised to `n`, the coin bytes'
-/// checksum (seven bytes from there, summed, complemented: 1401B10h)
-/// rewritten; nothing if that checksum is bad (the game is to reset them).
-fn credits_top_up(cmos: &mut [u16], n: u16) {
-    let at = |a: u32| ((a - 0x0140_0000) >> 4) as usize;
-    let Some(sum_at) = Some(at(0x0140_1B10)).filter(|&i| i < cmos.len()) else { return };
-    let sum = |c: &[u16]| !(0..7).fold(0u16, |s, i| s.wrapping_add(c[at(0x0140_1AA0) + i] & 0xff)) & 0xff;
-    if sum(cmos) != cmos[sum_at] & 0xff || cmos[at(0x0140_1AA0)] & 0xff >= n {
-        return;
-    }
-    let i = at(0x0140_1AA0);
-    cmos[i] = (cmos[i] & 0xff00) | n;
-    cmos[sum_at] = (cmos[sum_at] & 0xff00) | sum(cmos);
-}
-
 #[wasm_bindgen]
 extern "C" {
     /// Samples at the DCS rate (31250 Hz), -1..1.
@@ -469,14 +454,12 @@ fn hush(d: &mut umk3_port::native::dcs::Dcs) {
     d.write_latch(0);
 }
 
-/// What two players' games must have the same: the protocol and the ROM
-/// (a custom level is in it).
+/// What two players' games must have the same.
 #[wasm_bindgen]
 pub fn net_id() -> String {
     with_game(|g| {
         let m = g.net.as_ref().map_or(&g.machine, |n| &n.parked);
-        let h = m.board.rom.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &w| (h ^ w as u64).wrapping_mul(0x100_0000_01b3));
-        format!("{}-{h:016x}", net::VERSION)
+        net::id(&m.board.rom)
     })
     .unwrap_or_default()
 }
@@ -1022,7 +1005,7 @@ impl Game {
             if online {
                 // (That CMOS is the match's.)
             } else if self.count == CREDITS_AT {
-                credits_top_up(&mut b.cmos, START_CREDITS);
+                umk3::credits_top_up(&mut b.cmos, START_CREDITS);
             }
             FRAMES.with(|f| f.set(b.frames as f64));
             if self.count % 274 == 0 && !online {
@@ -1066,7 +1049,7 @@ impl Game {
         let Some((g, _)) = self.gpu.as_mut() else { return };
         g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
         let b = &self.machine.board;
-        if let Some(strip) = self.hud.update(&b.menu, &b.rom, &b.gfx, self.pw) {
+        if let Some(strip) = self.hud.update(&b.menu, None, &b.rom, &b.gfx, self.pw) {
             g.overlay(strip);
         }
         g.draw(self.use_list && !lobby, lt);

@@ -181,6 +181,23 @@ The native machine's beam position (what the game's random numbers read)
 counts the game code's memory accesses only, not the interrupt's drawing,
 so how the picture is made never changes the game.
 
+## Playing it: the dev builds
+
+https://github.com/DabDavis/umk3-rust/releases has the window version for
+Linux, Windows and macOS. Nothing of the game is in it: it asks for your own MAME ROM
+set (`umk3.zip`; of a split set also `mk3.zip`) the first time, or takes one put
+beside the program or dropped on it. Settings are kept in
+`~/.config/umk3-rust` (Windows: `%APPDATA%\umk3-rust`).
+
+Online is in the mode select: the same lobby and rooms as in the browser, and
+browser and window players fight each other (`app/src/online.rs`,
+`app/src/line.rs`: the server's WebSocket, and WebRTC straight to the other
+player). Both need the same game: `umk3 --version` ends in a digest of its source
+(`port/build.rs`). `--join CODE` goes to a room, F11 is full screen,
+Escape (twice) leaves a match.
+
+They are built by `.github/workflows/release.yml` from a tag (`dev-*` or `v*`).
+
 ## In the browser
 
 `web/` builds the same game for the browser (https://texturepacks.art/umk3/): the

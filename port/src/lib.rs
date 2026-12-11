@@ -19,6 +19,9 @@ pub mod native;
 
 pub use ctx::{Ctx, Mem};
 
+/// The game's code, as a digest (build.rs).
+pub const GAME: &str = env!("UMK3_GAME");
+
 /// A rewritten function.
 pub struct Func {
     /// Entry address (TMS34010 bit address in the program ROM).

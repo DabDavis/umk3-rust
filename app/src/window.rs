@@ -14,6 +14,7 @@
 
 use crate::gpu::Gpu;
 use crate::input;
+use crate::online::{Frame, Input, Online, Whose};
 use crate::Opts;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -25,10 +26,10 @@ use std::time::{Duration, Instant};
 use umk3_port::native::machine::{Board, FRAME_SECONDS, HEIGHT};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, WindowEvent};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
+use winit::window::{Fullscreen, Window, WindowId};
 
 /// What the window and the game thread share.
 struct Shared {
@@ -53,6 +54,11 @@ struct Shared {
     hud: Mutex<Option<Option<Vec<u8>>>>,
     /// The menu's wait for a key or button to give to a control.
     bind: Mutex<Bind>,
+    /// Online play: whose the controls are (a [`Whose`]), what came for
+    /// the lobby, and the pads as they are.
+    whose: AtomicU8,
+    inputs: Mutex<Vec<Input>>,
+    pads: Mutex<[(u16, u32); 2]>,
     /// Atlas changes not yet taken by the window, in order, and the latest
     /// game frame's list (frame number; None: not drawable). One lock, so
     /// the window never takes a list without the sprites it uses.
@@ -69,22 +75,16 @@ enum Bind {
     Done,
 }
 
-/// Where the controls are kept: UMK3_CONTROLS, else in the user's
-/// settings directory.
+/// Where the controls are kept: UMK3_CONTROLS, else with the settings.
 fn controls_file() -> Option<std::path::PathBuf> {
-    let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
-    if let Some(p) = var("UMK3_CONTROLS") {
-        return Some(p);
+    match std::env::var_os("UMK3_CONTROLS").filter(|v| !v.is_empty()) {
+        Some(p) => Some(p.into()),
+        None => crate::config("controls.txt"),
     }
-    let dir = var("XDG_CONFIG_HOME").or_else(|| var("APPDATA")).or_else(|| var("HOME").map(|h| h.join(".config")))?;
-    Some(dir.join("umk3-rust").join("controls.txt"))
 }
 
 fn save_controls(c: &input::Controls) {
     let Some(p) = controls_file() else { return };
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
     if let Err(e) = std::fs::write(&p, c.text()) {
         eprintln!("{}: {e}", p.display());
     }
@@ -117,6 +117,17 @@ struct Pacer {
     rgba: Vec<u8>,
     prep: crate::listgpu::Prep,
     hud: crate::hud::Hud,
+    /// The pictures shown.
+    shown: u64,
+    /// Frames gone by inside one rewrite.
+    inner: u32,
+}
+
+/// What there is to show after a frame.
+enum Show<'a> {
+    Game,
+    Page(&'a [u8]),
+    Nothing,
 }
 
 impl Pacer {
@@ -148,7 +159,8 @@ impl Pacer {
 
     /// A frame went by: picture, sound, CMOS, wait for the frame's time,
     /// then the inputs for the next. False once the window has closed.
-    fn frame_done(&mut self, b: &mut Board) -> bool {
+    /// `online`: the frame is a match's (or none went by in one).
+    fn frame_done(&mut self, b: &mut Board, show: Show, online: bool, note: Option<&str>) -> bool {
         // The menu's options, and the keys that do the same.
         if let Some(v) = b.menu.want_filter.take() {
             self.shared.filter.store(v, Ordering::Relaxed);
@@ -158,17 +170,36 @@ impl Pacer {
         }
         b.menu.filter = self.shared.filter.load(Ordering::Relaxed);
         b.menu.vector = self.shared.vector.load(Ordering::Relaxed);
-        self.binding(b);
+        if !online {
+            self.binding(b);
+        }
         let s = std::mem::take(&mut b.sound.samples);
         if let Some(a) = self.audio.as_mut() {
             a.push(&s, umk3_port::native::dcs::SAMPLE_RATE as f64);
         }
-        if b.frames % 274 == 0 {
+        // (A match's CMOS is not the player's.)
+        if b.frames == CREDITS_AT && !online {
+            crate::credits_top_up(&mut b.cmos, START_CREDITS);
+        }
+        if b.frames % 274 == 0 && !online {
             crate::save_cmos_board(b, &self.opts);
         }
-        let fast = self.shared.fast.load(Ordering::Relaxed);
+        let fast = self.shared.fast.load(Ordering::Relaxed) && !online;
         // Fast-forward: show every 8th frame, do not wait.
-        if !fast || b.frames % 8 == 0 {
+        let shown = !fast || b.frames % 8 == 0;
+        if let Some(strip) = self.hud.update(&b.menu, note, &b.rom, &b.gfx, self.opts.picture_width()) {
+            *self.shared.hud.lock().unwrap() = Some(strip.map(<[u8]>::to_vec));
+        }
+        if let (Show::Page(px), true) = (&show, shown) {
+            self.shown += 1;
+            let mut p = self.shared.picture.lock().unwrap();
+            p.0 = self.shown;
+            p.1.copy_from_slice(px);
+            drop(p);
+            self.shared.list.lock().unwrap().1 = Some((self.shown, None));
+        }
+        if let (Show::Game, true) = (show, shown) {
+            self.shown += 1;
             let use_list = self.shared.use_list.load(Ordering::Relaxed);
             // (The board's own picture is drawn only for screens without a list.)
             b.set_lazy(use_list);
@@ -182,15 +213,12 @@ impl Pacer {
             if f.is_none() {
                 b.scanout(&mut self.rgba);
                 let mut p = self.shared.picture.lock().unwrap();
-                p.0 = b.frames;
+                p.0 = self.shown;
                 p.1.copy_from_slice(&self.rgba);
-            }
-            if let Some(strip) = self.hud.update(&b.menu, &b.rom, &b.gfx, self.opts.picture_width()) {
-                *self.shared.hud.lock().unwrap() = Some(strip.map(<[u8]>::to_vec));
             }
             let mut l = self.shared.list.lock().unwrap();
             l.0.extend(ups);
-            l.1 = Some((b.frames, f));
+            l.1 = Some((self.shown, f));
         }
         if !fast {
             let now = Instant::now();
@@ -204,10 +232,20 @@ impl Pacer {
         } else {
             self.next = Instant::now();
         }
-        [b.ports[0], b.ports[1], b.ports[3]] = self.shared.ports.lock().unwrap().take();
+        if !online {
+            [b.ports[0], b.ports[1], b.ports[3]] = self.shared.ports.lock().unwrap().take();
+        }
         !self.shared.quit.load(Ordering::Relaxed)
     }
 }
+
+/// A new CMOS has no credits: so many, at that frame (the boot has reset
+/// and read them by then), and whenever there are fewer at the start.
+const START_CREDITS: u16 = 30;
+const CREDITS_AT: u64 = 1200;
+/// Frames inside one rewrite before a button is pressed for the player (the
+/// boot check's "any button to continue", of a new CMOS).
+const PRESS_AFTER: u32 = 150;
 
 /// The game thread: loads the machine (it is not Send, so it is made
 /// here), says on `ready` whether that worked, then runs frames until
@@ -236,10 +274,55 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
         }
     };
     let _ = ready.send(Ok(()));
-    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep, hud: Default::default() }));
+    let pacer = Rc::new(RefCell::new(Pacer { shared: shared.clone(), opts: opts.clone(), audio, next: Instant::now(), rgba: vec![0; opts.picture_width() * HEIGHT * 4], prep, hud: Default::default(), shown: 0, inner: 0 }));
     let inner = pacer.clone();
-    machine.board.on_inner_frame = Some(Box::new(move |b| inner.borrow_mut().frame_done(b)));
+    machine.board.on_inner_frame = Some(Box::new(move |b| {
+        let mut p = inner.borrow_mut();
+        let go = p.frame_done(b, Show::Game, false, None);
+        p.inner += 1;
+        if p.inner > PRESS_AFTER && b.frames < CREDITS_AT && p.inner / 8 % 2 == 1 {
+            b.ports[0] &= !input::HP;
+        }
+        go
+    }));
+    machine.board.menu.online_here = true;
+    let mut online = Online::new(opts.picture_width(), opts.server.clone());
+    online.join = opts.join.clone().unwrap_or_default();
+    let mut lobby_at = Instant::now();
+    let mut checked = Instant::now();
     loop {
+        pacer.borrow_mut().inner = 0;
+        // (An invited player goes there once the game has booted.)
+        if !online.join.is_empty() && machine.board.frames > 450 && machine.board.game_state() == 1 {
+            online.open(&mut machine);
+        }
+        let inputs = std::mem::take(&mut *shared.inputs.lock().unwrap());
+        online.before(&mut machine, inputs, *shared.pads.lock().unwrap());
+        let frame = online.frame(&mut machine, &mut || shared.ports.lock().unwrap().take());
+        let whose = online.whose() as u8;
+        if shared.whose.swap(whose, Ordering::Relaxed) != whose {
+            // (What is held was for something else.)
+            *shared.ports.lock().unwrap() = Default::default();
+            machine.board.ports = [0xffff, 0xffff, machine.board.ports[2], 0xffff];
+        }
+        if frame != Frame::None || online.playing() {
+            let note = online.note();
+            let mut p = pacer.borrow_mut();
+            let page = online.lobby.open && lobby_at.elapsed() > Duration::from_millis(30);
+            let show = match frame {
+                _ if page => {
+                    lobby_at = Instant::now();
+                    Show::Page(online.picture())
+                }
+                Frame::Ran if !online.lobby.open => Show::Game,
+                _ => Show::Nothing,
+            };
+            if !p.frame_done(&mut machine.board, show, true, note.as_deref()) {
+                break;
+            }
+            check(&online, &mut checked);
+            continue;
+        }
         if let Err(s) = machine.run_frame() {
             if !matches!(&s, umk3_port::native::machine::Stop::Panic { msg, .. } if msg == "stopped") {
                 crate::report(&s, machine.board.frames);
@@ -247,11 +330,39 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
             }
             break;
         }
-        if !pacer.borrow_mut().frame_done(&mut machine.board) {
+        // (The lobby is over the menu, which goes on under it: about 30
+        // pictures a second.)
+        let show = match online.lobby.open {
+            true if lobby_at.elapsed() > Duration::from_millis(30) => {
+                lobby_at = Instant::now();
+                Show::Page(online.picture())
+            }
+            true => Show::Nothing,
+            false => Show::Game,
+        };
+        if !pacer.borrow_mut().frame_done(&mut machine.board, show, false, None) {
             break;
         }
     }
-    crate::save_cmos_board(&machine.board, &opts);
+    // (Closed in a match: that CMOS is the match's.)
+    if !online.playing() {
+        crate::save_cmos_board(&machine.board, &opts);
+    }
+}
+
+/// UMK3_NETSTATS=1: how a match goes, every few seconds (stderr).
+fn check(online: &Online, at: &mut Instant) {
+    if at.elapsed() < Duration::from_secs(5) || std::env::var_os("UMK3_NETSTATS").is_none() {
+        return;
+    }
+    *at = Instant::now();
+    if let Some((s, direct)) = online.stats() {
+        eprintln!("match: direct {direct}, {s:?}");
+    }
+}
+
+fn is_f(k: KeyCode) -> bool {
+    matches!(k, KeyCode::F1 | KeyCode::F2 | KeyCode::F3 | KeyCode::F4 | KeyCode::F7 | KeyCode::F8 | KeyCode::F9 | KeyCode::F11)
 }
 
 struct App {
@@ -263,6 +374,10 @@ struct App {
     pads: input::Pads,
     /// The pads' buttons as last looked at.
     pads_were: [u32; 2],
+    /// Whose the controls were.
+    whose: u8,
+    /// The pointer (window pixels).
+    at: (f64, f64),
     stopped_shown: bool,
     error: Option<String>,
 }
@@ -279,7 +394,34 @@ impl App {
         }
     }
 
+    fn whose(&self) -> u8 {
+        self.shared.whose.load(Ordering::Relaxed)
+    }
+
+    /// The pointer, over the lobby.
+    fn point(&self, pressed: bool, wheel: i32) {
+        let Some(w) = self.window.as_ref().filter(|_| self.whose() == Whose::Lobby as u8) else { return };
+        // (Where Gpu::draw puts the picture.)
+        let s = w.inner_size();
+        let (w, h) = (s.width as f64, s.height as f64);
+        let aspect = 4.0 / 3.0 * self.pw as f64 / 400.0;
+        let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
+        let x = (self.at.0 - (w - vw) / 2.0) / vw * self.pw as f64;
+        let y = (self.at.1 - (h - vh) / 2.0) / vh * HEIGHT as f64;
+        let mut q = self.shared.inputs.lock().unwrap();
+        // (Only where it is last.)
+        if !pressed && wheel == 0 {
+            q.retain(|i| !matches!(i, Input::Point(_, _, false, 0)));
+        }
+        q.push(Input::Point(x, y, pressed, wheel));
+    }
+
     fn keys_changed(&self) {
+        let whose = self.whose();
+        if whose == Whose::Lobby as u8 || whose == Whose::Watch as u8 {
+            self.shared.ports.lock().unwrap().set([0xffff; 3]);
+            return;
+        }
         let held: Vec<String> = self.keys.iter().map(|k| format!("{k:?}")).collect();
         let bits = if matches!(*self.shared.bind.lock().unwrap(), Bind::Wait(_)) {
             [0; 2]
@@ -290,6 +432,14 @@ impl App {
                 stick | c.pad_bits(n, buttons) | c.key_bits(n, |k| held.iter().any(|h| h == k))
             })
         };
+        // (Online one plays: player 1's keys, or any pad.)
+        if whose == Whose::Match as u8 {
+            let c = self.shared.controls.lock().unwrap();
+            let pad = |n: usize| { let (s, b) = self.pads.raw(n); s | c.pad_bits(n, b) };
+            let b = c.key_bits(0, |k| held.iter().any(|h| h == k)) | pad(0) | pad(1);
+            self.shared.ports.lock().unwrap().set(input::ports(b, 0, false, false));
+            return;
+        }
         let p = input::ports(bits[0], bits[1], self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F4));
         self.shared.ports.lock().unwrap().set(p);
         self.shared.fast.store(self.keys.contains(&KeyCode::Tab), Ordering::Relaxed);
@@ -338,6 +488,18 @@ impl Renderer {
         if let Some(strip) = self.shared.hud.lock().unwrap().take() {
             g.overlay(strip.as_deref());
         }
+        let (ups, list) = {
+            let mut l = self.shared.list.lock().unwrap();
+            (std::mem::take(&mut l.0), l.1.take())
+        };
+        g.list.upload(&g.queue, ups);
+        if let Some((n, f)) = list {
+            if n != self.list_n {
+                self.list_n = n;
+                self.list_at = Instant::now();
+                g.list.frame(f);
+            }
+        }
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
         g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
         // (No list: the picture.)
@@ -350,7 +512,7 @@ impl ApplicationHandler for App {
         if self.render.is_some() {
             return;
         }
-        let attrs = Window::default_attributes().with_title("UMK3 (native)").with_inner_size(LogicalSize::new(800.0, 600.0));
+        let attrs = Window::default_attributes().with_title("UMK3").with_inner_size(LogicalSize::new((600.0 * 4.0 / 3.0 * self.pw as f64 / 400.0).round(), 600.0));
         let window = match el.create_window(attrs) {
             Ok(w) => Arc::new(w),
             Err(e) => {
@@ -401,8 +563,23 @@ impl ApplicationHandler for App {
                                 } else if !input::Controls::is_pad(slot) {
                                     self.bind(|c, s| c.set_key(s, &format!("{k:?}")));
                                 }
+                            } else if self.whose() != Whose::Game as u8 && !is_f(k) {
+                                let key = match &event.logical_key {
+                                    Key::Character(s) => s.to_string(),
+                                    Key::Named(NamedKey::Space) => " ".into(),
+                                    _ => String::new(),
+                                };
+                                // (Held, a key repeats only for the lobby's typing.)
+                                if !event.repeat || self.whose() == Whose::Lobby as u8 {
+                                    self.shared.inputs.lock().unwrap().push(Input::Key(format!("{k:?}"), key));
+                                }
                             } else if k == KeyCode::Escape {
                                 el.exit();
+                            }
+                            if k == KeyCode::F11 && !event.repeat {
+                                if let Some(w) = &self.window {
+                                    w.set_fullscreen(if w.fullscreen().is_some() { None } else { Some(Fullscreen::Borderless(None)) });
+                                }
                             }
                             if k == KeyCode::F3 && !event.repeat {
                                 open_report();
@@ -428,18 +605,43 @@ impl ApplicationHandler for App {
                     self.keys_changed();
                 }
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.at = (position.x, position.y);
+                self.point(false, 0);
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => self.point(true, 0),
+            WindowEvent::MouseWheel { delta, .. } => {
+                let y = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y as f64,
+                    MouseScrollDelta::PixelDelta(p) => p.y,
+                };
+                if y != 0.0 {
+                    self.point(false, y.signum() as i32);
+                }
+            }
+            // (Keys let go of meanwhile are not heard of.)
+            WindowEvent::Focused(false) => {
+                self.keys.clear();
+                self.keys_changed();
+            }
             _ => {}
         }
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if self.pads.poll() {
-            let now = [self.pads.raw(0).1, self.pads.raw(1).1];
+            let raw = [self.pads.raw(0), self.pads.raw(1)];
+            *self.shared.pads.lock().unwrap() = raw;
+            let now = [raw[0].1, raw[1].1];
             let new = (now[0] & !self.pads_were[0]) | (now[1] & !self.pads_were[1]);
             self.pads_were = now;
             if new != 0 {
                 self.bind(|c, s| c.set_button(s, new.trailing_zeros()));
             }
+            self.keys_changed();
+        }
+        let whose = self.whose();
+        if std::mem::replace(&mut self.whose, whose) != whose {
             self.keys_changed();
         }
         if self.render.as_ref().is_some_and(|t| t.is_finished()) {
@@ -449,12 +651,12 @@ impl ApplicationHandler for App {
         if !self.stopped_shown && self.shared.stopped.lock().unwrap().is_some() {
             self.stopped_shown = true;
             if let Some(w) = &self.window {
-                w.set_title("UMK3 (native) - stopped, see the terminal");
+                w.set_title("UMK3 - stopped, see the terminal");
             }
         }
         // (Keys come as events; gamepads are looked at this often, with
         // none only for one being plugged in.)
-        let wait = if self.pads.any() { 2 } else { 100 };
+        let wait = if self.pads.any() { 2 } else if whose != 0 { 16 } else { 100 };
         el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(wait)));
     }
 
@@ -482,6 +684,9 @@ pub fn play(opts: Opts) -> ExitCode {
         controls: Mutex::new(controls_file().and_then(|p| std::fs::read_to_string(p).ok()).map_or_else(Default::default, |t| input::Controls::from_text(&t))),
         bind: Default::default(),
         hud: Mutex::new(None),
+        whose: AtomicU8::new(0),
+        inputs: Default::default(),
+        pads: Default::default(),
         list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();
@@ -501,18 +706,18 @@ pub fn play(opts: Opts) -> ExitCode {
     let game = match game {
         Ok(g) => g,
         Err(e) => {
-            eprintln!("game thread: {e}");
+            crate::complain(&format!("game thread: {e}"));
             return ExitCode::FAILURE;
         }
     };
     if let Ok(Err(e)) | Err(e) = rx.recv().map_err(|e| e.to_string()) {
-        eprintln!("{e}");
+        crate::complain(&e);
         return ExitCode::FAILURE;
     }
     let el = match EventLoop::new() {
         Ok(el) => el,
         Err(e) => {
-            eprintln!("event loop: {e}");
+            crate::complain(&format!("event loop: {e}"));
             shared.quit.store(true, Ordering::Relaxed);
             let _ = game.join();
             return ExitCode::FAILURE;
@@ -525,6 +730,8 @@ pub fn play(opts: Opts) -> ExitCode {
         keys: HashSet::new(),
         pads: input::Pads::new(),
         pads_were: [0; 2],
+        whose: 0,
+        at: (0.0, 0.0),
         pw,
         stopped_shown: false,
         error: None,
@@ -533,11 +740,11 @@ pub fn play(opts: Opts) -> ExitCode {
     shared.quit.store(true, Ordering::Relaxed);
     let _ = game.join();
     if let Err(e) = r {
-        eprintln!("event loop: {e}");
+        crate::complain(&format!("event loop: {e}"));
         return ExitCode::FAILURE;
     }
     if let Some(e) = app.error {
-        eprintln!("{e}");
+        crate::complain(&e);
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS

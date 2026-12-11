@@ -19,7 +19,7 @@ fn main() {
     let snd = if has("--nosound") { "none".into() } else { b("umk3_snd.bin") };
     let margin: usize = a[3].parse().unwrap();
     let frames: u64 = a[4].parse().unwrap();
-    let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd, cmos: None, cmos_init: Some(b("play_cmos.bin")), wide: margin, exact: false, filter: 0, vector: false, vector_cache: None, patch: None };
+    let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd, cmos: None, cmos_init: Some(b("play_cmos.bin")), wide: margin, exact: false, filter: 0, vector: false, vector_cache: None, patch: None, server: None, join: None };
     let mut m = umk3::load(&o).unwrap();
     m.board.lists = true;
     m.board.early = true;

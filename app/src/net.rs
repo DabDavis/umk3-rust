@@ -20,6 +20,14 @@ use crate::input;
 
 /// The protocol's version: both sides must have the same.
 pub const VERSION: u32 = 3;
+
+/// What two players' games must have the same: the protocol, the game's
+/// code and its ROM (a custom level is in it).
+pub fn id(rom: &[u16]) -> String {
+    let h = rom.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &w| (h ^ w as u64).wrapping_mul(0x100_0000_01b3));
+    format!("{VERSION}-{}-{h:016x}", umk3_port::GAME)
+}
+
 /// Frames from a button's press to its effect, at least and most.
 const DELAY: i64 = 2;
 const DELAY_MAX: i64 = 14;

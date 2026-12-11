@@ -8,7 +8,6 @@
 import { frames, net_id, net_start, net_receive, net_end, net_finish, net_stats, lobby_open, lobby_is_open, lobby_connected, lobby_message, lobby_say, lobby_point } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
-const BUILD = (import.meta.url.match(/\/v\/([0-9a-f]+)\//) || [])[1] || 'dev';
 // (?net=URL: another server, for checks; ?relay: never directly.)
 const query = new URLSearchParams(location.search);
 const SERVER = query.get('net') || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}ws`;
@@ -67,7 +66,7 @@ export function lobbyDo(json) { queueMicrotask(() => wanted(JSON.parse(json), js
 function wanted(m, json) {
   switch (m.do) {
     case undefined: if (ws && ws.readyState === 1) ws.send(json); return;
-    case 'hi': return say({ t: 'hi', v: 2, name: m.name, face: m.face, ver: `${BUILD}-${net_id()}` });
+    case 'hi': return say({ t: 'hi', v: 2, name: m.name, face: m.face, ver: net_id() });
     case 'name': return keep(m.name, m.face);
     case 'invite': return invite(m.code);
     case 'close': {

@@ -1,0 +1,102 @@
+# The window version for Linux, Windows and macOS, from a tag: dev-* is a
+# prerelease. No ROM data is in it (none is in the repository).
+name: release
+on:
+  push:
+    tags: ['dev-*', 'v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # (An older system's C library, so that newer ones run it too.)
+          - { name: linux-x86_64, os: ubuntu-22.04 }
+          - { name: windows-x86_64, os: windows-latest }
+          - { name: macos-universal, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Test
+        run: cargo test --release --locked -p umk3
+      - name: Build
+        if: runner.os != 'macOS'
+        run: cargo build --release --locked -p umk3
+      - name: Build (both kinds of Mac)
+        if: runner.os == 'macOS'
+        run: |
+          for t in x86_64 aarch64; do cargo build --release --locked -p umk3 --target $t-apple-darwin; done
+          lipo -create -output target/release/umk3 target/{x86_64,aarch64}-apple-darwin/release/umk3
+      - name: Pack
+        shell: bash
+        run: |
+          set -eux
+          d=umk3-${{ matrix.name }}
+          mkdir -p out "$d"
+          cp packaging/README.txt LICENSE "$d/"
+          case "$RUNNER_OS" in
+            Linux)
+              strip target/release/umk3; cp target/release/umk3 "$d/"
+              tar czf "out/$d.tar.gz" "$d";;
+            Windows)
+              cp target/release/umk3.exe "$d/"
+              7z a "out/$d.zip" "$d";;
+            macOS)
+              c="$d/UMK3.app/Contents"; mkdir -p "$c/MacOS"
+              cp packaging/Info.plist "$c/"; cp target/release/umk3 "$c/MacOS/"
+              strip -x "$c/MacOS/umk3"
+              codesign --force --deep --sign - "$d/UMK3.app"
+              ditto -c -k --keepParent "$d" "out/$d.zip";;
+          esac
+      - name: Version
+        shell: bash
+        run: target/release/umk3 --version | tee out/version-${{ matrix.name }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: in, merge-multiple: true }
+      - name: All of one version
+        run: |
+          cat in/version-*.txt
+          test "$(cat in/version-*.txt | tr -d '\r' | sort -u | wc -l)" = 1
+          cp in/version-linux-x86_64.txt version.txt
+          rm in/version-*.txt; cd in; sha256sum * > ../SHA256SUMS; mv ../SHA256SUMS .
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<EOF
+          Linux, Windows and macOS builds with the online lobby: the same rooms as https://texturepacks.art/umk3/, browser and window players together.
+
+          **Nothing of the game is included**: it asks for your own MAME \`umk3.zip\`.
+
+          - Linux: unpack, \`./umk3\`
+          - Windows: unpack, \`umk3.exe\` (not signed: "More info", "Run anyway")
+          - macOS (Intel and Apple): unpack, \`xattr -dr com.apple.quarantine UMK3.app\`, open it (not signed)
+
+          To play each other, both sides need the same version: \`$(cat version.txt)\`.
+          EOF
+          p=; case "$TAG" in dev-*) p=--prerelease;; esac
+          gh release create "$TAG" in/* --repo "$GITHUB_REPOSITORY" --title "UMK3 $TAG" --notes-file notes.md $p
