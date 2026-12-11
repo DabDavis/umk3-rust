@@ -606,6 +606,21 @@ pub fn offsets(cur: &[Quad], prev: &[Quad]) -> HashMap<u64, (f32, f32)> {
             off.insert(q.tag, back(q, first.get(&q.tag).copied()));
         }
     }
+    // An object's parts move as one. (A walking fighter's torso often keeps
+    // its image while the legs change: the torso would move by its
+    // animation's bob too, the legs not, and the waist come apart.)
+    let mut objs: HashMap<u64, (&Quad, bool)> = HashMap::new();
+    for q in cur {
+        let Some(obj) = part_of(q.tag) else { continue };
+        let o = objs.entry(obj).or_insert((q, false));
+        o.1 |= off.get(&q.tag) != off.get(&o.0.tag);
+    }
+    for q in cur {
+        let Some(&(first, true)) = part_of(q.tag).and_then(|obj| objs.get(&obj)) else { continue };
+        // (As for a new image: by the object's own motion.)
+        let d = if first.motion.is_some() { back(first, None) } else { off.get(&first.tag).copied().unwrap_or_default() };
+        off.insert(q.tag, d);
+    }
     // A shadow moves across as its fighter (the object its tag names)
     // does, and up and down as the scenery under it (the floor) does; the
     // shadow's own shape changes with the pose, so its centre would wobble.

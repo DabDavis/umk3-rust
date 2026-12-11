@@ -426,6 +426,22 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                             }
                             (v[0].chunks(4).zip(v[1].chunks(4)).map(|(x, y)| x != y).collect::<Vec<bool>>(), v.swap_remove(0))
                         };
+                        // UMK3_PARTCHECK=1: objects whose parts would move apart.
+                        if std::env::var_os("UMK3_PARTCHECK").is_some() {
+                            let mut objs: std::collections::BTreeMap<u64, Vec<&listgpu::Quad>> = Default::default();
+                            for q in fd.quads.iter().filter(|q| (q.tag >> 32) & 0xFF_FFFF > 0x1_0000 && (q.tag >> 32) & 0xFF_0000 != 0xD0_0000) {
+                                objs.entry((q.tag >> 32) & 0xFF_FFFF).or_default().push(q);
+                            }
+                            for (o, qs) in objs {
+                                let d = |q: &&listgpu::Quad| off.get(&q.tag).copied().unwrap_or_default();
+                                if qs.iter().any(|q| d(q) != d(&qs[0])) {
+                                    println!("partcheck frame {f}: object {o:06X}");
+                                    for q in &qs {
+                                        println!("    {:016X} at {},{} size {}x{} motion {:?} off {:?}", q.tag, q.x, q.y, q.w, q.h, q.motion, d(q));
+                                    }
+                                }
+                            }
+                        }
                         // UMK3_SHADOWDUMP=1: each frame's shadow offsets.
                         if std::env::var_os("UMK3_SHADOWDUMP").is_some() {
                             let mut v: Vec<String> = fd.quads.iter().filter(|q| (q.tag >> 32) & 0xFF_FFFF == 0xD0_0000).map(|q| { let d = off.get(&q.tag).copied().unwrap_or_default(); format!("{:X}:{},{}", q.tag as u32, d.0, d.1) }).collect();
