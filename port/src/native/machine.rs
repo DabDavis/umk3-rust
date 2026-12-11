@@ -1863,20 +1863,22 @@ fn select_margins(gfx: &[u8], palette: &[u16], out: &mut (Vec<frame::Blit>, Vec<
     if blits.iter().filter(|b| (b[W], b[H]) == PORTRAIT).count() < 20 {
         return;
     }
-    // The red backing pieces (narrower than a portrait) that reach out of
-    // the 4:3 picture go; the rows they covered, a side and page each.
+    // The red backing pieces' mirrored copies (narrower than a portrait, out
+    // of the 4:3 picture) go; the rows they covered, a side and page each.
+    // (Only copies: a fighter's legs, say, can be as small and out there.)
     let outside = |b: &frame::Blit| {
         let x = col(b[XSTART]);
         let (x0, x1) = if b[COMMAND] & 0x10 != 0 { (x - b[W] as i32 + 1, x + 1) } else { (x, x + b[W] as i32) };
         x0 < PAGE_X || x1 > PAGE_X + WIDTH as i32
     };
     let left = |t: u64| t & 0x8000_0000 != 0;
-    let keep: Vec<bool> = blits.iter().map(|b| !(outside(b) && b[W] < PORTRAIT.0 && b[H] > 16 && b[H] < 0x60)).collect();
+    let mirrored = |t: u64| t & 0xC000_0000 != 0;
+    let keep: Vec<bool> = blits.iter().zip(tags.iter()).map(|(b, &t)| !(mirrored(t) && outside(b) && b[W] < PORTRAIT.0 && b[H] > 16 && b[H] < 0x60)).collect();
     // (And the grid's frame columns' mirrored copies, a portrait wide and
     // the grid tall: their top edge showed as a line. Only mirror copies:
     // the fighter beside the grid reaches a column past the 4:3 picture
     // in some poses, and Kitana's left part is that narrow and tall.)
-    let frame_col = |b: &frame::Blit, t: u64| t & 0xC000_0000 != 0 && outside(b) && b[W] <= PORTRAIT.1 && b[H] >= 0x60 && b[W] < 0x80;
+    let frame_col = |b: &frame::Blit, t: u64| mirrored(t) && outside(b) && b[W] <= PORTRAIT.1 && b[H] >= 0x60 && b[W] < 0x80;
     // The holes: side, page, rows, columns.
     let mut holes: Vec<(bool, u16, u16, u16, i32, i32)> = vec![];
     for ((b, &t), &k) in blits.iter().zip(tags.iter()).zip(&keep) {
