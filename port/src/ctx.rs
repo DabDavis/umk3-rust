@@ -27,6 +27,11 @@ pub trait Mem {
     fn frame_end(&self, pc: u32) -> bool {
         pc == MAIN_IDLE
     }
+    /// Whether to mend the original's bugs (the native machine; not when
+    /// checked against the original).
+    fn mend(&self) -> bool {
+        false
+    }
 }
 
 /// process_main_idle: the main loop's wait for the next frame.

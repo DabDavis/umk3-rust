@@ -929,6 +929,13 @@ pub fn attract_fight_proc_b(c: &mut Ctx) {
 
 /// sound off, cpu_skill 9, demo_play(attract_demo_table), sound back
 pub fn attract_demo_fights(c: &mut Ctx) {
+    // The original's bug: after a game, round_end still says who won its last
+    // round, and the losing side falls over in its own finishers.
+    if c.mem.mend() {
+        c.mem.uncounted(true);
+        c.st_(0x0106_22A0, 0, 0);
+        c.mem.uncounted(false);
+    }
     c.a[0] = c.clr();
     c.st_(0x0106_2150, 0, c.a[0]);
     c.a[3] = c.movi(0x40);

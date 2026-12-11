@@ -4805,6 +4805,9 @@ impl Mem for Board {
     fn irq_count(&self) -> u64 {
         self.irqs.get() as u64
     }
+    fn mend(&self) -> bool {
+        true
+    }
     fn frame_end(&self, pc: u32) -> bool {
         pc == MAIN_IDLE
     }
