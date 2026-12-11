@@ -57,7 +57,14 @@ pub struct FrameData {
     pub blank_x: (f32, f32),
     /// The picture's size.
     pub width: u32,
+    /// Whether it glows in full (CRT filter): a fight, the game's or a
+    /// demo's, or the title.
+    pub glow: bool,
 }
+
+/// The players' fighter objects (+30h in p1 and p2), as words of RAM: long
+/// pointers, 0 outside fights.
+const FIGHTERS: [usize; 2] = [0x6_09D0 >> 4, 0x6_1580 >> 4];
 
 /// Changes to the atlas, in order.
 pub enum Upload {
@@ -380,6 +387,7 @@ impl Prep {
             // The erase colour over the margins too (see Board::display_irq).
             blank_x: (0.0, b.picture_width() as f32),
             width: b.picture_width() as u32,
+            glow: b.title_shown() || FIGHTERS.iter().any(|&a| b.ram[a] != 0 || b.ram[a + 1] != 0),
         })
     }
 }
@@ -829,6 +837,8 @@ pub struct ListGpu {
     /// The last two game frames (previous, current).
     prev: Option<FrameData>,
     cur: Option<FrameData>,
+    /// Whether the last list glows in full.
+    glow: bool,
     /// Each tag's offset to where it was in the previous frame ([`offsets`]).
     back: HashMap<u64, (f32, f32)>,
     /// The target is sRGB: colours are converted to linear.
@@ -929,7 +939,7 @@ impl ListGpu {
             cache: None,
         });
         let (pipeline, plain) = (make("fs", Some(wgpu::BlendState::ALPHA_BLENDING)), make("fs_plain", None));
-        ListGpu { atlas, pal, rgb, sent: Vec::new(), uniform, inst, bind, pipeline, plain, prev: None, cur: None, back: HashMap::new(), srgb }
+        ListGpu { atlas, pal, rgb, sent: Vec::new(), uniform, inst, bind, pipeline, plain, prev: None, cur: None, glow: false, back: HashMap::new(), srgb }
     }
 
     /// Atlas changes from the game thread, in order.
@@ -951,6 +961,7 @@ impl ListGpu {
     pub fn frame(&mut self, f: Option<FrameData>) {
         match f {
             Some(f) => {
+                self.glow = f.glow;
                 self.back = offsets(&f.quads, self.cur.as_ref().map_or(&[][..], |c| &c.quads));
                 self.prev = self.cur.take();
                 self.cur = Some(f);
@@ -970,6 +981,11 @@ impl ListGpu {
     /// Whether the frame has vector-mode sprites.
     pub fn vector(&self) -> bool {
         self.cur.as_ref().is_some_and(|f| f.quads.iter().any(|q| q.vpal.is_some()))
+    }
+
+    /// Whether the picture glows in full (as of the last list).
+    pub fn glow(&self) -> bool {
+        self.glow
     }
 
     /// The game frame drawn now.

@@ -4410,6 +4410,11 @@ impl Board {
         self.cpu_writes[p] = 0;
     }
 
+    /// Whether the title's still picture is on screen.
+    pub fn title_shown(&self) -> bool {
+        self.still_on.is_some()
+    }
+
     /// The display list of the page on screen now: its list at the last
     /// display interrupt and what has been blitted into it since. None when
     /// the CPU wrote into it since (or it was never seen): then the CPU's

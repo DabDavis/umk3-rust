@@ -61,6 +61,7 @@ fn fs_show(i: Out) -> @location(0) vec4<f32> {
 
 // What glows: the bright of the softened picture, at the glow's size.
 const GLOW_FROM: f32 = 0.38;
+const GLOWS: f32 = 1.0; // how much of it
 @fragment
 fn fs_bright(i: Out) -> @location(0) vec4<f32> {
     let f = fwidth(i.uv);
@@ -71,7 +72,7 @@ fn fs_bright(i: Out) -> @location(0) vec4<f32> {
         let m = max(s.r, max(s.g, s.b));
         c += s * max(m - GLOW_FROM, 0.0) / max(m * (1.0 - GLOW_FROM), 0.001);
     }
-    return vec4<f32>(c / 8.0, 1.0);
+    return vec4<f32>(c / 8.0 * GLOWS, 1.0);
 }
 
 fn blur(uv: vec2<f32>, d: vec2<f32>) -> vec4<f32> {
@@ -145,6 +146,10 @@ impl Filter {
 /// smooth motion moves in. (Down: fs_lines samples one place a line, so 2.)
 const MAX_K: [u32; 2] = [4, 2];
 
+/// How much of the glow there is outside fights and the title: around bright words on
+/// dark pages all of it is a cloud.
+const GLOW_PAGES: f64 = 0.15;
+
 /// A picture drawn into, then sampled from.
 struct Target {
     view: wgpu::TextureView,
@@ -169,6 +174,8 @@ struct Passes {
     glow: Target,
     glow_h: Target,
     p_bright: wgpu::RenderPipeline,
+    /// The same outside fights and the title.
+    p_bright_pages: wgpu::RenderPipeline,
     p_blur_h: wgpu::RenderPipeline,
     p_blur_v: wgpu::RenderPipeline,
     p_crt: wgpu::RenderPipeline,
@@ -421,7 +428,8 @@ impl Gpu {
                 pass.draw(0..3, 0..1);
             }
             if filter == Filter::Crt && glow_due {
-                for (to, pipe, from) in [(&p.glow, &p.p_bright, &p.soft), (&p.glow_h, &p.p_blur_h, &p.glow), (&p.glow, &p.p_blur_v, &p.glow_h)] {
+                let bright = if self.list.glow() { &p.p_bright } else { &p.p_bright_pages };
+                for (to, pipe, from) in [(&p.glow, bright, &p.soft), (&p.glow_h, &p.p_blur_h, &p.glow), (&p.glow, &p.p_blur_v, &p.glow_h)] {
                     let mut pass = begin(&mut enc, &to.view);
                     pass.set_pipeline(pipe);
                     pass.set_bind_group(0, &from.bind, &[]);
@@ -499,6 +507,7 @@ impl Gpu {
             glow_h: target(small),
             p_show: pipe("fs_show", &[]),
             p_bright: pipe("fs_bright", &[]),
+            p_bright_pages: pipe("fs_bright", &[("GLOWS", GLOW_PAGES)]),
             p_blur_h: pipe("fs_blur_h", &[]),
             p_blur_v: pipe("fs_blur_v", &[]),
             p_crt: pipe("fs_crt", &[("ROWS", rows as f64), ("LINE", rect[1] as f64 / rows as f64), ("DOT", (rect[1] as f64 / 1080.0).round().max(1.0))]),
