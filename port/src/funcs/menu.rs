@@ -180,6 +180,9 @@ const CREDITS_GET: u32 = 0xFFB9_7B20;
 
 /// Every 3 ticks: when the credits change, redraw the credits line.
 pub fn mode_credits_watch(c: &mut Ctx) {
+    if super::mainmenu::here(c) {
+        return super::process::process_die(c);
+    }
     if super::call_ptr(c, CREDITS_GET, 0xFFA6_3AC0) {
         return;
     }
@@ -202,6 +205,9 @@ pub fn mode_credits_tick(c: &mut Ctx) {
 }
 
 pub fn mode_credits_redraw(c: &mut Ctx) {
+    if super::mainmenu::here(c) {
+        return super::process::process_die(c);
+    }
     c.a[2] = c.movi(0x0105_DC10);
     if c.call(super::objlist::obj_list_free, 0xFFA6_3BD0) {
         return;
@@ -378,6 +384,9 @@ pub fn pick_announce_done(c: &mut Ctx) {
 
 /// Take the credits for player A9's start (continue if its state is 2).
 pub fn mode_pick_normal(c: &mut Ctx) {
+    if super::mainmenu::practising(c) {
+        return;
+    }
     c.a[0] = c.movi(0x0106_09A0);
     c.a[9] = c.mov(c.a[9]);
     if !c.z() {
@@ -900,6 +909,9 @@ pub fn team_picker_normal(c: &mut Ctx) {
 /// adjustment 12h and who is playing), blinking every 0Ah frames (their
 /// list heads 105DB50/105DB30 cleared and restored).
 pub fn mode_join_labels(c: &mut Ctx) {
+    if super::mainmenu::here(c) {
+        return super::process::process_die(c);
+    }
     c.a[10] = c.movi(0xFFA6_4110);
     c.a[11] = c.movi(0xFFA6_4248);
     c.a[0] = c.movi(0x12);
@@ -2103,6 +2115,9 @@ pub fn fighter_select(c: &mut Ctx) {
 
 /// The select-mode screen as a process.
 pub fn mode_select_proc(c: &mut Ctx) {
+    if super::mainmenu::here(c) {
+        return super::mainmenu::process(c);
+    }
     c.a[0] = c.clr();
     c.st_(0x010B_A8D0, 0, c.a[0]);
     super::pstk_call(c, 0xFFB9_2A10, 0xFFB9_2C80);

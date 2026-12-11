@@ -1702,6 +1702,19 @@ pub static FUNCS: &[Func] = &[
     f!(0xFFAA_7AA0, sheeva_df_hp_r7aa0_b),
     f!(0xFFAD_ADE0, react_sheeva_du_rade0_b),
     f!(0xFFAD_AAA0, react_stomp_bounce_raaa0_b),
+    f!(0xFF9F_F8C0, reptile_fat_a_body_rf8c0_b),
+    f!(0xFF9F_F8F0, reptile_fat_a_body_rf8f0_b),
+    f!(0xFF9F_F940, reptile_fat_a_body_rf940_b),
+    f!(0xFF9F_F980, reptile_fat_a_body_rf980_b),
+    f!(0xFF9F_F9C0, reptile_fat_a_body_rf9c0_b),
+    f!(0xFF9F_FA00, reptile_fat_a_body_rfa00_b),
+    f!(0xFF9F_FB90, reptile_fat_a_body_rfb90_b),
+    f!(0xFF97_2040, supreme_demo_r2040_b),
+    f!(0xFF97_20A0, supreme_demo_r20a0_b),
+    f!(0xFF97_2100, supreme_demo_r2100_b),
+    f!(0xFF97_2160, supreme_demo_r2160_b),
+    f!(0xFF97_21C0, supreme_demo_r21c0_b),
+    f!(0xFF97_2220, supreme_demo_r2220_b),
 ];
 
 /// the per-frame air routine: after 6 frames attack_check 12h each frame; on a hit
@@ -2774,7 +2787,7 @@ fn mode_confirm_2on2_2ac0(c: &mut Ctx) {
     mode_confirm_2on2_2af0(c);
 }
 
-fn mode_confirm_2on2_2af0(c: &mut Ctx) {
+pub(super) fn mode_confirm_2on2_2af0(c: &mut Ctx) {
     c.sp = c.sp.wrapping_sub(c.fsize(1));
     c.st_(c.sp, 1, c.a[9]);
     c.a[10] = c.ld(0x0106_2FF0, 0);
@@ -10315,6 +10328,7 @@ pub fn coin_in_attract_r6bb0_b(c: &mut Ctx) {
 }
 
 pub fn mode_select_loop(c: &mut Ctx) {
+    super::mainmenu::open(c);
     c.a[1] = c.movi(0x28);
     c.a[7] = c.movi(0xFFA6_3A90);
     if c.call(super::process::process_create, 0xFFA6_1640) {
@@ -10362,6 +10376,9 @@ pub fn mode_select_loop_c(c: &mut Ctx) {
 }
 
 pub fn mode_select_loop_d(c: &mut Ctx) {
+    if super::mainmenu::here(c) && super::mainmenu::tick(c) {
+        return;
+    }
     c.a[0] = c.ld(c.a[13] + 0x1E0, 0);
     c.a[0] = c.sub(c.a[0], 0x1);
     if c.cc(Cc::Eq) {
@@ -47402,4 +47419,745 @@ fn react_stomp_bounce_raaa0_aab0(c: &mut Ctx) {
         return;
     }
     super::react::react_stomp_bounce_b(c);
+}
+
+pub fn reptile_fat_a_body_rf8c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    reptile_fat_a_body_rf8c0_b(c);
+}
+
+pub fn reptile_fat_a_body_rf8c0_b(c: &mut Ctx) {
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rf8c0_f8d0(c);
+}
+
+fn reptile_fat_a_body_rf8c0_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+            return;
+        }
+        c.a[0] = c.movi(0x24);
+        if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+            return;
+        }
+        if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+            return;
+        }
+        c.a[0] = c.mov(c.a[10]);
+        c.a[10] = c.ld(c.a[10] + 0x20, 1);
+        if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[13] + 0x270, 1);
+        let src = c.a[0] + 0xB0;
+        let dst = c.a[0] + 0x20;
+        c.mvm(src, dst, 0);
+        c.a[1] = c.movi(0x5000);
+        c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+        c.a[11] = c.movk(0x7);
+        return reptile_fat_a_body_rf8c0_fb70(c);
+    }
+}
+
+fn reptile_fat_a_body_rf8c0_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf8f0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rf8f0_f8d0(c);
+}
+
+fn reptile_fat_a_body_rf8f0_f8d0(c: &mut Ctx) {
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+        return;
+    }
+    reptile_fat_a_body_rf8f0_b(c);
+}
+
+pub fn reptile_fat_a_body_rf8f0_b(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return reptile_fat_a_body_rf8f0_f8d0(c);
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+        return;
+    }
+    if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.a[10] = c.ld(c.a[10] + 0x20, 1);
+    if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 1);
+    let src = c.a[0] + 0xB0;
+    let dst = c.a[0] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[1] = c.movi(0x5000);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[11] = c.movk(0x7);
+    reptile_fat_a_body_rf8f0_fb70(c);
+}
+
+fn reptile_fat_a_body_rf8f0_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf940(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rf940_f8d0(c);
+}
+
+fn reptile_fat_a_body_rf940_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        return reptile_fat_a_body_rf940_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf940_b(c: &mut Ctx) {
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+        return;
+    }
+    if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.a[10] = c.ld(c.a[10] + 0x20, 1);
+    if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 1);
+    let src = c.a[0] + 0xB0;
+    let dst = c.a[0] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[1] = c.movi(0x5000);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[11] = c.movk(0x7);
+    reptile_fat_a_body_rf940_fb70(c);
+}
+
+fn reptile_fat_a_body_rf940_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf980(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rf980_f8d0(c);
+}
+
+fn reptile_fat_a_body_rf980_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+            return;
+        }
+        return reptile_fat_a_body_rf980_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf980_b(c: &mut Ctx) {
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+        return;
+    }
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+        return;
+    }
+    if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.a[10] = c.ld(c.a[10] + 0x20, 1);
+    if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 1);
+    let src = c.a[0] + 0xB0;
+    let dst = c.a[0] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[1] = c.movi(0x5000);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[11] = c.movk(0x7);
+    reptile_fat_a_body_rf980_fb70(c);
+}
+
+fn reptile_fat_a_body_rf980_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf9c0(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rf9c0_f8d0(c);
+}
+
+fn reptile_fat_a_body_rf9c0_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+            return;
+        }
+        return reptile_fat_a_body_rf9c0_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rf9c0_b(c: &mut Ctx) {
+    if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+        return;
+    }
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+        return;
+    }
+    if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.a[10] = c.ld(c.a[10] + 0x20, 1);
+    if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 1);
+    let src = c.a[0] + 0xB0;
+    let dst = c.a[0] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[1] = c.movi(0x5000);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[11] = c.movk(0x7);
+    reptile_fat_a_body_rf9c0_fb70(c);
+}
+
+fn reptile_fat_a_body_rf9c0_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rfa00(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rfa00_f8d0(c);
+}
+
+fn reptile_fat_a_body_rfa00_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+            return;
+        }
+        return reptile_fat_a_body_rfa00_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rfa00_b(c: &mut Ctx) {
+    c.a[0] = c.movi(0x24);
+    if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+        return;
+    }
+    if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+        return;
+    }
+    c.a[0] = c.mov(c.a[10]);
+    c.a[10] = c.ld(c.a[10] + 0x20, 1);
+    if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+        return;
+    }
+    c.a[0] = c.ld(c.a[13] + 0x270, 1);
+    let src = c.a[0] + 0xB0;
+    let dst = c.a[0] + 0x20;
+    c.mvm(src, dst, 0);
+    c.a[1] = c.movi(0x5000);
+    c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+    c.a[11] = c.movk(0x7);
+    reptile_fat_a_body_rfa00_fb70(c);
+}
+
+fn reptile_fat_a_body_rfa00_fb70(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        return reptile_fat_a_body_b(c);
+    }
+}
+
+pub fn reptile_fat_a_body_rfb90(c: &mut Ctx) {
+    c.a[0] = c.movi(0x25);
+    if c.call(super::sound::sound_call, 0xFF9F_F8A0) {
+        return;
+    }
+    if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8C0) {
+        return;
+    }
+    c.a[11] = c.movk(0x5);
+    reptile_fat_a_body_rfb90_f8d0(c);
+}
+
+fn reptile_fat_a_body_rfb90_f8d0(c: &mut Ctx) {
+    loop {
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F8F0) {
+            return;
+        }
+        c.a[11] = c.a[11].wrapping_sub(1);
+        if c.a[11] != 0 {
+            continue;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F920) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F940) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F960) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F980) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9A0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_F9C0) {
+            return;
+        }
+        if c.call(super::finish::fat_obj_step, 0xFF9F_F9E0) {
+            return;
+        }
+        if c.call(super::finish::fat_anim_step_follow, 0xFF9F_FA00) {
+            return;
+        }
+        c.a[0] = c.movi(0x24);
+        if c.call(super::sound::sound_call, 0xFF9F_FA50) {
+            return;
+        }
+        if c.call(super::finish::opp_sound_group_9, 0xFF9F_FA70) {
+            return;
+        }
+        c.a[0] = c.mov(c.a[10]);
+        c.a[10] = c.ld(c.a[10] + 0x20, 1);
+        if c.call(super::obj::obj_delete, 0xFF9F_FAD0) {
+            return;
+        }
+        c.a[0] = c.ld(c.a[13] + 0x270, 1);
+        let src = c.a[0] + 0xB0;
+        let dst = c.a[0] + 0x20;
+        c.mvm(src, dst, 0);
+        c.a[1] = c.movi(0x5000);
+        c.st_(c.a[0] + 0xB0, 0, c.a[1]);
+        c.a[11] = c.movk(0x7);
+        return reptile_fat_a_body_rfb90_fb70(c);
+    }
+}
+
+fn reptile_fat_a_body_rfb90_fb70(c: &mut Ctx) {
+    if c.call(super::finish::reptile_fat_obj_step2, 0xFF9F_FB90) {
+        return;
+    }
+    reptile_fat_a_body_rfb90_b(c);
+}
+
+pub fn reptile_fat_a_body_rfb90_b(c: &mut Ctx) {
+    c.a[11] = c.a[11].wrapping_sub(1);
+    if c.a[11] != 0 {
+        return reptile_fat_a_body_rfb90_fb70(c);
+    }
+    reptile_fat_a_body_b(c);
+}
+
+pub fn supreme_demo_r2040(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r2040_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF99_B170);
+    if c.call(super::attract::demo_play, 0xFF97_20A0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_B680);
+    if c.call(super::attract::demo_play, 0xFF97_2100) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BAF0);
+    if c.call(super::attract::demo_play, 0xFF97_2160) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_C510);
+    if c.call(super::attract::demo_play, 0xFF97_21C0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BE20);
+    if c.call(super::attract::demo_play, 0xFF97_2220) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn supreme_demo_r20a0(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r20a0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF99_B680);
+    if c.call(super::attract::demo_play, 0xFF97_2100) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BAF0);
+    if c.call(super::attract::demo_play, 0xFF97_2160) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_C510);
+    if c.call(super::attract::demo_play, 0xFF97_21C0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BE20);
+    if c.call(super::attract::demo_play, 0xFF97_2220) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn supreme_demo_r2100(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r2100_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF99_BAF0);
+    if c.call(super::attract::demo_play, 0xFF97_2160) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_C510);
+    if c.call(super::attract::demo_play, 0xFF97_21C0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BE20);
+    if c.call(super::attract::demo_play, 0xFF97_2220) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn supreme_demo_r2160(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r2160_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF99_C510);
+    if c.call(super::attract::demo_play, 0xFF97_21C0) {
+        return;
+    }
+    c.a[11] = c.movi(0xFF99_BE20);
+    if c.call(super::attract::demo_play, 0xFF97_2220) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn supreme_demo_r21c0(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r21c0_b(c: &mut Ctx) {
+    c.a[11] = c.movi(0xFF99_BE20);
+    if c.call(super::attract::demo_play, 0xFF97_2220) {
+        return;
+    }
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
+}
+
+pub fn supreme_demo_r2220(c: &mut Ctx) {
+    c.a[8] = c.movi(0xFF97_2F90);
+    c.a[10] = c.movi(0xFF97_3040);
+    if c.call(super::hud::screen_reset_hud, 0xFF97_1D40) {
+        return;
+    }
+    c.a[9] = c.movi(0x0030_00C8);
+    c.a[11] = c.movi(0x17);
+    super::pstk_call(c, 0xFF97_1D90, 0xFF97_2AC0);  // demo_title
+}
+
+pub fn supreme_demo_r2220_b(c: &mut Ctx) {
+    super::jump_ptr(c, 0xFF97_29A0);  // treasure_done
 }

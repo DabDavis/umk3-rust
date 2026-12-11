@@ -466,6 +466,15 @@ impl Game {
             // With the display list the picture is drawn only when
             // a screen needs it (scanout draws what waits).
             board.set_lazy(self.use_list);
+            // The menu's options, and the keys that do the same.
+            if let Some(v) = board.menu.want_filter.take() {
+                FILTER.with(|f| f.set(v));
+            }
+            if let Some(v) = board.menu.want_vector.take() {
+                self.vector = v;
+            }
+            board.menu.filter = FILTER.with(|f| f.get());
+            board.menu.vector = self.vector;
             self.inner.set(0);
             let t0 = now();
             let r = self.machine.run_frame();

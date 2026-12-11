@@ -32,6 +32,11 @@ pub trait Mem {
     fn mend(&self) -> bool {
         false
     }
+    /// The main menu's state (the native machine's own menu; not when
+    /// checked against the original).
+    fn menu(&mut self) -> Option<&mut crate::funcs::mainmenu::Menu> {
+        None
+    }
 }
 
 /// process_main_idle: the main loop's wait for the next frame.

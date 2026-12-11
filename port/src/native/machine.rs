@@ -3901,6 +3901,8 @@ pub struct Board {
     /// frame that showed the title's still, with that page's first row.
     vram_ops: u64,
     still_ops: Option<(u64, u32, u32)>,
+    /// The main menu and practice mode.
+    pub menu: crate::funcs::mainmenu::Menu,
     /// The wide-screen picture, if wanted.
     pub wide: Option<Wide>,
     /// Keep display lists ([`Board::shown`]) for a renderer of its own.
@@ -4008,6 +4010,7 @@ impl Board {
             vram_pending: Vec::new(),
             vram_ops: 0,
             still_ops: None,
+            menu: Default::default(),
             wide: None,
             lists: false,
             early: false,
@@ -4547,7 +4550,9 @@ impl Board {
         let wrote = self.vram_writes != self.still_writes;
         self.still_writes = self.vram_writes;
         // bitmap_skipped: a coin cut the picture short.
-        let skipped = self.ram_w(0x0106_32F0) != 0;
+        // (And the title is attract's: a coin's mode select, drawn where
+        // the picture would have been, stays as still as it.)
+        let skipped = self.ram_w(0x0106_32F0) != 0 || self.ram_w(0x0106_0960) != 1;
         let (c0, row0) = self.origin_from(self.io[io::DPYSTRT]);
         let margin = self.wide.as_ref().map_or(0, |w| w.margin);
         // (The same page, nothing drawn since it was the still: it is.)
@@ -4957,6 +4962,9 @@ impl Mem for Board {
     fn mend(&self) -> bool {
         true
     }
+    fn menu(&mut self) -> Option<&mut crate::funcs::mainmenu::Menu> {
+        Some(&mut self.menu)
+    }
     fn frame_end(&self, pc: u32) -> bool {
         pc == MAIN_IDLE
     }
@@ -5096,6 +5104,25 @@ impl Machine {
     /// until the main loop idles with no frame pending (or until another
     /// interrupt came in between, when the code waits inside one rewrite).
     pub fn run_frame(&mut self) -> Result<(), Stop> {
+        if !self.board.menu.practice {
+            return self.run_frame_inner();
+        }
+        // Practice: the inputs as the menu deals them out, for this frame.
+        let real = self.board.ports;
+        let mut ports = real;
+        let mut m = std::mem::take(&mut self.board.menu);
+        let pokes = m.frame(|a| self.board.ram_w(a), &mut ports);
+        self.board.menu = m;
+        for (a, v) in pokes {
+            self.board.set_ram_w(a, v);
+        }
+        self.board.ports = ports;
+        let r = self.run_frame_inner();
+        self.board.ports = real;
+        r
+    }
+
+    fn run_frame_inner(&mut self) -> Result<(), Stop> {
         // Shown early: the interrupt ran at the end of the last frame, all
         // but its reading the inputs, as they are now.
         if self.board.input_due {

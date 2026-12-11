@@ -517,6 +517,11 @@ pub fn damage_player_hooked(c: &mut Ctx) {
     if c.cc(Cc::Mi) {
         c.a[1] = c.clr();
     }
+    // (Practice: nobody loses.)
+    if c.a[1] == 0 && super::mainmenu::practising(c) {
+        c.a[1] = 1;
+        c.cmp(c.a[1], 0);
+    }
     c.st_(a7, 0, c.a[1]);
     if !c.cc(Cc::P) {
         return c.setc(true);

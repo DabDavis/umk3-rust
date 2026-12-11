@@ -69,6 +69,15 @@ impl Pacer {
     /// A frame went by: picture, sound, CMOS, wait for the frame's time,
     /// then the inputs for the next. False once the window has closed.
     fn frame_done(&mut self, b: &mut Board) -> bool {
+        // The menu's options, and the keys that do the same.
+        if let Some(v) = b.menu.want_filter.take() {
+            self.shared.filter.store(v, Ordering::Relaxed);
+        }
+        if let Some(v) = b.menu.want_vector.take() {
+            self.shared.vector.store(v, Ordering::Relaxed);
+        }
+        b.menu.filter = self.shared.filter.load(Ordering::Relaxed);
+        b.menu.vector = self.shared.vector.load(Ordering::Relaxed);
         let s = std::mem::take(&mut b.sound.samples);
         if let Some(a) = self.audio.as_mut() {
             a.push(&s, umk3_port::native::dcs::SAMPLE_RATE as f64);

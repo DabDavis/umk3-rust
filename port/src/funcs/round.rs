@@ -214,6 +214,9 @@ pub fn timer_slept(c: &mut Ctx) {
     if c.z() {
         return health_outcome(c);
     }
+    if super::mainmenu::practising(c) {
+        return timer_sleep(c);
+    }
     c.a[8] = c.a[8].wrapping_sub(1);
     if c.a[8] != 0 {
         return timer_sleep(c);
@@ -951,6 +954,9 @@ pub fn p2_start(c: &mut Ctx) {
 
 /// A start button (player A4, state A2): switch on game_state.
 pub fn start_press(c: &mut Ctx) {
+    if super::mainmenu::start_leaves(c) {
+        return;
+    }
     c.a[0] = c.movk(1);
     c.st_(0x0106_21A0, 0, c.a[0]);
     c.a[0] = c.ld(0x0106_0960, 0);
