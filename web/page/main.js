@@ -91,7 +91,7 @@ function vecPost(lo, hi, w, h, idx, pal) {
 // as axes 6/7 or a hat axis), which most pads the browser leaves unmapped
 // follow. What each button does is app/src/input.rs's Controls.
 const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, HP = 16, BLOCK = 32, HK = 64, LP = 128, LK = 256, RUN = 512, COIN = 1024, START = 2048;
-const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, BLOCK], [7, BLOCK], [8, COIN], [9, START]];
+const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, BLOCK], [5, BLOCK], [6, RUN], [7, RUN], [8, COIN], [9, START]];
 const UNMAPPED = { 6: 8, 7: 9, 9: 10, 10: 11, 8: 16 }; // its buttons' numbers in the standard layout
 const CONTROLS_KEY = 'umk3-controls';
 const padSeen = new Map();

@@ -73,13 +73,13 @@ impl Default for Controls {
     fn default() -> Self {
         let keys = [&P1, &P2].map(|map| ACTIONS.map(|a| map.iter().find(|k| k.1 == a).map_or(String::new(), |k| k.0.to_string())));
         // Xbox layout: X high punch, A low punch, Y high kick, B low
-        // kick; LT/RT block, LB/RB run.
+        // kick; LB/RB block, LT/RT run.
         let pad = ACTIONS[PAD_FROM..].iter().map(|&a| match a {
             HP => 1 << 2,
-            BLOCK => 3 << 6,
+            BLOCK => 3 << 4,
             HK => 1 << 3,
             LP => 1 << 0,
-            RUN => 3 << 4,
+            RUN => 3 << 6,
             LK => 1 << 1,
             START => 1 << 9,
             _ => 1 << 8,
@@ -265,15 +265,15 @@ mod tests {
                 assert_eq!(c.key_bits(p, |h| h == *k), *b);
             }
         }
-        assert_eq!(c.pad_bits(0, 1 << 2 | 1 << 7), HP | BLOCK);
+        assert_eq!(c.pad_bits(0, 1 << 2 | 1 << 5), HP | BLOCK);
         // A key in use swaps, the other player's too.
         assert!(c.set_key(4, "KeyI"));
         assert_eq!((c.key_bits(0, |h| h == "KeyI"), c.key_bits(1, |h| h == "KeyI")), (HP, 0));
         assert_eq!(c.key_bits(1, |h| h == "KeyQ"), UP);
         assert!(!c.set_key(4, "F7") && !c.set_key(4, "Escape") && c.set_key(4, "Numpad0"));
-        // Block on X: high punch gets the triggers.
+        // Block on X: high punch gets the shoulders.
         assert!(c.set_button(13, 2));
-        assert_eq!((c.pad_bits(0, 1 << 2), c.pad_bits(0, 1 << 6), c.pad_bits(0, 1 << 7)), (BLOCK, HP, HP));
+        assert_eq!((c.pad_bits(0, 1 << 2), c.pad_bits(0, 1 << 4), c.pad_bits(0, 1 << 5)), (BLOCK, HP, HP));
         assert_eq!(c.pad_bits(1, 1 << 2), HP);
         assert!(!c.set_button(13, 12) && !c.set_button(0, 3) && !c.set_button(99, 3));
         assert_eq!(Controls::from_text(&c.text()), c);
@@ -301,8 +301,8 @@ mod tests {
 
 /// Game controllers (gilrs): the first one connected plays P1, the second P2.
 /// D-pad or left stick moves; face buttons are the four attacks (Y/△ HP,
-/// X/□ LP, B/○ HK, A/✕ LK), shoulders and triggers block (right) and run
-/// (left), Start is start and Select/Back drops a coin.
+/// X/□ LP, B/○ HK, A/✕ LK), shoulders block, triggers run,
+/// Start is start and Select/Back drops a coin.
 pub struct Pads {
     gilrs: Option<gilrs::Gilrs>,
     /// Gamepad of each player.
