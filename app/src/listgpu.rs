@@ -57,14 +57,9 @@ pub struct FrameData {
     pub blank_x: (f32, f32),
     /// The picture's size.
     pub width: u32,
-    /// Whether it glows in full (CRT filter): a fight, the game's or a
-    /// demo's, or the title.
+    /// Whether it glows in full (CRT filter): the title.
     pub glow: bool,
 }
-
-/// The players' fighter objects (+30h in p1 and p2), as words of RAM: long
-/// pointers, 0 outside fights.
-const FIGHTERS: [usize; 2] = [0x6_09D0 >> 4, 0x6_1580 >> 4];
 
 /// Changes to the atlas, in order.
 pub enum Upload {
@@ -387,7 +382,7 @@ impl Prep {
             // The erase colour over the margins too (see Board::display_irq).
             blank_x: (0.0, b.picture_width() as f32),
             width: b.picture_width() as u32,
-            glow: b.title_shown() || FIGHTERS.iter().any(|&a| b.ram[a] != 0 || b.ram[a + 1] != 0),
+            glow: b.title_shown(),
         })
     }
 }

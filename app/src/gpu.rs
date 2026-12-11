@@ -146,9 +146,9 @@ impl Filter {
 /// smooth motion moves in. (Down: fs_lines samples one place a line, so 2.)
 const MAX_K: [u32; 2] = [4, 2];
 
-/// How much of the glow there is outside fights and the title: around bright words on
+/// How much of the glow there is outside the title: around bright words on
 /// dark pages all of it is a cloud.
-const GLOW_PAGES: f64 = 0.15;
+const GLOW_REST: f64 = 0.15;
 
 /// A picture drawn into, then sampled from.
 struct Target {
@@ -174,8 +174,8 @@ struct Passes {
     glow: Target,
     glow_h: Target,
     p_bright: wgpu::RenderPipeline,
-    /// The same outside fights and the title.
-    p_bright_pages: wgpu::RenderPipeline,
+    /// The same outside the title.
+    p_bright_rest: wgpu::RenderPipeline,
     p_blur_h: wgpu::RenderPipeline,
     p_blur_v: wgpu::RenderPipeline,
     p_crt: wgpu::RenderPipeline,
@@ -428,7 +428,7 @@ impl Gpu {
                 pass.draw(0..3, 0..1);
             }
             if filter == Filter::Crt && glow_due {
-                let bright = if self.list.glow() { &p.p_bright } else { &p.p_bright_pages };
+                let bright = if self.list.glow() { &p.p_bright } else { &p.p_bright_rest };
                 for (to, pipe, from) in [(&p.glow, bright, &p.soft), (&p.glow_h, &p.p_blur_h, &p.glow), (&p.glow, &p.p_blur_v, &p.glow_h)] {
                     let mut pass = begin(&mut enc, &to.view);
                     pass.set_pipeline(pipe);
@@ -507,7 +507,7 @@ impl Gpu {
             glow_h: target(small),
             p_show: pipe("fs_show", &[]),
             p_bright: pipe("fs_bright", &[]),
-            p_bright_pages: pipe("fs_bright", &[("GLOWS", GLOW_PAGES)]),
+            p_bright_rest: pipe("fs_bright", &[("GLOWS", GLOW_REST)]),
             p_blur_h: pipe("fs_blur_h", &[]),
             p_blur_v: pipe("fs_blur_v", &[]),
             p_crt: pipe("fs_crt", &[("ROWS", rows as f64), ("LINE", rect[1] as f64 / rows as f64), ("DOT", (rect[1] as f64 / 1080.0).round().max(1.0))]),
