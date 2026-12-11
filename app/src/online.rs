@@ -11,6 +11,8 @@ use umk3_port::native::dcs::Dcs;
 use umk3_port::native::machine::Machine;
 
 const SERVER: &str = "wss://texturepacks.art/umk3/ws";
+const NEWS: &str = "https://texturepacks.art/umk3/news.json";
+const RELEASES: &str = "https://github.com/DabDavis/umk3-rust/releases";
 const PAGE: &str = "https://texturepacks.art/umk3/";
 /// Without a word of the other player for so long, it is over.
 const LOST: Duration = Duration::from_secs(12);
@@ -56,6 +58,8 @@ pub enum Frame {
 struct Match {
     name: String,
     side: usize,
+    /// The player on our side, in teams.
+    mate: String,
     watching: bool,
     boot: net::Boot,
     session: Option<net::Session>,
@@ -65,7 +69,8 @@ struct Match {
     parked: Machine,
     dcs: Option<Box<Dcs>>,
     from: Instant,
-    heard: Instant,
+    /// When each player was heard of last.
+    heard: Vec<Instant>,
     /// The server says they left (the direct line may still hold).
     told: bool,
     over: Option<Instant>,
@@ -73,6 +78,14 @@ struct Match {
     by: Option<Instant>,
     /// Escape was pressed.
     sure: Option<Instant>,
+}
+
+impl Match {
+    /// Since the player least heard of was.
+    fn quiet(&self) -> Duration {
+        let of = self.heard.iter().enumerate().filter(|(i, _)| *i != self.side);
+        of.map(|(_, t)| t.elapsed()).max().unwrap_or_default()
+    }
 }
 
 pub struct Online {
@@ -94,6 +107,8 @@ pub struct Online {
     /// The pads as last seen, and when a direction held counts again.
     nav: (u32, Instant),
     clipboard: Option<arboard::Clipboard>,
+    /// The site's copy of what is new, from time to time.
+    news: std::sync::mpsc::Receiver<String>,
     /// What a fight ended with, for the lobby to say.
     last: String,
 }
@@ -101,8 +116,16 @@ pub struct Online {
 impl Online {
     pub fn new(pw: usize, server: Option<String>) -> Online {
         let now = Instant::now();
+        let mut lobby = Lobby::new(pw);
+        // (Not to those who are new to the game.)
+        match crate::config("news.txt").and_then(|p| std::fs::read_to_string(p).ok()) {
+            Some(t) => lobby.news_seen(t.trim().parse().unwrap_or(0)),
+            None if crate::config("cmos.bin").is_some_and(|p| p.exists()) => lobby.news_seen(0),
+            None => seen_news(Lobby::news_own()),
+        }
         Online {
-            lobby: Lobby::new(pw),
+            lobby,
+            news: watch_news(),
             line: None,
             server: server.unwrap_or_else(|| SERVER.into()),
             there: false,
@@ -186,6 +209,8 @@ impl Online {
             match m.str("do").as_str() {
                 "hi" => self.say(format!("{{\"t\":\"hi\",\"v\":2,\"name\":{},\"face\":{},\"ver\":{}}}", quote(&m.str("name")), m.num("face"), quote(&self.id))),
                 "name" => keep(&m.str("name"), m.num("face")),
+                "update" => crate::window::browse(RELEASES),
+                "seen" => seen_news(m.num("id")),
                 "invite" => self.invite(&m.str("code")),
                 "close" => {
                     (self.wanted, self.there, self.again) = (false, false, None);
@@ -225,6 +250,18 @@ impl Online {
             self.open(g);
         }
         self.lobby.now = self.now();
+        while let Ok(t) = self.news.try_recv() {
+            self.lobby.news_live(&t, true);
+        }
+        // (At the menu, or in the lobby over it.)
+        if self.m.is_none() && g.board.game_state() == 0x14 && g.board.menu.capture.is_none() && self.lobby.has_news() {
+            if self.lobby.bare() {
+                self.lobby.dress(&g.board.rom, &g.board.gfx);
+            }
+            self.lobby.show_news();
+            (self.up, self.nav.0) = (true, !0);
+            self.done(g);
+        }
         while let Some(e) = self.line.as_mut().and_then(|l| l.event()) {
             self.event(g, e);
         }
@@ -302,7 +339,10 @@ impl Online {
             Event::Packet(p) => {
                 let now = self.now();
                 let Some(m) = self.m.as_mut() else { return };
-                m.heard = Instant::now();
+                let who = if m.watching { 0 } else { p.get(1).map_or(0, |w| *w as usize) };
+                if let Some(h) = m.heard.get_mut(who) {
+                    *h = Instant::now();
+                }
                 if let Some(w) = m.watch.as_mut() {
                     w.receive(&p);
                 } else if m.watching {
@@ -320,7 +360,7 @@ impl Online {
             Event::Text(t) => {
                 let Some(m) = Json::parse(&t) else { return };
                 match m.str("t").as_str() {
-                    "start" => self.begin(g, m.str("name"), m.num("side").clamp(0, 1) as usize, false, &m),
+                    "start" => self.begin(g, m.str("name"), m.num("side").clamp(0, 3) as usize, false, &m),
                     "watch" => {
                         let names: Vec<String> = m.list("names").iter().map(|n| match n {
                             Json::Str(s) => s.clone(),
@@ -330,7 +370,8 @@ impl Online {
                     }
                     "sig" => {
                         if let (Some(l), Ok(v)) = (self.line.as_ref(), serde_json::from_str::<serde_json::Value>(&t)) {
-                            l.signal(v["d"].clone());
+                            let other = self.m.as_ref().map_or(0, |m| m.side ^ 1);
+                            l.signal(v["from"].as_u64().map_or(other, |f| f as usize), v["d"].clone());
                         }
                     }
                     "pong" => {
@@ -377,9 +418,10 @@ impl Online {
         let boot = net::Boot::new(&mut parked, j.num("seed") as u32, j.num("mode") as u32);
         std::mem::swap(&mut parked, g);
         let now = Instant::now();
-        self.m = Some(Match { name, side, watching, boot, session: None, watch: None, tape: vec![], parked, dcs, from: now, heard: now, told: false, over: None, by: None, sure: None });
+        let n = if j.num("n") == 4 { 4 } else { 2 };
+        self.m = Some(Match { name, side, mate: j.str("mate"), watching, boot, session: None, watch: None, tape: vec![], parked, dcs, from: now, heard: vec![now; n], told: false, over: None, by: None, sure: None });
         if let Some(l) = self.line.as_mut().filter(|_| !watching) {
-            l.direct(side == 0);
+            l.direct(side, n);
         }
     }
 
@@ -448,7 +490,7 @@ impl Online {
         if m.by.is_some_and(|t| now > t) {
             return self.end(g, "");
         }
-        let quiet = now - m.heard;
+        let quiet = m.quiet();
         if !m.watching && (quiet > LOST || m.told && quiet > Duration::from_secs(2)) {
             let why = if m.told { format!("{} left.", m.name) } else { format!("Lost touch with {}.", m.name) };
             self.end(g, &why);
@@ -525,7 +567,7 @@ impl Online {
             net::Step::Waited => Ok(Frame::Waited),
             net::Step::Over(w) => {
                 m.over = Some(Instant::now());
-                let (watching, won) = (m.watching, w == m.side as i32);
+                let (watching, won) = (m.watching, w == m.side as i32 % 2);
                 self.last = if w < 0 { "A draw.".into() } else if won { "You won!".into() } else { format!("{} won.", m.name) };
                 if !watching {
                     self.say(format!("{{\"t\":\"result\",\"w\":{w}}}"));
@@ -549,10 +591,17 @@ impl Online {
         if let Some(w) = &m.watch {
             return Some(if w.behind() > 90 { format!("{}: catching up", m.name) } else { format!("Watching {} (Escape leaves)", m.name) });
         }
-        if m.watching || m.from.elapsed() < Duration::from_secs(6) {
-            return Some(if m.watching { format!("Watching {}", m.name) } else { format!("Fighting {}. You are player {}", m.name, m.side + 1) });
+        if !m.mate.is_empty() && m.from.elapsed() < Duration::from_secs(10) {
+            return Some(format!("You and {} against {}", m.mate, m.name));
         }
-        let quiet = m.heard.elapsed();
+        if m.watching || m.from.elapsed() < Duration::from_secs(6) {
+            return Some(if m.watching { format!("Watching {}", m.name) } else { format!("Fighting {}. You are player {}", m.name, m.side + 1) } );
+        }
+        let quiet = m.quiet();
+        if !m.mate.is_empty() {
+            let who = if m.session.as_ref()?.driving() { "You have".to_string() } else { format!("{} has", m.mate) };
+            return Some(if quiet > Duration::from_millis(1500) { "Waiting for a player".into() } else { format!("{who} the controls") });
+        }
         let (ping, by) = (m.session.as_ref()?.stats.ping, if self.line.as_ref()?.is_direct() { "" } else { " (by the server)" });
         Some(if quiet > Duration::from_millis(1500) { format!("Waiting for {}", m.name) } else { format!("{} {ping:.0} ms{by}", m.name) })
     }
@@ -568,6 +617,32 @@ impl Online {
 fn hush(d: &mut Dcs) {
     d.write_latch(0);
     d.write_latch(0);
+}
+
+fn seen_news(id: i32) {
+    if let Some(p) = crate::config("news.txt") {
+        let _ = std::fs::write(p, id.to_string());
+    }
+}
+
+/// Asks the site what is new, now and then. (UMK3_NEWS: another place, or
+/// empty: not at all.)
+fn watch_news() -> std::sync::mpsc::Receiver<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let url = std::env::var("UMK3_NEWS").unwrap_or_else(|_| NEWS.into());
+    if !url.is_empty() {
+        let _ = std::thread::Builder::new().name("news".into()).spawn(move || {
+            let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(20))).build().into();
+            loop {
+                let got = agent.get(&url).call().ok().and_then(|mut r| r.body_mut().with_config().limit(65536).read_to_string().ok());
+                if got.is_some_and(|t| tx.send(t).is_err()) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_secs(900));
+            }
+        });
+    }
+    rx
 }
 
 /// The player's name and face, kept.

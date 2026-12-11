@@ -26,6 +26,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink"] 
 webrtc = "0.14"
 bytes = "1"
 serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 # The ROM set's file dialog; the invite link.
 rfd = { version = "0.18" }
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

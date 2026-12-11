@@ -90,20 +90,24 @@ fn save_controls(c: &input::Controls) {
     }
 }
 
-/// F3: the page that takes bug reports and feature requests, in the browser.
+/// F3: the page that takes bug reports and feature requests.
 fn open_report() {
-    let url = format!("https://texturepacks.art/umk3/?report=native-{}", std::env::consts::OS);
+    browse(&format!("https://texturepacks.art/umk3/?report=native-{}", std::env::consts::OS));
+}
+
+/// A page, in the browser.
+pub fn browse(url: &str) {
     let r = if cfg!(target_os = "windows") {
-        std::process::Command::new("explorer").arg(&url).spawn()
+        std::process::Command::new("explorer").arg(url).spawn()
     } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(&url).spawn()
+        std::process::Command::new("open").arg(url).spawn()
     } else {
-        std::process::Command::new("xdg-open").arg(&url).spawn()
+        std::process::Command::new("xdg-open").arg(url).spawn()
     };
     match r {
         // (Waited for, so that it does not stay a zombie.)
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-        Err(e) => eprintln!("report a problem at {url} ({e})"),
+        Err(e) => eprintln!("see {url} ({e})"),
     }
 }
 

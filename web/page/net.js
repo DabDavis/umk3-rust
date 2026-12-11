@@ -5,7 +5,7 @@
 // umk3Page.netSend. Two players' packets go straight to each other (a
 // WebRTC data channel) once that works, through the server until then, or
 // if it never does.
-import { frames, net_id, net_start, net_receive, net_end, net_finish, net_stats, lobby_open, lobby_is_open, lobby_connected, lobby_message, lobby_say, lobby_point } from './umk3.js';
+import { frames, net_id, net_start, net_receive, net_end, net_finish, net_stats, lobby_open, lobby_is_open, lobby_connected, lobby_message, lobby_say, lobby_point, news, news_own } from './umk3.js';
 
 const $ = (id) => document.getElementById(id);
 // (?net=URL: another server, for checks; ?relay: never directly.)
@@ -16,9 +16,8 @@ const LOST_MS = 12000;
 const TAPE = 0x57;   // a packet for those who watch (app/src/net.rs)
 
 let ws = null;       // the server
-let pc = null;       // the other player, directly
-let dc = null;
-let match = null;    // {name, side, watching, heard, timer, told, over}
+const peers = new Map(); // the other players, directly: {pc, dc, sigs, early} by place
+let match = null;    // {name, side, n, mate, watching, heard, timer, told, over}
 let running = false; // the game can be called
 
 // ---------------------------------------------------------------- the server
@@ -44,8 +43,8 @@ function connect() {
     const m = JSON.parse(e.data);
     switch (m.t) {
       case 'start': return begin(m);
-      case 'watch': return begin({ ...m, side: 2, name: m.names.join(' vs ') });
-      case 'sig': return signal(m.d);
+      case 'watch': return begin({ ...m, side: 0, watching: true, name: m.names.join(' vs ') });
+      case 'sig': return signal(m.from ?? 1 - match?.side, m.d);
       case 'pong': lastMs = Math.round(performance.now() - m.at); return;
       case 'gone':
         if (match && !match.over && direct()) { match.told = true; return; }
@@ -69,6 +68,8 @@ function wanted(m, json) {
     case 'hi': return say({ t: 'hi', v: 2, name: m.name, face: m.face, ver: net_id() });
     case 'name': return keep(m.name, m.face);
     case 'invite': return invite(m.code);
+    case 'update': return location.reload();
+    case 'seen': return seenNews(m.id);
     case 'close': {
       const w = ws;
       ws = null;
@@ -91,27 +92,33 @@ async function invite(code) {
 }
 
 // ---------------------------------------------------------------- a match
-const direct = () => !!dc && dc.readyState === 'open';
+const open = (p) => !!p.dc && p.dc.readyState === 'open';
+const direct = () => peers.size > 0 && [...peers.values()].every(open);
 function begin(m) {
   if (match) drop();
-  const watching = m.side === 2;
-  match = { name: m.name, side: m.side, watching, heard: performance.now(), timer: 0, told: false, over: false };
+  const watching = !!m.watching;
+  match = { name: m.name, side: m.side, n: m.n || 2, mate: m.mate || '', watching, heard: performance.now(), start: performance.now(), timer: 0, told: false, over: false };
   $('umk3').focus();
-  toast(watching ? `Watching ${m.name}. Escape leaves.` : `Fighting ${m.name}. You are player ${m.side + 1}.`, 6000);
-  try { net_start(m.side, m.seed, m.mode); } catch (e) { return end(`The match did not start: ${e}`); }
+  toast(watching ? `Watching ${m.name}. Escape leaves.` : match.mate ? `${match.mate} and you against ${m.name}. Yours is the ${m.side < 2 ? 'first' : 'second'} fighter on the ${m.side % 2 ? 'right' : 'left'}.` : `Fighting ${m.name}. You are player ${m.side + 1}.`, match.mate ? 10000 : 6000);
+  try { net_start(m.side, m.seed, m.mode, watching); } catch (e) { return end(`The match did not start: ${e}`); }
   $('net-bar').hidden = false;
   match.timer = setInterval(look, 500);
-  if (!watching && !query.has('relay')) rtc(m.side === 0);
+  if (!watching && !query.has('relay')) for (let i = 0; i < match.n; i++) if (i !== m.side) rtc(i);
 }
 function got(data) {
   if (!match) return;
   match.heard = performance.now();
+  // (By who sent it: each must be heard of.)
+  if (!match.watching) (match.from ??= {})[data[1]] = match.heard;
   net_receive(data);
 }
 export function netSend(p) {
   if (!match) return;
   // (A copy: p is in the wasm's memory.)
-  if (p[0] === TAPE) { if (ws && ws.readyState === 1) ws.send(p.slice()); } else if (direct()) { if (dc.bufferedAmount < 8192) dc.send(p.slice()); } else if (ws && ws.readyState === 1 && ws.bufferedAmount < 8192) ws.send(p.slice());
+  if (p[0] === TAPE) { if (ws && ws.readyState === 1) ws.send(p.slice()); return; }
+  for (const o of peers.values()) if (open(o) && o.dc.bufferedAmount < 8192) o.dc.send(p.slice());
+  // (Somebody cannot be reached so: to all of them.)
+  if (!direct() && ws && ws.readyState === 1 && ws.bufferedAmount < 8192) ws.send(p.slice());
 }
 function look() {
   if (!match || match.over) return;
@@ -121,16 +128,19 @@ function look() {
     $('net-info').textContent = s.behind > 90 ? `${match.name} · catching up…` : `watching ${match.name}`;
     return;
   }
-  const quiet = performance.now() - match.heard;
+  // (The one last heard of longest ago, of those ever heard of.)
+  const times = Object.values(match.from || {});
+  const quiet = performance.now() - (times.length === match.n - 1 ? Math.min(...times) : match.n > 2 ? match.start : match.heard);
   if (quiet > LOST_MS || (match.told && quiet > 2000)) return end(match.told ? `${match.name} left.` : `Lost touch with ${match.name}.`);
-  $('net-info').textContent = quiet > 1500 ? `waiting for ${match.name}…` : `${match.name} · ${Math.round(s.ping)} ms${direct() ? '' : ' (by the server)'}`;
+  $('net-info').textContent = quiet > 1500 ? `waiting for ${match.name}…` : `${match.mate && !s.driving ? `${match.mate} has the controls · ` : match.mate ? 'You have the controls · ' : ''}${match.name} · ${Math.round(s.ping)} ms${direct() ? '' : ' (by the server)'}`;
 }
 // The match is done with, here.
 function drop() {
   if (!match) return;
   clearInterval(match.timer);
   match = null;
-  if (pc) { pc.close(); pc = dc = null; }
+  for (const p of peers.values()) p.pc.close();
+  peers.clear();
   $('net-bar').hidden = true;
   net_end();
 }
@@ -153,7 +163,7 @@ export function netOver(w) {
   $('net-bar').hidden = true;
   if (!m.watching) {
     say({ t: 'result', w });
-    lobby_say(w < 0 ? 'A draw.' : w === m.side ? 'You won!' : `${m.name} won.`, false);
+    lobby_say(w < 0 ? 'A draw.' : w === m.side % 2 ? 'You won!' : `${m.name} won.`, false);
   }
   openLobby();
   setTimeout(() => { if (match === m) drop(); }, 1500);
@@ -169,48 +179,53 @@ function overThere(m) {
 export function leave() {
   if (!match || match.over) return;
   if (match.watching) return end('');
-  if (confirm('Leave the match?') && match) {
+  const sure = confirm('Leave the match?');
+  // (Keys let go meanwhile were not heard of: as when the page loses focus.)
+  window.dispatchEvent(new Event('blur'));
+  if (sure && match) {
     say({ t: 'leave' });
     drop();
     openLobby();
   }
 }
 
-// Straight to the other player: side 0 offers.
-async function rtc(offer) {
-  const p = pc = new RTCPeerConnection(RTC);
-  early = [];
+// Straight to the other players: to each, the one of the lower place offers.
+async function rtc(to) {
+  const pc = new RTCPeerConnection(RTC);
+  const p = { pc, dc: null, sigs: Promise.resolve(), early: [] };
+  peers.set(to, p);
+  const here = () => peers.get(to) === p;
   const channel = (c) => {
     c.binaryType = 'arraybuffer';
-    c.onopen = () => { if (pc === p) dc = c; };
-    c.onmessage = (e) => { if (pc === p && e.data instanceof ArrayBuffer) got(new Uint8Array(e.data)); };
-    c.onclose = () => { if (pc === p && dc === c) { dc = null; if (match && !match.over && (match.told || !ws)) end(`${match.name} left.`); } };
+    c.onopen = () => { if (here()) p.dc = c; };
+    c.onmessage = (e) => { if (here() && e.data instanceof ArrayBuffer) got(new Uint8Array(e.data)); };
+    c.onclose = () => { if (here() && p.dc === c) { p.dc = null; if (match && !match.over && (match.told || !ws)) end(`${match.name} left.`); } };
   };
-  p.onicecandidate = (e) => { if (e.candidate && pc === p) say({ t: 'sig', d: { ice: e.candidate } }); };
-  p.ondatachannel = (e) => channel(e.channel);
-  if (!offer) return;
+  pc.onicecandidate = (e) => { if (e.candidate && here()) say({ t: 'sig', to, d: { ice: e.candidate } }); };
+  pc.ondatachannel = (e) => channel(e.channel);
+  if (match.side > to) return;
   try {
     // (Late is lost: each packet says all that matters.)
-    channel(p.createDataChannel('umk3', { ordered: false, maxRetransmits: 0 }));
-    await p.setLocalDescription();
-    say({ t: 'sig', d: { sdp: p.localDescription } });
+    channel(pc.createDataChannel('umk3', { ordered: false, maxRetransmits: 0 }));
+    await pc.setLocalDescription();
+    say({ t: 'sig', to, d: { sdp: pc.localDescription } });
   } catch (e) { console.warn(`direct connection: ${e}`); }
 }
-let sigs = Promise.resolve();
-let early = [];   // candidates that came before the description they are for
-function signal(d) {
-  const p = pc;
+function signal(from, d) {
+  const p = peers.get(from);
   if (!p || !d) return;
-  sigs = sigs.then(async () => {
+  const pc = p.pc;
+  p.sigs = p.sigs.then(async () => {
     if (d.sdp) {
-      await p.setRemoteDescription(d.sdp);
-      for (const c of early.splice(0)) await p.addIceCandidate(c);
+      await pc.setRemoteDescription(d.sdp);
+      // (Candidates that came before the description they are for.)
+      for (const c of p.early.splice(0)) await pc.addIceCandidate(c);
       if (d.sdp.type === 'offer') {
-        await p.setLocalDescription();
-        say({ t: 'sig', d: { sdp: p.localDescription } });
+        await pc.setLocalDescription();
+        say({ t: 'sig', to: from, d: { sdp: pc.localDescription } });
       }
-    } else if (d.ice && !p.remoteDescription) early.push(d.ice);
-    else if (d.ice) await p.addIceCandidate(d.ice);
+    } else if (d.ice && !pc.remoteDescription) p.early.push(d.ice);
+    else if (d.ice) await pc.addIceCandidate(d.ice);
   }).catch((e) => console.warn(`direct connection: ${e}`));
 }
 
@@ -220,9 +235,32 @@ export function openLobby(code = '') {
   connect();
   $('umk3').focus();
 }
+// What is new (app/news.json): what came since this player last played, and
+// from time to time whether the site has more than this page.
+const NEWS_KEY = 'umk3-news';
+function seenNews(id) { try { localStorage.setItem(NEWS_KEY, id); } catch { /* not kept */ } }
+function startNews() {
+  try {
+    const was = localStorage.getItem(NEWS_KEY);
+    // (Not to those who are new to the game.)
+    if (was === null && localStorage.getItem('umk3-cmos') === null) seenNews(news_own());
+    else news(+(was ?? 0), '');
+  } catch { /* nothing is kept here */ }
+  askNews();
+  setInterval(askNews, 600000);
+}
+async function askNews() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('news.json', { cache: 'no-cache' });
+    if (r.ok) news(0, await r.text());
+  } catch { /* another time */ }
+}
+
 // The invited (...?join=CODE), once the game runs.
 export function invited() {
   running = true;
+  startNews();
   const code = (query.get('join') || '').slice(0, 4).toUpperCase();
   if (!code) return;
   // (Not before the game has booted: its sound board is set up then.)

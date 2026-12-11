@@ -233,6 +233,17 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         let g = game.clone();
         let f = Closure::<dyn FnMut(KeyboardEvent)>::own_assert_unwind_safe(move |e: KeyboardEvent| {
             let code = e.code();
+            // A key let go is let go, whatever else is held or is up: the
+            // game would hold it down until it is pressed again. (A Mac
+            // tells of no releases while Cmd is held: all go with it.)
+            if !down {
+                let mut g = g.borrow_mut();
+                if code.starts_with("Meta") {
+                    g.keys.clear();
+                }
+                g.keys.remove(&code);
+                g.keys_changed();
+            }
             if e.ctrl_key() || e.meta_key() || e.alt_key() {
                 return;
             }
@@ -262,10 +273,8 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
                     g.bind_key(&code);
                 }
                 g.keys.insert(code);
-            } else {
-                g.keys.remove(&code);
+                g.keys_changed();
             }
-            g.keys_changed();
         });
         win.add_event_listener_with_callback(ev, f.as_ref().unchecked_ref()).map_err(|_| "listener")?;
         f.forget();
@@ -464,10 +473,10 @@ pub fn net_id() -> String {
     .unwrap_or_default()
 }
 
-/// Starts an online match as player `side` (0, 1; 2: watching one); all
+/// Starts an online match as player `side` (0, 1; in teams to 3), or watches one; all
 /// give the same `seed` and `mode` (0 one on one, 1 two on two).
 #[wasm_bindgen]
-pub fn net_start(side: u32, seed: u32, mode: u32) {
+pub fn net_start(side: u32, seed: u32, mode: u32, watching: bool) {
     with_game(|g| {
         g.net_stop();
         g.lobby.open = false;
@@ -475,7 +484,7 @@ pub fn net_start(side: u32, seed: u32, mode: u32) {
         let dcs = g.machine.board.sound.dcs.take();
         let boot = net::Boot::new(&mut m, seed, mode);
         std::mem::swap(&mut m, &mut g.machine);
-        g.net = Some(Net { parked: m, side: side as usize & 1, boot, session: None, watching: side == 2, watch: None, tape: vec![], over: None, dcs });
+        g.net = Some(Net { parked: m, side: side as usize & 3, boot, session: None, watching, watch: None, tape: vec![], over: None, dcs });
         g.keys_changed();
     });
 }
@@ -528,6 +537,24 @@ pub fn lobby_open(name: &str, face: i32, code: &str) {
 #[wasm_bindgen]
 pub fn lobby_is_open() -> bool {
     with_game(|g| g.lobby.open).unwrap_or(false)
+}
+
+/// What is new: read by this player up to entry `seen` (under 0: a new
+/// player), and the site's copy of it ("": none yet).
+#[wasm_bindgen]
+pub fn news(seen: i32, live: &str) {
+    with_game(|g| {
+        if live.is_empty() {
+            g.lobby.news_seen(seen);
+        } else {
+            g.lobby.news_live(live, false);
+        }
+    });
+}
+
+#[wasm_bindgen]
+pub fn news_own() -> i32 {
+    umk3::lobby::Lobby::news_own()
 }
 
 /// The server is there (or no longer).
@@ -592,8 +619,8 @@ pub fn net_stats() -> String {
             s.frame = w.frame();
         }
         format!(
-            "{{\"frame\":{},\"ping\":{:.1},\"delay\":{},\"rollbacks\":{},\"again\":{},\"again_max\":{},\"waited\":{},\"agreed\":{},\"behind\":{behind},\"state\":{}}}",
-            s.frame, s.ping, s.delay, s.rollbacks, s.again, s.again_max, s.waited, s.agreed, g.machine.board.game_state()
+            "{{\"frame\":{},\"ping\":{:.1},\"delay\":{},\"rollbacks\":{},\"again\":{},\"again_max\":{},\"waited\":{},\"agreed\":{},\"behind\":{behind},\"driving\":{},\"state\":{}}}",
+            s.frame, s.ping, s.delay, s.rollbacks, s.again, s.again_max, s.waited, s.agreed, n.session.as_ref().is_some_and(|s| s.driving()), g.machine.board.game_state()
         )
     })
     .unwrap_or_default()
@@ -1039,6 +1066,20 @@ impl Game {
                 }
                 perf_add(2, now() - t2);
             }
+        }
+        // What is new, at the menu or in the lobby over it.
+        let b = &self.machine.board;
+        if self.net.is_none() && !self.paused && b.game_state() == 0x14 && b.menu.capture.is_none() && self.lobby.has_news() {
+            if self.lobby.bare() {
+                self.lobby.dress(&b.rom, &b.gfx);
+            }
+            self.lobby.now = t;
+            self.lobby.show_news();
+            self.lobby_up = true;
+            self.keys.clear();
+            self.nav = (!0, 0.0);
+            self.keys_changed();
+            self.lobby_done();
         }
         if self.lobby.open {
             self.lobby_frame(t);

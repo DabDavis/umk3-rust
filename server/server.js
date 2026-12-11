@@ -12,17 +12,20 @@
 //   {t:'set', ...create's}   {t:'kick', id}   (the host's)
 //   {t:'ready', on}   {t:'sit', on}   {t:'watch', on}   {t:'leave'}
 //   {t:'chat', text}   the room's, or the main chat's out of one
-//   {t:'sig', d}   WebRTC's, to the other fighter
+//   {t:'sig', d, to}   WebRTC's, to the fighter of that place (from: whose it is)
 //   {t:'result', w}   the fight is over: the side that won, -1 neither
 //   {t:'ping', at, ms}   its last round trip
 // To a player:
 //   {t:'hi', id, name}   {t:'lobby', rooms, players}   {t:'room', ...}
 //   {t:'chat', room, lines, fresh}   {t:'left', why}   {t:'err', m, pass?}
-//   {t:'start', side, seed, mode, name}   {t:'watch', seed, mode, names}
+//   {t:'start', side, seed, mode, name, n, mate}   {t:'watch', seed, mode, names}
 //   {t:'over', w, why}   {t:'sig', d}   {t:'gone'}   {t:'pong', at}
 // A room is a line of players: its first two (not sitting out) fight once
 // both are ready; the winner stays, the loser goes to the end.
-// A fighter's binary message goes to the other as it is; one that starts
+// Mode 2 is two on two with four players: the line's first two against the
+// next two. A fighter's place (side, above) is then 0 and 2 in one team, 1
+// and 3 in the other, the even ones side 0.
+// A fighter's binary message goes to the others as it is; one that starts
 // with a W is the fight's tape (both sides' buttons), for those who watch.
 // A line for everyone: curl -d '{"text":"..."}' http://127.0.0.1:8098/notice
 const http = require('http');
@@ -106,14 +109,17 @@ function chat(c, text) {
 }
 
 // ---- rooms
-const next = (r) => r.line.filter((m) => !m.sit).slice(0, 2);
+const need = (r) => (r.mode === 2 ? 4 : 2);
+const next = (r) => r.line.filter((m) => !m.sit).slice(0, need(r));
+// Their places in the fight: a team's two on the same side.
+const placed = (r, up) => (need(r) === 4 ? [up[0], up[2], up[1], up[3]] : up);
 const fighting = (c) => !!c.room && !!c.room.fight && c.room.fight.p.includes(c);
-const rival = (c) => c.room.fight.p[c.room.fight.p[0] === c ? 1 : 0];
+const others = (c) => c.room.fight.p.filter((m) => m !== c);
 function roomChanged(r) {
   // (Those to fight next, ready or no longer.)
   const two = r.fight ? [] : next(r);
-  const on = two.length === 2 && two.every((m) => m.ready);
-  const same = r.count && r.count.two.every((m, i) => m === two[i]);
+  const on = two.length === need(r) && two.every((m) => m.ready);
+  const same = r.count && r.count.two.length === two.length && r.count.two.every((m, i) => m === two[i]);
   if (r.count && !(on && same)) { clearTimeout(r.count.timer); r.count = null; }
   if (on && !r.count) r.count = { two, at: Date.now() + COUNT_MS, timer: setTimeout(() => startFight(r, two), COUNT_MS) };
   if (!r.told) {
@@ -122,18 +128,18 @@ function roomChanged(r) {
   }
 }
 function roomFor(r, c) {
-  const up = r.fight ? r.fight.p : next(r);
+  const up = r.fight ? r.fight.p : placed(r, next(r));
   return {
     t: 'room', code: r.code, name: r.name, mode: r.mode, max: r.max, listed: r.listed, pass: c === r.host ? r.pass : '', lock: !!r.pass,
     host: r.host.id, me: c.id, fight: !!r.fight, count: r.count ? Math.max(0, r.count.at - Date.now()) : -1,
-    up: up.map((m) => m.id),
+    up: Array.from(up, (m) => (m ? m.id : 0)),
     line: r.line.map((m) => ({ id: m.id, name: m.name, face: m.face, ready: m.ready, sit: m.sit, ms: m.ms, wins: m.wins })),
   };
 }
 function settings(c, m, was) {
   const name = clean(m.name, 24) || `${c.name}'s room`;
   if (offends(name)) { err(c, 'Not with that name.'); return null; }
-  return { name, pass: clean(m.pass, 12).toUpperCase(), listed: m.listed !== false, mode: whole(m.mode, 0, 1, 0), max: Math.max(whole(m.max, 2, LIMITS.members, 4), was ? was.line.length : 0) };
+  return { name, pass: clean(m.pass, 12).toUpperCase(), listed: m.listed !== false, mode: whole(m.mode, 0, 2, 0), max: Math.max(whole(m.max, 2, LIMITS.members, 4), m.mode === 2 ? 4 : 2, was ? was.line.length : 0) };
 }
 function create(c, m) {
   const s = settings(c, m);
@@ -207,11 +213,14 @@ function leave(c, why) {
 }
 
 // ---- fights
-function startFight(r, two) {
+function startFight(r, up) {
+  const two = placed(r, up);
+  // (The names of a side.)
+  const team = (s) => two.filter((m, i) => i % 2 === s).map((m) => m.name).join(' & ');
   r.count = null;
   const seed = crypto.randomInt(0x7fffffff);
-  r.fight = { p: two, seed, names: two.map((m) => m.name), tape: [], size: 0, watch: new Set(), votes: [null, null], timer: null };
-  two.forEach((m, side) => { m.ready = false; send(m, { t: 'start', side, seed, mode: r.mode, name: two[1 - side].name }); });
+  r.fight = { p: two, seed, names: [team(0), team(1)], tape: [], size: 0, watch: new Set(), votes: two.map(() => null), timer: null };
+  two.forEach((m, side) => { m.ready = false; send(m, { t: 'start', side, seed, mode: r.mode, name: team(1 - side % 2), n: two.length, mate: two[side ^ 2]?.name || '' }); });
   for (const m of r.line) if (!two.includes(m) && !m.sit) watch(m);
   roomChanged(r);
   lobbyChanged();
@@ -223,12 +232,11 @@ function watch(c) {
   for (const d of f.tape) frame(c.sock, 2, d);
   f.watch.add(c);
 }
-// A side's word that the fight is over; the other's is waited for.
+// A fighter's word that the fight is over; the others' is waited for.
 function result(c, w) {
   const r = c.room, f = r.fight;
   f.votes[f.p.indexOf(c)] = w;
-  const [a, b] = f.votes;
-  if (a !== null && b !== null) endFight(r, a === b ? a : -1);
+  if (f.votes.every((v) => v !== null)) endFight(r, f.votes.every((v) => v === w) ? w : -1);
   else f.timer ??= setTimeout(() => { if (r.fight === f) endFight(r, w); }, 3000);
 }
 // (by: who left, which ended it.)
@@ -238,11 +246,12 @@ function endFight(r, w, why, by) {
   r.fight = null;
   for (const m of f.p) m.ready = false;
   if (w === 0 || w === 1) {
-    const won = f.p[w], lost = f.p[1 - w];
-    won.wins++;
-    lost.wins = 0;
-    r.line = [won, ...r.line.filter((m) => m !== won && m !== lost), lost];
-    roomSay(r, '', won.wins > 1 ? `${won.name} beats ${lost.name}: ${won.wins} in a row!` : `${won.name} beats ${lost.name}.`);
+    const won = f.p.filter((m, i) => i % 2 === w), lost = f.p.filter((m, i) => i % 2 !== w);
+    for (const m of won) m.wins++;
+    for (const m of lost) m.wins = 0;
+    r.line = [...won, ...r.line.filter((m) => !f.p.includes(m)), ...lost];
+    const row = Math.min(...won.map((m) => m.wins));
+    roomSay(r, '', `${f.names[w]} beat${won.length > 1 ? '' : 's'} ${f.names[1 - w]}${row > 1 ? `: ${row} in a row!` : '.'}`);
   }
   for (const m of f.p) if (m !== by) send(m, why ? { t: 'gone', why } : { t: 'over', w });
   for (const m of f.watch) send(m, { t: 'over', w, why });
@@ -298,7 +307,10 @@ function onText(c, text) {
       const out = r.line.find((x) => x.id === m.id);
       if (out && out !== c) { r.kicked.add(out.id); leave(out, 'The host put you out of the room.'); }
     } break;
-    case 'sig': if (fighting(c)) send(rival(c), { t: 'sig', d: m.d }); break;
+    case 'sig': if (fighting(c)) {
+      const p = r.fight.p, from = p.indexOf(c), o = p[whole(m.to, 0, 3, 1 - from)];
+      if (o && o !== c) send(o, { t: 'sig', d: m.d, from });
+    } break;
     case 'result': if (fighting(c)) result(c, m.w === 0 || m.w === 1 ? m.w : -1); break;
   }
 }
@@ -315,9 +327,8 @@ function onBinary(c, data) {
     }
     return;
   }
-  const o = rival(c);
   // (A player who cannot keep up misses some: each message repeats what is needed.)
-  if (o.sock.writable && o.sock.writableLength < LIMITS.queued) frame(o.sock, 2, data);
+  for (const o of others(c)) if (o.sock.writable && o.sock.writableLength < LIMITS.queued) frame(o.sock, 2, data);
 }
 
 // ---------------------------------------------------------------- WebSocket

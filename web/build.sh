@@ -37,5 +37,6 @@ grep -q "src=\"./v/$BUILD/main.js\"" web/dist/index.html || { echo "web/page/ind
 # The level viewer (levels.html): the same build's files.
 sed -e "s|src=\"\./levels\.js\"|src=\"./v/$BUILD/levels.js\"|" -e "s|href=\"\./icon\.svg\"|href=\"./v/$BUILD/icon.svg\"|" web/page/levels.html > web/dist/levels.html
 grep -q "src=\"./v/$BUILD/levels.js\"" web/dist/levels.html || { echo "web/page/levels.html: its script is not ./levels.js" >&2; exit 1; }
+cp app/news.json web/dist/news.json
 echo "$BUILD" > web/dist/build.txt
 ls -la web/dist "web/dist/v/$BUILD"

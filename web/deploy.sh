@@ -12,6 +12,8 @@ BUILD="$(cat build.txt 2>/dev/null)"
 for f in "v/$BUILD"/*.js "v/$BUILD"/*.wasm index.html levels.html; do gzip -9 -k -f "$f"; done
 rsync -aR "v/$BUILD/" "$DEST"
 rsync -a index.html index.html.gz levels.html levels.html.gz "$DEST"
+# (What is new, last: the pages open are told of it.)
+rsync -a news.json "$DEST"
 echo "published build $BUILD to $DEST"
 PRUNE='cd "$1" && [ -d v ] || exit 0
 ls -1t v | tail -n +4 | while read -r b; do

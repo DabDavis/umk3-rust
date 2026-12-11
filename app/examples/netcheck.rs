@@ -3,6 +3,7 @@
 //! jitter and loss. Every checksum must agree.
 //! UMK3_NETPIC=N: every Nth frame's picture, where its guess was right,
 //! against a machine that never went back.
+//! UMK3_TEAMS=1: two on two, a player for each fighter.
 //!   netcheck [FRAMES] [ONE_WAY_MS] [JITTER_MS] [LOSS_%] [SEED] [DRIFT_%]
 use std::time::Instant;
 use umk3::{net, Opts};
@@ -30,6 +31,8 @@ fn main() {
         (x >> 11) as f64 / (1u64 << 53) as f64
     };
     let nth: i64 = std::env::var("UMK3_NETPIC").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let teams = std::env::var_os("UMK3_TEAMS").is_some();
+    let np = if teams { 4 } else { 2 };
     let mk = |wide: usize, me: usize| {
         let b = |f: &str| format!("../umk3/build/{f}");
         let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: b("umk3_snd.bin"), cmos: None, cmos_init: None, wide, exact: false, filter: 0, vector: false, vector_cache: None, patch: None, server: None, join: None };
@@ -40,7 +43,7 @@ fn main() {
         let mut m = main.board.lend();
         m.board.set_lazy(wide > 0);
         let t = Instant::now();
-        let mut boot = net::Boot::new(&mut m, seed as u32, 0);
+        let mut boot = net::Boot::new(&mut m, seed as u32, if teams { 2 } else { 0 });
         let mut s = loop {
             if let Some(s) = boot.step(&mut m, me).unwrap() {
                 break s;
@@ -50,10 +53,10 @@ fn main() {
         s.dcs = dcs;
         Side { m, s, held: 0, inbox: vec![], due: 0.0, cost: vec![] }
     };
-    let mut sides = [mk(67, 0), mk(0, 1)];
+    let mut sides: Vec<Side> = (0..np).map(|me| mk(if me == 0 { 67 } else { 0 }, me)).collect();
     let mut oracle = (nth > 0).then(|| mk(67, 0).m);
     let mut odone = 0usize;
-    let mut reads: [Vec<u16>; 2] = [vec![0; 2], vec![0; 2]];
+    let mut reads: Vec<Vec<u16>> = vec![vec![0; 2]; np];
     let mut pics: std::collections::HashMap<usize, (u16, u64, Vec<u8>)> = Default::default();
     let (mut pn, mut pbad) = (0, 0);
     let pic = |m: &mut Machine| {
@@ -61,12 +64,13 @@ fn main() {
         m.board.scanout(&mut v);
         v
     };
-    let mut over = [None; 2];
+    let mut over = vec![None; np];
     let mut tape = vec![];
+    let mut drove = [0u64; 4];
     let (mut now, mut states, mut shown) = (0.0, [(0u64, 0u64); 32], -1i32);
     while sides.iter().any(|s| s.s.stats.frame < frames) {
         now += 1.0;
-        for n in 0..2 {
+        for n in 0..np {
             let side = &mut sides[n];
             side.inbox.retain(|(t, p)| {
                 if *t <= now {
@@ -77,10 +81,10 @@ fn main() {
             if now < side.due {
                 continue;
             }
-            if over[n].is_some() && over[1 - n].is_some() {
+            if over.iter().all(|o| o.is_some()) {
                 break;
             }
-            side.due += FRAME_SECONDS * 1000.0 * if n == 1 { 1.0 + drift / 100.0 } else { 1.0 };
+            side.due += FRAME_SECONDS * 1000.0 * if n > 0 { 1.0 + n as f64 * drift / 100.0 } else { 1.0 };
             let t = Instant::now();
             let mut held = side.held;
             let r = side.s.step(&mut side.m, now, &mut || {
@@ -108,6 +112,7 @@ fn main() {
                         d.extend(v.chunks(4).flat_map(|c| [c[0], c[1], c[2]]));
                         std::fs::write(format!("{}{f:06}.ppm", pre.to_string_lossy()), d).unwrap();
                     }
+                    drove[n] += side.s.driving() as u64;
                     let gs = side.m.board.game_state() as usize & 31;
                     if n == 0 {
                         states[gs].0 += 1;
@@ -134,9 +139,11 @@ fn main() {
                 tape.extend(side.s.tape(over[0].is_some()));
             }
             let p = side.s.packet();
-            if rnd() * 100.0 >= loss {
-                let at = now + way + rnd() * jit;
-                sides[1 - n].inbox.push((at, p));
+            for o in (0..np).filter(|o| *o != n) {
+                if rnd() * 100.0 >= loss {
+                    let at = now + way + rnd() * jit;
+                    sides[o].inbox.push((at, p.clone()));
+                }
             }
         }
         while let Some(o) = oracle.as_mut().filter(|_| odone < reads[0].len().min(reads[1].len())) {
@@ -187,6 +194,7 @@ fn main() {
         let c = |q: f64| s.cost[((s.cost.len() - 1) as f64 * q) as usize];
         println!("side {n}: {:?}; step ms median {:.2} 99% {:.2} max {:.2}", s.s.stats, c(0.5), c(0.99), c(1.0));
     }
+    println!("frames each had the controls: {drove:?}");
     println!("pictures: {pn} looked at, {pbad} differ");
     println!("clock: {:.1} s for {} frames ({:.1} s at full speed)", now / 1000.0, frames, frames as f64 * FRAME_SECONDS);
     for (n, s) in states.iter().enumerate().filter(|s| s.1.0 > 0) {

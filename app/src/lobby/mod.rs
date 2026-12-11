@@ -6,10 +6,12 @@
 //! Nothing here knows the network: the host hands over the server's
 //! messages ([`Lobby::message`]; server/server.js has them all) and sends
 //! what is in [`Lobby::out`]: messages for the server as they are, and
-//! those with a "do" for the host itself ("hi", "close", "name", "invite").
+//! those with a "do" for the host itself ("hi", "close", "name", "invite";
+//! "update": to the newer build, "seen": what is new was read).
 
 pub mod art;
 pub mod json;
+mod news;
 
 use art::{Art, Canvas, Font, Rgb, FACES, H};
 use json::{quote, Json};
@@ -37,6 +39,8 @@ enum Page {
     Setup(bool),
     Room,
     Kick,
+    /// What is new.
+    News,
 }
 
 /// What the cursor can be on.
@@ -66,6 +70,7 @@ enum Item {
     Kick,
     Member(i32),
     Leave,
+    Update,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -199,6 +204,9 @@ pub struct Lobby {
     room: Option<Room>,
     draft: Draft,
     typing: Option<Typing>,
+    news: news::News,
+    /// What is told of it, and whether the lobby was there before.
+    telling: Option<(news::Tell, bool)>,
     /// The first of the list's rows shown.
     first: usize,
     hits: Vec<([i32; 4], Item)>,
@@ -240,6 +248,8 @@ impl Lobby {
             room: None,
             draft: Draft::default(),
             typing: None,
+            news: Default::default(),
+            telling: None,
             first: 0,
             hits: vec![],
             now: 0.0,
@@ -261,6 +271,7 @@ impl Lobby {
     pub fn open(&mut self, name: &str, face: i32, code: &str) {
         self.open = true;
         self.typing = None;
+        self.telling = None;
         if self.name.is_empty() {
             self.name = printable(name).to_uppercase();
             self.face = clamp_face(face);
@@ -277,6 +288,39 @@ impl Lobby {
         self.greet();
     }
 
+    /// This build's newest entry.
+    pub fn news_own() -> i32 {
+        news::News::own()
+    }
+
+    /// The player last read what was new up to entry `seen`.
+    pub fn news_seen(&mut self, seen: i32) {
+        self.news.seen(seen);
+    }
+
+    /// The site's copy of what is new; `native`: for the window.
+    pub fn news_live(&mut self, text: &str, native: bool) {
+        self.news.live(text, native);
+    }
+
+    /// Whether there is something new to tell, and nothing under way.
+    pub fn has_news(&self) -> bool {
+        let busy = self.open && (self.page == Page::News || self.room.is_some() || self.typing.is_some());
+        self.news.next.is_some() && !busy
+    }
+
+    /// Tells it, over whatever there is.
+    pub fn show_news(&mut self) {
+        let Some(t) = self.news.take() else { return };
+        if !t.update {
+            self.out.push(format!("{{\"do\":\"seen\",\"id\":{}}}", t.id));
+        }
+        self.telling = Some((t, self.open));
+        self.open = true;
+        self.turn(Page::News);
+        self.beep(CHOOSE);
+    }
+
     /// The server is there, or is not.
     pub fn connected(&mut self, on: bool) {
         self.online = on;
@@ -286,7 +330,7 @@ impl Lobby {
             return;
         }
         (self.rooms, self.players, self.count) = (vec![], vec![], 0);
-        if self.room.take().is_some() || self.page == Page::Room {
+        if (self.room.take().is_some() || self.page == Page::Room) && self.page != Page::News {
             self.turn(Page::Rooms);
         }
     }
@@ -377,7 +421,7 @@ impl Lobby {
                 };
                 // (A host no longer, while it was at the host's pages.)
                 let host = room.host == room.me;
-                let stay = self.room.is_some() && (self.page == Page::Room || host && matches!(self.page, Page::Kick | Page::Setup(true)));
+                let stay = self.page == Page::News || self.room.is_some() && (self.page == Page::Room || host && matches!(self.page, Page::Kick | Page::Setup(true)));
                 self.room = Some(room);
                 if !stay {
                     self.typing = None;
@@ -387,7 +431,9 @@ impl Lobby {
             }
             "left" => {
                 self.room = None;
-                self.turn(Page::Rooms);
+                if self.page != Page::News {
+                    self.turn(Page::Rooms);
+                }
                 self.say(&m.str("why"), true);
             }
             "chat" => {
@@ -406,6 +452,9 @@ impl Lobby {
             }
             "err" => {
                 self.say(&m.str("m"), true);
+                if self.page == Page::News {
+                    return;
+                }
                 if m.has("pass") {
                     self.typing = Some(Typing { what: What::Key(m.str("pass")), text: String::new(), max: 12 });
                 }
@@ -429,6 +478,7 @@ impl Lobby {
             Page::Setup(_) => Item::Done,
             Page::Room => Item::Ready,
             Page::Players | Page::Kick => Item::Back,
+            Page::News => self.items()[0].clone(),
         };
     }
 
@@ -441,6 +491,8 @@ impl Lobby {
             Page::Name => vec![Item::Name, Item::Face, Item::Next, Item::Back],
             Page::Rooms => [Item::Find, Item::Create, Item::Code, Item::Profile].into_iter().chain(self.rooms.iter().map(|r| Item::Card(r.code.clone()))).collect(),
             Page::Players => vec![Item::Back],
+            Page::News if self.telling.as_ref().is_some_and(|t| t.0.update) => vec![Item::Update, Item::Back],
+            Page::News => vec![Item::Back],
             Page::Setup(_) => vec![Item::RoomName, Item::Pass, Item::Seats, Item::Mode, Item::Listed, Item::Done, Item::Back],
             Page::Room => {
                 let mut v = vec![Item::Ready, Item::Sit, Item::Chat, Item::Invite];
@@ -531,6 +583,19 @@ impl Lobby {
                 (self.room, self.rooms, self.players) = (None, vec![], vec![]);
                 self.out.push("{\"do\":\"close\"}".into());
             }
+            // (Where it was; or the game.)
+            Page::News => {
+                if self.telling.take().is_some_and(|t| t.1) {
+                    self.turn(match () {
+                        _ if self.room.is_some() => Page::Room,
+                        _ if self.known => Page::Rooms,
+                        _ => Page::Name,
+                    });
+                } else {
+                    self.turn(Page::Rooms);
+                    self.open = false;
+                }
+            }
             Page::Players | Page::Setup(false) => self.turn(Page::Rooms),
             Page::Setup(true) | Page::Kick => self.turn(Page::Room),
             Page::Room => {
@@ -575,6 +640,10 @@ impl Lobby {
                 self.greet();
             }
             Item::Back | Item::Leave => self.leave_page(),
+            Item::Update => {
+                self.out.push("{\"do\":\"update\"}".into());
+                self.leave_page();
+            }
             Item::Find => self.send("{\"t\":\"quick\"}"),
             Item::Create => {
                 if self.draft.name.is_empty() {
@@ -587,8 +656,17 @@ impl Lobby {
             Item::Card(code) => self.send(format!("{{\"t\":\"join\",\"code\":{}}}", quote(&code))),
             Item::RoomName => self.typing = type_in(What::RoomName, &self.draft.name, 24),
             Item::Pass => self.typing = type_in(What::Pass, &self.draft.pass, 12),
-            Item::Seats => self.draft.max = (self.draft.max - 2 + by).rem_euclid(7) + 2,
-            Item::Mode => self.draft.mode ^= 1,
+            Item::Seats => {
+                // (Teams are four.)
+                let least = if self.draft.mode == 2 { 4 } else { 2 };
+                self.draft.max = (self.draft.max - least + by).rem_euclid(9 - least) + least;
+            }
+            Item::Mode => {
+                self.draft.mode = (self.draft.mode + by).rem_euclid(3);
+                if self.draft.mode == 2 {
+                    self.draft.max = self.draft.max.max(4);
+                }
+            }
             Item::Listed => self.draft.listed ^= true,
             Item::Done => {
                 let d = &self.draft;
@@ -796,6 +874,7 @@ impl Lobby {
             Page::Players => self.draw_players(&art, &mut cv),
             Page::Setup(edit) => self.draw_setup(&art, &mut cv, edit),
             Page::Room | Page::Kick => self.draw_room(&art, &mut cv),
+            Page::News => self.draw_news(&art, &mut cv),
         }
         self.draw_typing(&art, &mut cv);
         self.draw_footer(&art, &mut cv);
@@ -820,7 +899,7 @@ impl Lobby {
             let text = a.cut(Font::Small, text, cv.w - 20);
             return cv.small(a, 10, y, &text, if *bad { RED } else { GOLD });
         }
-        if !self.online {
+        if !self.online && self.page != Page::News {
             return cv.small(a, 10, y, "CONNECTING..", GOLD);
         }
         let hints: &str = match (&self.typing, self.page) {
@@ -857,6 +936,37 @@ impl Lobby {
         self.hits.push((r, item));
     }
 
+    fn draw_news(&mut self, a: &Art, cv: &mut Canvas) {
+        let Some((t, before)) = self.telling.take() else { return };
+        self.header(a, cv, if t.update { "NEW VERSION" } else { "WHAT'S NEW" }, "");
+        let w = (cv.w - 12).min(440);
+        let (x, y, h) = ((cv.w - w) / 2, 41, H - 16 - 41);
+        cv.window(a, x, y, w, h, if t.update { "IN THE UPDATE" } else { "SINCE YOU LAST PLAYED" });
+        let by = y + h - 32;
+        let mut ly = y + 22;
+        'all: for l in &t.lines {
+            for (n, l) in a.wrap(Font::Small, l, w - 36).into_iter().enumerate() {
+                if ly > by - 12 {
+                    break 'all;
+                }
+                if n == 0 {
+                    cv.small(a, x + 12, ly, "-", RED);
+                }
+                cv.small(a, x + 22, ly, &l, WHITE);
+                ly += 11;
+            }
+            ly += 5;
+        }
+        let half = (w - 28) / 2;
+        if t.update {
+            self.button(a, cv, [x + 10, by, half, 22], Item::Update, "UPDATE NOW");
+            self.button(a, cv, [x + 18 + half, by, half, 22], Item::Back, "LATER");
+        } else {
+            self.button(a, cv, [x + 10, by, w - 20, 22], Item::Back, "FIGHT!");
+        }
+        self.telling = Some((t, before));
+    }
+
     fn draw_name(&mut self, a: &Art, cv: &mut Canvas) {
         self.header(a, cv, "NAME ENTRY", "");
         let w = 290;
@@ -891,7 +1001,7 @@ impl Lobby {
     }
 
     fn mode(mode: i32) -> &'static str {
-        if mode == 1 { "2 ON 2" } else { "1 ON 1" }
+        ["1 ON 1", "2 ON 2", "2 ON 2 TEAMS"][mode.clamp(0, 2) as usize]
     }
 
     /// A list's first row shown, so that row `at` (if any) is, of `n` in
@@ -1039,8 +1149,16 @@ impl Lobby {
         let mut y = 63;
         for (t, c) in [
             (d.name.clone(), GOLD),
-            (format!("{} UP TO {} PLAYERS.", if d.mode == 1 { "TWO FIGHTERS EACH." } else { "ONE FIGHTER EACH." }, d.max), WHITE),
-            ("THE FIRST TWO IN LINE FIGHT ONCE BOTH ARE READY. THE WINNER STAYS, THE LOSER GOES TO THE END, THE OTHERS WATCH.".into(), WHITE),
+            (format!("{} UP TO {} PLAYERS.", ["ONE FIGHTER EACH.", "TWO FIGHTERS EACH.", "TEAMS OF TWO, A FIGHTER EACH."][d.mode.clamp(0, 2) as usize], d.max), WHITE),
+            (
+                if d.mode == 2 {
+                    "THE FIRST TWO IN LINE FIGHT THE NEXT TWO ONCE ALL ARE READY. EACH PICKS A FIGHTER AND PLAYS IT. THE WINNERS STAY, THE LOSERS GO TO THE END."
+                } else {
+                    "THE FIRST TWO IN LINE FIGHT ONCE BOTH ARE READY. THE WINNER STAYS, THE LOSER GOES TO THE END, THE OTHERS WATCH."
+                }
+                .into(),
+                WHITE,
+            ),
             (if d.listed { "ANYONE SEES IT IN THE LIST." } else { "ONLY THOSE WITH ITS CODE FIND IT." }.into(), DIM),
             (if d.pass.is_empty() { "" } else { "IT ASKS FOR THE PASSWORD." }.into(), DIM),
         ] {
@@ -1049,6 +1167,27 @@ impl Lobby {
                 y += 11;
             }
             y += 5;
+        }
+    }
+
+    /// The two teams who fight next: each side's faces, and under them
+    /// the names, green once ready.
+    fn draw_teams(&self, a: &Art, cv: &mut Canvas, r: &Room, x: i32, w: i32) {
+        let (fw, fh, fy) = (40, 49, 63);
+        for n in 0..4usize {
+            let m = r.up.get(n).and_then(|&id| r.member(id));
+            let (right, second) = (n % 2 == 1, n as i32 / 2);
+            let left = if right { x + w - 12 - 2 * fw - 6 } else { x + 12 };
+            let fx = left + second * (fw + 6);
+            cv.image(&m.map_or(&a.nobody, |m| &a.faces[m.face]).scaled(fw, fh), fx, fy);
+            let up = m.is_some_and(|m| m.ready || r.fight);
+            cv.frame(fx - 2, fy - 2, fw + 4, fh + 4, 2, if up { [64, 200, 64] } else { [70, 72, 92] });
+            let (name, c) = match m {
+                None => ("WAITING..".to_string(), DIM),
+                Some(m) if m.id == r.me => (m.name.clone(), GOLD),
+                Some(m) => (m.name.clone(), if up { GREEN } else { WHITE }),
+            };
+            cv.small_mid(a, left, 2 * fw + 6, fy + fh + 6 + second * 10, &a.cut(Font::Small, &name, 2 * fw + 12), c);
         }
     }
 
@@ -1063,7 +1202,11 @@ impl Lobby {
         let vh = 114;
         cv.window(a, x, 41, w, vh, if r.fight { "FIGHTING" } else { "NEXT FIGHT" });
         cv.small_right(a, x + w - 9, 46, &format!("{}  CODE {}", Self::mode(r.mode), r.code), BLUE);
-        for n in 0..2 {
+        let teams = r.mode == 2;
+        if teams {
+            self.draw_teams(a, cv, &r, x, w);
+        }
+        for n in 0..if teams { 0 } else { 2 } {
             let m = r.up.get(n).and_then(|&id| r.member(id));
             let fx = if n == 0 { x + 28 } else { x + w - 28 - 48 };
             let fy = 65;

@@ -126,6 +126,40 @@ async function run() {
   await sleep(80);
   assert.equal(a.last('room').host, a.id, 'the next one hosts');
 
+  // two on two with four: teams, places, packets to the other three, the teams in line
+  const t = [];
+  for (const n of ['T1', 'T2', 'T3', 'T4', 'T5']) t.push(await player(n, 'teams'));
+  t[0].say({ t: 'create', name: 'Teams', max: 2, mode: 2 });
+  await sleep(60);
+  const tr = t[0].last('room');
+  assert.equal(tr.max, 4, 'four seats at least');
+  for (const p of t.slice(1, 4)) { p.say({ t: 'join', code: tr.code }); await sleep(40); }
+  t[0].say({ t: 'set', name: 'Teams', max: 5, mode: 2 });
+  await sleep(40);
+  t[4].say({ t: 'join', code: tr.code });
+  for (const p of t.slice(0, 3)) p.say({ t: 'ready', on: true });
+  await sleep(100);
+  assert.equal(t[0].last('room').count, -1, 'three are not enough');
+  t[3].say({ t: 'ready', on: true });
+  await sleep(3300);
+  assert.deepEqual(t.slice(0, 4).map((p) => p.last('start').side), [0, 2, 1, 3]);
+  assert.equal(t[0].last('start').name, 'T3 & T4');
+  assert.equal(t[0].last('start').mate, 'T2');
+  assert.equal(t[0].last('start').n, 4);
+  assert.deepEqual(t[4].last('watch').names, ['T1 & T2', 'T3 & T4']);
+  t[2].ws.send(new Uint8Array([4, 1]));
+  t[1].say({ t: 'sig', d: { x: 1 }, to: 3 });
+  await sleep(60);
+  assert.deepEqual(t.map((p) => p.bin.length), [1, 1, 0, 1, 0]);
+  assert.deepEqual(t.map((p) => p.last('sig')?.from), [undefined, undefined, undefined, 2, undefined]);
+  for (const p of t.slice(0, 4)) p.say({ t: 'result', w: 1 });
+  await sleep(80);
+  assert.deepEqual(t[0].last('room').line.map((m) => m.name), ['T3', 'T4', 'T5', 'T1', 'T2']);
+  assert.equal(t[0].last('room').line[1].wins, 1);
+  assert(t[0].last('chat').lines[0].x.includes('T3 & T4 beat T1 & T2'));
+  for (const p of t) p.ws.close();
+  await sleep(60);
+
   // a notice
   await new Promise((done) => { const q = http.request({ port: PORT, path: '/notice', method: 'POST' }, done); q.end('{"text":"Soon."}'); });
   await sleep(60);

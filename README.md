@@ -192,11 +192,17 @@ beside the program or dropped on it. Settings are kept in
 Online is in the mode select: the same lobby and rooms as in the browser, and
 browser and window players fight each other (`app/src/online.rs`,
 `app/src/line.rs`: the server's WebSocket, and WebRTC straight to the other
-player). Both need the same game: `umk3 --version` ends in a digest of its source
+player). A room's Kombat can be one on one, two on two, or two on two in teams: four players,
+each with the fighter they picked (`driver` in `app/src/net.rs`).
+Both need the same game: `umk3 --version` ends in a digest of its source
 (`port/build.rs`). `--join CODE` goes to a room, F11 is full screen,
 Escape (twice) leaves a match.
 
 They are built by `.github/workflows/release.yml` from a tag (`dev-*` or `v*`).
+
+What is new goes into `app/news.json` (the newest first, a number up; `native` once
+a release has it): players are told after an update, and, while they run an
+older build, that there is one.
 
 ## In the browser
 

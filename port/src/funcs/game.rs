@@ -547,6 +547,7 @@ pub static FUNCS: &[Func] = &[
     f!(0xFF9B_2C10, unref_obj_must_find),
     f!(0xFF9B_2CD0, unref_obj_must_find_b),
     f!(0xFF9B_36A0, proc_obj_idle),
+    f!(0xFF9B_36F0, proc_obj_idle), // (it wakes here, and sleeps again)
     f!(0xFFAB_C910, jax_throw_victim),
     f!(0xFFB3_48B0, cpu_vs_jump_kicked_liukang),
     f!(0xFFAD_4960, obj_set_image_keep2),

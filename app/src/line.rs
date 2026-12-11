@@ -6,6 +6,7 @@
 use bytes::Bytes;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
@@ -39,9 +40,10 @@ enum Cmd {
     Text(String),
     Binary(Vec<u8>),
     Packet(Vec<u8>),
-    /// A direct line; whether this side offers it.
-    Direct(bool),
-    Signal(Value),
+    /// Direct lines, from this player to as many (each to one of a higher
+    /// place is this side's to offer).
+    Direct(usize, usize),
+    Signal(usize, Value),
     Hang,
 }
 
@@ -113,13 +115,14 @@ impl Line {
         self.send(Cmd::Packet(p));
     }
 
-    pub fn direct(&mut self, offer: bool) {
+    /// As player `me` of `n`.
+    pub fn direct(&mut self, me: usize, n: usize) {
         self.hang();
-        self.send(Cmd::Direct(offer));
+        self.send(Cmd::Direct(me, n));
     }
 
-    pub fn signal(&self, d: Value) {
-        self.send(Cmd::Signal(d));
+    pub fn signal(&self, from: usize, d: Value) {
+        self.send(Cmd::Signal(from, d));
     }
 
     /// The direct line is done with.
@@ -134,8 +137,15 @@ impl Line {
     }
 }
 
-/// The match the direct line is for, and the line once it is there.
-type Channel = Arc<Mutex<(u64, Option<Arc<RTCDataChannel>>)>>;
+/// The match the direct lines are for, the lines there are, by player, and
+/// how many are wanted.
+#[derive(Default)]
+struct Lines {
+    of: u64,
+    open: HashMap<usize, Arc<RTCDataChannel>>,
+    wanted: usize,
+}
+type Channel = Arc<Mutex<Lines>>;
 type Events = mpsc::Sender<(u64, Event)>;
 
 /// What goes out to the server, and how much of it waits.
@@ -155,7 +165,7 @@ impl Out {
 async fn run(mut cmds: UnboundedReceiver<Cmd>, events: Events, direct: Arc<AtomicBool>) {
     let (mut server, mut match_) = (0, 1);
     let mut out: Option<Out> = None;
-    let mut peer: Option<UnboundedSender<Value>> = None;
+    let mut peers: HashMap<usize, UnboundedSender<Value>> = HashMap::new();
     let channel: Channel = Default::default();
     while let Some(c) = cmds.recv().await {
         match c {
@@ -174,32 +184,41 @@ async fn run(mut cmds: UnboundedReceiver<Cmd>, events: Events, direct: Arc<Atomi
             Cmd::Text(t) => drop(out.as_ref().map(|o| o.send(Message::text(t)))),
             Cmd::Binary(p) => drop(out.as_ref().map(|o| o.send(Message::binary(p)))),
             Cmd::Packet(p) => {
-                let to = channel.lock().unwrap().1.clone();
-                match to {
-                    Some(d) => {
-                        if d.buffered_amount().await < BUFFERED {
-                            let _ = d.send(&Bytes::from(p)).await;
-                        }
+                let (to, all): (Vec<_>, bool) = {
+                    let l = channel.lock().unwrap();
+                    (l.open.values().cloned().collect(), l.all())
+                };
+                let p = Bytes::from(p);
+                for d in to {
+                    if d.buffered_amount().await < BUFFERED {
+                        let _ = d.send(&p).await;
                     }
-                    None => drop(out.as_ref().filter(|o| o.waiting.load(Ordering::Relaxed) < QUEUED).map(|o| o.send(Message::binary(p)))),
+                }
+                // (Somebody cannot be reached so: to all of them.)
+                if let Some(o) = out.as_ref().filter(|o| !all && o.waiting.load(Ordering::Relaxed) < QUEUED) {
+                    o.send(Message::binary(p));
                 }
             }
-            Cmd::Direct(offer) => {
+            Cmd::Direct(me, n) => {
+                *channel.lock().unwrap() = Lines { of: match_, open: HashMap::new(), wanted: n - 1 };
+                for to in (0..n).filter(|t| *t != me) {
                 let Some(o) = out.clone() else { continue };
                 let (tx, rx) = unbounded_channel();
-                peer = Some(tx);
-                let p = Peer { out: o, events: events.clone(), of: match_, channel: channel.clone(), direct: direct.clone() };
+                peers.insert(to, tx);
+                let offer = me < to;
+                let p = Peer { to, out: o, events: events.clone(), of: match_, channel: channel.clone(), direct: direct.clone() };
                 tokio::spawn(async move {
                     if let Err(e) = p.run(offer, rx).await {
                         eprintln!("direct connection: {e}");
                     }
                 });
+                }
             }
-            Cmd::Signal(d) => drop(peer.as_ref().map(|p| p.send(d))),
+            Cmd::Signal(from, d) => drop(peers.get(&from).map(|p| p.send(d))),
             Cmd::Hang => {
                 match_ += 2;
-                peer = None;
-                *channel.lock().unwrap() = (match_, None);
+                peers.clear();
+                *channel.lock().unwrap() = Lines { of: match_, ..Default::default() };
             }
         }
     }
@@ -245,8 +264,15 @@ async fn serve(url: String, mut rx: UnboundedReceiver<Message>, waiting: Arc<Ato
     tell(Event::Closed);
 }
 
-/// The other player, directly.
+impl Lines {
+    fn all(&self) -> bool {
+        self.wanted > 0 && self.open.len() == self.wanted
+    }
+}
+
+/// Another player, directly.
 struct Peer {
+    to: usize,
     out: Out,
     events: Events,
     of: u64,
@@ -254,8 +280,8 @@ struct Peer {
     direct: Arc<AtomicBool>,
 }
 
-fn sig(out: &Out, d: Value) {
-    out.send(Message::text(json!({ "t": "sig", "d": d }).to_string()));
+fn sig(out: &Out, to: usize, d: Value) {
+    out.send(Message::text(json!({ "t": "sig", "to": to, "d": d }).to_string()));
 }
 
 impl Peer {
@@ -273,10 +299,10 @@ impl Peer {
     }
 
     async fn talk(&self, pc: &Arc<RTCPeerConnection>, offer: bool, signals: &mut UnboundedReceiver<Value>) -> Result<(), webrtc::Error> {
-        let out = self.out.clone();
+        let (out, to) = (self.out.clone(), self.to);
         pc.on_ice_candidate(Box::new(move |c| {
             if let Some(Ok(c)) = c.map(|c| c.to_json()) {
-                sig(&out, json!({ "ice": c }));
+                sig(&out, to, json!({ "ice": c }));
             }
             Box::pin(async {})
         }));
@@ -286,7 +312,7 @@ impl Peer {
             self.hear(pc.create_data_channel("umk3", Some(how)).await?);
             let o = pc.create_offer(None).await?;
             pc.set_local_description(o.clone()).await?;
-            sig(&self.out, json!({ "sdp": o }));
+            sig(&self.out, self.to, json!({ "sdp": o }));
         } else {
             let me = self.parts();
             pc.on_data_channel(Box::new(move |d| {
@@ -306,7 +332,7 @@ impl Peer {
                 if !offer {
                     let a = pc.create_answer(None).await?;
                     pc.set_local_description(a.clone()).await?;
-                    sig(&self.out, json!({ "sdp": a }));
+                    sig(&self.out, self.to, json!({ "sdp": a }));
                 }
             } else if let Some(Ok(c)) = d.get("ice").map(|c| serde_json::from_value::<RTCIceCandidateInit>(c.clone())) {
                 if !told {
@@ -321,15 +347,18 @@ impl Peer {
     }
 
     fn parts(&self) -> Peer {
-        Peer { out: self.out.clone(), events: self.events.clone(), of: self.of, channel: self.channel.clone(), direct: self.direct.clone() }
+        Peer { to: self.to, out: self.out.clone(), events: self.events.clone(), of: self.of, channel: self.channel.clone(), direct: self.direct.clone() }
     }
 
     /// The line is there, or no more (unless this match is over by now).
     fn set(&self, d: Option<Arc<RTCDataChannel>>) {
         let mut c = self.channel.lock().unwrap();
-        if c.0 == self.of {
-            self.direct.store(d.is_some(), Ordering::Relaxed);
-            c.1 = d;
+        if c.of == self.of {
+            match d {
+                Some(d) => drop(c.open.insert(self.to, d)),
+                None => drop(c.open.remove(&self.to)),
+            }
+            self.direct.store(c.all(), Ordering::Relaxed);
         }
     }
 

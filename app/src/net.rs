@@ -19,7 +19,7 @@ use umk3_port::native::machine::{Machine, Saved, Stop, FRAME_SECONDS};
 use crate::input;
 
 /// The protocol's version: both sides must have the same.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// What two players' games must have the same: the protocol, the game's
 /// code and its ROM (a custom level is in it).
@@ -48,6 +48,7 @@ const BUTTONS: u16 = 0x3ff | input::START;
 /// players choose their match, the same way on both sides.
 pub struct Boot {
     seed: u32,
+    players: usize,
     n: u32,
     /// The sound commands since the attract mode was left.
     heard: Vec<u16>,
@@ -59,12 +60,13 @@ const BOOT_MAX: u32 = 20_000;
 const FRAME_MAX: u64 = 100_000_000;
 
 impl Boot {
-    /// `mode`: the lobby's choice of match (0 one on one, 1 two on two).
+    /// `mode`: the lobby's choice of match (0 one on one, 1 two on two,
+    /// 2 two on two with a player for each fighter).
     pub fn new(m: &mut Machine, seed: u32, mode: u32) -> Boot {
         let b = &mut m.board;
         b.mute = true;
         b.menu.versus = true;
-        (b.menu.mode, b.menu.set) = (mode & 1, true);
+        (b.menu.mode, b.menu.set) = ((mode > 0) as u32, true);
         // The boot check's "any button to continue" waits inside one frame.
         let mut inner = 0u32;
         b.on_inner_frame = Some(Box::new(move |b| {
@@ -72,7 +74,7 @@ impl Boot {
             b.ports[0] = if inner > 60 && inner / 8 % 2 == 1 { !input::HP } else { 0xffff };
             inner < 20_000
         }));
-        Boot { seed, n: 0, heard: Vec::new() }
+        Boot { seed, players: if mode == 2 { 4 } else { 2 }, n: 0, heard: Vec::new() }
     }
 
     /// A frame of it: the session, once there.
@@ -94,7 +96,7 @@ impl Boot {
         b.mute = false;
         b.on_inner_frame = Some(Box::new(|b| b.frame_accesses < FRAME_MAX));
         b.stir(self.seed as u64);
-        let mut s = Session::new(me);
+        let mut s = Session::new(me, self.players);
         s.to_play = std::mem::take(&mut self.heard);
         Ok(Some(s))
     }
@@ -128,20 +130,73 @@ pub struct Stats {
     pub agreed: u64,
 }
 
+/// Another player, as far as their packets say.
+#[derive(Clone)]
+struct Other {
+    /// The last of our buttons they have.
+    acked: i64,
+    /// Their frame, and when they said so (ms).
+    remote: (i64, f64),
+    /// How far ahead of them we seem, how far ahead of us they say they seem.
+    lead: (f64, f64),
+    heard: bool,
+    theirs: Option<(i64, u64)>,
+    compared: i64,
+}
+
+/// Which of a side's two players has its controls, in two on two: while
+/// the fighters are picked, the first until theirs is; then the one whose
+/// fighter is in (the first's begins round 1 and 3, the second's round 2).
+fn driver(m: &Machine, side: usize) -> usize {
+    const PROCESSES: u32 = 0x0106_A0A0;
+    const ROUND: u32 = 0x0106_2290;
+    const FIGHTER: [u32; 2] = [0x0106_0A10, 0x0106_15C0];
+    let b = &m.board;
+    let w = |a: u32| b.ram[(a.wrapping_sub(0x0100_0000) >> 4) as usize % b.ram.len()];
+    let l = |a: u32| w(a) as u32 | (w(a + 0x10) as u32) << 16;
+    let there = |p: u32| (0x0100_0000..0x0140_0000).contains(&p);
+    match b.game_state() {
+        // (The first picker's process.)
+        4 => {
+            let mut p = l(PROCESSES);
+            for _ in 0..200 {
+                if !there(p) {
+                    break;
+                }
+                if w(p + 0x20) == [0xB, 0xD][side] {
+                    return 0;
+                }
+                p = l(p);
+            }
+            1
+        }
+        2 | 5..=7 => {
+            let p = l(FIGHTER[side]);
+            let partner = there(p) && w(p + 0x210) & 0x100 != 0;
+            (partner != (w(ROUND) == 2)) as usize
+        }
+        _ => 0,
+    }
+}
+
 pub struct Session {
     me: usize,
+    /// The players: two, or four; the even are side 0's.
+    n: usize,
     /// The next frame to run.
     frame: i64,
     /// Each player's buttons, by frame, and the last frame they are known for.
-    inputs: [Vec<u16>; 2],
-    conf: [i64; 2],
-    /// The other player's as the frames were run with them.
-    used: Vec<u16>,
+    inputs: Vec<Vec<u16>>,
+    conf: Vec<i64>,
+    /// Both sides' as the frames were run with them.
+    used: Vec<[u16; 2]>,
+    /// Whose (the player's) they were.
+    whose: Vec<[usize; 2]>,
     /// The earliest frame run on a wrong guess.
     roll_to: Option<i64>,
     snaps: Vec<(i64, Saved)>,
-    /// The last of our frames the other side says it has.
-    acked: i64,
+    /// By player; our own is not looked at.
+    others: Vec<Other>,
     delay: i64,
     was_whole: bool,
     /// Waits for the other side's buttons since the delay was last set,
@@ -149,17 +204,10 @@ pub struct Session {
     short: u32,
     set_at: i64,
     grown: i64,
-    /// The other side's frame, and when it said so (ms).
-    remote: (i64, f64),
-    /// How far ahead of it we seem, how far ahead of us it says it seems.
-    lead: (f64, f64),
-    heard_any: bool,
     /// The frame at which we last waited for the clocks' sake.
     eased: i64,
     hashes: VecDeque<(i64, u64)>,
     hash_next: i64,
-    theirs: Option<(i64, u64)>,
-    compared: i64,
     /// The two sides' games differ (from this frame's checksum).
     pub desync: Option<i64>,
     pub stats: Stats,
@@ -175,29 +223,28 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn new(me: usize) -> Session {
+    /// Player `me` of `n` (2 or 4).
+    pub fn new(me: usize, n: usize) -> Session {
+        let other = Other { acked: DELAY - 1, remote: (0, 0.0), lead: (0.0, 0.0), heard: false, theirs: None, compared: 0 };
         Session {
             me,
+            n,
             frame: 0,
-            inputs: [vec![0; RING], vec![0; RING]],
-            conf: [DELAY - 1; 2],
-            used: vec![0; RING],
+            inputs: vec![vec![0; RING]; n],
+            conf: vec![DELAY - 1; n],
+            used: vec![[0; 2]; RING],
+            whose: vec![[0, 1]; RING],
             roll_to: None,
             snaps: (0..SNAPS).map(|_| (-1, Saved::default())).collect(),
-            acked: DELAY - 1,
+            others: vec![other; n],
             delay: DELAY,
             was_whole: false,
             short: 0,
             set_at: 0,
             grown: 0,
-            remote: (0, 0.0),
-            lead: (0.0, 0.0),
-            heard_any: false,
             eased: 0,
             hashes: VecDeque::new(),
             hash_next: HASH_EVERY,
-            theirs: None,
-            compared: 0,
             desync: None,
             stats: Stats::default(),
             dcs: None,
@@ -209,28 +256,45 @@ impl Session {
         }
     }
 
-    /// Frames it takes to the other side, one way (both sides' leads are
-    /// too great by it).
+    fn heard(&self) -> impl Iterator<Item = &Other> {
+        self.others.iter().enumerate().filter(|(i, o)| *i != self.me && o.heard).map(|(_, o)| o)
+    }
+
+    /// The last frame all the others' buttons are known for.
+    fn known(&self) -> i64 {
+        (0..self.n).filter(|i| *i != self.me).map(|i| self.conf[i]).min().unwrap_or(0)
+    }
+
+    /// Frames it takes to the others, one way, to the farthest (both
+    /// sides' leads are too great by it).
     fn one_way(&self) -> f64 {
         // (A step looks before it runs its frame, a packet speaks after.)
-        ((self.lead.0 + self.lead.1) / 2.0 + 0.8).clamp(0.0, 60.0)
+        self.heard().map(|o| (o.lead.0 + o.lead.1) / 2.0 + 0.8).fold(0.0, f64::max).clamp(0.0, 60.0)
+    }
+
+    /// Whether the frame last run had this player's buttons (a team's two
+    /// take turns).
+    pub fn driving(&self) -> bool {
+        self.whose[(self.frame - 1).max(0) as usize % RING].contains(&self.me)
     }
 
     /// Runs the next frame if it can be: `now` in ms, `read` reads the
     /// player's buttons (input.rs's bits).
     pub fn step(&mut self, m: &mut Machine, now: f64, read: &mut dyn FnMut() -> u16) -> Result<Step, Stop> {
-        let them = 1 - self.me;
         self.roll_back(m)?;
         self.settle();
         // (Not while it may yet be taken back: it ended on a guess.)
-        if let Some(won) = m.board.menu.over.filter(|_| self.conf[them] >= self.frame - 1) {
+        if let Some(won) = m.board.menu.over.filter(|_| self.known() >= self.frame - 1) {
             return Ok(Step::Over(won));
         }
         let whole = m.board.whole();
-        if self.heard_any {
-            let there = self.remote.0 as f64 + (now - self.remote.1) / 1000.0 / FRAME_SECONDS;
-            let lead = self.frame as f64 - there;
-            self.lead.0 += (lead - self.lead.0) * 0.1;
+        let heard_any = self.heard().next().is_some();
+        if heard_any {
+            let frame = self.frame as f64;
+            for o in self.others.iter_mut().filter(|o| o.heard) {
+                let there = o.remote.0 as f64 + (now - o.remote.1) / 1000.0 / FRAME_SECONDS;
+                o.lead.0 += (frame - there - o.lead.0) * 0.1;
+            }
             self.stats.ping = self.one_way() * 2.0 * FRAME_SECONDS * 1000.0;
             if whole != self.was_whole || (self.frame % 128 == 0 && self.frame != self.set_at) {
                 if whole && self.was_whole {
@@ -249,10 +313,10 @@ impl Session {
             self.inputs[self.me][f as usize % RING] = read() & BUTTONS;
             self.conf[self.me] = f;
         }
-        let ahead = self.frame - self.conf[them];
+        let ahead = self.frame - self.known();
         // A guess only where it can be taken back; and the side that is
         // ahead lets the other catch up, a frame at a time.
-        let ease = self.heard_any && (self.lead.0 - self.lead.1) / 2.0 > 1.0 && self.frame - self.eased > 12;
+        let ease = self.heard().any(|o| (o.lead.0 - o.lead.1) / 2.0 > 1.0) && self.frame - self.eased > 12;
         if ahead > if whole { MAX_AHEAD } else { 0 } || ease {
             if ease {
                 self.eased = self.frame;
@@ -279,14 +343,16 @@ impl Session {
 
     /// Runs frame `self.frame`, `again` or for the first time.
     fn run(&mut self, m: &mut Machine, again: bool) -> Result<(), Stop> {
-        let (f, them) = (self.frame, 1 - self.me);
+        let f = self.frame;
         let at = |f: i64| f as usize % RING;
-        // (The guess: the last there is, held.)
-        let theirs = self.inputs[them][at(f.min(self.conf[them]))];
-        self.used[at(f)] = theirs;
         let mut bits = [0; 2];
-        bits[self.me] = self.inputs[self.me][at(f)];
-        bits[them] = theirs;
+        for (side, b) in bits.iter_mut().enumerate() {
+            let who = side + if self.n > 2 { 2 * driver(m, side) } else { 0 };
+            // (The guess: the last there is, held.)
+            *b = self.inputs[who][at(f.min(self.conf[who]))];
+            self.whose[at(f)][side] = who;
+        }
+        self.used[at(f)] = bits;
         let p = input::ports(bits[0], bits[1], false, false);
         (m.board.ports[0], m.board.ports[1], m.board.ports[3]) = (p[0], p[1], p[2]);
         m.board.mute = again;
@@ -319,7 +385,7 @@ impl Session {
         }
         self.frame = to;
         while self.frame < now {
-            if self.frame > to && (self.frame > self.conf[1 - self.me] || self.frame % HASH_EVERY == 0) {
+            if self.frame > to && (self.frame > self.known() || self.frame % HASH_EVERY == 0) {
                 self.save(m);
             }
             self.run(m, true)?;
@@ -333,7 +399,7 @@ impl Session {
     /// Checksums of frames that will not be run again.
     fn settle(&mut self) {
         // (The state before frame n is settled once all before n is known.)
-        while self.hash_next < self.frame && self.hash_next <= self.conf[0].min(self.conf[1]) + 1 {
+        while self.hash_next < self.frame && self.hash_next <= self.conf.iter().copied().min().unwrap_or(0) + 1 {
             let f = self.hash_next;
             self.hash_next += HASH_EVERY;
             let s = &self.snaps[f as usize % SNAPS];
@@ -344,9 +410,10 @@ impl Session {
                 }
             }
         }
-        if let Some((f, h)) = self.theirs.filter(|t| t.0 > self.compared) {
+        for o in self.others.iter_mut() {
+            let Some((f, h)) = o.theirs.filter(|t| t.0 > o.compared) else { continue };
             if let Some(&(_, mine)) = self.hashes.iter().find(|x| x.0 == f) {
-                self.compared = f;
+                o.compared = f;
                 if mine == h {
                     self.stats.agreed += 1;
                 } else if self.desync.is_none() {
@@ -376,10 +443,11 @@ impl Session {
         d.render(&mut m.board.sound.samples, n);
     }
 
-    /// What those who watch are to be sent: both players' buttons, for the
+    /// What those who watch are to be sent: both sides' buttons, for the
     /// frames they are known for and have not gone yet (`all`: however few).
     pub fn tape(&mut self, all: bool) -> Option<Vec<u8>> {
-        let known = self.conf[0].min(self.conf[1]) + 1;
+        // (Of frames run, and not to be run again: whose they are is known.)
+        let known = (self.conf.iter().copied().min().unwrap_or(0) + 1).min(self.frame).min(self.roll_to.unwrap_or(i64::MAX));
         let n = (known - self.taped).min(200);
         if n < if all { 1 } else { 8 } {
             return None;
@@ -387,8 +455,8 @@ impl Session {
         let mut p = vec![TAPE];
         p.extend((self.taped as u32).to_le_bytes());
         for f in self.taped..self.taped + n {
-            for i in &self.inputs {
-                p.extend(i[f as usize % RING].to_le_bytes());
+            for b in self.used[f as usize % RING] {
+                p.extend(b.to_le_bytes());
             }
         }
         self.taped += n;
@@ -397,21 +465,25 @@ impl Session {
 
     /// The other player's buttons as the last frame was run with them.
     pub fn guessed(&self) -> u16 {
-        self.used[(self.frame - 1) as usize % RING]
+        self.used[(self.frame - 1) as usize % RING][1 - self.me % 2]
     }
 
     /// What to send the other side now (after each step).
     pub fn packet(&self) -> Vec<u8> {
         let last = self.conf[self.me];
-        let from = (self.acked + 1).max(last - 100);
-        let mut p = vec![VERSION as u8];
+        let acked = self.others.iter().enumerate().filter(|(i, _)| *i != self.me).map(|(_, o)| o.acked).min().unwrap_or(0);
+        let from = (acked + 1).max(last - 100);
+        let mut p = vec![VERSION as u8, self.me as u8];
         p.extend((from as u32).to_le_bytes());
-        p.extend((self.conf[1 - self.me] as u32).to_le_bytes());
         p.extend((self.frame as u32).to_le_bytes());
-        p.extend(((self.lead.0 * 16.0).clamp(-30000.0, 30000.0) as i16).to_le_bytes());
         let (hf, h) = self.hashes.back().copied().unwrap_or_default();
         p.extend((hf as u32).to_le_bytes());
         p.extend(h.to_le_bytes());
+        // To each player: what we have of theirs, and our lead.
+        for (i, o) in self.others.iter().enumerate() {
+            p.extend((self.conf[i] as u32).to_le_bytes());
+            p.extend(((o.lead.0 * 16.0).clamp(-30000.0, 30000.0) as i16).to_le_bytes());
+        }
         for f in from..=last {
             p.extend(self.inputs[self.me][f as usize % RING].to_le_bytes());
         }
@@ -420,30 +492,35 @@ impl Session {
 
     /// A packet from the other side (`now` in ms). Not trusted.
     pub fn receive(&mut self, p: &[u8], now: f64) {
-        const HEAD: usize = 27;
-        if p.len() < HEAD || p[0] != VERSION as u8 || (p.len() - HEAD) % 2 != 0 {
+        let head = 22 + 6 * self.n;
+        if p.len() < head || p[0] != VERSION as u8 || (p.len() - head) % 2 != 0 {
             return;
         }
         let u32_at = |i: usize| u32::from_le_bytes(p[i..i + 4].try_into().unwrap()) as i64;
-        let (from, ack, frame) = (u32_at(1), u32_at(5), u32_at(9));
-        let lead = i16::from_le_bytes([p[13], p[14]]) as f64 / 16.0;
-        let hash = (u32_at(15), u64::from_le_bytes(p[19..27].try_into().unwrap()));
-        let them = 1 - self.me;
+        let them = p[1] as usize;
+        if them >= self.n || them == self.me {
+            return;
+        }
+        let mine = 22 + 6 * self.me;
+        let (from, frame, ack) = (u32_at(2), u32_at(6), u32_at(mine));
+        let lead = i16::from_le_bytes([p[mine + 4], p[mine + 5]]) as f64 / 16.0;
+        let hash = (u32_at(10), u64::from_le_bytes(p[14..22].try_into().unwrap()));
+        let o = &mut self.others[them];
         if ack <= self.conf[self.me] {
-            self.acked = self.acked.max(ack);
+            o.acked = o.acked.max(ack);
         }
-        if !self.heard_any || frame > self.remote.0 {
-            if !self.heard_any {
-                self.lead.0 = (self.frame - frame) as f64;
+        if !o.heard || frame > o.remote.0 {
+            if !o.heard {
+                o.lead.0 = (self.frame - frame) as f64;
             }
-            self.remote = (frame, now);
-            self.lead.1 = lead;
-            self.heard_any = true;
+            o.remote = (frame, now);
+            o.lead.1 = lead;
+            o.heard = true;
         }
-        if hash.0 > self.theirs.map_or(0, |t| t.0) {
-            self.theirs = Some(hash);
+        if hash.0 > o.theirs.map_or(0, |t| t.0) {
+            o.theirs = Some(hash);
         }
-        for (i, w) in p[HEAD..].chunks_exact(2).enumerate() {
+        for (i, w) in p[head..].chunks_exact(2).enumerate() {
             let f = from + i as i64;
             // (Known; or a gap, which the next packet fills; or too far on.)
             if f <= self.conf[them] {
@@ -455,7 +532,9 @@ impl Session {
             let v = u16::from_le_bytes([w[0], w[1]]) & BUTTONS;
             self.inputs[them][f as usize % RING] = v;
             self.conf[them] = f;
-            if f < self.frame && self.used[f as usize % RING] != v {
+            // (One of a team who had no say then was not guessed.)
+            let (at, side) = (f as usize % RING, them % 2);
+            if f < self.frame && self.whose[at][side] == them && self.used[at][side] != v {
                 self.roll_to = Some(self.roll_to.map_or(f, |t| t.min(f)));
             }
         }
@@ -485,7 +564,9 @@ pub struct Watch {
 }
 
 impl Watch {
-    pub fn new(s: Session) -> Watch {
+    pub fn new(mut s: Session) -> Watch {
+        // (The tape has the two sides' buttons, whoever's they are.)
+        s.n = 2;
         Watch { s, tape: VecDeque::new(), got: 0, filling: true, torn: false }
     }
 
