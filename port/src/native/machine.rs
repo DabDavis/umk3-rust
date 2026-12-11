@@ -275,6 +275,19 @@ impl Wide {
         self.buf[at..at + 2].copy_from_slice(&v);
     }
 
+    /// One row filled, all its columns.
+    fn fill_row(&mut self, row: usize, v: u16, gfx: &[u8]) {
+        let op = WideOp::Row(row, v);
+        if self.lazy {
+            self.pending.push(op);
+            if self.pending.len() > PENDING_MAX {
+                self.flush(gfx);
+            }
+            return;
+        }
+        op.run(&mut self.buf, Self::STRIDE, gfx);
+    }
+
     /// Draws what waits, in order.
     pub fn flush(&mut self, gfx: &[u8]) {
         let mut pending = std::mem::take(&mut self.pending);
@@ -302,6 +315,8 @@ impl Wide {
 enum WideOp {
     Blit([u16; 18]),
     Write(usize, [u16; 2]),
+    /// One row filled with one pixel.
+    Row(usize, u16),
     /// A page's rows filled: the first, and what with.
     Erase(usize, Vec<u16>),
 }
@@ -320,6 +335,7 @@ impl WideOp {
                 t > bt || within(t, bt - t + 1)
             }
             WideOp::Write(at, _) => within(at / stride, 1),
+            WideOp::Row(y, _) => within(*y, 1),
             WideOp::Erase(y, _) => *y == y0,
         }
     }
@@ -330,6 +346,7 @@ impl WideOp {
                 draw::execute_to(r, gfx, buf, stride);
             }
             WideOp::Write(at, v) => buf[*at..*at + 2].copy_from_slice(v),
+            WideOp::Row(y, v) => buf[y * stride..][..stride].fill(*v),
             WideOp::Erase(y0, row) => erase_rows(buf, stride, *y0, row),
         }
     }
@@ -3668,6 +3685,14 @@ struct Overlay<'a> {
 /// Accesses after which the wide pass is taken to have run away.
 const OVERLAY_MAX: u64 = 2_000_000;
 
+/// The game's palette slots (40h bits each: the ROM palette, its users).
+const PAL_SLOTS: u32 = 0x0105_BB30;
+
+/// A colour's three channels.
+fn rgb5(k: u16) -> [u32; 3] {
+    [(k >> 10 & 31) as u32, (k >> 5 & 31) as u32, (k & 31) as u32]
+}
+
 /// Palettes the wide pass loaded: background blocks streamed in only for
 /// the margins, whose palettes the game has not loaded (their slot's
 /// colours are zeros, or another palette's). Each goes to a bank of its
@@ -3676,63 +3701,26 @@ const OVERLAY_MAX: u64 = 2_000_000;
 /// it are moved there. (The slot the pass took is free in the game, which
 /// may load something else into it any time.)
 fn wide_palettes(ov: &mut Overlay, blits: &mut [frame::Blit], frame: u64) {
-    const SLOTS: u32 = 0x0105_BB30;
     let board = &*ov.board;
     let long = |m: &dyn Fn(u32) -> u16, a: u32| m(a) as u32 | (m(a + 16) as u32) << 16;
     let mut moved: Vec<(u16, u32)> = Vec::new();
     for s in 0..WIDE_BANK as u32 {
-        let a = SLOTS + s * 0x40;
+        let a = PAL_SLOTS + s * 0x40;
         let new = long(&|a| ov.writes.get(&a).copied().unwrap_or_else(|| board.ram_w(a)), a);
-        if new >= 0xFF80_0000 && new != long(&|a| board.ram_w(a), a) {
+        // (Or a background's the game has let go of, its last block being
+        // only in the margins now: its fades leave that slot out.)
+        let dropped = || s >= 0x23 && board.ram_w(a + 0x20) == 0 && ov.writes.get(&(a + 0x20)).is_some_and(|&n| n != 0);
+        if new >= 0xFF80_0000 && (new != long(&|a| board.ram_w(a), a) || dropped()) {
             moved.push((s as u16, new));
         }
     }
     if moved.is_empty() {
         return;
     }
-    let rom = |a: u32| board.rom[((a - 0xFF80_0000) >> 4) as usize];
-    let rgb = |k: u16| [(k >> 10 & 31) as u32, (k >> 5 & 31) as u32, (k & 31) as u32];
-    // The fade: per channel, the median over the game's background slots
-    // in use of their colours now against their ROM colours.
-    let mut ratios: [Vec<f32>; 3] = Default::default();
-    for s in 0x23..WIDE_BANK as u32 {
-        let a = SLOTS + s * 0x40;
-        let p = long(&|a| board.ram_w(a), a);
-        if board.ram_w(a + 0x20) == 0 || p < 0xFF80_0000 {
-            continue;
-        }
-        let n = (rom(p) as u32).min(256);
-        let (mut have, mut want) = ([0u32; 3], [0u32; 3]);
-        for i in 0..n {
-            let (h, w) = (rgb(board.palette[(s << 8 | i) as usize]), rgb(rom(p + 16 + i * 16)));
-            for k in 0..3 {
-                (have[k], want[k]) = (have[k] + h[k], want[k] + w[k]);
-            }
-        }
-        for k in 0..3 {
-            if want[k] >= 64 {
-                ratios[k].push(have[k] as f32 / want[k] as f32);
-            }
-        }
-    }
-    let fade: [f32; 3] = std::array::from_fn(|k| {
-        let r = &mut ratios[k];
-        r.sort_by(f32::total_cmp);
-        r.get(r.len() / 2).copied().map_or(1.0, |v| if (v - 1.0).abs() < 0.04 { 1.0 } else { v })
-    });
-    let faded: Vec<Vec<u16>> = moved
-        .iter()
-        .map(|&(_, p)| {
-            (0..(rom(p) as u32).min(256))
-                .map(|j| {
-                    let k = rom(p + 16 + j * 16);
-                    let c = rgb(k);
-                    let f = |i: usize| ((c[i] as f32 * fade[i]).round() as u16).min(31);
-                    k & 0x8000 | f(0) << 10 | f(1) << 5 | f(2)
-                })
-                .collect()
-        })
-        .collect();
+    // (No palette of the game's to go by: a stage just being set up,
+    // which is faded in from black.)
+    let fade = board.bg_fade().unwrap_or([0.0; 3]);
+    let faded: Vec<Vec<u16>> = moved.iter().map(|&(_, p)| board.faded(p, fade)).collect();
     let Some(w) = ov.board.wide.as_mut() else { return };
     let mut to: Vec<(u16, u16)> = Vec::new();
     let mut colours: Vec<(u16, Vec<u16>)> = Vec::new();
@@ -4158,7 +4146,7 @@ impl Board {
         let covers = |op: &WideOp| match op {
             WideOp::Blit(b) => (b[draw::TOPCLIP] & 0x1ff) <= 510 && (b[draw::BOTCLIP] & 0x1ff) >= 510,
             WideOp::Erase(y, _) => *y <= 510 && y + ERASE_ROWS > 510,
-            WideOp::Write(..) => true,
+            WideOp::Write(..) | WideOp::Row(..) => true,
         };
         if self.vram_pending.iter().any(covers) {
             self.vram_flush();
@@ -4206,6 +4194,15 @@ impl Board {
         if let (Some(w), true) = (self.wide.as_mut(), o / 512 < 512) {
             let at = o / 512 * Wide::STRIDE + o % 512 + w.margin;
             w.write(at, [self.vram[o], self.vram[o + 1]], &self.gfx);
+            // A whole row cleared (the game clearing VRAM between screens):
+            // the wide row's columns past VRAM's 512 too, or the last
+            // screen's edges stay, and show once the next one's palettes load.
+            if o % 512 == 510 && self.vram[o] & 0xff == 0 {
+                let row = &self.vram[o - 510..o + 2];
+                if row.iter().all(|&v| v == row[0]) {
+                    w.fill_row(o / 512, row[0], &self.gfx);
+                }
+            }
         }
     }
 
@@ -4359,8 +4356,10 @@ impl Board {
         self.set_ram_w(FRAMES_PENDING, n);
         let n = self.ram_w(FRAME_COUNT).wrapping_add(1);
         self.set_ram_w(FRAME_COUNT, n);
+        let mut frozen = true;
         if self.ram_w(FRAME_TASK_ON) != 0 {
             let ((wide, wide_tags), wide_motion) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
+            frozen = wide.is_empty();
             let mut regs = self.dma;
             let r = frame::frame(self, &mut regs, 0);
             let motion = frame::motion();
@@ -4395,6 +4394,9 @@ impl Board {
                     self.note_missing(pc);
                 }
             }
+        }
+        if frozen {
+            self.fade_wide_banks();
         }
         // Every 8 frames: video control bit 2 toggled (the LED).
         let n = self.ram_w(0x0105_D7B0).wrapping_add(1);
@@ -4777,6 +4779,69 @@ impl Board {
             }
         }
         (out, motion)
+    }
+
+    /// How far the game's background palettes are faded: per channel, the
+    /// median over its background slots in use of their colours now
+    /// against their ROM colours. None: no slot to go by.
+    fn bg_fade(&self) -> Option<[f32; 3]> {
+        let rom = |a: u32| self.rom[((a - 0xFF80_0000) >> 4) as usize];
+        let mut ratios: [Vec<f32>; 3] = Default::default();
+        for s in 0x23..WIDE_BANK as u32 {
+            let a = PAL_SLOTS + s * 0x40;
+            let p = self.ram_l(a);
+            if self.ram_w(a + 0x20) == 0 || p < 0xFF80_0000 {
+                continue;
+            }
+            let n = (rom(p) as u32).min(256);
+            let (mut have, mut want) = ([0u32; 3], [0u32; 3]);
+            for i in 0..n {
+                let (h, w) = (rgb5(self.palette[(s << 8 | i) as usize]), rgb5(rom(p + 16 + i * 16)));
+                for k in 0..3 {
+                    (have[k], want[k]) = (have[k] + h[k], want[k] + w[k]);
+                }
+            }
+            for k in 0..3 {
+                if want[k] >= 64 {
+                    ratios[k].push(have[k] as f32 / want[k] as f32);
+                }
+            }
+        }
+        if ratios.iter().all(|r| r.is_empty()) {
+            return None;
+        }
+        Some(ratios.map(|mut r| {
+            r.sort_by(f32::total_cmp);
+            r.get(r.len() / 2).copied().map_or(1.0, |v| if (v - 1.0).abs() < 0.04 { 1.0 } else { v })
+        }))
+    }
+
+    /// The ROM palette at `p`'s colours, faded.
+    fn faded(&self, p: u32, fade: [f32; 3]) -> Vec<u16> {
+        let rom = |a: u32| self.rom[((a - 0xFF80_0000) >> 4) as usize];
+        (0..(rom(p) as u32).min(256))
+            .map(|j| {
+                let k = rom(p + 16 + j * 16);
+                let c = rgb5(k);
+                let f = |i: usize| ((c[i] as f32 * fade[i]).round() as u16).min(31);
+                k & 0x8000 | f(0) << 10 | f(1) << 5 | f(2)
+            })
+            .collect()
+    }
+
+    /// While the picture is frozen (the wide pass draws nothing: a round's end
+    /// fading out), the margins' own palettes go on fading with the game's.
+    fn fade_wide_banks(&mut self) {
+        let Some(w) = &self.wide else { return };
+        let banks: Vec<(usize, u32)> = w.pal_banks.iter().enumerate().filter(|(_, b)| b.0 != 0).map(|(i, b)| (WIDE_BANK as usize + i, b.0)).collect();
+        if banks.is_empty() {
+            return;
+        }
+        let Some(fade) = self.bg_fade() else { return };
+        for (bank, p) in banks {
+            let c = self.faded(p, fade);
+            self.palette[bank << 8..][..c.len()].copy_from_slice(&c);
+        }
     }
 
     /// Where the picture's top left is in the display list's coordinates
