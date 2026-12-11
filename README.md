@@ -167,9 +167,10 @@ interrupt does the window show the CPU picture.
 F9 switches to the CPU picture (`--exact` starts with it), F8 vector mode, F7 the picture filter, Tab fast-forwards.
 
 Controls. Keyboard P1: arrows, Q HP, W block, E HK, A LP, S run, D LK, 1 start,
-5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 service, Esc quits.
+5 coin; P2: IJKL, U O P, 7 8 9, 2 start, 6 coin; F2 test, F3 a bug report or feature request (opens the page), F4 service, Esc quits.
 Game controllers (gilrs; the first connected plays P1, the second P2): d-pad or
-left stick, X HP, A LP, Y HK, B LK (Xbox layout), LT/RT block, LB/RB run, Start, Back/Select coin. `cargo run --release -p umk3 --example pads` lists
+left stick, X HP, A LP, Y HK, B LK (Xbox layout), LT/RT block, LB/RB run, Start, Back/Select coin. All but the stick can be changed in the game: mode select, down,
+Options, Controls (kept in `~/.config/umk3-rust/controls.txt`, or `UMK3_CONTROLS`). `cargo run --release -p umk3 --example pads` lists
 the controllers gilrs sees.
 
 `umk3 run FRAMES --bot [--tower N]` plays headless with P1 driven from RAM (a port of

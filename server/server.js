@@ -16,6 +16,7 @@
 // A binary message goes to the other player as it is.
 const http = require('http');
 const crypto = require('crypto');
+const reports = require('./reports.js');
 
 const PORT = +(process.argv[2] || process.env.PORT || 8098);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -179,6 +180,7 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, online: clients.size, games: rooms.size }));
     return;
   }
+  if (reports.handle(req, res)) return;
   res.writeHead(404);
   res.end();
 });

@@ -9232,6 +9232,9 @@ pub fn cpu_vs_roundhouse(c: &mut Ctx) {
 
 /// bookkeeping between the modes' prices (FFB98B60 / FFB98D60, adjustments Bh / Ch)
 pub fn mode_pick_2on2(c: &mut Ctx) {
+    if super::mainmenu::free(c) {
+        return;
+    }
     c.a[10] = c.mov(c.a[10]);
     if c.cc(Cc::Eq) {
         return mode_pick_2on2_7500(c);
@@ -13028,6 +13031,9 @@ fn continue_done_a4b0(c: &mut Ctx) {
 }
 
 pub fn game_over(c: &mut Ctx) {
+    if super::mainmenu::next_match(c) {
+        return;
+    }
     c.a[0] = c.movi(0xB);
     c.st_(0x0106_0960, 0, c.a[0]);
     if c.call(super::hud::hud_hide, 0xFF81_3860) {

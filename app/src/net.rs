@@ -19,7 +19,7 @@ use umk3_port::native::machine::{Machine, Saved, Stop, FRAME_SECONDS};
 use crate::input;
 
 /// The protocol's version: both sides must have the same.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 /// Frames from a button's press to its effect, at least and most.
 const DELAY: i64 = 2;
 const DELAY_MAX: i64 = 14;
@@ -36,8 +36,8 @@ const BUTTONS: u16 = 0x3ff | input::START;
 
 // ------------------------------------------------------------ the start
 
-/// Brings a fresh machine (blank CMOS) to the fighter select with both
-/// players in, the same way on both sides.
+/// Brings a fresh machine (blank CMOS) to the mode select, where the
+/// players choose their match, the same way on both sides.
 pub struct Boot {
     seed: u32,
     n: u32,
@@ -74,11 +74,11 @@ impl Boot {
         let cmds = std::mem::take(&mut m.board.sound.commands);
         m.board.sound.log.clear();
         match m.board.game_state() {
-            0x14 | 4 => self.heard.extend(cmds),
+            0x14 => self.heard.extend(cmds),
             _ => self.heard.clear(),
         }
-        if m.board.game_state() != 4 {
-            return if self.n > BOOT_MAX { Err("the fighter select did not come".into()) } else { Ok(None) };
+        if m.board.game_state() != 0x14 {
+            return if self.n > BOOT_MAX { Err("the mode select did not come".into()) } else { Ok(None) };
         }
         let b = &mut m.board;
         b.mute = false;

@@ -67,9 +67,15 @@ extern "C" {
     /// texels (nothing more: none); empty when there is none.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = vecTake)]
     fn js_vec_take() -> Vec<u32>;
-    /// The two players' gamepad control bits (the page reads the pads).
+    /// The two players' gamepads, as the page reads them: each the stick's
+    /// control bits, then the buttons held.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = padBits)]
     fn js_pad_bits() -> Vec<u32>;
+    /// The controls kept in this browser (empty: none), and to keep.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = loadControls)]
+    fn js_load_controls() -> String;
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = saveControls)]
+    fn js_save_controls(text: &str);
     /// The menu's Online: the lobby.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = netOpen)]
     fn js_net_open();
@@ -203,7 +209,9 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         canvas: canvas.clone(),
         gpu: None,
         keys: HashSet::new(),
-        pads: [0; 2],
+        pads: [(0, 0); 2],
+        controls: input::Controls::from_text(&js_load_controls()),
+        paused: false,
         start_held: [false; 2],
         auto_coin: [(0, 0); 2],
         rgba: vec![0; pw * HEIGHT * 4],
@@ -245,6 +253,9 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
                 }
                 if code == "F8" && !e.repeat() {
                     g.vector = !g.vector;
+                }
+                if !e.repeat() {
+                    g.bind_key(&code);
                 }
                 g.keys.insert(code);
             } else {
@@ -366,12 +377,56 @@ fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> Option<R> {
     Some(f(&mut g))
 }
 
+/// The page has something over the game, or no more: the keys held are let
+/// go, and the game waits (an online match does not).
+#[wasm_bindgen]
+pub fn pause(on: bool) {
+    with_game(|g| {
+        g.paused = on;
+        g.keys.clear();
+        g.keys_changed();
+    });
+}
+
+/// What a report says of the game: a line each.
+#[wasm_bindgen]
+pub fn report_state() -> String {
+    let t = with_game(|g| {
+        let b = &g.machine.board;
+        let w = |a: u32| b.ram[((a - 0x0100_0000) >> 4) as usize];
+        format!(
+            "frame {}, state {:X}h, mode {}, stage {:X}h, round {}\nfighters {:X}h {:X}h, health {:X}h {:X}h, sides {} {}\npicture {} wide, filter {}, vector {}, list {}, {}\npractice {}, stopped {}\n{}",
+            b.frames,
+            b.game_state(),
+            w(0x0106_2FF0),
+            w(0x0106_2260),
+            w(0x0106_2290),
+            w(0x0106_0A30),
+            w(0x0106_15E0),
+            w(0x0106_0A60),
+            w(0x0106_1610),
+            w(0x0106_09A0),
+            w(0x0106_1550),
+            g.pw,
+            FILTER.with(|f| f.get()),
+            g.vector,
+            g.use_list,
+            g.gpu.as_ref().map_or("no gpu".to_string(), |g| g.0.adapter_name().to_string()),
+            b.menu.practice,
+            g.stopped,
+            g.controls.text(),
+        )
+    });
+    let net = net_stats();
+    t.map(|t| if net.is_empty() { t } else { format!("{t}online {net}\n") }).unwrap_or_default()
+}
+
 /// An online match: [`Game::machine`] is its machine meanwhile.
 struct Net {
     /// The player's own machine, waiting.
     parked: Machine,
     side: usize,
-    /// On its way to the fighter select; then the session.
+    /// On its way to the mode select; then the session.
     boot: net::Boot,
     session: Option<net::Session>,
     dcs: Option<Box<umk3_port::native::dcs::Dcs>>,
@@ -455,8 +510,11 @@ struct Game {
     gpu: Option<(Gpu, (u32, u32))>,
     /// Held keys by code (KeyboardEvent.code).
     keys: HashSet<String>,
-    /// The gamepads' control bits, as the page last read them.
-    pads: [u16; 2],
+    /// The gamepads, as the page last read them: stick, buttons.
+    pads: [(u16, u32); 2],
+    controls: input::Controls,
+    /// The page has something over the game (a report being written).
+    paused: bool,
     /// Each player's Start held, and the coins dropped for a Start short of
     /// credits: page frames since the last one (0: none), and how many.
     start_held: [bool; 2],
@@ -514,16 +572,42 @@ impl Game {
         Ok(matches!(r, net::Step::Ran))
     }
 
+    /// The menu's wait for a key to give to a control.
+    fn bind_key(&mut self, code: &str) {
+        let Some(slot) = self.machine.board.menu.capture else { return };
+        if code == "Escape" {
+            self.machine.board.menu.captured();
+        } else if !input::Controls::is_pad(slot) && self.controls.set_key(slot, code) {
+            self.bound();
+        }
+    }
+
+    /// The controls changed.
+    fn bound(&mut self) {
+        js_save_controls(&self.controls.text());
+        let menu = &mut self.machine.board.menu;
+        menu.set_binds(self.controls.names());
+        if menu.capture.is_some() {
+            menu.captured();
+        }
+    }
+
     fn keys_changed(&mut self) {
+        let (keys, controls) = (&self.keys, &self.controls);
+        let pads = [0, 1].map(|p| self.pads[p].0 | controls.pad_bits(p, self.pads[p].1));
+        let held = [0, 1].map(|p| controls.key_bits(p, |k| keys.contains(k)));
+        if self.machine.board.menu.capture.is_some() {
+            self.ports.borrow_mut().set([0xffff; 3]);
+            return;
+        }
         if self.net.is_some() {
             // Online one plays: player 1's keys, or any pad.
-            let b = input::P1.iter().filter(|(k, _)| self.keys.contains(*k)).fold(self.pads[0] | self.pads[1], |a, (_, b)| a | b);
+            let b = held[0] | pads[0] | pads[1];
             self.auto_coin = [(0, 0); 2];
             self.ports.borrow_mut().set(input::ports(b, 0, false, false));
             return;
         }
-        let pad = |map: &[(&str, u16)]| map.iter().filter(|(k, _)| self.keys.contains(*k)).fold(0, |a, (_, b)| a | b);
-        let mut bits = [pad(&input::P1) | self.pads[0], pad(&input::P2) | self.pads[1]];
+        let mut bits = [held[0] | pads[0], held[1] | pads[1]];
         // Start without the credits a start costs: coins first, one at a
         // time until there are enough (players did not know a pad's Select
         // drops one), then Start.
@@ -554,7 +638,7 @@ impl Game {
                 self.auto_coin[n] = (0, 0);
             }
         }
-        let p = input::ports(bits[0], bits[1], false, self.keys.contains("F3"));
+        let p = input::ports(bits[0], bits[1], false, self.keys.contains("F4"));
         self.ports.borrow_mut().set(p);
     }
 
@@ -564,7 +648,15 @@ impl Game {
             return;
         }
         let v = js_pad_bits();
-        let pads = [v.first().copied().unwrap_or(0) as u16, v.get(1).copied().unwrap_or(0) as u16];
+        let at = |i: usize| v.get(i).copied().unwrap_or(0);
+        let pads = [(at(0) as u16, at(1)), (at(2) as u16, at(3))];
+        // The menu's wait for a button to give to a control.
+        let new = (pads[0].1 & !self.pads[0].1) | (pads[1].1 & !self.pads[1].1);
+        if let Some(slot) = self.machine.board.menu.capture.filter(|_| new != 0) {
+            if self.controls.set_button(slot, new.trailing_zeros()) {
+                self.bound();
+            }
+        }
         // (While a coin goes in, each frame steps it on.)
         for t in self.auto_coin.iter_mut().filter(|t| t.0 > 0) {
             t.0 += 1;
@@ -595,7 +687,10 @@ impl Game {
             }
             n.min(MAX_STEPS)
         };
-        // An online match's machine, on its way to the fighter select.
+        if self.paused && self.net.is_none() {
+            steps = 0;
+        }
+        // An online match's machine, on its way to the mode select.
         if let Some(n) = self.net.as_mut().filter(|n| n.session.is_none()) {
             let until = now() + BOOT_MS;
             while n.session.is_none() && now() < until {
@@ -641,6 +736,16 @@ impl Game {
             }
             board.menu.filter = FILTER.with(|f| f.get());
             board.menu.vector = self.vector;
+            if !online {
+                if std::mem::take(&mut board.menu.want_defaults) {
+                    self.controls = Default::default();
+                    js_save_controls(&self.controls.text());
+                    board.menu.binds.clear();
+                }
+                if board.menu.binds.is_empty() {
+                    board.menu.set_binds(self.controls.names());
+                }
+            }
             self.inner.set(0);
             let t0 = now();
             let r = if online {

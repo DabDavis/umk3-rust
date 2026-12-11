@@ -28,7 +28,7 @@ if command -v wasm-opt >/dev/null; then
             --enable-reference-types --enable-multivalue --enable-simd --enable-exception-handling "$STAGE/$w.wasm" -o "$STAGE/$w.wasm"
     done
 fi
-cp web/page/main.js web/page/net.js web/page/sound.js web/page/vworker.js web/page/levels.js web/page/icon.svg "$STAGE/"
+cp web/page/main.js web/page/report.js web/page/net.js web/page/sound.js web/page/vworker.js web/page/levels.js web/page/icon.svg "$STAGE/"
 BUILD="$( { (cd "$STAGE" && sha256sum -- *); sha256sum < web/page/index.html; sha256sum < web/page/levels.html; } | sha256sum | cut -c1-12)"
 mkdir -p web/dist/v
 mv "$STAGE" "web/dist/v/$BUILD"

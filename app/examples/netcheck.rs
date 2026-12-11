@@ -109,7 +109,7 @@ fn main() {
                         states[gs].1 += side.m.board.whole() as u64;
                         if gs as i32 != shown {
                             shown = gs as i32;
-                            println!("frame {}: game_state {gs:X}, whole {}", side.s.stats.frame, side.m.board.whole());
+                            println!("frame {}: game_state {gs:X}, mode {}, whole {}", side.s.stats.frame, side.m.board.ram[0x62FF0 >> 4], side.m.board.whole());
                         }
                     }
                 }

@@ -48,10 +48,61 @@ struct Shared {
     vector: AtomicBool,
     /// The picture filter (F7 steps through).
     filter: AtomicU8,
+    controls: Mutex<input::Controls>,
+    /// The menu's wait for a key or button to give to a control.
+    bind: Mutex<Bind>,
     /// Atlas changes not yet taken by the window, in order, and the latest
     /// game frame's list (frame number; None: not drawable). One lock, so
     /// the window never takes a list without the sprites it uses.
     list: Mutex<(Vec<crate::listgpu::Upload>, Option<(u64, Option<crate::listgpu::FrameData>)>)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Default)]
+enum Bind {
+    #[default]
+    None,
+    /// The menu waits: the next one is for this slot.
+    Wait(usize),
+    /// It came (or will not).
+    Done,
+}
+
+/// Where the controls are kept: UMK3_CONTROLS, else in the user's
+/// settings directory.
+fn controls_file() -> Option<std::path::PathBuf> {
+    let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
+    if let Some(p) = var("UMK3_CONTROLS") {
+        return Some(p);
+    }
+    let dir = var("XDG_CONFIG_HOME").or_else(|| var("APPDATA")).or_else(|| var("HOME").map(|h| h.join(".config")))?;
+    Some(dir.join("umk3-rust").join("controls.txt"))
+}
+
+fn save_controls(c: &input::Controls) {
+    let Some(p) = controls_file() else { return };
+    if let Some(d) = p.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Err(e) = std::fs::write(&p, c.text()) {
+        eprintln!("{}: {e}", p.display());
+    }
+}
+
+/// F3: the page that takes bug reports and feature requests, in the browser.
+fn open_report() {
+    let url = format!("https://texturepacks.art/umk3/?report=native-{}", std::env::consts::OS);
+    let r = if cfg!(target_os = "windows") {
+        std::process::Command::new("explorer").arg(&url).spawn()
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open").arg(&url).spawn()
+    } else {
+        std::process::Command::new("xdg-open").arg(&url).spawn()
+    };
+    match r {
+        // (Waited for, so that it does not stay a zombie.)
+        Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
+        Err(e) => eprintln!("report a problem at {url} ({e})"),
+    }
 }
 
 /// The game thread's per-frame work, done for frames that end between
@@ -66,6 +117,32 @@ struct Pacer {
 }
 
 impl Pacer {
+    /// The menu's controls pages.
+    fn binding(&mut self, b: &mut Board) {
+        let menu = &mut b.menu;
+        if std::mem::take(&mut menu.want_defaults) {
+            let mut c = self.shared.controls.lock().unwrap();
+            *c = Default::default();
+            save_controls(&c);
+            menu.binds.clear();
+        }
+        let mut bind = self.shared.bind.lock().unwrap();
+        match (menu.capture, *bind) {
+            (Some(s), Bind::None) => *bind = Bind::Wait(s),
+            (Some(_), Bind::Done) => {
+                *bind = Bind::None;
+                menu.binds.clear();
+                menu.captured();
+            }
+            (None, b) if b != Bind::None => *bind = Bind::None,
+            _ => {}
+        }
+        drop(bind);
+        if menu.binds.is_empty() {
+            menu.set_binds(self.shared.controls.lock().unwrap().names());
+        }
+    }
+
     /// A frame went by: picture, sound, CMOS, wait for the frame's time,
     /// then the inputs for the next. False once the window has closed.
     fn frame_done(&mut self, b: &mut Board) -> bool {
@@ -78,6 +155,7 @@ impl Pacer {
         }
         b.menu.filter = self.shared.filter.load(Ordering::Relaxed);
         b.menu.vector = self.shared.vector.load(Ordering::Relaxed);
+        self.binding(b);
         let s = std::mem::take(&mut b.sound.samples);
         if let Some(a) = self.audio.as_mut() {
             a.push(&s, umk3_port::native::dcs::SAMPLE_RATE as f64);
@@ -177,18 +255,36 @@ struct App {
     render: Option<std::thread::JoinHandle<()>>,
     keys: HashSet<KeyCode>,
     pads: input::Pads,
+    /// The pads' buttons as last looked at.
+    pads_were: [u32; 2],
     stopped_shown: bool,
     error: Option<String>,
 }
 
 impl App {
-    fn pad(&self, map: &[(&str, u16)]) -> u16 {
-        let held: Vec<String> = self.keys.iter().map(|k| format!("{k:?}")).collect();
-        map.iter().filter(|(k, _)| held.iter().any(|h| h == k)).fold(0, |a, (_, b)| a | b)
+    /// The key or button the menu waits for.
+    fn bind(&self, set: impl FnOnce(&mut input::Controls, usize) -> bool) {
+        let mut b = self.shared.bind.lock().unwrap();
+        let Bind::Wait(slot) = *b else { return };
+        let mut c = self.shared.controls.lock().unwrap();
+        if set(&mut c, slot) {
+            save_controls(&c);
+            *b = Bind::Done;
+        }
     }
 
     fn keys_changed(&self) {
-        let p = input::ports(self.pad(&input::P1) | self.pads.bits(0), self.pad(&input::P2) | self.pads.bits(1), self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F3));
+        let held: Vec<String> = self.keys.iter().map(|k| format!("{k:?}")).collect();
+        let bits = if matches!(*self.shared.bind.lock().unwrap(), Bind::Wait(_)) {
+            [0; 2]
+        } else {
+            let c = self.shared.controls.lock().unwrap();
+            [0, 1].map(|n| {
+                let (stick, buttons) = self.pads.raw(n);
+                stick | c.pad_bits(n, buttons) | c.key_bits(n, |k| held.iter().any(|h| h == k))
+            })
+        };
+        let p = input::ports(bits[0], bits[1], self.keys.contains(&KeyCode::F2), self.keys.contains(&KeyCode::F4));
         self.shared.ports.lock().unwrap().set(p);
         self.shared.fast.store(self.keys.contains(&KeyCode::Tab), Ordering::Relaxed);
     }
@@ -289,8 +385,18 @@ impl ApplicationHandler for App {
                 if let PhysicalKey::Code(k) = event.physical_key {
                     match event.state {
                         ElementState::Pressed => {
-                            if k == KeyCode::Escape {
+                            let binding = *self.shared.bind.lock().unwrap();
+                            if let (Bind::Wait(slot), false) = (binding, event.repeat) {
+                                if k == KeyCode::Escape {
+                                    *self.shared.bind.lock().unwrap() = Bind::Done;
+                                } else if !input::Controls::is_pad(slot) {
+                                    self.bind(|c, s| c.set_key(s, &format!("{k:?}")));
+                                }
+                            } else if k == KeyCode::Escape {
                                 el.exit();
+                            }
+                            if k == KeyCode::F3 && !event.repeat {
+                                open_report();
                             }
                             if k == KeyCode::F7 && !event.repeat {
                                 let v = (self.shared.filter.load(Ordering::Relaxed) + 1) % 3;
@@ -319,6 +425,12 @@ impl ApplicationHandler for App {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if self.pads.poll() {
+            let now = [self.pads.raw(0).1, self.pads.raw(1).1];
+            let new = (now[0] & !self.pads_were[0]) | (now[1] & !self.pads_were[1]);
+            self.pads_were = now;
+            if new != 0 {
+                self.bind(|c, s| c.set_button(s, new.trailing_zeros()));
+            }
             self.keys_changed();
         }
         if self.render.as_ref().is_some_and(|t| t.is_finished()) {
@@ -358,6 +470,8 @@ pub fn play(opts: Opts) -> ExitCode {
         use_list: AtomicBool::new(!opts.exact),
         vector: AtomicBool::new(opts.vector),
         filter: AtomicU8::new(opts.filter),
+        controls: Mutex::new(controls_file().and_then(|p| std::fs::read_to_string(p).ok()).map_or_else(Default::default, |t| input::Controls::from_text(&t))),
+        bind: Default::default(),
         list: Mutex::new((Vec::new(), None)),
     });
     let (tx, rx) = mpsc::channel();
@@ -400,6 +514,7 @@ pub fn play(opts: Opts) -> ExitCode {
         render: None,
         keys: HashSet::new(),
         pads: input::Pads::new(),
+        pads_were: [0; 2],
         pw,
         stopped_shown: false,
         error: None,

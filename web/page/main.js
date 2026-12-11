@@ -2,7 +2,8 @@
 // player's own ROM set, then the game on the canvas. The wasm reads the
 // zip here; nothing is uploaded. What the wasm calls back is umk3Page:
 // its status line, sound, the CMOS to keep, and its stopping.
-import init, { start, frames, perf, net_stats } from './umk3.js';
+import * as report from './report.js';
+import init, { start, frames, perf, net_stats, pause, report_state } from './umk3.js';
 import * as net from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -88,11 +89,11 @@ function vecPost(lo, hi, w, h, idx, pal) {
 // browser's standard layout when it gives one, else the Linux Xbox driver's
 // order (buttons A B X Y LB RB Back Start, axes LX LY LT RX RY RT, d-pad
 // as axes 6/7 or a hat axis), which most pads the browser leaves unmapped
-// follow. The control bits are app/src/input.rs's.
+// follow. What each button does is app/src/input.rs's Controls.
 const UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, HP = 16, BLOCK = 32, HK = 64, LP = 128, LK = 256, RUN = 512, COIN = 1024, START = 2048;
-const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, BLOCK], [7, BLOCK], [8, COIN], [9, START],
-  [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT]];
-const UNMAPPED = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, COIN], [7, START]];
+const STANDARD = [[0, LP], [1, LK], [2, HP], [3, HK], [4, RUN], [5, RUN], [6, BLOCK], [7, BLOCK], [8, COIN], [9, START]];
+const UNMAPPED = { 6: 8, 7: 9, 9: 10, 10: 11, 8: 16 }; // its buttons' numbers in the standard layout
+const CONTROLS_KEY = 'umk3-controls';
 const padSeen = new Map();
 const showPads = new URLSearchParams(location.search).has('pads');
 let padNote = 0;
@@ -103,14 +104,25 @@ function padLine(t) {
   clearTimeout(padNote);
   if (t && !showPads) padNote = setTimeout(() => { el.hidden = true; }, 8000);
 }
+// A pad's stick (the first four control bits) and its buttons, a bit each
+// by the standard layout's numbers (not the d-pad's; past 15 a pad's own).
 function padRead(p) {
   const on = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
   const ax = (i) => p.axes[i] ?? 0;
-  let bits = 0;
-  for (const [i, bit] of p.mapping === 'standard' ? STANDARD : UNMAPPED) if (on(i)) bits |= bit;
+  const standard = p.mapping === 'standard';
+  let bits = 0, buttons = 0;
+  for (let i = 0; i < p.buttons.length; i++) {
+    if (!on(i)) continue;
+    if (standard && i >= 12 && i <= 15) bits |= [UP, DOWN, LEFT, RIGHT][i - 12];
+    else {
+      const n = standard || i < 6 ? i : UNMAPPED[i] ?? i + 5;
+      if (n < 32) buttons |= 1 << n;
+    }
+  }
   if (p.mapping !== 'standard') {
     // Triggers as axes (resting at -1, or at 0 before first touched).
-    if (p.axes.length >= 6 && (ax(2) > 0.3 || ax(5) > 0.3)) bits |= BLOCK;
+    if (p.axes.length >= 6 && ax(2) > 0.3) buttons |= 1 << 6;
+    if (p.axes.length >= 6 && ax(5) > 0.3) buttons |= 1 << 7;
     if (p.axes.length >= 8) {
       if (ax(6) < -0.5) bits |= LEFT;
       if (ax(6) > 0.5) bits |= RIGHT;
@@ -130,9 +142,9 @@ function padRead(p) {
   if (ax(0) > 0.5) bits |= RIGHT;
   if (ax(1) < -0.5) bits |= UP;
   if (ax(1) > 0.5) bits |= DOWN;
-  return bits;
+  return [bits, buttons >>> 0];
 }
-function padBits() {
+function padsRead() {
   const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
   for (const p of pads) {
     if (!padSeen.has(p.index)) {
@@ -146,15 +158,24 @@ function padBits() {
   if (showPads && pads.length) {
     padLine(pads.map((p, n) => `P${n + 1} ${p.id} [${p.mapping || 'unmapped'}] buttons ${p.buttons.map((b, i) => (b.pressed || b.value > 0.5) ? i : null).filter((x) => x !== null).join(',') || '-'} axes ${p.axes.map((v) => v.toFixed(2)).join(' ')}`).join(' | '));
   }
-  return [bits[0] ?? 0, bits[1] ?? 0];
+  return [...(bits[0] ?? [0, 0]), ...(bits[1] ?? [0, 0])];
+}
+// For the lobby: the two pads' control bits, by the first layout whatever
+// the controls are now.
+function padBits() {
+  const v = padsRead();
+  return [0, 2].map((n) => STANDARD.reduce((b, [i, bit]) => b | (v[n + 1] >>> i & 1 ? bit : 0), v[n]));
 }
 window.addEventListener('gamepaddisconnected', (e) => { padSeen.delete(e.gamepad.index); });
 
-net.usePads(padBits);
+net.usePads(() => (report.reporting() ? [0, 0] : padBits()));
+report.useGame({ running: () => document.body.classList.contains('playing'), state: () => report_state(), pause: (on) => pause(on) });
 
 window.umk3Page = {
   // (The lobby's while it is up.)
-  padBits: () => (net.lobbyOpen() ? [0, 0] : padBits()),
+  padBits: () => (net.lobbyOpen() || report.reporting() ? [0, 0, 0, 0] : padsRead()),
+  loadControls: () => { try { return localStorage.getItem(CONTROLS_KEY) || ''; } catch { return ''; } },
+  saveControls: (t) => { try { localStorage.setItem(CONTROLS_KEY, t); } catch (e) { console.warn(`controls not kept: ${e}`); } },
   netOpen: () => net.openLobby(),
   netSend: (p) => net.netSend(p),
   // (Called from inside the game's frame: what it does comes after.)
@@ -179,6 +200,7 @@ window.umk3Page = {
   },
 };
 $('notice-reload').onclick = () => location.reload();
+$('notice-report').onclick = () => report.openReport($('notice-text').textContent);
 
 // ---- custom levels from the level editor (levels.html keeps them as
 // patch text): one may play in place of the stage it was made from.

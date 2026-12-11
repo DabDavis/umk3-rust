@@ -29,6 +29,9 @@ const OBJ_LIST0: u32 = 0x0105_DC10;
 const OBJ_LIST1: u32 = 0x0105_DC30;
 const GAME_STATE: u32 = 0x0106_0960;
 const P_STATE: [u32; 2] = [0x0106_09A0, 0x0106_1550];
+/// The pages' first row, and the rows' distance.
+const ROWS_Y: u32 = 160;
+const ROW: u32 = 15;
 const PALETTE_OFF: u32 = 0xFFDD_7450;
 const PALETTE_LIT: u32 = 0xFFA6_53C0;
 /// The cursor's boxes are put this far right while the menu has the stick.
@@ -47,6 +50,10 @@ enum Page {
     Options,
     Extra,
     Online,
+    /// Whose controls, keys or pad.
+    Controls,
+    /// One player's keys or pad, an action a row.
+    Bind,
 }
 
 #[derive(Clone)]
@@ -81,6 +88,24 @@ pub struct Menu {
     /// The host has an online lobby; it was asked for.
     pub online_here: bool,
     pub want_online: bool,
+    /// Online: the mode of the last match (0 one on one, 1 two on two),
+    /// and the frames of this choice.
+    mode: u32,
+    clock: u32,
+    /// The controls' names, by slot (set by the host): for each player the
+    /// keys of [`ACTIONS`], then the pad's buttons of [`PAD_ACTIONS`].
+    pub binds: Vec<String>,
+    /// The slot the next key or button pressed is for: the host sees to it
+    /// and says [`Menu::captured`].
+    pub capture: Option<usize>,
+    /// The frames that may still take.
+    patience: u32,
+    /// All the controls as they were at first, please.
+    pub want_defaults: bool,
+    /// Bind's: 0 and 1 player 1's keys and pad, 2 and 3 player 2's.
+    group: usize,
+    /// Frames for which what is pressed is not for the menu.
+    quiet: u32,
     /// The mode select is to be drawn anew (something else was shown).
     pub redraw: bool,
     page: Page,
@@ -94,11 +119,37 @@ pub struct Menu {
     short: bool,
 }
 
+/// What a key can be for; a pad's buttons: all but the stick.
+pub const ACTIONS: [&str; 12] = ["UP", "DOWN", "LEFT", "RIGHT", "HIGH PUNCH", "BLOCK", "HIGH KICK", "LOW PUNCH", "RUN", "LOW KICK", "START", "COIN"];
+pub const PAD_ACTIONS: &[&str] = ACTIONS.split_at(4).1;
+/// Slots a player has.
+pub const SLOTS: usize = ACTIONS.len() + PAD_ACTIONS.len();
+
+const GROUPS: [&str; 4] = ["PLAYER 1 KEYS", "PLAYER 1 PAD", "PLAYER 2 KEYS", "PLAYER 2 PAD"];
+/// Frames a key or button is waited for (ten seconds).
+const PATIENCE: u32 = 547;
+/// Online: the frames there are to choose the mode in, and the first of
+/// them, in which a button is still the last fight's.
+const CHOOSE: u32 = 15 * 55;
+const CHOOSE_FROM: u32 = 45;
+/// The mode boxes' distance.
+const BOX_STEP: u32 = 0x82;
+
+/// A controls page's actions.
+fn group_actions(group: usize) -> &'static [&'static str] {
+    if group % 2 == 0 { &ACTIONS } else { PAD_ACTIONS }
+}
+
+/// The slot of a controls page's row.
+fn slot_of(group: usize, row: usize) -> usize {
+    group / 2 * SLOTS + if group % 2 == 0 { 0 } else { ACTIONS.len() } + row
+}
+
 const FILTERS: [&str; 3] = ["OFF", "SMOOTH", "ARCADE CRT"];
 const MAIN: [(&str, &str); 4] = [
     ("PRACTICE", "NO CLOCK, NO LOSING. START LEAVES."),
     ("ONLINE", "FIGHT SOMEONE FAR AWAY."),
-    ("OPTIONS", "PICTURE AND FREE PLAY."),
+    ("OPTIONS", "CONTROLS, PICTURE, FREE PLAY."),
     ("EXTRA", "HIDDEN FIGHTERS, A GAME, A SHOW."),
 ];
 
@@ -143,6 +194,8 @@ pub fn open(c: &mut Ctx) {
         m.practice = false;
         m.page = Page::Top;
         m.sel = 0;
+        m.clock = 0;
+        m.capture = None;
         // (Whatever is held now was pressed for something else.)
         m.held = !0;
     }
@@ -244,7 +297,16 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
     c.a = keep;
     let m = menu(c);
     m.short = short;
-    let row = |text: String, n: usize| Line { text, x: 200, y: 162 + n as u32 * 18, big: false, lit: m.sel == n };
+    if m.versus {
+        let small = |text: String, y: u32| Line { text, x: 200, y, big: false, lit: false };
+        return vec![
+            Line { text: "CHOOSE THE FIGHT".into(), x: 200, y: 164, big: true, lit: true },
+            small("LEFT OR RIGHT, THEN START OR A BUTTON.".into(), 190),
+            small("EITHER PLAYER MAY CHOOSE.".into(), 204),
+            small(format!("STARTS BY ITSELF IN {}", CHOOSE.saturating_sub(m.clock) / 55), 218),
+        ];
+    }
+    let row = |text: String, n: usize| Line { text, x: 200, y: ROWS_Y + n as u32 * ROW, big: false, lit: m.sel == n };
     match m.page {
         Page::Top | Page::Main => {
             let mut l = Vec::new();
@@ -265,8 +327,31 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             row(format!("PICTURE: {}", FILTERS[m.filter as usize % 3]), 0),
             row(format!("VECTOR ART: {}", on_off(m.vector)), 1),
             row(format!("FREE PLAY: {}", on_off(free)), 2),
-            row("BACK".into(), 3),
+            row("CONTROLS".into(), 3),
+            row("BACK".into(), 4),
         ],
+        Page::Controls => {
+            let mut l = Vec::new();
+            for (n, name) in GROUPS.iter().chain(&["DEFAULTS", "BACK"]).enumerate() {
+                l.push(Line { text: name.to_string(), x: [116, 284][n % 2], y: 166 + n as u32 / 2 * 22, big: false, lit: m.sel == n });
+            }
+            l
+        }
+        Page::Bind => {
+            let acts = group_actions(m.group);
+            let mut l = vec![Line { text: GROUPS[m.group].into(), x: 200, y: ROWS_Y, big: false, lit: false }];
+            // (Four rows of them, the cursor's among them.)
+            let first = m.sel.saturating_sub(2).min(acts.len() + 1 - 4);
+            for n in first..first + 4 {
+                let text = match acts.get(n) {
+                    Some(_) if m.capture == Some(slot_of(m.group, n)) => format!("{}: PRESS A {}", acts[n], if m.group % 2 == 0 { "KEY" } else { "BUTTON" }),
+                    Some(a) => format!("{a}: {}", m.binds.get(slot_of(m.group, n)).map_or("", |s| s.as_str())),
+                    None => "BACK".into(),
+                };
+                l.push(Line { text, x: 200, y: ROWS_Y + (n - first + 1) as u32 * ROW, big: false, lit: m.sel == n });
+            }
+            l
+        }
         Page::Extra => vec![
             row(format!("HIDDEN FIGHTERS: {}", on_off(unlocked)), 0),
             row("THE HIDDEN GAME".into(), 1),
@@ -336,12 +421,7 @@ fn top_shown(c: &mut Ctx, on: bool) {
 /// controls (the loop then only sleeps), or went somewhere (c.jump).
 pub fn tick(c: &mut Ctx) -> bool {
     if menu(c).versus {
-        // (The hidden fighters too.)
-        for flag in [0x0106_21E0, 0x0106_21F0, 0x0106_2200] {
-            c.wf(flag, 16, 1);
-        }
-        both_in(c, 0);
-        return true;
+        return choose(c);
     }
     if std::mem::take(&mut menu(c).redraw) {
         to_menu(c);
@@ -349,7 +429,16 @@ pub fn tick(c: &mut Ctx) -> bool {
     }
     let now = pads(c);
     let m = menu(c);
-    let new = now & !m.held;
+    if m.capture.is_some() {
+        m.patience = m.patience.saturating_sub(1);
+        if m.patience == 0 {
+            m.captured();
+        }
+        sleep_top(c);
+        return true;
+    }
+    let new = if m.quiet > 0 { 0 } else { now & !m.held };
+    m.quiet = m.quiet.saturating_sub(1);
     m.held = now;
     let (page, sel) = (m.page, m.sel);
     if page == Page::Top {
@@ -403,14 +492,38 @@ pub fn tick(c: &mut Ctx) -> bool {
         return true;
     }
     // The other pages: rows, the last one back.
-    let rows = if page == Page::Online { 1 } else { 4 };
-    let from = match page {
+    let group = m.group;
+    let rows = match page {
         Page::Online => 1,
-        Page::Options => 2,
-        _ => 3,
+        Page::Options => 5,
+        Page::Controls => 6,
+        Page::Bind => group_actions(group).len() + 1,
+        _ => 4,
+    };
+    let (up_to, from) = match page {
+        Page::Online => (Page::Main, 1),
+        Page::Options => (Page::Main, 2),
+        Page::Controls => (Page::Options, 3),
+        Page::Bind => (Page::Controls, group),
+        _ => (Page::Main, 3),
     };
     if new & BACK != 0 || go && sel == rows - 1 {
-        turn_to(c, Page::Main, from);
+        turn_to(c, up_to, from);
+    } else if page == Page::Controls && !go && new & (UP | DOWN | LEFT | RIGHT) != 0 {
+        // (Two columns.)
+        let m = menu(c);
+        m.sel = match () {
+            _ if new & UP != 0 => (sel + 4) % 6,
+            _ if new & DOWN != 0 => (sel + 2) % 6,
+            _ => sel ^ 1,
+        };
+        m.dirty = true;
+        beep(c, 0x6E);
+    } else if page == Page::Controls && go && sel < 4 {
+        menu(c).group = sel;
+        turn_to(c, Page::Bind, 0);
+    } else if page == Page::Options && go && sel == 3 {
+        turn_to(c, Page::Controls, 0);
     } else if new & (UP | DOWN) != 0 && rows > 1 {
         m.sel = (sel + if new & UP != 0 { rows - 1 } else { 1 }) % rows;
         m.dirty = true;
@@ -422,6 +535,64 @@ pub fn tick(c: &mut Ctx) -> bool {
     }
     sleep_top(c);
     true
+}
+
+/// Online: a frame of the choice of the next match, one on one or two on
+/// two, by either player (both machines see both players' pads).
+fn choose(c: &mut Ctx) -> bool {
+    // (The hidden fighters too.)
+    for flag in [0x0106_21E0, 0x0106_21F0, 0x0106_2200] {
+        c.wf(flag, 16, 1);
+    }
+    let now = pads(c);
+    let m = menu(c);
+    let new = now & !m.held;
+    m.held = now;
+    // (As the last match was.)
+    let first = m.clock == 0;
+    m.clock += 1;
+    m.dirty |= m.clock % 55 == 0;
+    let (clock, was) = (m.clock, c.a[11]);
+    let to = match () {
+        _ if first => menu(c).mode,
+        _ if new & LEFT != 0 => 0,
+        _ if new & RIGHT != 0 => 1,
+        _ => was,
+    };
+    if to != was {
+        mode_cursor(c, to);
+        if !first {
+            beep(c, 0x6E);
+        }
+    }
+    let mode = c.a[11];
+    menu(c).mode = mode;
+    let (one, two) = (new & GO[0] != 0, new & GO[1] != 0);
+    if clock >= CHOOSE || clock >= CHOOSE_FROM && (one || two) {
+        both_in(c, (two && !one) as usize, mode);
+    } else {
+        sleep_top(c);
+    }
+    true
+}
+
+/// The mode select's highlight from the label A11 to label `to`.
+fn mode_cursor(c: &mut Ctx, to: u32) {
+    let by = to.wrapping_sub(c.a[11]).wrapping_mul(BOX_STEP);
+    for (label, palette) in [(c.a[11], PALETTE_OFF), (to, PALETTE_LIT)] {
+        let keep = c.a;
+        c.a[11] = label;
+        c.a[1] = c.movi(palette);
+        c.call(super::menu::mode_set_palette, RET);
+        c.a = keep;
+    }
+    c.a[11] = to;
+    let mut o = c.a[8];
+    while o != 0 {
+        let x = c.rf(o + 0x90, 16);
+        c.wf(o + 0x90, 16, x.wrapping_add(by) & 0xFFFF);
+        o = c.rl(o + 0x20);
+    }
 }
 
 fn turn_to(c: &mut Ctx, page: Page, sel: usize) {
@@ -453,6 +624,12 @@ fn activate(c: &mut Ctx, page: Page, sel: usize, go: bool, left: bool) -> bool {
         (Page::Options, 2) => {
             let v = (adj(c, ADJ_FREE_PLAY) == 0) as u32;
             adj_set(c, ADJ_FREE_PLAY, v);
+        }
+        (Page::Controls, 4) if go => menu(c).want_defaults = true,
+        (Page::Bind, n) if go => {
+            let m = menu(c);
+            m.capture = Some(slot_of(m.group, n));
+            m.patience = PATIENCE;
         }
         (Page::Extra, 0) => {
             let v = if hidden_unlocked(c) { LOCKED } else { UNLOCKED };
@@ -527,13 +704,14 @@ fn practice(c: &mut Ctx, side: usize) {
     m.side = side;
     m.let_go = false;
     m.health = Default::default();
-    both_in(c, side);
+    both_in(c, side, 0);
 }
 
-/// A two player game from the mode select, started by `side`.
-fn both_in(c: &mut Ctx, side: usize) {
+/// A two player game from the mode select, started by `side`, in `mode`
+/// (the play mode).
+fn both_in(c: &mut Ctx, side: usize, mode: u32) {
     c.wf(P_STATE[side ^ 1], 16, 3);
-    c.a[11] = 0;
+    c.a[11] = mode;
     c.a[9] = side as u32;
     super::game::mode_confirm_2on2_2af0(c);
 }
@@ -548,6 +726,20 @@ pub fn start_leaves(c: &mut Ctx) -> bool {
 }
 
 impl Menu {
+    /// The host has given the key or button asked for ([`Menu::capture`]), or
+    /// will not. (Whatever is held now was pressed for that.)
+    pub fn captured(&mut self) {
+        self.capture = None;
+        self.quiet = 6;
+        self.dirty = true;
+    }
+
+    /// The controls' names.
+    pub fn set_binds(&mut self, names: Vec<String>) {
+        self.binds = names;
+        self.dirty = true;
+    }
+
     /// Practice's part of a frame, before the game's: `ram` reads and
     /// writes a word, `ports` are the inputs (the caller puts the real
     /// ones back after the frame).
