@@ -959,7 +959,7 @@ fn warm_start_81f0(c: &mut Ctx) {
             return;
         }
         c.cmp(c.a[0], 0xEDB0);
-        if c.cc(Cc::Ne) {
+        if super::mainmenu::locked(c) {
             return warm_start_8340(c);
         }
         c.a[3] = c.movk(0x1);
@@ -976,7 +976,7 @@ fn warm_start_8340(c: &mut Ctx) {
         return;
     }
     c.cmp(c.a[0], 0xEDB0);
-    if c.cc(Cc::Ne) {
+    if super::mainmenu::locked(c) {
         return warm_start_8450(c);
     }
     c.a[3] = c.movk(0x1);
@@ -992,7 +992,7 @@ fn warm_start_8450(c: &mut Ctx) {
         return;
     }
     c.cmp(c.a[0], 0xEDB0);
-    if c.cc(Cc::Ne) {
+    if super::mainmenu::locked(c) {
         return warm_start_8560(c);
     }
     c.a[3] = c.movk(0x1);

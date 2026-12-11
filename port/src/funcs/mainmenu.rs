@@ -35,6 +35,8 @@ const PALETTE_LIT: u32 = 0xFFA6_53C0;
 const AWAY: u32 = 0x400;
 const ADJ_FREE_PLAY: u32 = 0x12;
 const UNLOCKED: u32 = 0xEDB0;
+/// Locked by choice (the original has 0, which here is no choice made).
+const LOCKED: u32 = 0xEDB1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 enum Page {
@@ -47,6 +49,7 @@ enum Page {
     Online,
 }
 
+#[derive(Clone)]
 struct Line {
     text: String,
     x: u32,
@@ -56,7 +59,7 @@ struct Line {
 }
 
 /// The menu's state, and what the window and the page share with it.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Menu {
     /// Practice: both sides in, no clock, health comes back.
     pub practice: bool,
@@ -72,6 +75,14 @@ pub struct Menu {
     /// What the options asked for since the host last looked.
     pub want_filter: Option<u8>,
     pub want_vector: Option<bool>,
+    /// Online play: this machine goes from one two player match to the
+    /// next, no credits taken, and never stops at the menu.
+    pub versus: bool,
+    /// The host has an online lobby; it was asked for.
+    pub online_here: bool,
+    pub want_online: bool,
+    /// The mode select is to be drawn anew (something else was shown).
+    pub redraw: bool,
     page: Page,
     sel: usize,
     held: u32,
@@ -98,6 +109,28 @@ fn menu<'a>(c: &'a mut Ctx) -> &'a mut Menu {
 /// Whether this machine has the main menu.
 pub fn here(c: &mut Ctx) -> bool {
     c.mem.menu().is_some()
+}
+
+/// Credits are not taken (practice, online).
+pub fn free(c: &mut Ctx) -> bool {
+    c.mem.menu().is_some_and(|m| m.practice || m.versus)
+}
+
+/// Online, after a match (the credits screen would come): the next one.
+/// True when it went.
+pub fn next_match(c: &mut Ctx) -> bool {
+    if !c.mem.menu().is_some_and(|m| m.versus) {
+        return false;
+    }
+    to_menu(c);
+    true
+}
+
+/// At boot, a hidden fighter's adjustment in A0, just compared with the
+/// original's "unlocked": whether the fighter is locked. With a main menu
+/// they are out unless its Extra page locked them.
+pub fn locked(c: &mut Ctx) -> bool {
+    if here(c) { c.a[0] == LOCKED } else { !c.z() }
 }
 
 pub fn practising(c: &mut Ctx) -> bool {
@@ -241,7 +274,7 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             row("BACK".into(), 3),
         ],
         Page::Online => vec![
-            Line { text: "ONLINE PLAY IS NOT READY YET.".into(), x: 200, y: 176, big: false, lit: false },
+            Line { text: "ONLINE PLAY IS IN THE BROWSER VERSION.".into(), x: 200, y: 176, big: false, lit: false },
             Line { text: "BACK".into(), x: 200, y: 214, big: false, lit: true },
         ],
     }
@@ -302,6 +335,18 @@ fn top_shown(c: &mut Ctx, on: bool) {
 /// A frame of the mode select's loop; true when the menu has the
 /// controls (the loop then only sleeps), or went somewhere (c.jump).
 pub fn tick(c: &mut Ctx) -> bool {
+    if menu(c).versus {
+        // (The hidden fighters too.)
+        for flag in [0x0106_21E0, 0x0106_21F0, 0x0106_2200] {
+            c.wf(flag, 16, 1);
+        }
+        both_in(c, 0);
+        return true;
+    }
+    if std::mem::take(&mut menu(c).redraw) {
+        to_menu(c);
+        return true;
+    }
     let now = pads(c);
     let m = menu(c);
     let new = now & !m.held;
@@ -344,6 +389,12 @@ pub fn tick(c: &mut Ctx) -> bool {
         } else if go {
             if sel == 0 {
                 practice(c, (new & GO[0] == 0) as usize);
+                return true;
+            }
+            if sel == 1 && m.online_here {
+                m.want_online = true;
+                beep(c, 0x6E);
+                sleep_top(c);
                 return true;
             }
             turn_to(c, [Page::Main, Page::Online, Page::Options, Page::Extra][sel], 0);
@@ -404,10 +455,10 @@ fn activate(c: &mut Ctx, page: Page, sel: usize, go: bool, left: bool) -> bool {
             adj_set(c, ADJ_FREE_PLAY, v);
         }
         (Page::Extra, 0) => {
-            let v = if hidden_unlocked(c) { 0 } else { UNLOCKED };
+            let v = if hidden_unlocked(c) { LOCKED } else { UNLOCKED };
             for (n, flag) in [(0x1F, 0x0106_21E0), (0x20, 0x0106_21F0), (0x21, 0x0106_2200)] {
                 adj_set(c, n, v);
-                c.wf(flag, 16, (v != 0) as u32);
+                c.wf(flag, 16, (v == UNLOCKED) as u32);
             }
         }
         (Page::Extra, 1 | 2) if go => {
@@ -476,6 +527,11 @@ fn practice(c: &mut Ctx, side: usize) {
     m.side = side;
     m.let_go = false;
     m.health = Default::default();
+    both_in(c, side);
+}
+
+/// A two player game from the mode select, started by `side`.
+fn both_in(c: &mut Ctx, side: usize) {
     c.wf(P_STATE[side ^ 1], 16, 3);
     c.a[11] = 0;
     c.a[9] = side as u32;

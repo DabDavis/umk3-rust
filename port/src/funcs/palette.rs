@@ -66,7 +66,32 @@ pub fn pal_queue_add(c: &mut Ctx) {
         c.a[3] = c.movi(PAL_QUEUE);
     }
     c.st_(PAL_QUEUE_WRITE, 1, c.a[3]);
+    // The native machine builds a screen in one frame, the board in several,
+    // the interrupt emptying the queue meanwhile: full, it is emptied here
+    // (the fighter select with the hidden fighters out queues more than it
+    // holds; all of it would be lost).
+    if c.mem.mend() && c.rl(PAL_QUEUE_END) == c.a[3] {
+        let (a, st) = (c.a, c.st);
+        pal_queue_flush_full(c);
+        (c.a, c.st) = (a, st);
+    }
     c.a[3] = s3;
+}
+
+/// Empties a queue whose read pointer has been caught up with.
+fn pal_queue_flush_full(c: &mut Ctx) {
+    let mut p = c.rl(PAL_QUEUE_END);
+    for _ in 0..(PAL_QUEUE_END - PAL_QUEUE) / 0x40 {
+        let (from, at, n) = (c.rl(p), c.rf(p + 0x20, 16), c.rf(p + 0x30, 16));
+        for i in 0..n {
+            let v = c.rf(from + i * 16, 16);
+            c.wf(0x0188_0000 + (at + i) * 16, 16, v);
+        }
+        p += 0x40;
+        if p >= PAL_QUEUE_END {
+            p = PAL_QUEUE;
+        }
+    }
 }
 
 /// Look for the slot already holding A0 among all of them (A1 = it, A3 =

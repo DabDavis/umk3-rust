@@ -13,7 +13,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use umk3::gpu::Gpu;
-use umk3::{input, listgpu};
+use umk3::{input, listgpu, net};
 use umk3_port::native::machine::{Machine, Stop, FRAME_SECONDS, HEIGHT};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
@@ -70,6 +70,15 @@ extern "C" {
     /// The two players' gamepad control bits (the page reads the pads).
     #[wasm_bindgen(js_namespace = umk3Page, js_name = padBits)]
     fn js_pad_bits() -> Vec<u32>;
+    /// The menu's Online: the lobby.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = netOpen)]
+    fn js_net_open();
+    /// A packet for the other player.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = netSend)]
+    fn js_net_send(p: &[u8]);
+    /// The online match ended by itself (why).
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = netEnded)]
+    fn js_net_ended(why: &str);
     /// The worker has failed.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = vecBroken)]
     fn js_vec_broken() -> bool;
@@ -162,6 +171,7 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
     let mut machine = umk3::machine(roms, margin, cmos.as_deref());
     machine.board.lists = true;
     machine.board.early = true;
+    machine.board.menu.online_here = true;
     let ports = Rc::new(RefCell::new(input::Latch::default()));
     let inner = Rc::new(Cell::new(0u32));
     {
@@ -186,6 +196,7 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
     let saved = machine.board.cmos.clone();
     let game = Rc::new(RefCell::new(Game {
         machine,
+        net: None,
         ports,
         inner,
         pw,
@@ -211,6 +222,7 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
         pcm: Vec::new(),
         count: 0,
     }));
+    GAME.with(|g| *g.borrow_mut() = Some(game.clone()));
     // The keys, by their code; the page's own keys (Tab, arrows: focus and
     // scrolling) are kept from the browser while the game has them.
     for (ev, down) in [("keydown", true), ("keyup", false)] {
@@ -344,8 +356,94 @@ fn now() -> f64 {
     web_sys::window().and_then(|w| w.performance()).map_or(0.0, |p| p.now())
 }
 
+thread_local! {
+    static GAME: RefCell<Option<Rc<RefCell<Game>>>> = const { RefCell::new(None) };
+}
+
+fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> Option<R> {
+    let g = GAME.with(|g| g.borrow().clone())?;
+    let mut g = g.borrow_mut();
+    Some(f(&mut g))
+}
+
+/// An online match: [`Game::machine`] is its machine meanwhile.
+struct Net {
+    /// The player's own machine, waiting.
+    parked: Machine,
+    side: usize,
+    /// On its way to the fighter select; then the session.
+    boot: net::Boot,
+    session: Option<net::Session>,
+    dcs: Option<Box<umk3_port::native::dcs::Dcs>>,
+}
+
+/// Time (ms) an animation frame gives to bringing a match's machine up.
+const BOOT_MS: f64 = 12.0;
+
+/// Everything stops (the game's sound_send 0).
+fn hush(d: &mut umk3_port::native::dcs::Dcs) {
+    d.write_latch(0);
+    d.write_latch(0);
+}
+
+/// What two players' games must have the same: the protocol and the ROM
+/// (a custom level is in it).
+#[wasm_bindgen]
+pub fn net_id() -> String {
+    with_game(|g| {
+        let m = g.net.as_ref().map_or(&g.machine, |n| &n.parked);
+        let h = m.board.rom.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &w| (h ^ w as u64).wrapping_mul(0x100_0000_01b3));
+        format!("{}-{h:016x}", net::VERSION)
+    })
+    .unwrap_or_default()
+}
+
+/// Starts an online match as player `side` (0, 1); both sides give the same `seed`.
+#[wasm_bindgen]
+pub fn net_start(side: u32, seed: u32) {
+    with_game(|g| {
+        g.net_stop();
+        let mut m = g.machine.board.lend();
+        let dcs = g.machine.board.sound.dcs.take();
+        let boot = net::Boot::new(&mut m, seed);
+        std::mem::swap(&mut m, &mut g.machine);
+        g.net = Some(Net { parked: m, side: side as usize & 1, boot, session: None, dcs });
+        g.keys_changed();
+    });
+}
+
+/// A packet from the other player.
+#[wasm_bindgen]
+pub fn net_receive(p: &[u8]) {
+    with_game(|g| {
+        if let Some(s) = g.net.as_mut().and_then(|n| n.session.as_mut()) {
+            s.receive(p, now());
+        }
+    });
+}
+
+/// Ends the online match: the player's own game again.
+#[wasm_bindgen]
+pub fn net_end() {
+    with_game(|g| g.net_stop());
+}
+
+/// How the match goes (JSON; empty: none).
+#[wasm_bindgen]
+pub fn net_stats() -> String {
+    with_game(|g| {
+        let Some(s) = g.net.as_ref().map(|n| n.session.as_ref().map(|s| s.stats).unwrap_or_default()) else { return String::new() };
+        format!(
+            "{{\"frame\":{},\"ping\":{:.1},\"delay\":{},\"rollbacks\":{},\"again\":{},\"again_max\":{},\"waited\":{},\"agreed\":{},\"state\":{}}}",
+            s.frame, s.ping, s.delay, s.rollbacks, s.again, s.again_max, s.waited, s.agreed, g.machine.board.game_state()
+        )
+    })
+    .unwrap_or_default()
+}
+
 struct Game {
     machine: Machine,
+    net: Option<Net>,
     /// Input ports 0, 1 and 3 for the next frame (also read inside rewrites).
     ports: Rc<RefCell<input::Latch>>,
     /// Frames gone by inside the current run_frame.
@@ -382,7 +480,48 @@ struct Game {
 }
 
 impl Game {
+    /// The online match, if any, is over.
+    fn net_stop(&mut self) {
+        let Some(n) = self.net.take() else { return };
+        let ended = std::mem::replace(&mut self.machine, n.parked);
+        let board = &mut self.machine.board;
+        board.take_back(ended.board);
+        board.sound.dcs = n.session.and_then(|s| s.dcs).or(n.dcs);
+        // (What the match left on.)
+        if let Some(d) = board.sound.dcs.as_mut() {
+            hush(d);
+        }
+        board.menu.redraw = true;
+        self.keys_changed();
+    }
+
+    /// One board frame of the online match: whether one went by, or why
+    /// the match is over.
+    fn net_step(&mut self) -> Result<bool, String> {
+        let Some(n) = self.net.as_mut() else { return Ok(false) };
+        let Some(s) = n.session.as_mut() else { return Ok(false) };
+        let ports = &self.ports;
+        let mut read = || {
+            let [a, b, c] = ports.borrow_mut().take();
+            (!a & 0x7f) | (!b & 7) << 7 | if c & 4 == 0 { input::START } else { 0 }
+        };
+        let r = s.step(&mut self.machine, now(), &mut read).map_err(|e| format!("The match stopped: {e:?}"))?;
+        js_net_send(&s.packet());
+        if let Some(f) = s.desync {
+            web_sys::console::error_1(&format!("online: out of step at frame {f}").into());
+            return Err("The two games fell out of step.".into());
+        }
+        Ok(matches!(r, net::Step::Ran))
+    }
+
     fn keys_changed(&mut self) {
+        if self.net.is_some() {
+            // Online one plays: player 1's keys, or any pad.
+            let b = input::P1.iter().filter(|(k, _)| self.keys.contains(*k)).fold(self.pads[0] | self.pads[1], |a, (_, b)| a | b);
+            self.auto_coin = [(0, 0); 2];
+            self.ports.borrow_mut().set(input::ports(b, 0, false, false));
+            return;
+        }
         let pad = |map: &[(&str, u16)]| map.iter().filter(|(k, _)| self.keys.contains(*k)).fold(0, |a, (_, b)| a | b);
         let mut bits = [pad(&input::P1) | self.pads[0], pad(&input::P2) | self.pads[1]];
         // Start without the credits a start costs: coins first, one at a
@@ -443,8 +582,8 @@ impl Game {
         let t = now();
         let dt = ((t - self.last) / 1000.0).clamp(0.0, 0.1);
         self.last = t;
-        let fast = self.keys.contains("Tab");
-        let steps = if fast {
+        let fast = self.keys.contains("Tab") && self.net.is_none();
+        let mut steps = if fast {
             self.acc = 0.0;
             8
         } else {
@@ -456,13 +595,40 @@ impl Game {
             }
             n.min(MAX_STEPS)
         };
+        // An online match's machine, on its way to the fighter select.
+        if let Some(n) = self.net.as_mut().filter(|n| n.session.is_none()) {
+            let until = now() + BOOT_MS;
+            while n.session.is_none() && now() < until {
+                match n.boot.step(&mut self.machine, n.side) {
+                    Ok(Some(mut s)) => {
+                        s.dcs = n.dcs.take();
+                        if let Some(d) = s.dcs.as_mut() {
+                            hush(d);
+                        }
+                        n.session = Some(s);
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        js_net_ended(&e);
+                        self.net_stop();
+                        break;
+                    }
+                }
+            }
+            steps = 0;
+        }
+        let mut ran = false;
         for i in 0..steps {
             if self.stopped {
                 break;
             }
-            let [a, b, c] = self.ports.borrow_mut().take();
+            let online = self.net.is_some();
+            if !online {
+                let [a, b, c] = self.ports.borrow_mut().take();
+                let board = &mut self.machine.board;
+                (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
+            }
             let board = &mut self.machine.board;
-            (board.ports[0], board.ports[1], board.ports[3]) = (a, b, c);
             // With the display list the picture is drawn only when
             // a screen needs it (scanout draws what waits).
             board.set_lazy(self.use_list);
@@ -477,7 +643,20 @@ impl Game {
             board.menu.vector = self.vector;
             self.inner.set(0);
             let t0 = now();
-            let r = self.machine.run_frame();
+            let r = if online {
+                match self.net_step() {
+                    Ok(r) => ran |= r,
+                    Err(why) => {
+                        js_net_ended(&why);
+                        self.net_stop();
+                        break;
+                    }
+                }
+                Ok(())
+            } else {
+                ran = true;
+                self.machine.run_frame()
+            };
             perf_add(0, now() - t0);
             perf_add(5, 1.0);
             if let Err(s) = r {
@@ -490,6 +669,9 @@ impl Game {
                 js_stopped(&why);
             }
             let b = &mut self.machine.board;
+            if std::mem::take(&mut b.menu.want_online) {
+                js_net_open();
+            }
             let samples = std::mem::take(&mut b.sound.samples);
             if !samples.is_empty() {
                 self.pcm.clear();
@@ -497,18 +679,20 @@ impl Game {
                 js_sound(&self.pcm);
             }
             self.count += 1;
-            if self.count == CREDITS_AT {
+            if online {
+                // (That CMOS is the match's.)
+            } else if self.count == CREDITS_AT {
                 credits_top_up(&mut b.cmos, START_CREDITS);
             }
             FRAMES.with(|f| f.set(b.frames as f64));
-            if self.count % 274 == 0 {
+            if self.count % 274 == 0 && !online {
                 if b.cmos != self.saved {
                     self.saved.clone_from(&b.cmos);
                     let d: Vec<u8> = b.cmos.iter().flat_map(|w| w.to_le_bytes()).collect();
                     js_save_cmos(&d);
                 }
             }
-            if i + 1 == steps {
+            if i + 1 == steps && ran {
                 let t1 = now();
                 let mut listed = false;
                 if self.use_list {
@@ -516,6 +700,7 @@ impl Game {
                     self.prep.set_vector(self.vector, &mut ups);
                     let f = self.prep.prepare(b, &mut ups);
                     listed = f.is_some();
+                    let Some((g, _)) = self.gpu.as_mut() else { return };
                     g.list.upload(&g.queue, ups);
                     g.list.frame(f);
                     self.list_at = t;
@@ -526,6 +711,7 @@ impl Game {
                 // alone, or the list off) the picture is shown from this.
                 if !listed {
                     b.scanout(&mut self.rgba);
+                    let Some((g, _)) = self.gpu.as_mut() else { return };
                     g.upload(&self.rgba);
                 }
                 perf_add(2, now() - t2);
@@ -533,6 +719,7 @@ impl Game {
         }
         let lt = (((t - self.list_at) / 1000.0) / FRAME_SECONDS).clamp(0.0, 1.0) as f32;
         let t3 = now();
+        let Some((g, _)) = self.gpu.as_mut() else { return };
         g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
         g.draw(self.use_list, lt);
         perf_add(3, now() - t3);

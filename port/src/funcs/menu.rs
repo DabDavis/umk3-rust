@@ -384,7 +384,7 @@ pub fn pick_announce_done(c: &mut Ctx) {
 
 /// Take the credits for player A9's start (continue if its state is 2).
 pub fn mode_pick_normal(c: &mut Ctx) {
-    if super::mainmenu::practising(c) {
+    if super::mainmenu::free(c) {
         return;
     }
     c.a[0] = c.movi(0x0106_09A0);
@@ -1232,6 +1232,9 @@ const P2_STATE: u32 = 0x0106_1550;
 /// 0Bh, each waiting side's text, the panels slide in, then a 9..0
 /// countdown (faster with a button held) that restarts on a credit.
 pub fn credits_screen(c: &mut Ctx) {
+    if super::mainmenu::next_match(c) {
+        return;
+    }
     c.a[0] = c.ld(P1_STATE, 0);
     c.a[1] = c.ld(P2_STATE, 0);
     c.a[2] = c.movi(2);

@@ -2,7 +2,8 @@
 // player's own ROM set, then the game on the canvas. The wasm reads the
 // zip here; nothing is uploaded. What the wasm calls back is umk3Page:
 // its status line, sound, the CMOS to keep, and its stopping.
-import init, { start, frames, perf } from './umk3.js';
+import init, { start, frames, perf, net_stats } from './umk3.js';
+import * as net from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (t) => { $('status').textContent = t; };
@@ -149,8 +150,17 @@ function padBits() {
 }
 window.addEventListener('gamepaddisconnected', (e) => { padSeen.delete(e.gamepad.index); });
 
+net.usePads(padBits);
+
 window.umk3Page = {
-  padBits,
+  // (The lobby's while it is up.)
+  padBits: () => (net.lobbyOpen() ? [0, 0] : padBits()),
+  netOpen: () => net.openLobby(),
+  netSend: (p) => net.netSend(p),
+  // (Called from inside the game's frame: what it does comes after.)
+  netEnded: (why) => { setTimeout(() => net.end(why, true)); },
+  // for checking
+  netStats: () => JSON.parse(net_stats() || 'null'),
   vecPost,
   vecTake: () => vdone.shift() ?? new Uint32Array(0),
   vecBroken: () => vbroken,
@@ -267,6 +277,7 @@ $('gate').addEventListener('submit', async (e) => {
     start(zip, zip2, keptCmos(), $('wide').checked, false, levelPatch());
     document.body.classList.add('playing');
     $('umk3').focus();
+    net.invited();
   } catch (err) {
     $('error').textContent = String(err && err.message ? err.message : err);
     update();

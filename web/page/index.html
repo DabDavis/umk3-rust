@@ -38,16 +38,53 @@
   #pads { position: fixed; left: 12px; top: 10px; z-index: 15; max-width: calc(100% - 24px); padding: 6px 10px; background: #000a; color: var(--text); font-size: 12px; border-radius: 6px; pointer-events: none; overflow-wrap: anywhere; }
   #notice span { flex: 1; overflow-wrap: anywhere; }
   #notice button { flex: 0 0 auto; padding: 6px 10px; font-weight: 500; }
+  #net { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: #000b; overflow: auto; }
+  #net input { flex: 1; min-width: 0; padding: 9px; background: #0e0e12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  #net :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #net-games { display: grid; gap: 6px; max-height: 30vh; overflow: auto; }
+  #net-code { text-transform: uppercase; letter-spacing: .15em; }
+  #net-code-shown { font: 700 40px ui-monospace, monospace; letter-spacing: .2em; text-align: center; margin: 14px 0; color: var(--accent); }
+  #net-line { min-height: 1.4em; margin-top: 12px; font-size: 13px; color: var(--dim); }
+  #net-line.bad { color: var(--bad); }
+  #net-bar { position: fixed; right: 10px; bottom: 8px; z-index: 9; display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--text); opacity: .6; text-shadow: 0 1px 2px #000; }
+  #net-bar:hover { opacity: 1; }
+  #net-bar button { flex: none; padding: 3px 8px; font-size: 12px; font-weight: 500; }
+  #net-toast { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 16; padding: 8px 14px; border-radius: 8px; background: #000c; font-size: 14px; pointer-events: none; }
 </style>
 </head>
 <body>
 <canvas id="umk3" tabindex="0"></canvas>
 <div id="pads" hidden></div>
 <div id="notice" hidden><span id="notice-text"></span><button type="button" id="notice-reload">Reload</button></div>
+<div id="net" hidden>
+  <div class="card">
+    <h1>Online</h1>
+    <div id="net-lobby">
+      <p class="lede" id="net-online"></p>
+      <label for="net-name">Your name</label>
+      <div class="row" style="margin-top: 0"><input id="net-name" maxlength="16" placeholder="Kombatant" autocomplete="off"></div>
+      <div class="row"><button type="button" id="net-quick" class="primary">Find a match</button><button type="button" id="net-host">Play a friend</button></div>
+      <label for="net-code">A friend’s code</label>
+      <div class="row" style="margin-top: 0"><input id="net-code" maxlength="4" autocomplete="off" spellcheck="false"><button type="button" id="net-join" style="flex: 0 0 auto">Join</button></div>
+      <label>Waiting for a fight</label>
+      <div id="net-games"></div>
+      <div class="row"><button type="button" id="net-back">Back to the game</button></div>
+    </div>
+    <div id="net-wait" hidden>
+      <p class="lede" id="net-wait-what"></p>
+      <div id="net-code-shown"></div>
+      <div class="row"><button type="button" id="net-link">Copy the link</button><button type="button" id="net-cancel">Cancel</button></div>
+    </div>
+    <div id="net-line" role="status"></div>
+  </div>
+</div>
+<div id="net-bar" hidden><span id="net-info"></span><button type="button" id="net-leave">Leave</button></div>
+<div id="net-toast" hidden></div>
 <div id="panel">
   <form id="gate" class="card">
     <h1>Ultimate Mortal Kombat 3</h1>
     <p class="lede">The arcade game's code rewritten in Rust and run natively in your browser: no emulated CPU. It starts from your own ROM set, which is read here and never uploaded.</p>
+    <div class="note ok" id="net-invite" hidden>You have been invited to a fight: start the game and you are in it.</div>
     <label for="zip">ROM set: MAME's <b>umk3.zip</b> (revision 1.2)</label>
     <input id="zip" type="file" accept=".zip">
     <div class="row again" id="again-row" hidden><button type="button" id="again"></button></div>
@@ -69,7 +106,7 @@
         <tr><td>Low punch · Run · Low kick</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd></td></tr>
         <tr><td>Coin · Start</td><td><kbd>5</kbd> <kbd>1</kbd></td><td><kbd>6</kbd> <kbd>2</kbd></td></tr>
       </table>
-      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). You start with 30 credits; Start puts coins in by itself when they run out. A pad's name shows when it is first pressed; add <code>?pads</code> to the address to see what the browser reads from it. <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F7</kbd> picture filter (CRT with glow, off, smooth), <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, double-click for full screen.</div>
+      <div class="note">Gamepads: the first plays P1, the second P2 (Xbox layout: X high punch, A low punch, Y high kick, B low kick, LT/RT block, LB/RB run, Start, Select drops a coin). You start with 30 credits; Start puts coins in by itself when they run out. A pad's name shows when it is first pressed; add <code>?pads</code> to the address to see what the browser reads from it. <kbd>Tab</kbd> fast-forward, <kbd>F9</kbd> sprites drawn by the GPU / by the board's own blitter rules, <kbd>F7</kbd> picture filter (CRT with glow, off, smooth), <kbd>F8</kbd> vector mode (smooth outlines, made from your ROM as sprites first appear), <kbd>F3</kbd> service coin, <kbd>Esc</kbd> leaves an online match, double-click for full screen.</div>
     </details>
     <div class="error" id="error"></div>
     <div class="row"><button type="submit" id="go" class="primary" disabled>Loading…</button></div>

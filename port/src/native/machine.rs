@@ -41,6 +41,9 @@ pub const VIS_X: (usize, usize) = (101, 501);
 pub const VIS_Y: (usize, usize) = (20, 274);
 pub const WIDTH: usize = VIS_X.1 - VIS_X.0;
 pub const HEIGHT: usize = VIS_Y.1 - VIS_Y.0;
+mod save;
+pub use save::Saved;
+
 /// MAME midwunit screen: 8 MHz pixel clock, 506 x 289 = 54.7 Hz.
 pub const FRAME_SECONDS: f64 = 506.0 * 289.0 / 8e6;
 
@@ -3916,6 +3919,9 @@ pub struct Board {
     /// (early) The interrupt has run but for its input reading, left for
     /// the start of the next frame.
     input_due: bool,
+    /// The display interrupt draws nothing (frames run again after a wrong
+    /// guess in online play): the game's state alone moves on.
+    pub mute: bool,
     /// Blits and CPU writes to VRAM outside the interrupt since it last
     /// ran: the page it drew was not whole.
     drawn_late: bool,
@@ -4015,6 +4021,7 @@ impl Board {
             lists: false,
             early: false,
             input_due: false,
+            mute: false,
             drawn_late: false,
             whole_pages: 0,
             building: Default::default(),
@@ -4314,13 +4321,15 @@ impl Board {
         self.whole_pages = if whole { self.whole_pages.saturating_add(1) } else { 0 };
         self.since_irq = 0;
         // What was drawn since the last interrupt goes into the pages' lists.
-        if self.lists {
+        if self.lists && !self.mute {
             let done = std::mem::take(&mut self.building);
             self.held_update(done);
         }
         self.building.pure = true;
         // A frame of sound goes with each frame of picture.
-        self.sound.frame();
+        if !self.mute {
+            self.sound.frame();
+        }
         // Palette entry 3Fh of palette 0 from 105D7E0.
         self.palette[0x3f] = self.ram_w(0x0105_D7E0);
         // Page flip: show the page drawn last frame, draw into the other.
@@ -4334,7 +4343,7 @@ impl Board {
         self.dma_write(0x01A0_00D0, (b3 >> 16) as u16);
         self.building.erased = self.ram_w(frame::ERASE_ON) != 0;
         self.build_page = (self.ram_l(PAGE_Y) >> 24) as usize & 1;
-        if self.ram_w(frame::ERASE_ON) != 0 {
+        if !self.mute && self.ram_w(frame::ERASE_ON) != 0 {
             let y = self.ram_l(PAGE_Y);
             let y0 = (y >> 16) as usize & 0x1ff;
             let blank = self.vram_erase(y0);
@@ -4361,7 +4370,7 @@ impl Board {
         self.set_ram_w(FRAME_COUNT, n);
         let mut frozen = true;
         if self.ram_w(FRAME_TASK_ON) != 0 {
-            let ((wide, wide_tags), wide_motion) = if self.wide.is_some() { self.wide_pass() } else { Default::default() };
+            let ((wide, wide_tags), wide_motion) = if self.wide.is_some() && !self.mute { self.wide_pass() } else { Default::default() };
             frozen = wide.is_empty();
             let mut regs = self.dma;
             let r = frame::frame(self, &mut regs, 0);
@@ -4369,6 +4378,7 @@ impl Board {
             // Every blit is done at once: the blitter is idle.
             regs[DMA_COMMAND] &= 0x7fff;
             match r {
+                Ok(_) if self.mute => self.dma = regs,
                 Ok((blits, tags)) => {
                     self.dma = regs;
                     for b in &blits {
@@ -4398,7 +4408,7 @@ impl Board {
                 }
             }
         }
-        if frozen {
+        if frozen && !self.mute {
             self.fade_wide_banks();
         }
         // Every 8 frames: video control bit 2 toggled (the LED).
@@ -4411,7 +4421,9 @@ impl Board {
             self.set_ram_w(0x0105_BB10, v);
             self.control = v;
         }
-        self.still_frame();
+        if !self.mute {
+            self.still_frame();
+        }
         self.irqs.set(self.irqs.get() + 1);
         self.in_irq = false;
     }
