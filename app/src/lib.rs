@@ -37,6 +37,8 @@ pub mod vecmode;
 pub mod roms;
 pub mod script;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod update;
+#[cfg(not(target_arch = "wasm32"))]
 mod window;
 
 use std::process::ExitCode;
@@ -715,6 +717,9 @@ pub fn cli() -> ExitCode {
         }
         Some("level") => level(&o, &args),
         _ => {
+            // (A newer program from the release, put in this one's place
+            // meanwhile: started once the window closes, when asked for.)
+            update::start();
             let mut o = o;
             // (Dropped on the program: umk3 FILE.zip.)
             let dropped: Vec<&str> = args[1..].iter().map(String::as_str).take_while(|a| a.to_lowercase().ends_with(".zip")).collect();
@@ -734,7 +739,9 @@ pub fn cli() -> ExitCode {
                 o.wide = wide_margin(&["--wide".into()]).unwrap_or(0);
             }
             o.cmos = o.cmos.or_else(|| config("cmos.bin").map(|p| p.to_string_lossy().into_owned()));
-            window::play(o)
+            let code = window::play(o);
+            update::relaunch_if_requested(&args);
+            code
         }
     }
 }

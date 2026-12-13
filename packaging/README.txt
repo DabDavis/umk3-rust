@@ -13,7 +13,9 @@ macOS    UMK3.app        (not signed: the first time, in a terminal,
 
 Online: start, then ONLINE in the menu. The same lobby as
 https://texturepacks.art/umk3/ - browser players and these builds meet there.
-If it says the versions differ, get the newest build.
+It updates itself: when it starts it looks for a newer build on GitHub,
+downloads it and restarts into it (umk3.old is the one it replaced, removed the
+next time). UMK3_NO_UPDATE=1 turns that off.
 
 Player 1's keys: arrows, Q high punch, A low punch, E high kick, D low kick,
 W block, S run, 1 start, 5 coin. Menu, Options, Controls changes them.

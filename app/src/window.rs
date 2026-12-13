@@ -215,6 +215,8 @@ impl Pacer {
         let fast = self.shared.fast.load(Ordering::Relaxed) && !online;
         // Fast-forward: show every 8th frame, do not wait.
         let shown = !fast || b.frames % 8 == 0;
+        let told = if note.is_none() { crate::update::line() } else { None };
+        let note = note.or(told.as_deref());
         if let Some(strip) = self.hud.update(&b.menu, note, &b.rom, &b.gfx, self.opts.picture_width()) {
             *self.shared.hud.lock().unwrap() = Some(strip.map(<[u8]>::to_vec));
         }
@@ -320,6 +322,7 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
     let mut checked = Instant::now();
     loop {
         pacer.borrow_mut().inner = 0;
+        crate::update::frame(online.playing());
         // (An invited player goes there once the game has booted.)
         if !online.join.is_empty() && machine.board.frames > 450 && machine.board.game_state() == 1 {
             online.open(&mut machine);
@@ -679,6 +682,10 @@ impl ApplicationHandler for App {
         let whose = self.whose();
         if std::mem::replace(&mut self.whose, whose) != whose {
             self.keys_changed();
+        }
+        // (The program in place starts once the window has closed.)
+        if crate::update::relaunching() {
+            el.exit();
         }
         if self.render.as_ref().is_some_and(|t| t.is_finished()) {
             self.error = Some("drawing stopped".into());

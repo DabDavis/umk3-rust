@@ -22,6 +22,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
+      # The updater (app/src/update.rs) follows the newest release from a
+      # build that knows its own commit.
+      UMK3_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
@@ -49,15 +52,18 @@ jobs:
           case "$RUNNER_OS" in
             Linux)
               strip target/release/umk3; cp target/release/umk3 "$d/"
+              cp target/release/umk3 "out/umk3-${{ matrix.name }}"
               tar czf "out/$d.tar.gz" "$d";;
             Windows)
               cp target/release/umk3.exe "$d/"
+              cp target/release/umk3.exe "out/umk3-${{ matrix.name }}.exe"
               7z a "out/$d.zip" "$d";;
             macOS)
               c="$d/UMK3.app/Contents"; mkdir -p "$c/MacOS"
               cp packaging/Info.plist "$c/"; cp target/release/umk3 "$c/MacOS/"
               strip -x "$c/MacOS/umk3"
               codesign --force --deep --sign - "$d/UMK3.app"
+              cp "$c/MacOS/umk3" "out/umk3-${{ matrix.name }}"
               ditto -c -k --keepParent "$d" "out/$d.zip";;
           esac
       - name: Version
@@ -81,7 +87,22 @@ jobs:
           cat in/version-*.txt
           test "$(cat in/version-*.txt | tr -d '\r' | sort -u | wc -l)" = 1
           cp in/version-linux-x86_64.txt version.txt
-          rm in/version-*.txt; cd in; sha256sum * > ../SHA256SUMS; mv ../SHA256SUMS .
+          rm in/version-*.txt
+          # The updater's manifest (app/src/update.rs): the commit, and a line
+          # a system with its bare program, its SHA-256 and its size.
+          for f in umk3-linux-x86_64 umk3-windows-x86_64.exe umk3-macos-universal; do
+            test -s "in/$f" || { echo "::error::$f is missing"; exit 1; }
+          done
+          {
+            echo "version $GITHUB_REF_NAME"
+            echo "commit $GITHUB_SHA"
+            for b in linux-x86_64:umk3-linux-x86_64 windows-x86_64:umk3-windows-x86_64.exe macos-universal:umk3-macos-universal; do
+              f="in/${b#*:}"
+              echo "build ${b%%:*} ${b#*:} $(sha256sum "$f" | cut -d' ' -f1) $(stat -c%s "$f")"
+            done
+          } > update.txt
+          cat update.txt
+          cd in; sha256sum * > ../SHA256SUMS; mv ../SHA256SUMS .; mv ../update.txt .
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,11 +113,14 @@ jobs:
 
           **Nothing of the game is included**: it asks for your own MAME \`umk3.zip\`.
 
+          It updates itself: a newer release is downloaded when the game starts (or while it runs) and put in its place.
+
           - Linux: unpack, \`./umk3\`
           - Windows: unpack, \`umk3.exe\` (not signed: "More info", "Run anyway")
           - macOS (Intel and Apple): unpack, \`xattr -dr com.apple.quarantine UMK3.app\`, open it (not signed)
 
           To play each other, both sides need the same version: \`$(cat version.txt)\`.
           EOF
-          p=; case "$TAG" in dev-*) p=--prerelease;; esac
-          gh release create "$TAG" in/* --repo "$GITHUB_REPOSITORY" --title "UMK3 $TAG" --notes-file notes.md $p
+          # (The newest release is "latest": the updater reads
+          # releases/latest/download/update.txt.)
+          gh release create "$TAG" in/* --repo "$GITHUB_REPOSITORY" --title "UMK3 $TAG" --notes-file notes.md --latest

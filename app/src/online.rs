@@ -211,7 +211,12 @@ impl Online {
             match m.str("do").as_str() {
                 "hi" => self.say(format!("{{\"t\":\"hi\",\"v\":3,\"name\":{},\"face\":{},\"ver\":{}}}", quote(&m.str("name")), m.num("face"), quote(&self.id))),
                 "name" => keep(&m.str("name"), m.num("face")),
-                "update" => crate::window::browse(RELEASES),
+                "update" => {
+                    // (the program in place, else the page to download it)
+                    if !crate::update::restart() {
+                        crate::window::browse(RELEASES);
+                    }
+                }
                 "seen" => seen_news(m.num("id")),
                 "invite" => self.invite(&m.str("code")),
                 "close" => {

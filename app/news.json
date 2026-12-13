@@ -1,4 +1,7 @@
 {"news": [
+  {"id": 4, "native": true, "what": [
+    "The game for Linux, Windows and Mac updates itself: from this version on, a newer one is downloaded when the game starts and put in its place."
+  ]},
   {"id": 3, "native": true, "what": [
     "2 on 2 teams with two or three players: someone alone on a team plays both its fighters. SWITCH TEAM in the room picks your side.",
     "Options: WIDE SCREEN on or off, any time.",

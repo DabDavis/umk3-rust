@@ -3983,6 +3983,7 @@ dependencies = [
  "rfd",
  "rustls",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-tungstenite",
  "umk3-port",
