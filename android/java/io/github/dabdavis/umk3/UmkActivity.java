@@ -11,11 +11,19 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.Selection;
 import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -53,7 +61,9 @@ public class UmkActivity extends NativeActivity {
 
     // android.rs
     static native void nativeTouch(int action, int id, float x, float y);
-    static native void nativeKey(int code, boolean down, int repeat);
+    static native void nativeKey(int code, int unicode, boolean down, int repeat);
+    static native void nativeText(int back, String text);
+    static native void nativeKeyboard(int height);
     static native void nativePadKey(int device, int code, boolean down);
     static native void nativePadAxes(int device, float lx, float ly, float rx, float ry, float hatX, float hatY, float lt, float rt);
     static native void nativePadGone(int device);
@@ -62,6 +72,10 @@ public class UmkActivity extends NativeActivity {
 
     /** When Back was last pressed: a second press soon after quits. */
     private long backAt;
+    /** Where the device's keyboard types (wantText), and whether the game wants it. */
+    private TextSink text;
+    private boolean wantText;
+    private int keyboardHeight = -1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -83,7 +97,68 @@ public class UmkActivity extends NativeActivity {
         // every input event comes to dispatch* (android.rs says why)
         getWindow().takeInputQueue(null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        text = new TextSink(this);
+        addContentView(text, new ViewGroup.LayoutParams(1, 1));
+        watchKeyboard();
         immersive();
+    }
+
+    /**
+     * How much of the window's bottom the device's keyboard covers, told to
+     * the game as it changes: the picture is drawn above it. Android 11 and
+     * later say it in the window's insets; before, it is the window less
+     * what can be seen.
+     */
+    @SuppressWarnings("deprecation")
+    private void watchKeyboard() {
+        final View decor = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            decor.setOnApplyWindowInsetsListener((v, insets) -> {
+                keyboard(insets.getInsets(WindowInsets.Type.ime()).bottom);
+                return v.onApplyWindowInsets(insets);
+            });
+        } else {
+            decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                android.graphics.Rect seen = new android.graphics.Rect();
+                decor.getWindowVisibleDisplayFrame(seen);
+                int covered = decor.getHeight() - seen.bottom;
+                // (a navigation bar is not the keyboard)
+                keyboard(covered > decor.getHeight() / 8 ? covered : 0);
+            });
+        }
+    }
+
+    private void keyboard(int height) {
+        if (height != keyboardHeight) {
+            keyboardHeight = height;
+            nativeKeyboard(height);
+        }
+    }
+
+    /** The lobby takes text, or no longer does (android::want_text): the device's keyboard up, or down. */
+    public void wantText(final boolean on) {
+        runOnUiThread(() -> {
+            wantText = on;
+            keyboardShown(on);
+        });
+    }
+
+    /** The keyboard up, typing into the sink, or down (the sink focusable only while it is up). */
+    private void keyboardShown(boolean on) {
+        InputMethodManager imm = getSystemService(InputMethodManager.class);
+        if (on) {
+            text.setFocusable(true);
+            text.setFocusableInTouchMode(true);
+            text.requestFocus();
+            imm.restartInput(text);
+            imm.showSoftInput(text, 0);
+        } else {
+            imm.hideSoftInputFromWindow(text.getWindowToken(), 0);
+            text.clearFocus();
+            text.setFocusable(false);
+            text.setFocusableInTouchMode(false);
+            immersive();
+        }
     }
 
     private static void setenv(String name, String value) {
@@ -120,6 +195,7 @@ public class UmkActivity extends NativeActivity {
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         if (has) {
+            keyboardShown(wantText);
             immersive();
         }
     }
@@ -235,8 +311,8 @@ public class UmkActivity extends NativeActivity {
             if (down && e.getRepeatCount() == 0) {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (now - backAt < 2000) {
-                    nativeKey(KeyEvent.KEYCODE_ESCAPE, true, 0);
-                    nativeKey(KeyEvent.KEYCODE_ESCAPE, false, 0);
+                    nativeKey(KeyEvent.KEYCODE_ESCAPE, 0, true, 0);
+                    nativeKey(KeyEvent.KEYCODE_ESCAPE, 0, false, 0);
                 } else {
                     backAt = now;
                     Toast.makeText(this, "Back again to quit", Toast.LENGTH_SHORT).show();
@@ -244,10 +320,141 @@ public class UmkActivity extends NativeActivity {
             }
             return true;
         }
-        if (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP) {
-            nativeKey(code, down, e.getRepeatCount());
-        }
+        key(e);
         return true;
+    }
+
+    /** A keyboard's key (not a controller's, not Back), with the character it types. */
+    void key(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_MULTIPLE) {
+            String s = e.getCharacters();
+            if (s != null) {
+                nativeText(0, s);
+            }
+        } else if (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP) {
+            nativeKey(e.getKeyCode(), e.getUnicodeChar(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount());
+        }
+    }
+
+    /**
+     * Where the device's keyboard types: no view to see, an editor holding a
+     * few spaces between keystrokes, so that whatever the keyboard does to it,
+     * what changed is all that is handed over (a Backspace for each character
+     * taken away, then the ones put in). As the EQOA client's.
+     */
+    static final class TextSink extends View {
+        private final UmkActivity activity;
+
+        TextSink(UmkActivity a) {
+            super(a);
+            activity = a;
+            setFocusable(false);
+        }
+
+        /** A hardware key while the sink has the focus: the game's at once. */
+        @Override
+        public boolean dispatchKeyEventPreIme(KeyEvent e) {
+            if (systems(e.getKeyCode()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK || fromPad(e)) {
+                return super.dispatchKeyEventPreIme(e);
+            }
+            activity.key(e);
+            return true;
+        }
+
+        @Override
+        public boolean onCheckIsTextEditor() {
+            return true;
+        }
+
+        @Override
+        public InputConnection onCreateInputConnection(EditorInfo out) {
+            out.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+            out.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE;
+            out.initialSelStart = Typed.REST.length();
+            out.initialSelEnd = Typed.REST.length();
+            return new Typed(this);
+        }
+    }
+
+    static final class Typed extends BaseInputConnection {
+        static final String REST = "    ";
+        private String last = REST;
+
+        Typed(View v) {
+            super(v, true);
+            rest();
+        }
+
+        private void rest() {
+            Editable e = getEditable();
+            e.replace(0, e.length(), REST);
+            Selection.setSelection(e, REST.length());
+            last = REST;
+        }
+
+        /** What changed since the last, handed over; at rest again unless a word is still being put together. */
+        private void changed() {
+            Editable e = getEditable();
+            String v = e.toString();
+            int same = 0;
+            while (same < v.length() && same < last.length() && v.charAt(same) == last.charAt(same)) {
+                same++;
+            }
+            int back = last.length() - same;
+            String put = v.substring(same);
+            if (back > 0 || !put.isEmpty()) {
+                nativeText(back, put);
+            }
+            last = v;
+            if (getComposingSpanStart(e) < 0) {
+                rest();
+            }
+        }
+
+        @Override
+        public boolean commitText(CharSequence t, int pos) {
+            boolean r = super.commitText(t, pos);
+            changed();
+            return r;
+        }
+
+        @Override
+        public boolean setComposingText(CharSequence t, int pos) {
+            boolean r = super.setComposingText(t, pos);
+            changed();
+            return r;
+        }
+
+        @Override
+        public boolean finishComposingText() {
+            boolean r = super.finishComposingText();
+            changed();
+            return r;
+        }
+
+        @Override
+        public boolean deleteSurroundingText(int before, int after) {
+            boolean r = super.deleteSurroundingText(before, after);
+            changed();
+            return r;
+        }
+
+        /** The keyboard's own keys (Enter, a Backspace with nothing left): as keys. */
+        @Override
+        public boolean sendKeyEvent(KeyEvent e) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP) {
+                nativeKey(e.getKeyCode(), e.getUnicodeChar(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount());
+            }
+            return true;
+        }
+
+        /** Done (the keyboard's Enter): the game's Enter. */
+        @Override
+        public boolean performEditorAction(int action) {
+            nativeKey(KeyEvent.KEYCODE_ENTER, 0, true, 0);
+            nativeKey(KeyEvent.KEYCODE_ENTER, 0, false, 0);
+            return true;
+        }
     }
 
     private final InputManager.InputDeviceListener devices = new InputManager.InputDeviceListener() {

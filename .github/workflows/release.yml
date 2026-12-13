@@ -1,5 +1,5 @@
-# The window version for Linux, Windows and macOS, from a tag: dev-* is a
-# prerelease. No ROM data is in it (none is in the repository).
+# The window version for Linux, Windows and macOS, and the Android app, from
+# a tag. No ROM data is in them (none is in the repository).
 name: release
 on:
   push:
@@ -73,9 +73,60 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: out/*
+  # The Android app (android/build.sh, README "On Android"): one APK for
+  # phones and tablets (arm64-v8a) and the emulator and Chromebooks (x86_64),
+  # built with the SDK's own tools at the versions given here and signed with
+  # the project's key (secrets UMK3_ANDROID_KEYSTORE, the keystore in base64,
+  # and UMK3_ANDROID_KEYSTORE_PASSWORD): Android installs an APK over an older
+  # one only when both carry the same key. As the EQOA client's.
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_BUILD_TOOLS: 37.0.0
+      ANDROID_PLATFORM: android-36
+    steps:
+      # (The version code is the commit's place in the history: build.sh.)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The SDK's parts
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" "build-tools;$ANDROID_BUILD_TOOLS" "platforms;$ANDROID_PLATFORM" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+      - name: The signing key
+        env:
+          KEYSTORE: ${{ secrets.UMK3_ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.UMK3_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] && [ -n "$KEYSTORE_PASSWORD" ] || {
+            echo "::error::no UMK3_ANDROID_KEYSTORE / UMK3_ANDROID_KEYSTORE_PASSWORD secret: an APK signed with another key would not install over the last one"
+            exit 1
+          }
+          mkdir -p "$RUNNER_TEMP/key"
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/key/umk3.jks"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/key/umk3.jks.pass"
+          echo "UMK3_ANDROID_KEYSTORE=$RUNNER_TEMP/key/umk3.jks" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          mkdir -p out
+          bash android/build.sh --locked --abi arm64-v8a,x86_64 --out out/umk3-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/umk3-android.apk
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -90,7 +141,7 @@ jobs:
           rm in/version-*.txt
           # The updater's manifest (app/src/update.rs): the commit, and a line
           # a system with its bare program, its SHA-256 and its size.
-          for f in umk3-linux-x86_64 umk3-windows-x86_64.exe umk3-macos-universal; do
+          for f in umk3-linux-x86_64 umk3-windows-x86_64.exe umk3-macos-universal umk3-android.apk; do
             test -s "in/$f" || { echo "::error::$f is missing"; exit 1; }
           done
           {
@@ -109,7 +160,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cat > notes.md <<EOF
-          Linux, Windows and macOS builds with the online lobby: the same rooms as https://texturepacks.art/umk3/, browser and window players together.
+          Linux, Windows, macOS and Android builds with the online lobby: the same rooms as https://texturepacks.art/umk3/, browser and window players together.
 
           **Nothing of the game is included**: it asks for your own MAME \`umk3.zip\`.
 
@@ -118,6 +169,7 @@ jobs:
           - Linux: unpack, \`./umk3\`
           - Windows: unpack, \`umk3.exe\` (not signed: "More info", "Run anyway")
           - macOS (Intel and Apple): unpack, \`xattr -dr com.apple.quarantine UMK3.app\`, open it (not signed)
+          - Android 8.0 and later: \`umk3-android.apk\`, installed from the phone (allow installs from your browser or files app). Touch controls on screen, or a controller. It does not update itself: install a newer APK over it. A test build, not yet tried on many phones.
 
           To play each other, both sides need the same version: \`$(cat version.txt)\`.
           EOF

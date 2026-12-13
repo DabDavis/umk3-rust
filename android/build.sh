@@ -5,10 +5,10 @@
 # No Gradle: the SDK's own tools, as they come. Modelled on the EQOA
 # client's android/build.sh.
 #
-#   android/build.sh [--abi arm64-v8a,x86_64] [--debug | --debuggable] [--out <apk>]
+#   android/build.sh [--abi arm64-v8a,x86_64] [--debug | --debuggable] [--locked] [--out <apk>]
 #
 # --debuggable: the release build's code in a debuggable APK (tests: run-as,
-# the start's UMK3_* extras).
+# the start's UMK3_* extras). --locked is Cargo's (the release workflow's).
 #
 # Needs the Android SDK ($ANDROID_HOME, default ~/Android/Sdk) with an NDK, a
 # platform and build-tools in it (the newest of each, or $ANDROID_NDK_HOME,
@@ -28,14 +28,16 @@ root=$(dirname "$here")
 abis=arm64-v8a,x86_64
 profile=release
 debuggable=
+locked=()
 out=
 while [ $# -gt 0 ]; do
     case $1 in
         --abi) abis=$2; shift ;;
         --debug) profile=debug; debuggable=1 ;;
         --debuggable) debuggable=1 ;;
+        --locked) locked=(--locked) ;;
         --out) out=$2; shift ;;
-        *) echo "usage: android/build.sh [--abi arm64-v8a,x86_64] [--debug | --debuggable] [--out <apk>]" >&2; exit 2 ;;
+        *) echo "usage: android/build.sh [--abi arm64-v8a,x86_64] [--debug | --debuggable] [--locked] [--out <apk>]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -79,7 +81,7 @@ for abi in ${abis//,/ }; do
     export "CC_$var=$clang" "AR_$var=$NDKBIN/llvm-ar"
     export "CARGO_TARGET_${var^^}_LINKER=$clang"
     echo "== the game for $abi ($triple)"
-    cargo build -p umk3 --example umk3-android --features android --target "$triple" "${cargo_profile[@]}"
+    cargo build "${locked[@]}" -p umk3 --example umk3-android --features android --target "$triple" "${cargo_profile[@]}"
     mkdir -p "$stage/lib/$abi"
     "$NDKBIN/llvm-strip" --strip-debug -o "$stage/lib/$abi/libumk3_android.so" "$target_dir/$triple/$profile/examples/libumk3_android.so"
 done

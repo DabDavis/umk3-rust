@@ -75,6 +75,8 @@ struct Shared {
     /// What is laid over the whole window from now on (the touch screen's
     /// controls; Some(None): nothing), until the drawing thread takes it.
     screen: Mutex<Option<Option<(u32, u32, Vec<u8>)>>>,
+    /// The lobby takes text (Android's keyboard comes up for it).
+    want_text: AtomicBool,
 }
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -373,6 +375,7 @@ fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(),
         }
         let inputs = std::mem::take(&mut *shared.inputs.lock().unwrap());
         online.before(&mut machine, inputs, *shared.pads.lock().unwrap());
+        shared.want_text.store(online.lobby.wants_text(), Ordering::Relaxed);
         let frame = online.frame(&mut machine, &mut || shared.ports.lock().unwrap().take());
         let whose = online.whose() as u8;
         if shared.whose.swap(whose, Ordering::Relaxed) != whose {
@@ -461,6 +464,9 @@ struct App {
     touch_on: bool,
     /// Whether they are drawn now.
     touch_drawn: bool,
+    /// Whether Android's keyboard was asked up.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    text_wanted: bool,
     /// The game thread's word that it started, when not waited for (Android).
     ready: Option<mpsc::Receiver<Result<(), String>>>,
 }
@@ -486,6 +492,8 @@ impl App {
         let Some(w) = self.window.as_ref().filter(|_| self.whose() == Whose::Lobby as u8) else { return };
         // (Where Gpu::draw puts the picture.)
         let s = w.inner_size();
+        #[cfg(target_os = "android")]
+        let s = winit::dpi::PhysicalSize::new(s.width, s.height.saturating_sub(crate::android::keyboard_height()).max(1));
         let (w, h) = (s.width as f64, s.height as f64);
         let aspect = 4.0 / 3.0 * self.pw as f64 / 400.0;
         let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
@@ -670,6 +678,10 @@ impl Renderer {
             }
         }
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
+        #[cfg(target_os = "android")]
+        {
+            g.inset = crate::android::keyboard_height() as f32;
+        }
         g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
         // (The lobby is drawn as wide as the picture.)
         let lobby = self.shared.whose.load(Ordering::Relaxed) == Whose::Lobby as u8;
@@ -797,10 +809,30 @@ impl ApplicationHandler for App {
         for e in crate::android::take() {
             match e {
                 crate::android::Event::Touch { id, phase, at } => self.finger(id, phase, at),
-                crate::android::Event::Key { key, down, repeat } => {
+                crate::android::Event::Key { key, down, repeat, text } => {
                     self.touch_on = false;
-                    self.key(el, key, down, repeat, String::new());
+                    self.key(el, key, down, repeat, text);
                 }
+                // (The device's keyboard types for the lobby.)
+                crate::android::Event::Text { back, text } => {
+                    if self.whose() != Whose::Game as u8 {
+                        let mut q = self.shared.inputs.lock().unwrap();
+                        for _ in 0..back {
+                            q.push(Input::Key("Backspace".into(), String::new()));
+                        }
+                        for c in text.chars() {
+                            q.push(if c == '\n' { Input::Key("Enter".into(), String::new()) } else { Input::Key(String::new(), c.to_string()) });
+                        }
+                    }
+                }
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let want = self.shared.want_text.load(Ordering::Relaxed) && self.whose() == Whose::Lobby as u8;
+            if want != self.text_wanted {
+                self.text_wanted = want;
+                crate::android::want_text(want);
             }
         }
         if self.pads.poll() {
@@ -889,6 +921,7 @@ pub fn play(opts: Opts) -> ExitCode {
         draw_stop: AtomicBool::new(false),
         atlas_lost: AtomicBool::new(false),
         screen: Mutex::new(None),
+        want_text: AtomicBool::new(false),
     });
     let (tx, rx) = mpsc::channel();
     let game = {
@@ -957,6 +990,7 @@ pub fn play(opts: Opts) -> ExitCode {
         touch: Default::default(),
         touch_on: cfg!(target_os = "android"),
         touch_drawn: false,
+        text_wanted: false,
         ready,
     };
     let r = el.run_app(&mut app);

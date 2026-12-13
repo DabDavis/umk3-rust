@@ -42,6 +42,8 @@ static PADS: Mutex<Vec<Pad>> = Mutex::new(Vec::new());
 static PADS_GEN: AtomicU64 = AtomicU64::new(0);
 static PADS_SEEN: AtomicU64 = AtomicU64::new(0);
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// How much of the window's bottom the device's keyboard covers (pixels).
+static KEYBOARD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// The ROM set picked: Some(None) when the player would rather quit.
 static ROM: (Mutex<Option<Option<String>>>, Condvar) = (Mutex::new(None), Condvar::new());
 
@@ -112,8 +114,10 @@ fn push(e: Event) {
 pub enum Event {
     /// A finger: phase 0 down, 1 moved, 2 up, 3 cancelled; window pixels.
     Touch { id: u64, phase: u8, at: [f32; 2] },
-    /// A keyboard's key (Back comes as Escape).
-    Key { key: KeyCode, down: bool, repeat: bool },
+    /// A keyboard's key (Back comes as Escape), and the character it types.
+    Key { key: KeyCode, down: bool, repeat: bool, text: String },
+    /// The device's own keyboard: `back` characters taken away, then `text` typed.
+    Text { back: u32, text: String },
 }
 
 pub fn take() -> Vec<Event> {
@@ -174,6 +178,17 @@ pub fn pick_rom(note: Option<&str>) -> Option<String> {
         }
         g = ROM.1.wait(g).unwrap_or_else(|e| e.into_inner());
     }
+}
+
+/// The device's keyboard up (the lobby takes text), or down.
+pub fn want_text(on: bool) {
+    call("wantText", "(Z)V", &[JValue::Bool(on as jboolean)]);
+}
+
+/// How much of the window's bottom the device's keyboard covers (pixels):
+/// the picture is drawn above it.
+pub fn keyboard_height() -> u32 {
+    KEYBOARD.load(Ordering::Relaxed)
 }
 
 /// A web page, in the device's browser.
@@ -362,10 +377,28 @@ pub extern "system" fn Java_io_github_dabdavis_umk3_UmkActivity_nativeTouch(_env
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_dabdavis_umk3_UmkActivity_nativeKey(_env: JNIEnv, _class: JClass, code: jint, down: jboolean, repeat: jint) {
-    if let Some(key) = key_code(code) {
-        push(Event::Key { key, down: down != 0, repeat: repeat > 0 });
+pub extern "system" fn Java_io_github_dabdavis_umk3_UmkActivity_nativeKey(_env: JNIEnv, _class: JClass, code: jint, unicode: jint, down: jboolean, repeat: jint) {
+    let text = char::from_u32(unicode as u32).filter(|c| down != 0 && !c.is_control()).map(String::from).unwrap_or_default();
+    match key_code(code) {
+        Some(key) => push(Event::Key { key, down: down != 0, repeat: repeat > 0, text }),
+        // (A key with no name here that types: as typed.)
+        None if !text.is_empty() => push(Event::Text { back: 0, text }),
+        None => {}
     }
+}
+
+/// What the device's keyboard typed: `back` characters taken away, then `text`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_dabdavis_umk3_UmkActivity_nativeText(mut env: JNIEnv, _class: JClass, back: jint, text: JString) {
+    let text: String = env.get_string(&text).map(Into::into).unwrap_or_default();
+    push(Event::Text { back: back.max(0) as u32, text });
+}
+
+/// The device's keyboard covers this much of the window's bottom (pixels).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_dabdavis_umk3_UmkActivity_nativeKeyboard(_env: JNIEnv, _class: JClass, height: jint) {
+    KEYBOARD.store(height.max(0) as u32, Ordering::Relaxed);
+    wake();
 }
 
 #[unsafe(no_mangle)]

@@ -770,6 +770,13 @@ impl Lobby {
         }
     }
 
+    /// Whether a keyboard is wanted: a name, a room's key or a chat line being
+    /// typed, or the name page (where typing starts a name). Android's
+    /// keyboard comes up for it.
+    pub fn wants_text(&self) -> bool {
+        self.open && (self.typing.is_some() || self.page == Page::Name)
+    }
+
     /// A key: its code and what it types (KeyboardEvent's). True if it
     /// means something here.
     pub fn key(&mut self, code: &str, key: &str) -> bool {

@@ -204,6 +204,8 @@ pub struct Gpu {
     /// Columns of it left out on each side, at most the margins (wide
     /// screen turned off: u32::MAX).
     pub crop: u32,
+    /// Pixels at the window's foot the picture keeps clear of (Android's keyboard).
+    pub inset: f32,
     /// The render target's format (sRGB).
     format: wgpu::TextureFormat,
     pub list: crate::listgpu::ListGpu,
@@ -351,7 +353,7 @@ impl Gpu {
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, crop: 0, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over, screen: None }
+        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, crop: 0, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over, screen: None, inset: 0.0 }
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -469,7 +471,8 @@ impl Gpu {
         let mut enc = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
         // The largest rectangle of the picture's shape in the window,
         // centred: 400 columns fill 4:3, as on the cabinet's monitor.
-        let (w, h) = (self.config.width as f32, self.config.height as f32);
+        let (w, full_h) = (self.config.width as f32, self.config.height as f32);
+        let h = (full_h - self.inset).max(1.0);
         let crop = self.crop.min(self.pw.saturating_sub(WIDTH as u32) / 2);
         let shown = (self.pw - 2 * crop) as f32;
         let aspect = 4.0 / 3.0 * shown / WIDTH as f32;
@@ -552,7 +555,7 @@ impl Gpu {
                 lay(&mut pass, &self.p_over, [(w - vw) / 2.0, (h - vh) / 2.0, vw, vh]);
             }
             if let Some((_, bind, _)) = &self.screen {
-                pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
+                pass.set_viewport(0.0, 0.0, w, full_h, 0.0, 1.0);
                 pass.set_pipeline(&self.p_over);
                 pass.set_bind_group(0, bind, &[]);
                 pass.draw(0..3, 0..1);
