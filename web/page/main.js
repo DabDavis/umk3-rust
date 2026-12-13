@@ -212,12 +212,19 @@ $('notice-report').onclick = () => report.openReport($('notice-text').textConten
 
 // ---- custom levels from the level editor (levels.html keeps them as
 // patch text): one may play in place of the stage it was made from.
+// Ready-made ones (made from the player's ROM at start: level.rs PRESETS)
+// come first.
+const presets = [{ key: 'preset:blue-subway', name: 'Blue Subway', place: 'the Subway', patch: 'preset blue-subway' }];
 const customs = (() => { try { return JSON.parse(localStorage.getItem('umk3-custom-levels')) || []; } catch { return []; } })();
-if (customs.length) {
-  for (const c of customs) $('level').appendChild(new Option(`${c.name} (in place of stage ${c.base.toString(16).toUpperCase().padStart(2, '0')})`, c.key));
-  $('level-row').hidden = false;
+for (const c of presets) $('level').appendChild(new Option(`${c.name} (in place of ${c.place})`, c.key));
+for (const c of customs) $('level').appendChild(new Option(`${c.name} (in place of stage ${c.base.toString(16).toUpperCase().padStart(2, '0')})`, c.key));
+$('level-row').hidden = false;
+{
+  const kept = localStorage.getItem('umk3-level-choice');
+  if (kept && [...$('level').options].some((o) => o.value === kept)) $('level').value = kept;
+  $('level').onchange = () => localStorage.setItem('umk3-level-choice', $('level').value);
 }
-const levelPatch = () => (customs.find((c) => c.key === $('level').value) || {}).patch;
+const levelPatch = () => [...presets, ...customs].find((c) => c.key === $('level').value)?.patch;
 
 // ---- remembered ROM sets: a File System Access handle in IndexedDB
 // (Chromium), never the file itself.

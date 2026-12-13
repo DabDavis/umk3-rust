@@ -104,6 +104,9 @@ pub struct Stage {
     pub camera_y: i32,
     pub world: (i32, i32),
     pub world_ratio: u32,
+    /// The header's long that names the floor's colours (stage_bg_finish
+    /// reads it), if the stage has a floor.
+    pub floor_colours: Option<u32>,
 }
 
 /// The stages with a background (stage_bg_setup's layer list: a module
@@ -153,10 +156,16 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
         }
         // FFFFFFFEh: then pairs (a width word's address, a layer_x) until
         // 0: that layer starts centred, at width / 2 - C7h.
+        // After the list (and the fixups' 0): the floor's picture, colours,
+        // rows, scroll and hook; a 0 picture: no floor.
+        let mut floor = a + 0x20;
         if end == 0xFFFF_FFFE {
             let mut f = a + 0x20;
             for _ in 0..16 {
                 let w = rom.rl(f);
+                if w == 0 {
+                    floor = f + 0x20;
+                }
                 if w == 0 || !rom.ok(w) {
                     break;
                 }
@@ -171,7 +180,9 @@ pub fn stages(prog: &[u8]) -> Vec<Stage> {
         if !layers.is_empty() {
             let world = (rom.rd(header + 0x40) as i16 as i32, rom.rd(header + 0x50) as i16 as i32);
             let camera_y = rom.rd(header + 0x10) as i16 as i32;
-            v.push(Stage { id, header, layers, camera, camera_y, world, world_ratio: ratios[8] });
+            let fc = rom.rl(floor + 0x20);
+            let floor_colours = (end != 0 && rom.rl(floor) != 0 && rom.ok(fc)).then_some(floor + 0x20);
+            v.push(Stage { id, header, layers, camera, camera_y, world, world_ratio: ratios[8], floor_colours });
         }
     }
     v
@@ -368,6 +379,10 @@ pub fn apply_patch(prog: &mut [u8], text: &str) -> Result<usize, String> {
     for (i, line) in text.lines().enumerate() {
         let line = line.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
+            continue;
+        }
+        if let Some(name) = line.strip_prefix("preset ") {
+            n += preset(prog, name.trim()).map_err(|e| format!("line {}: {e}", i + 1))?;
             continue;
         }
         let bad = || format!("line {}: expected an address and a value in hex", i + 1);
@@ -747,6 +762,168 @@ pub fn import_ranges(prog: &[u8]) -> Vec<(usize, usize)> {
     v
 }
 
+// ---- colours: a custom level's blocks and floor may take other colours.
+// Each module's colour table and each palette it names are copied into
+// the free stretch, passed through a colour function (the game finds a
+// palette by its address: a copy is a palette of its own).
+
+/// Gives custom level `id` (made with [`make_custom`]) new colours: every
+/// colour its layers' blocks and its floor use, through `f` (15-bit
+/// colours, 0RRRRRGGGGGBBBBB). The palettes copied.
+pub fn recolour(prog: &mut [u8], id: u32, f: &dyn Fn(u16) -> u16) -> Result<usize, String> {
+    let st = stages(prog).into_iter().find(|s| s.id == id).ok_or("no such stage")?;
+    if st.layers.iter().any(|l| !is_custom(l.module)) {
+        return Err("the real stages are only looked at: make a custom level from one to change it".into());
+    }
+    let mut done = std::collections::HashMap::new();
+    for l in &st.layers {
+        let (_, at, n) = module_records(prog, l.module).ok_or("a layer without blocks")?;
+        let used = (0..n).map(|i| rec_entries(&prog[at + i * 8..at + i * 8 + 8]).1 + 1).max().unwrap_or(0);
+        let ptr = byte(l.module) + 0x70 / 8;
+        let table = byte(get_long(prog, ptr));
+        if table + used * 4 > prog.len() {
+            return Err("a layer's colour table is outside the ROM".into());
+        }
+        let copy = alloc(prog, used * 4)?;
+        for i in 0..used {
+            let p = get_long(prog, table + i * 4);
+            let q = recoloured(prog, p, f, &mut done)?;
+            put_long(prog, copy + i * 4, q);
+        }
+        put_long(prog, ptr, ROM_BASE + copy as u32 * 8);
+    }
+    if let Some(e) = st.floor_colours {
+        let p = get_long(prog, byte(e));
+        let q = recoloured(prog, p, f, &mut done)?;
+        put_long(prog, byte(e), q);
+    }
+    super::machine::modules_forget();
+    Ok(done.len())
+}
+
+/// Palette `p` (a count, then the colours, words) copied through `f`
+/// (once per palette): the copy's address.
+fn recoloured(prog: &mut [u8], p: u32, f: &dyn Fn(u16) -> u16, done: &mut std::collections::HashMap<u32, u32>) -> Result<u32, String> {
+    if let Some(&q) = done.get(&p) {
+        return Ok(q);
+    }
+    if p < ROM_BASE || p & 0xf != 0 {
+        return Ok(p);
+    }
+    let o = byte(p);
+    let word = |prog: &[u8], o: usize| prog.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let count = word(prog, o).ok_or("a palette outside the ROM")? as usize;
+    if count > 256 || o + 2 + count * 2 > prog.len() {
+        return Ok(p);
+    }
+    let to = alloc(prog, 2 + count * 2)?;
+    prog.copy_within(o..o + 2, to);
+    for k in 0..count {
+        let c = word(prog, o + 2 + k * 2).unwrap();
+        let d = (c & 0x8000) | (f(c & 0x7fff) & 0x7fff);
+        prog[to + 2 + k * 2..to + 4 + k * 2].copy_from_slice(&d.to_le_bytes());
+    }
+    let q = ROM_BASE + to as u32 * 8;
+    done.insert(p, q);
+    Ok(q)
+}
+
+/// A 15-bit colour's hue turned by `degrees` (saturation and brightness
+/// kept), and its saturation times `sat`.
+pub fn hue_turn(c: u16, degrees: f32, sat: f32) -> u16 {
+    hue_map(c, &|h| h + degrees, sat)
+}
+
+/// Warm colours (reds, oranges, browns: hue within `width` of red) turned
+/// by `degrees`, fading out to the band's edge; the rest kept.
+pub fn warm_turn(c: u16, degrees: f32, width: f32) -> u16 {
+    hue_map(
+        c,
+        &|h| {
+            let off = if h > 180.0 { h - 360.0 } else { h };
+            let t = (1.0 - (off.abs() - width * 0.75).max(0.0) / (width * 0.25)).clamp(0.0, 1.0);
+            h + degrees * t
+        },
+        1.0,
+    )
+}
+
+fn hue_map(c: u16, turn: &dyn Fn(f32) -> f32, sat: f32) -> u16 {
+    let (r, g, b) = ((c >> 10 & 31) as f32 / 31.0, (c >> 5 & 31) as f32 / 31.0, (c & 31) as f32 / 31.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let d = max - min;
+    if d <= 0.0 {
+        return c;
+    }
+    let h = if max == r {
+        ((g - b) / d).rem_euclid(6.0)
+    } else if max == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    } * 60.0;
+    let (h, s, v) = (turn(h).rem_euclid(360.0), (d / max * sat).min(1.0), max);
+    let k = |n: f32| {
+        let k = (n + h / 60.0) % 6.0;
+        v - v * s * k.min(4.0 - k).clamp(0.0, 1.0)
+    };
+    let q = |x: f32| (x * 31.0).round().clamp(0.0, 31.0) as u16;
+    q(k(5.0)) << 10 | q(k(3.0)) << 5 | q(k(1.0))
+}
+
+/// The ready-made custom levels, by name (a patch's `preset NAME` line):
+/// made from the player's own ROM when the game starts.
+pub const PRESETS: &[(&str, &str, u32)] = &[("blue-subway", "Blue Subway", 0)];
+
+/// Makes ready-made custom level `name` in `prog`: the words it changed.
+pub fn preset(prog: &mut [u8], name: &str) -> Result<usize, String> {
+    let orig = prog.to_vec();
+    match name {
+        // The Subway in the blue of MK2's portal: its reds and browns
+        // turned to blue (a player's request).
+        "blue-subway" => {
+            let f = |c| warm_turn(c, BLUE_TURN, 70.0);
+            make_custom(prog, 0)?;
+            recolour(prog, 0, &f)?;
+            recolour_in_place(prog, SUBWAY_OBJECT_COLOURS, &f)?;
+        }
+        _ => return Err(format!("no ready-made level called {name}")),
+    }
+    Ok(orig.chunks(2).zip(prog.chunks(2)).filter(|(a, b)| a != b).count())
+}
+
+/// The palettes of the Subway's own objects (stage_init_subway's and
+/// subway_obj's: the platform's edge, rails, lights, pillars, trains; named
+/// by their pictures' headers FFCE3F70-FFCE4510 and the object tables
+/// FF960AB0-FF961F50). Nothing but the Subway uses them (checked: every
+/// stage's fight loads them only there, and no other ROM long names them).
+const SUBWAY_OBJECT_COLOURS: &[u32] = &[
+    0xFFD1_9640, 0xFFD1_9A50, 0xFFD1_A380, 0xFFD1_A790, 0xFFD1_A8A0, 0xFFDA_EA90, 0xFFDA_EBA0,
+    0xFFDA_EDB0, 0xFFDA_F1C0, 0xFFDA_F2D0, 0xFFDA_F6E0, 0xFFDA_FAF0, 0xFFDA_FF00, 0xFFDB_0310,
+];
+
+/// Palettes `list` (only the stage's own) given new colours where they
+/// are, through `f`.
+fn recolour_in_place(prog: &mut [u8], list: &[u32], f: &dyn Fn(u16) -> u16) -> Result<(), String> {
+    for &p in list {
+        let o = byte(p);
+        let count = prog.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).ok_or("a palette outside the ROM")?;
+        if count > 256 || o + 2 + count * 2 > prog.len() {
+            return Err(format!("{p:08X} is not a palette"));
+        }
+        for k in 0..count {
+            let at = o + 2 + k * 2;
+            let c = u16::from_le_bytes([prog[at], prog[at + 1]]);
+            let d = (c & 0x8000) | (f(c & 0x7fff) & 0x7fff);
+            prog[at..at + 2].copy_from_slice(&d.to_le_bytes());
+        }
+    }
+    Ok(())
+}
+
+/// The Subway's reds and browns (hue about 10) to blue (about 225).
+const BLUE_TURN: f32 = 215.0;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -821,5 +998,37 @@ mod tests {
         assert_eq!(free_next(&p), next);
         // The real module is refused.
         assert!(paste_block(&mut p, real, &other, 0, 0).is_err());
+    }
+
+    #[test]
+    fn warm_colours_turn_blue_and_palettes_are_copied() {
+        let hue = |c: u16| {
+            let (r, g, b) = ((c >> 10 & 31) as i32, (c >> 5 & 31) as i32, (c & 31) as i32);
+            (r, g, b)
+        };
+        // Red and a brown go blue; green, blue and greys stay.
+        let (r, g, b) = hue(warm_turn(0x7C00, BLUE_TURN, 70.0));
+        assert!(b > r && b > g, "{r} {g} {b}");
+        let (r, g, b) = hue(warm_turn(0x2CE7, BLUE_TURN, 70.0));
+        assert!(b > r, "{r} {g} {b}");
+        for c in [0x03E0, 0x001F, 0x4210, 0] {
+            assert_eq!(warm_turn(c, BLUE_TURN, 70.0), c);
+        }
+        // A palette: copied once, through f, the ROM's left as it was.
+        let (mut p, _) = rom();
+        let at = 0x4000;
+        p[at..at + 2].copy_from_slice(&2u16.to_le_bytes());
+        p[at + 2..at + 4].copy_from_slice(&0x7C00u16.to_le_bytes());
+        p[at + 4..at + 6].copy_from_slice(&0x8001u16.to_le_bytes());
+        let pal = ROM_BASE + at as u32 * 8;
+        let mut done = std::collections::HashMap::new();
+        let f = |c: u16| c ^ 1;
+        let q = recoloured(&mut p, pal, &f, &mut done).unwrap();
+        assert_ne!(q, pal);
+        assert!(is_custom(q));
+        assert_eq!(recoloured(&mut p, pal, &f, &mut done).unwrap(), q);
+        let o = byte(q);
+        assert_eq!(p[o..o + 6], [2, 0, 0x01, 0x7C, 0x00, 0x80]);
+        assert_eq!(p[at + 2..at + 6], [0x00, 0x7C, 0x01, 0x80]);
     }
 }

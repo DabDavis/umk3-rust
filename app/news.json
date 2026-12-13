@@ -1,4 +1,8 @@
 {"news": [
+  {"id": 5, "native": true, "what": [
+    "No more shadows on the Portal and Pit 3, as in the arcade.",
+    "Blue Subway: the Subway in blue, a ready-made level (browser: Stages on the start page; game: --patch blue-subway)."
+  ]},
   {"id": 4, "native": true, "what": [
     "The game for Linux, Windows and Mac updates itself: from this version on, a newer one is downloaded when the game starts and put in its place."
   ]},

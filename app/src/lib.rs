@@ -5,6 +5,7 @@
 //!   umk3 run FRAMES [--wide [W:H]] [--ppm OUT] [--every N] [--wav OUT] [--cmos-init F] [--inputs F] [--poke A=V@F,..]
 //!            [--bot [--tower N]]  (P1 played from RAM: always wins; --tower picks the tower)
 //!            [--hd K]  (with --ppm/--every: the display list drawn K times larger, OUT.FRAME.hd.ppm)
+//!   both: [--patch FILE|blue-subway] (a level editor patch, or a ready-made level)
 //!   both: [--vector] (vector mode: traced outlines, smooth insides; window: F8) [--vector-cache DIR] (keep them)
 //!
 //! The ROM images are the decomp's build/umk3_l12_prog.bin,
@@ -112,7 +113,9 @@ pub fn load(o: &Opts) -> Result<Machine, String> {
 fn load_roms(o: &Opts) -> Result<roms::Roms, String> {
     let mut r = load_roms_unpatched(o)?;
     if let Some(p) = &o.patch {
-        let text = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
+        // (A ready-made level by name: --patch blue-subway.)
+        let preset = umk3_port::native::level::PRESETS.iter().any(|(k, _, _)| k == p) && !std::path::Path::new(p).exists();
+        let text = if preset { format!("preset {p}") } else { std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))? };
         let n = umk3_port::native::level::apply_patch(&mut r.prog, &text).map_err(|e| format!("{p}: {e}"))?;
         eprintln!("{p}: {n} program ROM words patched");
     }

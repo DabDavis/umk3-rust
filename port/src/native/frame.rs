@@ -288,6 +288,13 @@ fn frame_task(c: &mut Ctx) {
     if !c.z() {
         c.a[14] = c.ld(CLIP_UL, 1);
         c.b[0] = c.ld(FREEZE, 0);
+        // The board draws the shadows whenever its DMA queue runs dry. With
+        // a floor that is right after the floor's rows; without one it is
+        // before the first layer, which then covers them: the arcade shows
+        // no shadows on the floorless stages (0Ah, the Portal 10h).
+        if !shadows_done(c) && !has_floor(c, c.b[4]) {
+            shadows(c);
+        }
         'layers: loop {
             c.a[3] = c.mov(c.b[4]);
             loop {
@@ -321,13 +328,6 @@ fn frame_task(c: &mut Ctx) {
                 c.a[4] = c.movx(c.a[13], c.a[4]);
                 c.a[13] = c.ld(CLIP_LR, 1);
                 c.b[4] = c.mov(c.a[3]);
-                // The shadows go under the fighters: without a floor, drawn
-                // before the layer that holds them. (The board draws them
-                // whenever its DMA queue runs dry, which is about there.)
-                if !shadows_done(c) && holds_fighter(c, c.a[0]) {
-                    drain(c);
-                    shadows(c);
-                }
                 objects(c);
                 break;
             }
@@ -401,18 +401,19 @@ fn frame_task(c: &mut Ctx) {
 
 const FLOOR_DRAW: u32 = 0xFF80_0000;
 
-/// Whether the object list at `head` holds P1's or P2's object.
-fn holds_fighter(c: &mut Ctx, head: u32) -> bool {
-    let p1 = c.rl(0x0106_09D0);
-    let p2 = c.rl(0x0106_1580);
-    let mut o = c.rl(head);
-    let mut n = 0;
-    while o != 0 && n < 1000 {
-        if o == p1 || o == p2 {
+/// Whether the world's layer table (as the walk reads it: a hook is a
+/// negative long and its address, a layer its list head and x) calls the floor.
+fn has_floor(c: &mut Ctx, table: u32) -> bool {
+    let mut p = table;
+    for _ in 0..64 {
+        let v = c.rl(p);
+        if v == 0 {
+            break;
+        }
+        if v & 0x8000_0000 != 0 && c.rl(p + 0x20) == FLOOR_DRAW {
             return true;
         }
-        o = c.rl(o);
-        n += 1;
+        p += 0x40;
     }
     false
 }
