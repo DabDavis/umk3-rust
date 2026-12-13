@@ -33,6 +33,8 @@ const P_STATE: [u32; 2] = [0x0106_09A0, 0x0106_1550];
 /// The pages' first row, and the rows' distance.
 const ROWS_Y: u32 = 160;
 const ROW: u32 = 15;
+/// Frames the F3 reminder is shown, then not.
+const BLINK: u32 = 40;
 const PALETTE_OFF: u32 = 0xFFDD_7450;
 const PALETTE_LIT: u32 = 0xFFA6_53C0;
 /// The cursor's boxes are put this far right while the menu has the stick.
@@ -111,6 +113,10 @@ pub struct Menu {
     /// What the options asked for since the host last looked.
     pub want_filter: Option<u8>,
     pub want_vector: Option<bool>,
+    /// Wide screen shown (set by the host; None: the picture has no
+    /// margins to show), and what the options asked for.
+    pub wide: Option<bool>,
+    pub want_wide: Option<bool>,
     /// Online play: this machine goes from one two player match to the
     /// next, no credits taken, and never stops at the menu.
     pub versus: bool,
@@ -127,6 +133,8 @@ pub struct Menu {
     /// Sounds the host's own screens (the lobby) want played.
     pub beeps: Vec<u32>,
     clock: u32,
+    /// Frames of the menu's process: the F3 reminder flashes by it.
+    blink: u32,
     /// The controls' names, by slot (set by the host): for each player the
     /// keys of [`ACTIONS`], then the pad's buttons of [`PAD_ACTIONS`].
     pub binds: Vec<String>,
@@ -272,6 +280,8 @@ fn slept(c: &mut Ctx) {
     c.a = keep;
     let m = menu(c);
     m.dirty |= short != m.short;
+    m.blink = m.blink.wrapping_add(1);
+    m.dirty |= m.blink % BLINK == 0 && matches!(m.page, Page::Top | Page::Main) && !m.versus;
     if !std::mem::take(&mut m.dirty) {
         return sleep(c);
     }
@@ -353,7 +363,9 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             small(format!("STARTS BY ITSELF IN {}", CHOOSE.saturating_sub(m.clock) / 55), 218),
         ];
     }
-    let row = |text: String, n: usize| Line { text, x: 200, y: ROWS_Y + n as u32 * ROW, big: false, lit: m.sel == n };
+    // (The options' six rows closer together, to fit the box.)
+    let step = if m.page == Page::Options { 12 } else { ROW };
+    let row = |text: String, n: usize| Line { text, x: 200, y: ROWS_Y + n as u32 * step, big: false, lit: m.sel == n };
     match m.page {
         Page::Top | Page::Main => {
             let mut l = Vec::new();
@@ -368,14 +380,19 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             if m.page == Page::Top && short {
                 l.push(Line { text: "INSERT COIN".into(), x: 200, y: 219, big: false, lit: false });
             }
+            // Where to tell of a bug or ask for something, flashing.
+            if m.blink / BLINK % 2 == 0 {
+                l.push(Line { text: "PRESS F3 TO REPORT A BUG OR REQUEST A FEATURE".into(), x: 200, y: 240, big: false, lit: false });
+            }
             l
         }
         Page::Options => vec![
             row(format!("PICTURE: {}", FILTERS[m.filter as usize % 3]), 0),
             row(format!("VECTOR ART: {}", on_off(m.vector)), 1),
-            row(format!("FREE PLAY: {}", on_off(free)), 2),
-            row("CONTROLS".into(), 3),
-            row("BACK".into(), 4),
+            row(format!("WIDE SCREEN: {}", m.wide.map_or("UNAVAILABLE", on_off)), 2),
+            row(format!("FREE PLAY: {}", on_off(free)), 3),
+            row("CONTROLS".into(), 4),
+            row("BACK".into(), 5),
         ],
         Page::Controls => {
             let mut l = Vec::new();
@@ -545,7 +562,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     let group = m.group;
     let rows = match page {
         Page::Online => 1,
-        Page::Options => 5,
+        Page::Options => 6,
         Page::Controls => 6,
         Page::Bind => group_actions(group).len() + 1,
         _ => 4,
@@ -553,7 +570,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     let (up_to, from) = match page {
         Page::Online => (Page::Main, 1),
         Page::Options => (Page::Main, 2),
-        Page::Controls => (Page::Options, 3),
+        Page::Controls => (Page::Options, 4),
         Page::Bind => (Page::Controls, group),
         _ => (Page::Main, 3),
     };
@@ -572,7 +589,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     } else if page == Page::Controls && go && sel < 4 {
         menu(c).group = sel;
         turn_to(c, Page::Bind, 0);
-    } else if page == Page::Options && go && sel == 3 {
+    } else if page == Page::Options && go && sel == 4 {
         turn_to(c, Page::Controls, 0);
     } else if new & (UP | DOWN) != 0 && rows > 1 {
         m.sel = (sel + if new & UP != 0 { rows - 1 } else { 1 }) % rows;
@@ -674,6 +691,12 @@ fn activate(c: &mut Ctx, page: Page, sel: usize, go: bool, left: bool) -> bool {
             m.want_vector = Some(m.vector);
         }
         (Page::Options, 2) => {
+            let m = menu(c);
+            let Some(on) = m.wide else { return false };
+            m.wide = Some(!on);
+            m.want_wide = Some(!on);
+        }
+        (Page::Options, 3) => {
             let v = (adj(c, ADJ_FREE_PLAY) == 0) as u32;
             adj_set(c, ADJ_FREE_PLAY, v);
         }

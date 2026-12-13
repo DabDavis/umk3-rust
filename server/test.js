@@ -13,7 +13,7 @@ function player(name, ver = 'a') {
   ws.onmessage = (e) => (typeof e.data === 'string' ? p.got.push(JSON.parse(e.data)) : p.bin.push(new Uint8Array(e.data)));
   return new Promise((done) => {
     ws.onopen = async () => {
-      p.say({ t: 'hi', v: 2, name, face: 3, ver });
+      p.say({ t: 'hi', v: 3, name, face: 3, ver });
       await sleep(80);
       p.id = p.last('hi')?.id;
       done(p);
@@ -158,6 +158,41 @@ async function run() {
   assert.equal(t[0].last('room').line[1].wins, 1);
   assert(t[0].last('chat').lines[0].x.includes('T3 & T4 beat T1 & T2'));
   for (const p of t) p.ws.close();
+  await sleep(60);
+
+  // teams with three: switching, then a team of one (both its fighters)
+  const u = [];
+  for (const n of ['U1', 'U2', 'U3']) u.push(await player(n, 'teams'));
+  u[0].say({ t: 'create', name: 'Three', max: 4, mode: 2 });
+  await sleep(60);
+  for (const p of u.slice(1)) { p.say({ t: 'join', code: u[0].last('room').code }); await sleep(40); }
+  await sleep(40);
+  assert.deepEqual(u[0].last('room').up, [u[0].id, u[2].id, u[1].id, 0], 'first team filled first');
+  u[2].say({ t: 'team' });
+  await sleep(60);
+  assert.deepEqual(u[0].last('room').up, [u[0].id, u[1].id, u[2].id, 0], 'the full team gives one');
+  assert.equal(u[2].last('room').line.find((m) => m.id === u[2].id).team, 0);
+  u[0].say({ t: 'team' });
+  await sleep(60);
+  assert.deepEqual(u[0].last('room').up, [u[2].id, u[0].id, 0, u[1].id], 'U1 to team B');
+  for (const p of u) p.say({ t: 'ready', on: true });
+  await sleep(3300);
+  assert.deepEqual(u.map((p) => p.last('start').side), [1, 3, 0]);
+  assert.deepEqual(u[2].last('start').here, [true, true, false, true]);
+  assert.equal(u[2].last('start').mate, '');
+  assert.equal(u[2].last('start').name, 'U1 & U2');
+  for (const p of u) p.say({ t: 'result', w: 0 });
+  await sleep(80);
+  assert.equal(u[2].last('room').line[0].name, 'U3');
+  assert.equal(u[2].last('room').fight, false);
+  // two alone: one each
+  u[1].ws.close();
+  await sleep(80);
+  for (const p of [u[0], u[2]]) p.say({ t: 'ready', on: true });
+  await sleep(3300);
+  assert.deepEqual([u[2].last('start').side, u[0].last('start').side], [0, 1]);
+  assert.deepEqual(u[0].last('start').here, [true, true, false, false]);
+  for (const p of u) p.ws.close();
   await sleep(60);
 
   // a notice

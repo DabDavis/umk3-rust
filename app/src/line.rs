@@ -42,7 +42,8 @@ enum Cmd {
     Packet(Vec<u8>),
     /// Direct lines, from this player to as many (each to one of a higher
     /// place is this side's to offer).
-    Direct(usize, usize),
+    /// Us, and the players to reach.
+    Direct(usize, Vec<usize>),
     Signal(usize, Value),
     Hang,
 }
@@ -116,9 +117,10 @@ impl Line {
     }
 
     /// As player `me` of `n`.
-    pub fn direct(&mut self, me: usize, n: usize) {
+    /// Direct lines to the players at `to` (we are `me`).
+    pub fn direct(&mut self, me: usize, to: Vec<usize>) {
         self.hang();
-        self.send(Cmd::Direct(me, n));
+        self.send(Cmd::Direct(me, to));
     }
 
     pub fn signal(&self, from: usize, d: Value) {
@@ -199,9 +201,9 @@ async fn run(mut cmds: UnboundedReceiver<Cmd>, events: Events, direct: Arc<Atomi
                     o.send(Message::binary(p));
                 }
             }
-            Cmd::Direct(me, n) => {
-                *channel.lock().unwrap() = Lines { of: match_, open: HashMap::new(), wanted: n - 1 };
-                for to in (0..n).filter(|t| *t != me) {
+            Cmd::Direct(me, all) => {
+                *channel.lock().unwrap() = Lines { of: match_, open: HashMap::new(), wanted: all.len() };
+                for to in all {
                 let Some(o) = out.clone() else { continue };
                 let (tx, rx) = unbounded_channel();
                 peers.insert(to, tx);

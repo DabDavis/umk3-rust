@@ -724,7 +724,8 @@ fn cut(blit: &[u16; 18], tag: u64, motion: Option<(f32, f32)>, e: Entry, c0: i32
 
 const SHADER: &str = r#"
 // snap: target pixels per picture pixel, whole numbers (0: not whole).
-struct U { pic: vec2<f32>, blank: u32, srgb: u32, snap: vec2<f32>, pad: vec2<f32> };
+// crop.x: the picture's columns left out on the left (its width is pic.x).
+struct U { pic: vec2<f32>, blank: u32, srgb: u32, snap: vec2<f32>, crop: vec2<f32> };
 @group(0) @binding(0) var atlas: texture_2d<u32>;
 @group(0) @binding(1) var pal: texture_2d<u32>;
 @group(0) @binding(2) var<uniform> u: U;
@@ -756,7 +757,7 @@ fn vs(@builtin(vertex_index) i: u32, v: VIn) -> VOut {
     let pos = select(v.pos, floor(v.pos * u.snap + 0.51) / max(u.snap, vec2<f32>(1.0)), u.snap > vec2<f32>(0.0));
     let pic = pos + c * v.size;
     var o: VOut;
-    o.p = vec4<f32>(pic.x / u.pic.x * 2.0 - 1.0, 1.0 - pic.y / u.pic.y * 2.0, 0.0, 1.0);
+    o.p = vec4<f32>((pic.x - u.crop.x) / u.pic.x * 2.0 - 1.0, 1.0 - pic.y / u.pic.y * 2.0, 0.0, 1.0);
     o.local = c * v.size;
     o.src = v.src;
     o.size = v.size;
@@ -864,6 +865,8 @@ pub struct ListGpu {
     back: HashMap<u64, (f32, f32)>,
     /// The target is sRGB: colours are converted to linear.
     srgb: bool,
+    /// Columns of the picture left out on each side (a direct draw only).
+    pub crop: f32,
 }
 
 impl ListGpu {
@@ -960,7 +963,7 @@ impl ListGpu {
             cache: None,
         });
         let (pipeline, plain) = (make("fs", Some(wgpu::BlendState::ALPHA_BLENDING)), make("fs_plain", None));
-        ListGpu { atlas, pal, rgb, sent: Vec::new(), uniform, inst, bind, pipeline, plain, prev: None, cur: None, glow: false, back: HashMap::new(), srgb }
+        ListGpu { atlas, pal, rgb, sent: Vec::new(), uniform, inst, bind, pipeline, plain, prev: None, cur: None, glow: false, back: HashMap::new(), srgb, crop: 0.0 }
     }
 
     /// Atlas changes from the game thread, in order.
@@ -1046,13 +1049,13 @@ impl ListGpu {
         let vector = self.vector();
         let Some(f) = &self.cur else { return };
         let mut u = Vec::with_capacity(16);
-        for v in [f.width as f32, HEIGHT as f32] {
+        for v in [f.width as f32 - 2.0 * self.crop, HEIGHT as f32] {
             u.extend_from_slice(&v.to_le_bytes());
         }
         u.extend_from_slice(&(f.blank as u32).to_le_bytes());
         u.extend_from_slice(&(self.srgb as u32).to_le_bytes());
         let snap = snap.unwrap_or([0, 0]);
-        for v in [snap[0] as f32, snap[1] as f32, 0.0, 0.0] {
+        for v in [snap[0] as f32, snap[1] as f32, self.crop, 0.0] {
             u.extend_from_slice(&v.to_le_bytes());
         }
         queue.write_buffer(&self.uniform, 0, &u);

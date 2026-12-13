@@ -62,6 +62,9 @@ extern "C" {
     #[wasm_bindgen(js_namespace = umk3Page, js_name = saveControls)]
     fn js_save_controls(text: &str);
     /// The menu's Online: the lobby.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = saveWide)]
+    fn js_save_wide(on: bool);
+
     #[wasm_bindgen(js_namespace = umk3Page, js_name = netOpen)]
     fn js_net_open();
     /// What the lobby wants sent or done ([`umk3::lobby`]).
@@ -145,7 +148,8 @@ fn init() {
 }
 
 /// Starts the game on the canvas `#umk3` from the ROM set (`zip`, and
-/// `zip2` for a split set's parent), the kept CMOS if any, 16:9 if `wide`,
+/// `zip2` for a split set's parent), the kept CMOS if any, 16:9 shown if `wide`
+/// (the picture is always made 16:9; the options show its 4:3 middle),
 /// with the level editor's `patch` (its text) if given.
 #[wasm_bindgen]
 pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: bool, exact: bool, patch: Option<String>) -> Result<(), String> {
@@ -164,7 +168,8 @@ pub fn start(zip: Vec<u8>, zip2: Option<Vec<u8>>, cmos: Option<Vec<u8>>, wide: b
     drop(zip2);
     drop(zip);
     // 16:9 with the board's pixel shape (as `--wide`).
-    let margin = if wide { ((400.0 * (16.0 / 9.0) / (4.0 / 3.0) - 400.0) / 2.0f64).round() as usize } else { 0 };
+    let margin = ((400.0 * (16.0 / 9.0) / (4.0 / 3.0) - 400.0) / 2.0f64).round() as usize;
+    WIDE.with(|w| w.set(wide));
     let mut machine = umk3::machine(roms, margin, cmos.as_deref());
     machine.board.lists = true;
     machine.board.early = true;
@@ -341,6 +346,8 @@ fn animate(game: Rc<RefCell<Game>>) {
 thread_local! {
     /// The picture filter (F7): off, soft, CRT.
     static FILTER: Cell<u8> = const { Cell::new(2) };
+    /// Wide screen shown (else the picture's 4:3 middle).
+    static WIDE: Cell<bool> = const { Cell::new(true) };
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
     /// Time spent (ms) since the last perf(): board frames run, list
@@ -474,15 +481,18 @@ pub fn net_id() -> String {
 }
 
 /// Starts an online match as player `side` (0, 1; in teams to 3), or watches one; all
-/// give the same `seed` and `mode` (0 one on one, 1 two on two).
+/// give the same `seed` and `mode` (0 one on one, 1 two on two, 2 teams).
+/// `here`: a bit for each place with a player (in teams one may be empty:
+/// its mate plays both fighters).
 #[wasm_bindgen]
-pub fn net_start(side: u32, seed: u32, mode: u32, watching: bool) {
+pub fn net_start(side: u32, seed: u32, mode: u32, watching: bool, here: u32) {
     with_game(|g| {
         g.net_stop();
         g.lobby.open = false;
         let mut m = g.machine.board.lend();
         let dcs = g.machine.board.sound.dcs.take();
-        let boot = net::Boot::new(&mut m, seed, mode);
+        let mut boot = net::Boot::new(&mut m, seed, mode);
+        boot.seats(&[0, 1, 2, 3].map(|i| here >> i & 1 != 0));
         std::mem::swap(&mut m, &mut g.machine);
         g.net = Some(Net { parked: m, side: side as usize & 3, boot, session: None, watching, watch: None, tape: vec![], over: None, dcs });
         g.keys_changed();
@@ -818,7 +828,7 @@ impl Game {
 
     fn keys_changed(&mut self) {
         let (keys, controls) = (&self.keys, &self.controls);
-        let pads = [0, 1].map(|p| self.pads[p].0 | controls.pad_bits(p, self.pads[p].1));
+        let pads = [0, 1].map(|p| self.pads[p].0 & input::STICK | controls.pad_bits(p, self.pads[p].1));
         let held = [0, 1].map(|p| controls.key_bits(p, |k| keys.contains(k)));
         if self.machine.board.menu.capture.is_some() {
             self.ports.borrow_mut().set([0xffff; 3]);
@@ -836,6 +846,11 @@ impl Game {
             return;
         }
         let mut bits = [held[0] | pads[0], held[1] | pads[1]];
+        // Practice: a right stick moves the other side.
+        let menu = &self.machine.board.menu;
+        if menu.practice && menu.fighting {
+            bits[menu.side() ^ 1] |= (self.pads[0].0 | self.pads[1].0) >> input::RIGHT_STICK & input::STICK;
+        }
         // Start without the credits a start costs: coins first, one at a
         // time until there are enough (players did not know a pad's Select
         // drops one), then Start.
@@ -978,7 +993,12 @@ impl Game {
             if let Some(v) = board.menu.want_vector.take() {
                 self.vector = v;
             }
+            if let Some(v) = board.menu.want_wide.take() {
+                WIDE.with(|w| w.set(v));
+                js_save_wide(v);
+            }
             board.menu.filter = FILTER.with(|f| f.get());
+            board.menu.wide = Some(WIDE.with(|w| w.get()));
             board.menu.vector = self.vector;
             if !online {
                 if std::mem::take(&mut board.menu.want_defaults) {
@@ -1089,6 +1109,8 @@ impl Game {
         let t3 = now();
         let Some((g, _)) = self.gpu.as_mut() else { return };
         g.filter = umk3::gpu::Filter::from_index(FILTER.with(|i| i.get()));
+        // (The lobby is drawn as wide as the picture.)
+        g.crop = if lobby || WIDE.with(|w| w.get()) { 0 } else { u32::MAX };
         let b = &self.machine.board;
         if let Some(strip) = self.hud.update(&b.menu, None, &b.rom, &b.gfx, self.pw) {
             g.overlay(strip);

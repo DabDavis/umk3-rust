@@ -9,12 +9,14 @@ const SHADER: &str = r#"
 struct Out { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
 
 @vertex
-fn vs(@builtin(vertex_index) i: u32) -> Out {
-    // One triangle covering the viewport.
+fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> Out {
+    // One triangle covering the viewport; the instance is how much of the
+    // picture is left out on each side (in 65536ths: 4:3 of a wide one).
     let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+    let c = f32(k) / 65536.0;
     var o: Out;
     o.pos = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    o.uv = vec2<f32>(p.x, 1.0 - p.y);
+    o.uv = vec2<f32>(c + p.x * (1.0 - 2.0 * c), 1.0 - p.y);
     return o;
 }
 
@@ -199,6 +201,9 @@ pub struct Gpu {
     bind: wgpu::BindGroup,
     /// The picture's width (WIDTH, or wider for wide screen).
     pw: u32,
+    /// Columns of it left out on each side, at most the margins (wide
+    /// screen turned off: u32::MAX).
+    pub crop: u32,
     /// The render target's format (sRGB).
     format: wgpu::TextureFormat,
     pub list: crate::listgpu::ListGpu,
@@ -344,7 +349,7 @@ impl Gpu {
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over }
+        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, crop: 0, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over }
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -434,14 +439,18 @@ impl Gpu {
         // The largest rectangle of the picture's shape in the window,
         // centred: 400 columns fill 4:3, as on the cabinet's monitor.
         let (w, h) = (self.config.width as f32, self.config.height as f32);
-        let aspect = 4.0 / 3.0 * self.pw as f32 / WIDTH as f32;
+        let crop = self.crop.min(self.pw.saturating_sub(WIDTH as u32) / 2);
+        let shown = (self.pw - 2 * crop) as f32;
+        let aspect = 4.0 / 3.0 * shown / WIDTH as f32;
         let (vw, vh) = if w > h * aspect { (h * aspect, h) } else { (w, w / aspect) };
+        // (The instance index the last pass leaves out the sides by.)
+        let cut = (crop as f32 / self.pw as f32 * 65536.0).round() as u32;
         let use_list = use_list && self.list.ready();
         // (Vector mode smooths its own.)
         let vector = use_list && self.list.vector();
         let filter = if vector && self.filter == Filter::Soft { Filter::Off } else { self.filter };
         if filter != Filter::Off {
-            self.make_passes([vw.round().max(1.0) as u32, vh.round().max(1.0) as u32], vector);
+            self.make_passes([(vw * self.pw as f32 / shown).round().max(1.0) as u32, vh.round().max(1.0) as u32], vector);
         }
         // (The glow: once a game frame, however often the display draws.)
         let n = if use_list { self.list.n() } else { None };
@@ -495,13 +504,17 @@ impl Gpu {
                     if filter == Filter::Crt {
                         pass.set_bind_group(1, &p.glow.bind, &[]);
                     }
-                    pass.draw(0..3, 0..1);
+                    pass.draw(0..3, cut..cut + 1);
                 }
-                None if use_list => self.list.draw(&self.queue, &mut pass, t, None),
+                None if use_list => {
+                    self.list.crop = crop as f32;
+                    self.list.draw(&self.queue, &mut pass, t, None);
+                    self.list.crop = 0.0;
+                }
                 None => {
                     pass.set_pipeline(&self.pipeline);
                     pass.set_bind_group(0, &self.bind, &[]);
-                    pass.draw(0..3, 0..1);
+                    pass.draw(0..3, cut..cut + 1);
                 }
             }
             if ps.is_none() {

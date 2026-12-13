@@ -62,6 +62,8 @@ enum Item {
     Listed,
     Done,
     Ready,
+    /// Teams: to the other team.
+    Team,
     Sit,
     Watch,
     Chat,
@@ -497,6 +499,9 @@ impl Lobby {
             Page::Room => {
                 let mut v = vec![Item::Ready, Item::Sit, Item::Chat, Item::Invite];
                 if let Some(r) = &self.room {
+                    if r.mode == 2 {
+                        v.insert(1, Item::Team);
+                    }
                     if r.fight {
                         v.insert(0, Item::Watch);
                     }
@@ -685,6 +690,7 @@ impl Lobby {
                 let on = self.room.as_ref().and_then(|r| r.mine()).is_some_and(|m| m.sit);
                 self.send(format!("{{\"t\":\"sit\",\"on\":{}}}", !on));
             }
+            Item::Team => self.send("{\"t\":\"team\"}"),
             Item::Watch => self.send("{\"t\":\"watch\",\"on\":true}"),
             Item::Chat => self.start_chat(),
             Item::Invite => {
@@ -1152,7 +1158,7 @@ impl Lobby {
             (format!("{} UP TO {} PLAYERS.", ["ONE FIGHTER EACH.", "TWO FIGHTERS EACH.", "TEAMS OF TWO, A FIGHTER EACH."][d.mode.clamp(0, 2) as usize], d.max), WHITE),
             (
                 if d.mode == 2 {
-                    "THE FIRST TWO IN LINE FIGHT THE NEXT TWO ONCE ALL ARE READY. EACH PICKS A FIGHTER AND PLAYS IT. THE WINNERS STAY, THE LOSERS GO TO THE END."
+                    "THE FIRST FOUR IN LINE FIGHT, TWO AGAINST TWO, ONCE ALL ARE READY: SWITCH TEAM TO CHOOSE A SIDE. WITH ONLY TWO OR THREE, A PLAYER ALONE ON A TEAM PLAYS BOTH ITS FIGHTERS. THE WINNERS STAY, THE LOSERS GO TO THE END."
                 } else {
                     "THE FIRST TWO IN LINE FIGHT ONCE BOTH ARE READY. THE WINNER STAYS, THE LOSER GOES TO THE END, THE OTHERS WATCH."
                 }
@@ -1174,6 +1180,8 @@ impl Lobby {
     /// the names, green once ready.
     fn draw_teams(&self, a: &Art, cv: &mut Canvas, r: &Room, x: i32, w: i32) {
         let (fw, fh, fy) = (40, 49, 63);
+        cv.small(a, x + 12, 54, "TEAM A", BLUE);
+        cv.small_right(a, x + w - 12, 54, "TEAM B", BLUE);
         for n in 0..4usize {
             let m = r.up.get(n).and_then(|&id| r.member(id));
             let (right, second) = (n % 2 == 1, n as i32 / 2);
@@ -1182,7 +1190,10 @@ impl Lobby {
             cv.image(&m.map_or(&a.nobody, |m| &a.faces[m.face]).scaled(fw, fh), fx, fy);
             let up = m.is_some_and(|m| m.ready || r.fight);
             cv.frame(fx - 2, fy - 2, fw + 4, fh + 4, 2, if up { [64, 200, 64] } else { [70, 72, 92] });
+            // (A team of one plays both its fighters.)
+            let mate = r.up.get(n ^ 2).and_then(|&id| r.member(id));
             let (name, c) = match m {
+                None if mate.is_some() => ("1 PLAYS BOTH".to_string(), DIM),
                 None => ("WAITING..".to_string(), DIM),
                 Some(m) if m.id == r.me => (m.name.clone(), GOLD),
                 Some(m) => (m.name.clone(), if up { GREEN } else { WHITE }),
@@ -1297,6 +1308,7 @@ impl Lobby {
                 Item::Ready => "READY",
                 Item::Sit if mine.1 => "GET IN LINE",
                 Item::Sit => "SIT OUT",
+                Item::Team => "SWITCH TEAM",
                 Item::Watch => "WATCH THE FIGHT",
                 Item::Chat => "CHAT",
                 Item::Invite => "COPY INVITE LINK",

@@ -1,4 +1,11 @@
 {"news": [
+  {"id": 3, "native": true, "what": [
+    "2 on 2 teams with two or three players: someone alone on a team plays both its fighters. SWITCH TEAM in the room picks your side.",
+    "Options: WIDE SCREEN on or off, any time.",
+    "Practice: a pad's right stick moves the other fighter.",
+    "The continue screen no longer slides down over itself in wide screen.",
+    "F3 reports a bug or asks for a feature."
+  ]},
   {"id": 2, "native": true, "what": [
     "Sindel's air fireball and Cyrax's bombs no longer stop the game.",
     "Controls menu: the A in DEFAULTS stays where it is."

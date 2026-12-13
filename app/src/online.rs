@@ -60,6 +60,8 @@ struct Match {
     side: usize,
     /// The player on our side, in teams.
     mate: String,
+    /// Teams, and no one on our side but us: both fighters are ours.
+    solo: bool,
     watching: bool,
     boot: net::Boot,
     session: Option<net::Session>,
@@ -69,8 +71,8 @@ struct Match {
     parked: Machine,
     dcs: Option<Box<Dcs>>,
     from: Instant,
-    /// When each player was heard of last.
-    heard: Vec<Instant>,
+    /// When each player was heard of last (None: no one at that place).
+    heard: Vec<Option<Instant>>,
     /// The server says they left (the direct line may still hold).
     told: bool,
     over: Option<Instant>,
@@ -84,7 +86,7 @@ impl Match {
     /// Since the player least heard of was.
     fn quiet(&self) -> Duration {
         let of = self.heard.iter().enumerate().filter(|(i, _)| *i != self.side);
-        of.map(|(_, t)| t.elapsed()).max().unwrap_or_default()
+        of.filter_map(|(_, t)| t.map(|t| t.elapsed())).max().unwrap_or_default()
     }
 }
 
@@ -207,7 +209,7 @@ impl Online {
         for j in std::mem::take(&mut self.lobby.out) {
             let m = Json::parse(&j).unwrap_or(Json::Null);
             match m.str("do").as_str() {
-                "hi" => self.say(format!("{{\"t\":\"hi\",\"v\":2,\"name\":{},\"face\":{},\"ver\":{}}}", quote(&m.str("name")), m.num("face"), quote(&self.id))),
+                "hi" => self.say(format!("{{\"t\":\"hi\",\"v\":3,\"name\":{},\"face\":{},\"ver\":{}}}", quote(&m.str("name")), m.num("face"), quote(&self.id))),
                 "name" => keep(&m.str("name"), m.num("face")),
                 "update" => crate::window::browse(RELEASES),
                 "seen" => seen_news(m.num("id")),
@@ -340,7 +342,7 @@ impl Online {
                 let now = self.now();
                 let Some(m) = self.m.as_mut() else { return };
                 let who = if m.watching { 0 } else { p.get(1).map_or(0, |w| *w as usize) };
-                if let Some(h) = m.heard.get_mut(who) {
+                if let Some(Some(h)) = m.heard.get_mut(who) {
                     *h = Instant::now();
                 }
                 if let Some(w) = m.watch.as_mut() {
@@ -415,13 +417,18 @@ impl Online {
         self.lobby.open = false;
         let mut parked = g.board.lend();
         let dcs = g.board.sound.dcs.take();
-        let boot = net::Boot::new(&mut parked, j.num("seed") as u32, j.num("mode") as u32);
+        let mut boot = net::Boot::new(&mut parked, j.num("seed") as u32, j.num("mode") as u32);
         std::mem::swap(&mut parked, g);
         let now = Instant::now();
         let n = if j.num("n") == 4 { 4 } else { 2 };
-        self.m = Some(Match { name, side, mate: j.str("mate"), watching, boot, session: None, watch: None, tape: vec![], parked, dcs, from: now, heard: vec![now; n], told: false, over: None, by: None, sure: None });
+        // (In teams, a place may be empty: its mate plays both fighters.)
+        let listed = j.list("here");
+        let here: Vec<bool> = (0..n).map(|i| !matches!(listed.get(i), Some(Json::Bool(false)))).collect();
+        boot.seats(&here);
+        let heard = here.iter().map(|&h| h.then_some(now)).collect();
+        self.m = Some(Match { name, side, mate: j.str("mate"), solo: n == 4 && !here[side ^ 2], watching, boot, session: None, watch: None, tape: vec![], parked, dcs, from: now, heard, told: false, over: None, by: None, sure: None });
         if let Some(l) = self.line.as_mut().filter(|_| !watching) {
-            l.direct(side, n);
+            l.direct(side, (0..n).filter(|&i| i != side && here[i]).collect());
         }
     }
 
@@ -593,6 +600,9 @@ impl Online {
         }
         if !m.mate.is_empty() && m.from.elapsed() < Duration::from_secs(10) {
             return Some(format!("You and {} against {}", m.mate, m.name));
+        }
+        if m.solo && m.from.elapsed() < Duration::from_secs(10) {
+            return Some(format!("Your team is you: both fighters are yours. Against {}", m.name));
         }
         if m.watching || m.from.elapsed() < Duration::from_secs(6) {
             return Some(if m.watching { format!("Watching {}", m.name) } else { format!("Fighting {}. You are player {}", m.name, m.side + 1) } );

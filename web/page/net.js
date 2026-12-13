@@ -65,7 +65,7 @@ export function lobbyDo(json) { queueMicrotask(() => wanted(JSON.parse(json), js
 function wanted(m, json) {
   switch (m.do) {
     case undefined: if (ws && ws.readyState === 1) ws.send(json); return;
-    case 'hi': return say({ t: 'hi', v: 2, name: m.name, face: m.face, ver: net_id() });
+    case 'hi': return say({ t: 'hi', v: 3, name: m.name, face: m.face, ver: net_id() });
     case 'name': return keep(m.name, m.face);
     case 'invite': return invite(m.code);
     case 'update': return location.reload();
@@ -97,13 +97,16 @@ const direct = () => peers.size > 0 && [...peers.values()].every(open);
 function begin(m) {
   if (match) drop();
   const watching = !!m.watching;
-  match = { name: m.name, side: m.side, n: m.n || 2, mate: m.mate || '', watching, heard: performance.now(), start: performance.now(), timer: 0, told: false, over: false };
+  // (Places with a player: in teams one may be empty, its mate plays both.)
+  const here = Array.from({ length: m.n || 2 }, (_, i) => !m.here || m.here[i] !== false);
+  match = { name: m.name, side: m.side, n: m.n || 2, here, players: here.filter(Boolean).length, mate: m.mate || '', watching, heard: performance.now(), start: performance.now(), timer: 0, told: false, over: false };
   $('umk3').focus();
-  toast(watching ? `Watching ${m.name}. Escape leaves.` : match.mate ? `${match.mate} and you against ${m.name}. Yours is the ${m.side < 2 ? 'first' : 'second'} fighter on the ${m.side % 2 ? 'right' : 'left'}.` : `Fighting ${m.name}. You are player ${m.side + 1}.`, match.mate ? 10000 : 6000);
-  try { net_start(m.side, m.seed, m.mode, watching); } catch (e) { return end(`The match did not start: ${e}`); }
+  const solo = match.n > 2 && !here[m.side ^ 2];
+  toast(watching ? `Watching ${m.name}. Escape leaves.` : solo ? `Your team is you: both fighters on the ${m.side % 2 ? 'right' : 'left'} are yours. Against ${m.name}.` : match.mate ? `${match.mate} and you against ${m.name}. Yours is the ${m.side < 2 ? 'first' : 'second'} fighter on the ${m.side % 2 ? 'right' : 'left'}.` : `Fighting ${m.name}. You are player ${m.side + 1}.`, match.mate ? 10000 : 6000);
+  try { net_start(m.side, m.seed, m.mode, watching, here.reduce((b, h, i) => b | (h ? 1 << i : 0), 0)); } catch (e) { return end(`The match did not start: ${e}`); }
   $('net-bar').hidden = false;
   match.timer = setInterval(look, 500);
-  if (!watching && !query.has('relay')) for (let i = 0; i < match.n; i++) if (i !== m.side) rtc(i);
+  if (!watching && !query.has('relay')) for (let i = 0; i < match.n; i++) if (i !== m.side && here[i]) rtc(i);
 }
 function got(data) {
   if (!match) return;
@@ -130,7 +133,7 @@ function look() {
   }
   // (The one last heard of longest ago, of those ever heard of.)
   const times = Object.values(match.from || {});
-  const quiet = performance.now() - (times.length === match.n - 1 ? Math.min(...times) : match.n > 2 ? match.start : match.heard);
+  const quiet = performance.now() - (times.length === match.players - 1 ? Math.min(...times) : match.players > 2 ? match.start : match.heard);
   if (quiet > LOST_MS || (match.told && quiet > 2000)) return end(match.told ? `${match.name} left.` : `Lost touch with ${match.name}.`);
   $('net-info').textContent = quiet > 1500 ? `waiting for ${match.name}…` : `${match.mate && !s.driving ? `${match.mate} has the controls · ` : match.mate ? 'You have the controls · ' : ''}${match.name} · ${Math.round(s.ping)} ms${direct() ? '' : ' (by the server)'}`;
 }

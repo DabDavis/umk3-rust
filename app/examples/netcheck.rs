@@ -3,7 +3,8 @@
 //! jitter and loss. Every checksum must agree.
 //! UMK3_NETPIC=N: every Nth frame's picture, where its guess was right,
 //! against a machine that never went back.
-//! UMK3_TEAMS=1: two on two, a player for each fighter.
+//! UMK3_TEAMS=1: two on two, a player for each fighter; UMK3_SEATS=1101:
+//!   the places with a player (an empty one's mate plays both fighters).
 //!   netcheck [FRAMES] [ONE_WAY_MS] [JITTER_MS] [LOSS_%] [SEED] [DRIFT_%]
 use std::time::Instant;
 use umk3::{net, Opts};
@@ -33,6 +34,8 @@ fn main() {
     let nth: i64 = std::env::var("UMK3_NETPIC").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let teams = std::env::var_os("UMK3_TEAMS").is_some();
     let np = if teams { 4 } else { 2 };
+    let seats = std::env::var("UMK3_SEATS").unwrap_or_default();
+    let here: Vec<bool> = (0..np).map(|i| seats.as_bytes().get(i) != Some(&b'0')).collect();
     let mk = |wide: usize, me: usize| {
         let b = |f: &str| format!("../umk3/build/{f}");
         let o = Opts { zip: None, prog: b("umk3_l12_prog.bin"), gfx: b("umk3_l12_gfx.bin"), snd: b("umk3_snd.bin"), cmos: None, cmos_init: None, wide, exact: false, filter: 0, vector: false, vector_cache: None, patch: None, server: None, join: None };
@@ -44,6 +47,7 @@ fn main() {
         m.board.set_lazy(wide > 0);
         let t = Instant::now();
         let mut boot = net::Boot::new(&mut m, seed as u32, if teams { 2 } else { 0 });
+        boot.seats(&here);
         let mut s = loop {
             if let Some(s) = boot.step(&mut m, me).unwrap() {
                 break s;
@@ -68,9 +72,9 @@ fn main() {
     let mut tape = vec![];
     let mut drove = [0u64; 4];
     let (mut now, mut states, mut shown) = (0.0, [(0u64, 0u64); 32], -1i32);
-    while sides.iter().any(|s| s.s.stats.frame < frames) {
+    while sides.iter().enumerate().any(|(n, s)| here[n] && s.s.stats.frame < frames) {
         now += 1.0;
-        for n in 0..np {
+        for n in (0..np).filter(|&n| here[n]) {
             let side = &mut sides[n];
             side.inbox.retain(|(t, p)| {
                 if *t <= now {
@@ -81,7 +85,7 @@ fn main() {
             if now < side.due {
                 continue;
             }
-            if over.iter().all(|o| o.is_some()) {
+            if over.iter().zip(&here).all(|(o, h)| o.is_some() || !h) {
                 break;
             }
             side.due += FRAME_SECONDS * 1000.0 * if n > 0 { 1.0 + n as f64 * drift / 100.0 } else { 1.0 };
@@ -189,7 +193,7 @@ fn main() {
         };
         println!("watched: {} messages, torn {}, over at frame {}: {end:?}, {:.1} s", tape.len(), w.torn, w.frame(), t.elapsed().as_secs_f64());
     }
-    for (n, s) in sides.iter_mut().enumerate() {
+    for (n, s) in sides.iter_mut().enumerate().filter(|(n, _)| here[*n]) {
         s.cost.sort_by(f64::total_cmp);
         let c = |q: f64| s.cost[((s.cost.len() - 1) as f64 * q) as usize];
         println!("side {n}: {:?}; step ms median {:.2} 99% {:.2} max {:.2}", s.s.stats, c(0.5), c(0.99), c(1.0));

@@ -49,6 +49,11 @@ struct Shared {
     vector: AtomicBool,
     /// The picture filter (F7 steps through).
     filter: AtomicU8,
+    /// Wide screen shown (the options'; else the 4:3 middle of it).
+    wide: AtomicBool,
+    /// Practice's side not practising, plus 1, while the fighters are on
+    /// screen (0: not practising): a pad's right stick moves it.
+    dummy: AtomicU8,
     controls: Mutex<input::Controls>,
     /// Practice's strip as it is from now on, until the window takes it.
     hud: Mutex<Option<Option<Vec<u8>>>>,
@@ -86,6 +91,18 @@ fn controls_file() -> Option<std::path::PathBuf> {
 fn save_controls(c: &input::Controls) {
     let Some(p) = controls_file() else { return };
     if let Err(e) = std::fs::write(&p, c.text()) {
+        eprintln!("{}: {e}", p.display());
+    }
+}
+
+/// Whether wide screen was last left on (the options': wide.txt).
+fn wide_saved() -> bool {
+    crate::config("wide.txt").and_then(|p| std::fs::read_to_string(p).ok()).map_or(true, |t| t.trim() != "0")
+}
+
+fn save_wide(on: bool) {
+    let Some(p) = crate::config("wide.txt") else { return };
+    if let Err(e) = std::fs::write(&p, if on { "1\n" } else { "0\n" }) {
         eprintln!("{}: {e}", p.display());
     }
 }
@@ -172,8 +189,15 @@ impl Pacer {
         if let Some(v) = b.menu.want_vector.take() {
             self.shared.vector.store(v, Ordering::Relaxed);
         }
+        if let Some(v) = b.menu.want_wide.take() {
+            self.shared.wide.store(v, Ordering::Relaxed);
+            save_wide(v);
+        }
         b.menu.filter = self.shared.filter.load(Ordering::Relaxed);
         b.menu.vector = self.shared.vector.load(Ordering::Relaxed);
+        b.menu.wide = (self.opts.wide > 0).then(|| self.shared.wide.load(Ordering::Relaxed));
+        let dummy = if b.menu.practice && b.menu.fighting && !online { b.menu.side() as u8 ^ 1 } else { 0xff };
+        self.shared.dummy.store(dummy.wrapping_add(1), Ordering::Relaxed);
         if !online {
             self.binding(b);
         }
@@ -431,15 +455,20 @@ impl App {
             [0; 2]
         } else {
             let c = self.shared.controls.lock().unwrap();
-            [0, 1].map(|n| {
+            let mut bits = [0, 1].map(|n| {
                 let (stick, buttons) = self.pads.raw(n);
-                stick | c.pad_bits(n, buttons) | c.key_bits(n, |k| held.iter().any(|h| h == k))
-            })
+                stick & input::STICK | c.pad_bits(n, buttons) | c.key_bits(n, |k| held.iter().any(|h| h == k))
+            });
+            // Practice: a right stick moves the other side.
+            if let Some(d) = self.shared.dummy.load(Ordering::Relaxed).checked_sub(1) {
+                bits[d as usize % 2] |= (self.pads.raw(0).0 | self.pads.raw(1).0) >> input::RIGHT_STICK & input::STICK;
+            }
+            bits
         };
         // (Online one plays: player 1's keys, or any pad.)
         if whose == Whose::Match as u8 {
             let c = self.shared.controls.lock().unwrap();
-            let pad = |n: usize| { let (s, b) = self.pads.raw(n); s | c.pad_bits(n, b) };
+            let pad = |n: usize| { let (s, b) = self.pads.raw(n); s & input::STICK | c.pad_bits(n, b) };
             let b = c.key_bits(0, |k| held.iter().any(|h| h == k)) | pad(0) | pad(1);
             self.shared.ports.lock().unwrap().set(input::ports(b, 0, false, false));
             return;
@@ -506,6 +535,9 @@ impl Renderer {
         }
         let t = (self.list_at.elapsed().as_secs_f64() / FRAME_SECONDS).min(1.0) as f32;
         g.filter = crate::gpu::Filter::from_index(self.shared.filter.load(Ordering::Relaxed));
+        // (The lobby is drawn as wide as the picture.)
+        let lobby = self.shared.whose.load(Ordering::Relaxed) == Whose::Lobby as u8;
+        g.crop = if lobby || self.shared.wide.load(Ordering::Relaxed) { 0 } else { u32::MAX };
         // (No list: the picture.)
         g.draw_to(frame, true, t);
     }
@@ -516,7 +548,7 @@ impl ApplicationHandler for App {
         if self.render.is_some() {
             return;
         }
-        let attrs = Window::default_attributes().with_title("UMK3").with_inner_size(LogicalSize::new((600.0 * 4.0 / 3.0 * self.pw as f64 / 400.0).round(), 600.0));
+        let attrs = Window::default_attributes().with_title("UMK3").with_inner_size(LogicalSize::new((600.0 * 4.0 / 3.0 * if self.shared.wide.load(Ordering::Relaxed) { self.pw as f64 / 400.0 } else { 1.0 }).round(), 600.0));
         let window = match el.create_window(attrs) {
             Ok(w) => Arc::new(w),
             Err(e) => {
@@ -685,6 +717,8 @@ pub fn play(opts: Opts) -> ExitCode {
         use_list: AtomicBool::new(!opts.exact),
         vector: AtomicBool::new(opts.vector),
         filter: AtomicU8::new(opts.filter),
+        wide: AtomicBool::new(wide_saved()),
+        dummy: AtomicU8::new(0),
         controls: Mutex::new(controls_file().and_then(|p| std::fs::read_to_string(p).ok()).map_or_else(Default::default, |t| input::Controls::from_text(&t))),
         bind: Default::default(),
         hud: Mutex::new(None),

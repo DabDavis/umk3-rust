@@ -19,7 +19,7 @@ use umk3_port::native::machine::{Machine, Saved, Stop, FRAME_SECONDS};
 use crate::input;
 
 /// The protocol's version: both sides must have the same.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// What two players' games must have the same: the protocol, the game's
 /// code and its ROM (a custom level is in it).
@@ -49,6 +49,8 @@ const BUTTONS: u16 = 0x3ff | input::START;
 pub struct Boot {
     seed: u32,
     players: usize,
+    /// The places with a player (in teams, one may be alone).
+    here: Vec<bool>,
     n: u32,
     /// The sound commands since the attract mode was left.
     heard: Vec<u16>,
@@ -74,7 +76,16 @@ impl Boot {
             b.ports[0] = if inner > 60 && inner / 8 % 2 == 1 { !input::HP } else { 0xffff };
             inner < 20_000
         }));
-        Boot { seed, players: if mode == 2 { 4 } else { 2 }, n: 0, heard: Vec::new() }
+        let players = if mode == 2 { 4 } else { 2 };
+        Boot { seed, players, here: vec![true; players], n: 0, heard: Vec::new() }
+    }
+
+    /// Which places have a player: one alone in a team plays both its
+    /// fighters (the empty place's buttons are its mate's).
+    pub fn seats(&mut self, here: &[bool]) {
+        for (h, &on) in self.here.iter_mut().zip(here) {
+            *h = on;
+        }
     }
 
     /// A frame of it: the session, once there.
@@ -97,6 +108,7 @@ impl Boot {
         b.on_inner_frame = Some(Box::new(|b| b.frame_accesses < FRAME_MAX));
         b.stir(self.seed as u64);
         let mut s = Session::new(me, self.players);
+        s.seats(&self.here);
         s.to_play = std::mem::take(&mut self.heard);
         Ok(Some(s))
     }
@@ -183,6 +195,8 @@ pub struct Session {
     me: usize,
     /// The players: two, or four; the even are side 0's.
     n: usize,
+    /// Whose buttons each place has: its own, or (no one there) its mate's.
+    stand: Vec<usize>,
     /// The next frame to run.
     frame: i64,
     /// Each player's buttons, by frame, and the last frame they are known for.
@@ -229,6 +243,7 @@ impl Session {
         Session {
             me,
             n,
+            stand: (0..n).collect(),
             frame: 0,
             inputs: vec![vec![0; RING]; n],
             conf: vec![DELAY - 1; n],
@@ -256,13 +271,32 @@ impl Session {
         }
     }
 
+    /// Which places have a player (see [`Boot::seats`]); a place and its
+    /// mate are never both empty.
+    pub fn seats(&mut self, here: &[bool]) {
+        for (i, s) in self.stand.iter_mut().enumerate() {
+            let away = here.get(i) == Some(&false) && here.get(i ^ 2) != Some(&false) && i ^ 2 < self.n;
+            *s = if away { i ^ 2 } else { i };
+        }
+    }
+
+    /// The players there are, but this one.
+    fn present(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.n).filter(|&i| i != self.me && self.stand[i] == i)
+    }
+
+    /// The last frame all players' buttons are known for.
+    fn all_known(&self) -> i64 {
+        (0..self.n).filter(|&i| self.stand[i] == i).map(|i| self.conf[i]).min().unwrap_or(0)
+    }
+
     fn heard(&self) -> impl Iterator<Item = &Other> {
         self.others.iter().enumerate().filter(|(i, o)| *i != self.me && o.heard).map(|(_, o)| o)
     }
 
     /// The last frame all the others' buttons are known for.
     fn known(&self) -> i64 {
-        (0..self.n).filter(|i| *i != self.me).map(|i| self.conf[i]).min().unwrap_or(0)
+        self.present().map(|i| self.conf[i]).min().unwrap_or(0)
     }
 
     /// Frames it takes to the others, one way, to the farthest (both
@@ -347,7 +381,7 @@ impl Session {
         let at = |f: i64| f as usize % RING;
         let mut bits = [0; 2];
         for (side, b) in bits.iter_mut().enumerate() {
-            let who = side + if self.n > 2 { 2 * driver(m, side) } else { 0 };
+            let who = self.stand[side + if self.n > 2 { 2 * driver(m, side) } else { 0 }];
             // (The guess: the last there is, held.)
             *b = self.inputs[who][at(f.min(self.conf[who]))];
             self.whose[at(f)][side] = who;
@@ -399,7 +433,7 @@ impl Session {
     /// Checksums of frames that will not be run again.
     fn settle(&mut self) {
         // (The state before frame n is settled once all before n is known.)
-        while self.hash_next < self.frame && self.hash_next <= self.conf.iter().copied().min().unwrap_or(0) + 1 {
+        while self.hash_next < self.frame && self.hash_next <= self.all_known() + 1 {
             let f = self.hash_next;
             self.hash_next += HASH_EVERY;
             let s = &self.snaps[f as usize % SNAPS];
@@ -447,7 +481,7 @@ impl Session {
     /// frames they are known for and have not gone yet (`all`: however few).
     pub fn tape(&mut self, all: bool) -> Option<Vec<u8>> {
         // (Of frames run, and not to be run again: whose they are is known.)
-        let known = (self.conf.iter().copied().min().unwrap_or(0) + 1).min(self.frame).min(self.roll_to.unwrap_or(i64::MAX));
+        let known = (self.all_known() + 1).min(self.frame).min(self.roll_to.unwrap_or(i64::MAX));
         let n = (known - self.taped).min(200);
         if n < if all { 1 } else { 8 } {
             return None;
@@ -471,7 +505,7 @@ impl Session {
     /// What to send the other side now (after each step).
     pub fn packet(&self) -> Vec<u8> {
         let last = self.conf[self.me];
-        let acked = self.others.iter().enumerate().filter(|(i, _)| *i != self.me).map(|(_, o)| o.acked).min().unwrap_or(0);
+        let acked = self.present().map(|i| self.others[i].acked).min().unwrap_or(0);
         let from = (acked + 1).max(last - 100);
         let mut p = vec![VERSION as u8, self.me as u8];
         p.extend((from as u32).to_le_bytes());
@@ -498,7 +532,7 @@ impl Session {
         }
         let u32_at = |i: usize| u32::from_le_bytes(p[i..i + 4].try_into().unwrap()) as i64;
         let them = p[1] as usize;
-        if them >= self.n || them == self.me {
+        if them >= self.n || them == self.me || self.stand[them] != them {
             return;
         }
         let mine = 22 + 6 * self.me;
@@ -567,6 +601,7 @@ impl Watch {
     pub fn new(mut s: Session) -> Watch {
         // (The tape has the two sides' buttons, whoever's they are.)
         s.n = 2;
+        s.stand = vec![0, 1];
         Watch { s, tape: VecDeque::new(), got: 0, filling: true, torn: false }
     }
 

@@ -56,9 +56,10 @@ impl Hud {
             let a = self.art.get_or_insert_with(|| Art::new(rom, gfx));
             let mut cv = Canvas::new(pw);
             cv.px.fill(0);
-            let text = a.cut(Font::Small, &note.to_uppercase(), pw as i32 - 24);
+            // (In the 4:3 middle: wide screen may be off.)
+            let text = a.cut(Font::Small, &note.to_uppercase(), 400 - 24);
             let w = a.width(Font::Small, &text) + 12;
-            let (x, y) = (pw as i32 - w - 4, H - 17);
+            let (x, y) = ((pw as i32 + 400) / 2 - w - 4, H - 17);
             solid(&mut cv, x, y, w, 14, 150, false);
             cv.small(a, x + 6, y + 3, &text, WHITE);
             solid(&mut cv, x, y, w, 14, 150, true);

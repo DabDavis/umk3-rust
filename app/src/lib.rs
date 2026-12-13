@@ -284,6 +284,8 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
     // --hd K (with --ppm, --every): the display list drawn K times larger
     // (OUT.FRAME.hd.ppm), vector mode's pictures in it.
     let hd: u32 = arg(args, "--hd").and_then(|v| v.parse().ok()).unwrap_or(0);
+    // UMK3_FROM=F: --every's frames only from frame F on.
+    let from: u64 = std::env::var("UMK3_FROM").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     let listmode = prep.vector_on || hd > 0;
     // Headless: vector results made at once (no plain first frames).
     // (UMK3_VECASYNC=1: made on a thread as in the window.)
@@ -360,7 +362,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                     }
                 }
             }
-            if let (Some(fd), true) = (fd, every > 0 && f % every == 0) {
+            if let (Some(fd), true) = (fd, every > 0 && f % every == 0 && f >= from) {
                 let w = m.board.picture_width();
                 let mut a = vec![0u8; w * HEIGHT * 4];
                 let mut b = vec![0u8; w * HEIGHT * 4];
@@ -530,7 +532,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
             let mut ups = Vec::new();
             let fd = prep.prepare(&m.board, &mut ups);
             match (fd, &ppm_out) {
-                (Some(fd), Some(p)) if hd > 0 && every > 0 && f % every == 0 => {
+                (Some(fd), Some(p)) if hd > 0 && every > 0 && f % every == 0 && f >= from => {
                     let (w, h) = (fd.width as usize * hd as usize, HEIGHT * hd as usize);
                     let mut c = vec![0u8; w * h * 4];
                     listgpu::raster_k(&fd, &mut atlas, &ups, hd, &mut c);
@@ -543,7 +545,7 @@ fn headless(o: &Opts, frames: u64, ppm_out: Option<String>, every: u64, args: &[
                 _ => listgpu::raster_atlas_only(&mut atlas, &ups),
             }
         }
-        if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0) {
+        if let (Some(p), true) = (&ppm_out, every > 0 && f % every == 0 && f >= from) {
             ppm(&mut m, &format!("{p}.{f:06}.ppm"));
         }
         feed(m.board.frames - 1, &mut m.board.ports);

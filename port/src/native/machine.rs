@@ -4716,6 +4716,7 @@ impl Board {
     /// before the real frame, so the walk moves objects as that will.
     fn wide_pass(&mut self) -> ((Vec<frame::Blit>, Vec<u64>), Vec<Option<(i16, i16)>>) {
         let frames = self.frames;
+        let erased = self.ram_w(frame::ERASE_ON) != 0;
         let Some(w) = self.wide.as_mut() else { return Default::default() };
         let margin = w.margin;
         // Stream only while the game streams too (its process runs every
@@ -4725,7 +4726,11 @@ impl Board {
         if n != w.streams {
             (w.streams, w.streamed_at) = (n, frames);
         }
-        let stream = frames.saturating_sub(w.streamed_at) <= 16;
+        // (And only on a screen erased each frame: streaming puts the
+        // layers' objects where the layers say, and the continue screen
+        // slides its backdrop in with erasing off; drawn where it will end
+        // up, it stayed under the slide.)
+        let stream = frames.saturating_sub(w.streamed_at) <= 16 && erased;
         let mut regs = self.dma;
         let no_mirror = super::env_flag!("UMK3_NOMIRROR").is_some();
         // No beam, interrupt or stale-word accounting for the pass.

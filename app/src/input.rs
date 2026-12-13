@@ -16,6 +16,11 @@ pub const LK: u16 = 1 << 8;
 pub const RUN: u16 = 1 << 9;
 pub const COIN: u16 = 1 << 10;
 pub const START: u16 = 1 << 11;
+/// A pad's right stick, as the stick's bits this far up in a pad's stick
+/// value (not a control: practice gives it to the other side).
+pub const RIGHT_STICK: u32 = 12;
+/// The left stick's bits of a pad's stick value.
+pub const STICK: u16 = UP | DOWN | LEFT | RIGHT;
 
 /// Keys by their code (the DOM's KeyboardEvent.code, winit's KeyCode names).
 pub const P1: [(&str, u16); 12] = [
@@ -373,8 +378,8 @@ impl Pads {
         changed
     }
 
-    /// The stick of player `n`'s pad (0 or 1) as control bits, and its
-    /// buttons ([`PAD_NAMES`]).
+    /// The stick of player `n`'s pad (0 or 1) as control bits (the right
+    /// stick's [`RIGHT_STICK`] above), and its buttons ([`PAD_NAMES`]).
     pub fn raw(&self, n: usize) -> (u16, u32) {
         use gilrs::{Axis, Button};
         let (Some(g), Some(id)) = (&self.gilrs, self.slot[n]) else { return (0, 0) };
@@ -398,6 +403,13 @@ impl Pads {
         }
         if y < -0.5 {
             b |= DOWN;
+        }
+        // The right stick, above the left's bits (practice's other side).
+        let (x, y) = (pad.value(Axis::RightStickX), pad.value(Axis::RightStickY));
+        for (on, bit) in [(x < -0.5, LEFT), (x > 0.5, RIGHT), (y > 0.5, UP), (y < -0.5, DOWN)] {
+            if on {
+                b |= bit << RIGHT_STICK;
+            }
         }
         let order = [
             (Button::South, 0),

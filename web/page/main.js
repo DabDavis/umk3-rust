@@ -103,7 +103,7 @@ function padLine(t) {
   clearTimeout(padNote);
   if (t && !showPads) padNote = setTimeout(() => { el.hidden = true; }, 8000);
 }
-// A pad's stick (the first four control bits) and its buttons, a bit each
+// A pad's stick (the first four control bits; the right stick's above) and its buttons, a bit each
 // by the standard layout's numbers (not the d-pad's; past 15 a pad's own).
 function padRead(p) {
   const on = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); };
@@ -141,6 +141,16 @@ function padRead(p) {
   if (ax(0) > 0.5) bits |= RIGHT;
   if (ax(1) < -0.5) bits |= UP;
   if (ax(1) > 0.5) bits |= DOWN;
+  // The right stick, twelve bits up (practice's other side): axes 2 and 3
+  // in the standard layout, 3 and 4 in Xbox order (2 a trigger).
+  const [rx, ry] = standard ? [2, 3] : p.axes.length >= 5 ? [3, 4] : [-1, -1];
+  const hat = padSeen.get(p.index)?.hat;
+  if (rx >= 0 && hat !== rx && hat !== ry) {
+    if (ax(rx) < -0.5) bits |= LEFT << 12;
+    if (ax(rx) > 0.5) bits |= RIGHT << 12;
+    if (ax(ry) < -0.5) bits |= UP << 12;
+    if (ax(ry) > 0.5) bits |= DOWN << 12;
+  }
   return [bits, buttons >>> 0];
 }
 function padsRead() {
@@ -163,7 +173,12 @@ window.addEventListener('gamepaddisconnected', (e) => { padSeen.delete(e.gamepad
 
 report.useGame({ running: () => document.body.classList.contains('playing'), state: () => report_state(), pause: (on) => pause(on) });
 
+// Wide screen (16:9) or the arcade's 4:3: the game's options switch it.
+const WIDE_KEY = 'umk3-wide';
+const loadWide = () => { try { return localStorage.getItem(WIDE_KEY) !== '0'; } catch { return true; } };
+
 window.umk3Page = {
+  saveWide: (on) => { try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch { /* not kept */ } },
   padBits: () => (report.reporting() ? [0, 0, 0, 0] : padsRead()),
   loadControls: () => { try { return localStorage.getItem(CONTROLS_KEY) || ''; } catch { return ''; } },
   saveControls: (t) => { try { localStorage.setItem(CONTROLS_KEY, t); } catch (e) { console.warn(`controls not kept: ${e}`); } },
@@ -289,7 +304,7 @@ $('gate').addEventListener('submit', async (e) => {
     const zip = new Uint8Array(await (await fileOf(picked)).arrayBuffer());
     const f2 = $('zip2').files[0];
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
-    start(zip, zip2, keptCmos(), $('wide').checked, false, levelPatch());
+    start(zip, zip2, keptCmos(), loadWide(), false, levelPatch());
     document.body.classList.add('playing');
     $('umk3').focus();
     net.invited();
