@@ -2749,7 +2749,11 @@ fn select_texture(w: &mut Wide, gfx: &mut [u8], palette: &[u16], out: &mut (Vec<
     if blits.iter().filter(|b| (b[W], b[H]) == PORTRAIT).count() < 20 || w.margin == 0 {
         return;
     }
-    let marble = |b: &frame::Blit, t: u64| t & 0xC000_0000 == 0 && b[W] >= 0x80 && b[COMMAND] & 0x0f != 0x0c;
+    // (Not an object's part: a fighter beside the grid is that wide in some
+    // poses, an arm out as he is picked; taken for marble, the texture went
+    // over the fighters' parts in the margins drawn before it, and was made
+    // again with him in it.)
+    let marble = |b: &frame::Blit, t: u64| t as u32 == 0 && b[W] >= 0x80 && b[COMMAND] & 0x0f != 0x0c;
     // The art: its pieces on the first page drawn.
     let Some(page0) = blits.iter().zip(tags.iter()).find(|(b, &t)| marble(b, t)).map(|(b, _)| b[YSTART] & 0x100) else { return };
     let pieces: Vec<frame::Blit> = blits.iter().zip(tags.iter()).filter(|(b, &t)| marble(b, t) && b[YSTART] & 0x100 == page0).map(|(b, _)| *b).collect();
