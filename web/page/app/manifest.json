@@ -2,7 +2,7 @@
   "name": "Ultimate Mortal Kombat 3 (umk3-rust)",
   "short_name": "UMK3",
   "description": "The arcade game's code rewritten in Rust, run natively: no emulated CPU. Starts from your own ROM set.",
-  "id": "../",
+  "id": "/umk3/",
   "start_url": "../",
   "scope": "../",
   "display": "fullscreen",
