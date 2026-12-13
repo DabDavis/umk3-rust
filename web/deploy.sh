@@ -11,6 +11,7 @@ BUILD="$(cat build.txt 2>/dev/null)"
 [ -n "$BUILD" ] && [ -d "v/$BUILD" ] || { echo "no build in web/dist: run web/build.sh" >&2; exit 1; }
 for f in "v/$BUILD"/*.js "v/$BUILD"/*.wasm index.html levels.html; do gzip -9 -k -f "$f"; done
 rsync -aR "v/$BUILD/" "$DEST"
+rsync -a app sw.js "$DEST"
 rsync -a index.html index.html.gz levels.html levels.html.gz "$DEST"
 # (What is new, last: the pages open are told of it.)
 rsync -a news.json "$DEST"

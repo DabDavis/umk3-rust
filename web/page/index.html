@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UMK3 native</title>
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="manifest" href="./app/manifest.json">
+<link rel="apple-touch-icon" href="./app/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="UMK3">
 <style>
   :root { color-scheme: dark; --bg: #0b0b0d; --panel: #16161a; --raised: #1f1f25; --line: #2e2e36; --text: #ececf0; --dim: #9d9daa; --accent: #d9a441; --bad: #e0745f; --good: #79c08a; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
@@ -83,7 +90,7 @@
     <input id="zip" type="file" accept=".zip">
     <div class="row again" id="again-row" hidden><button type="button" id="again"></button></div>
     <div class="note" id="zip-what"></div>
-    <label class="check" id="remember-row" hidden><input id="remember" type="checkbox"> Remember my ROM set in this browser</label>
+    <label class="check" id="remember-row" hidden><input id="remember" type="checkbox"> Remember my ROM set on this device</label>
     <details>
       <summary>A split set (umk3.zip without the shared chips)</summary>
       <label for="zip2">Its parent, mk3.zip</label>
@@ -103,6 +110,8 @@
     </details>
     <div class="error" id="error"></div>
     <div class="row"><button type="submit" id="go" class="primary" disabled>Loading…</button></div>
+    <div class="row install" id="install-row" hidden><button type="button" id="install">Install as an app</button></div>
+    <div class="note" id="install-ios" hidden>To install it as an app: Share, then Add to Home Screen.</div>
     <div class="note">Settings, audits and high scores are kept in this browser. <a href="./levels.html" style="color: var(--dim)">Level viewer and editor</a>. <button type="button" class="link report-open">Report a bug or ask for a feature</button>. Source: <a href="https://github.com/DabDavis/umk3-rust" target="_blank" rel="noopener" style="color: var(--dim)">umk3-rust</a>.</div>
   </form>
 </div>

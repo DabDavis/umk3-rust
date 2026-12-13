@@ -226,9 +226,11 @@ $('level-row').hidden = false;
 }
 const levelPatch = () => [...presets, ...customs].find((c) => c.key === $('level').value)?.patch;
 
-// ---- remembered ROM sets: a File System Access handle in IndexedDB
-// (Chromium), never the file itself.
-const canRemember = typeof window.showOpenFilePicker === 'function' && typeof indexedDB !== 'undefined';
+// ---- remembered ROM sets, in IndexedDB: a File System Access handle where
+// the browser has them (Chromium on computers), else the file itself
+// (phones, other browsers, the installed app). Kept on the device only.
+const canHandle = typeof window.showOpenFilePicker === 'function';
+const canRemember = typeof indexedDB !== 'undefined';
 function handleStore(mode, fn) {
   return new Promise((done) => {
     let open;
@@ -246,9 +248,17 @@ function handleStore(mode, fn) {
     };
   });
 }
-const keptHandle = () => handleStore('readonly', (s) => s.get('zip'));
-const keepHandle = (h) => handleStore('readwrite', (s) => s.put(h, 'zip'));
-const forgetHandle = () => handleStore('readwrite', (s) => s.delete('zip'));
+const keptHandle = (k = 'zip') => handleStore('readonly', (s) => s.get(k));
+const keepHandle = (h, k = 'zip') => handleStore('readwrite', (s) => s.put(h, k));
+const forgetHandle = () => handleStore('readwrite', (s) => { s.delete('zip2'); return s.delete('zip'); });
+// (A file kept as itself: the second chip set too, so a split set needs no choosing.)
+const keepFiles = () => {
+  if (!$('remember').checked || !(picked instanceof File)) return;
+  keepHandle(picked).then((r) => { if (r === null) console.warn('ROM set not kept'); });
+  const f2 = $('zip2').files[0];
+  if (f2) keepHandle(f2, 'zip2');
+};
+let keptZip2 = null;
 
 let picked = null; // a File, or a FileSystemFileHandle
 const go = $('go');
@@ -262,13 +272,16 @@ $('zip').addEventListener('change', () => {
   picked = $('zip').files[0] || null;
   $('again-row').hidden = true;
   $('zip-what').textContent = picked ? `${picked.name}, ${(picked.size / 1048576).toFixed(1)} MB` : '';
+  keepFiles();
   update();
 });
+$('zip2').addEventListener('change', keepFiles);
 
 if (canRemember) {
   $('remember-row').hidden = false;
-  keptHandle().then((h) => {
+  Promise.all([keptHandle(), keptHandle('zip2')]).then(([h, h2]) => {
     if (!h) return;
+    keptZip2 = h2 instanceof File ? h2 : null;
     $('remember').checked = true;
     $('again').textContent = `Start with ${h.name} (remembered)`;
     $('again-row').hidden = false;
@@ -276,20 +289,25 @@ if (canRemember) {
     update();
     $('again').onclick = () => $('gate').requestSubmit();
   });
-  // ticked: the file is chosen through the picker that gives a handle
-  $('zip').addEventListener('click', async (e) => {
-    if (!$('remember').checked) return;
-    e.preventDefault();
-    try {
-      const [h] = await showOpenFilePicker({ types: [{ description: 'ROM set', accept: { 'application/zip': ['.zip'] } }] });
-      picked = h;
-      await keepHandle(h);
-      $('zip-what').textContent = `${h.name} (remembered)`;
-      $('again-row').hidden = true;
-      update();
-    } catch { /* cancelled */ }
+  // ticked, where there are handles: the file is chosen through the picker that gives one
+  if (canHandle) {
+    $('zip').addEventListener('click', async (e) => {
+      if (!$('remember').checked) return;
+      e.preventDefault();
+      try {
+        const [h] = await showOpenFilePicker({ types: [{ description: 'ROM set', accept: { 'application/zip': ['.zip'] } }] });
+        picked = h;
+        await keepHandle(h);
+        $('zip-what').textContent = `${h.name} (remembered)`;
+        $('again-row').hidden = true;
+        update();
+      } catch { /* cancelled */ }
+    });
+  }
+  $('remember').addEventListener('change', () => {
+    if ($('remember').checked) keepFiles();
+    else { forgetHandle(); keptZip2 = null; }
   });
-  $('remember').addEventListener('change', () => { if (!$('remember').checked) forgetHandle(); });
 }
 
 async function fileOf(p) {
@@ -309,7 +327,7 @@ $('gate').addEventListener('submit', async (e) => {
   startAudio();
   try {
     const zip = new Uint8Array(await (await fileOf(picked)).arrayBuffer());
-    const f2 = $('zip2').files[0];
+    const f2 = $('zip2').files[0] || keptZip2;
     const zip2 = f2 ? new Uint8Array(await f2.arrayBuffer()) : undefined;
     start(zip, zip2, keptCmos(), loadWide(), false, levelPatch());
     document.body.classList.add('playing');
@@ -334,3 +352,28 @@ init().then(() => {
 }).catch((e) => {
   status(`The game did not load: ${e}. A browser from 2025 or later is needed (WebAssembly exception handling).`);
 });
+
+// ---- installing as an app (app/manifest.json; sw.js keeps the files for
+// playing with no network)
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn(`no service worker: ${e}`));
+}
+{
+  const installed = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  let asked = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    asked = e;
+    $('install-row').hidden = false;
+  });
+  $('install').onclick = async () => {
+    if (!asked) return;
+    asked.prompt();
+    await asked.userChoice.catch(() => {});
+    asked = null;
+    $('install-row').hidden = true;
+  };
+  addEventListener('appinstalled', () => { $('install-row').hidden = true; });
+  // iPhone and iPad: no prompt to offer, only the Share menu
+  if (!installed() && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('install-ios').hidden = false;
+}

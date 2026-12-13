@@ -29,7 +29,7 @@ if command -v wasm-opt >/dev/null; then
     done
 fi
 cp web/page/main.js web/page/report.js web/page/net.js web/page/sound.js web/page/vworker.js web/page/levels.js web/page/icon.svg "$STAGE/"
-BUILD="$( { (cd "$STAGE" && sha256sum -- *); sha256sum < web/page/index.html; sha256sum < web/page/levels.html; } | sha256sum | cut -c1-12)"
+BUILD="$( { (cd "$STAGE" && sha256sum -- *); cat web/page/index.html web/page/levels.html web/page/sw.js web/page/app/manifest.json | sha256sum; } | sha256sum | cut -c1-12)"
 mkdir -p web/dist/v
 mv "$STAGE" "web/dist/v/$BUILD"
 sed -e "s|src=\"\./main\.js\"|src=\"./v/$BUILD/main.js\"|" -e "s|href=\"\./icon\.svg\"|href=\"./v/$BUILD/icon.svg\"|" web/page/index.html > web/dist/index.html
@@ -38,5 +38,11 @@ grep -q "src=\"./v/$BUILD/main.js\"" web/dist/index.html || { echo "web/page/ind
 sed -e "s|src=\"\./levels\.js\"|src=\"./v/$BUILD/levels.js\"|" -e "s|href=\"\./icon\.svg\"|href=\"./v/$BUILD/icon.svg\"|" web/page/levels.html > web/dist/levels.html
 grep -q "src=\"./v/$BUILD/levels.js\"" web/dist/levels.html || { echo "web/page/levels.html: its script is not ./levels.js" >&2; exit 1; }
 cp app/news.json web/dist/news.json
+# Installing as an app: the manifest and icons, and the service worker that
+# keeps this build's files (its name and file list filled in).
+mkdir -p web/dist/app
+cp web/page/app/manifest.json web/page/app/*.png web/dist/app/
+FILES="$(cd "web/dist/v/$BUILD" && ls -1 | sed 's/.*/"&"/' | paste -sd, -)"
+sed -e "s|__BUILD__|$BUILD|" -e "s|__FILES__|[$FILES]|" web/page/sw.js > web/dist/sw.js
 echo "$BUILD" > web/dist/build.txt
 ls -la web/dist "web/dist/v/$BUILD"
