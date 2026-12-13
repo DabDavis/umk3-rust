@@ -256,7 +256,8 @@ is the activity, and `app/src/android.rs` its other half over JNI:
 arm64 builds always have NEON, and the compiler's vectorised loops use it. The APK is
 signed with the key at `~/.config/umk3-android/umk3.jks` (made the first time,
 its password beside it): an update installs over an older APK only with the same key,
-so keep it. A debug build (`--debug`) takes `UMK3_*` settings from the start's
+so keep it. `android/deploy.sh` puts the APK beside the browser page
+(https://texturepacks.art/umk3/umk3-android.apk), which links it. A debug build (`--debug`) takes `UMK3_*` settings from the start's
 extras: `adb shell am start -n io.github.dabdavis.umk3/.UmkActivity -e UMK3_ZIP
 /data/local/tmp/umk3.zip`.
 
