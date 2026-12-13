@@ -318,6 +318,8 @@ impl Pads {
     pub fn new() -> Pads {
         // (UMK3_NOPADS=1: none, for checks.)
         let gilrs = match gilrs::Gilrs::new() {
+            // (Android's come from the activity: android.rs.)
+            _ if cfg!(target_os = "android") => None,
             _ if std::env::var_os("UMK3_NOPADS").is_some() => None,
             Ok(g) => Some(g),
             Err(e) => {
@@ -348,12 +350,18 @@ impl Pads {
     }
 
     /// Whether a pad is connected.
+    #[cfg_attr(target_os = "android", allow(unreachable_code, unused_variables, unused_mut))]
     pub fn any(&self) -> bool {
+        #[cfg(target_os = "android")]
+        return crate::android::pads_any();
         self.slot.iter().any(|s| s.is_some())
     }
 
     /// Takes the pending events; true when anything changed.
+    #[cfg_attr(target_os = "android", allow(unreachable_code, unused_variables, unused_mut))]
     pub fn poll(&mut self) -> bool {
+        #[cfg(target_os = "android")]
+        return crate::android::pads_changed();
         let mut changed = false;
         let mut events = Vec::new();
         if let Some(g) = &mut self.gilrs {
@@ -380,7 +388,10 @@ impl Pads {
 
     /// The stick of player `n`'s pad (0 or 1) as control bits (the right
     /// stick's [`RIGHT_STICK`] above), and its buttons ([`PAD_NAMES`]).
+    #[cfg_attr(target_os = "android", allow(unreachable_code, unused_variables, unused_mut))]
     pub fn raw(&self, n: usize) -> (u16, u32) {
+        #[cfg(target_os = "android")]
+        return crate::android::pad_raw(n);
         use gilrs::{Axis, Button};
         let (Some(g), Some(id)) = (&self.gilrs, self.slot[n]) else { return (0, 0) };
         let Some(pad) = g.connected_gamepad(id) else { return (0, 0) };

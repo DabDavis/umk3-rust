@@ -68,6 +68,13 @@ struct Shared {
     /// game frame's list (frame number; None: not drawable). One lock, so
     /// the window never takes a list without the sprites it uses.
     list: Mutex<(Vec<crate::listgpu::Upload>, Option<(u64, Option<crate::listgpu::FrameData>)>)>,
+    /// The drawing thread is to end (the window's surface is going: Android's app to the back).
+    draw_stop: AtomicBool,
+    /// A new drawing thread has an empty atlas: the sprites are sent again.
+    atlas_lost: AtomicBool,
+    /// What is laid over the whole window from now on (the touch screen's
+    /// controls; Some(None): nothing), until the drawing thread takes it.
+    screen: Mutex<Option<Option<(u32, u32, Vec<u8>)>>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -114,6 +121,9 @@ fn open_report() {
 
 /// A page, in the browser.
 pub fn browse(url: &str) {
+    #[cfg(target_os = "android")]
+    return crate::android::open_link(url);
+    #[allow(unreachable_code)]
     let r = if cfg!(target_os = "windows") {
         std::process::Command::new("explorer").arg(url).spawn()
     } else if cfg!(target_os = "macos") {
@@ -236,6 +246,10 @@ impl Pacer {
             let mut ups = Vec::new();
             let mut f = None;
             if use_list {
+                if self.shared.atlas_lost.swap(false, Ordering::Relaxed) {
+                    self.prep.start_over(&mut ups);
+                    self.hud = Default::default();
+                }
                 self.prep.set_vector(self.shared.vector.load(Ordering::Relaxed), &mut ups);
                 f = self.prep.prepare(b, &mut ups);
             }
@@ -249,6 +263,14 @@ impl Pacer {
             let mut l = self.shared.list.lock().unwrap();
             l.0.extend(ups);
             l.1 = Some((self.shown, f));
+        }
+        // (Android: the app in the back waits, but for a match.)
+        #[cfg(target_os = "android")]
+        if !online && crate::android::hidden() {
+            while crate::android::hidden() && !self.shared.quit.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            self.next = Instant::now();
         }
         if !fast {
             let now = Instant::now();
@@ -281,6 +303,28 @@ const PRESS_AFTER: u32 = 150;
 /// here), says on `ready` whether that worked, then runs frames until
 /// the window closes or the game stops.
 fn run_game(opts: Arc<Opts>, shared: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
+    // (Android: the ROM set asked for in the activity's picker, kept for next time.)
+    #[cfg(target_os = "android")]
+    let opts = if opts.zip.is_none() {
+        let mut note = None;
+        loop {
+            let Some(z) = crate::android::pick_rom(note.as_deref()) else {
+                let _ = ready.send(Err(String::new()));
+                return;
+            };
+            match crate::rom_ok(&z) {
+                Ok(()) => {
+                    if let Some(p) = crate::config("rom.txt") {
+                        let _ = std::fs::write(p, &z);
+                    }
+                    break Arc::new(Opts { zip: Some(z), ..(*opts).clone() });
+                }
+                Err(e) => note = Some(format!("That is not the set: {e}")),
+            }
+        }
+    } else {
+        opts
+    };
     let mut machine = match crate::load(&opts) {
         Ok(m) => m,
         Err(e) => {
@@ -411,6 +455,14 @@ struct App {
     at: (f64, f64),
     stopped_shown: bool,
     error: Option<String>,
+    /// The touch screen's controls, and whether they are shown (until a
+    /// key or a pad is used; a touch shows them again).
+    touch: crate::touch::Touch,
+    touch_on: bool,
+    /// Whether they are drawn now.
+    touch_drawn: bool,
+    /// The game thread's word that it started, when not waited for (Android).
+    ready: Option<mpsc::Receiver<Result<(), String>>>,
 }
 
 impl App {
@@ -447,6 +499,83 @@ impl App {
         q.push(Input::Point(x, y, pressed, wheel));
     }
 
+    /// A key pressed or let go.
+    fn key(&mut self, el: &ActiveEventLoop, k: KeyCode, pressed: bool, repeat: bool, text: String) {
+        if pressed {
+            let binding = *self.shared.bind.lock().unwrap();
+            if let (Bind::Wait(slot), false) = (binding, repeat) {
+                if k == KeyCode::Escape {
+                    *self.shared.bind.lock().unwrap() = Bind::Done;
+                } else if !input::Controls::is_pad(slot) {
+                    self.bind(|c, s| c.set_key(s, &format!("{k:?}")));
+                }
+            } else if self.whose() != Whose::Game as u8 && !is_f(k) {
+                // (Held, a key repeats only for the lobby's typing.)
+                if !repeat || self.whose() == Whose::Lobby as u8 {
+                    self.shared.inputs.lock().unwrap().push(Input::Key(format!("{k:?}"), text));
+                }
+            } else if k == KeyCode::Escape {
+                el.exit();
+            }
+            if k == KeyCode::F11 && !repeat {
+                if let Some(w) = &self.window {
+                    w.set_fullscreen(if w.fullscreen().is_some() { None } else { Some(Fullscreen::Borderless(None)) });
+                }
+            }
+            if k == KeyCode::F3 && !repeat {
+                open_report();
+            }
+            if k == KeyCode::F7 && !repeat {
+                let v = (self.shared.filter.load(Ordering::Relaxed) + 1) % 3;
+                self.shared.filter.store(v, Ordering::Relaxed);
+            }
+            if k == KeyCode::F8 && !repeat {
+                let v = !self.shared.vector.load(Ordering::Relaxed);
+                self.shared.vector.store(v, Ordering::Relaxed);
+            }
+            if k == KeyCode::F9 && !repeat {
+                let v = !self.shared.use_list.load(Ordering::Relaxed);
+                self.shared.use_list.store(v, Ordering::Relaxed);
+            }
+            self.keys.insert(k);
+        } else {
+            self.keys.remove(&k);
+        }
+        self.keys_changed();
+    }
+
+    /// A finger on the touch screen (window pixels): the controls, or the
+    /// lobby's pointer.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    fn finger(&mut self, id: u64, phase: u8, at: [f32; 2]) {
+        self.touch_on = true;
+        if self.whose() == Whose::Lobby as u8 {
+            self.at = (at[0] as f64, at[1] as f64);
+            self.point(phase == 0, 0);
+            return;
+        }
+        self.touch.finger(id, phase, at);
+        self.keys_changed();
+    }
+
+    /// The touch controls' picture to the drawing thread, as it changes.
+    fn draw_touch(&mut self) {
+        let on = self.touch_on && self.whose() == Whose::Game as u8;
+        if on != self.touch_drawn {
+            self.touch_drawn = on;
+            if !on {
+                *self.shared.screen.lock().unwrap() = Some(None);
+            } else {
+                self.touch.redraw();
+            }
+        }
+        if on {
+            if let Some(p) = self.touch.picture() {
+                *self.shared.screen.lock().unwrap() = Some(Some(p));
+            }
+        }
+    }
+
     fn keys_changed(&self) {
         let whose = self.whose();
         if whose == Whose::Lobby as u8 || whose == Whose::Watch as u8 {
@@ -462,6 +591,7 @@ impl App {
                 let (stick, buttons) = self.pads.raw(n);
                 stick & input::STICK | c.pad_bits(n, buttons) | c.key_bits(n, |k| held.iter().any(|h| h == k))
             });
+            bits[0] |= self.touch.bits();
             // Practice: a right stick moves the other side.
             if let Some(d) = self.shared.dummy.load(Ordering::Relaxed).checked_sub(1) {
                 bits[d as usize % 2] |= (self.pads.raw(0).0 | self.pads.raw(1).0) >> input::RIGHT_STICK & input::STICK;
@@ -472,7 +602,7 @@ impl App {
         if whose == Whose::Match as u8 {
             let c = self.shared.controls.lock().unwrap();
             let pad = |n: usize| { let (s, b) = self.pads.raw(n); s & input::STICK | c.pad_bits(n, b) };
-            let b = c.key_bits(0, |k| held.iter().any(|h| h == k)) | pad(0) | pad(1);
+            let b = c.key_bits(0, |k| held.iter().any(|h| h == k)) | pad(0) | pad(1) | self.touch.bits();
             self.shared.ports.lock().unwrap().set(input::ports(b, 0, false, false));
             return;
         }
@@ -496,7 +626,7 @@ struct Renderer {
 
 impl Renderer {
     fn run(mut self) {
-        while !self.shared.quit.load(Ordering::Relaxed) {
+        while !self.shared.quit.load(Ordering::Relaxed) && !self.shared.draw_stop.load(Ordering::Relaxed) {
             if let Some((w, h)) = self.shared.size.lock().unwrap().take() {
                 self.gpu.resize(w, h);
                 self.shown = u64::MAX;
@@ -523,6 +653,9 @@ impl Renderer {
         }
         if let Some(strip) = self.shared.hud.lock().unwrap().take() {
             g.overlay(strip.as_deref());
+        }
+        if let Some(pic) = self.shared.screen.lock().unwrap().take() {
+            g.screen_overlay(pic.as_ref().map(|(w, h, px)| (*w, *h, px.as_slice())));
         }
         let (ups, list) = {
             let mut l = self.shared.list.lock().unwrap();
@@ -551,17 +684,32 @@ impl ApplicationHandler for App {
         if self.render.is_some() {
             return;
         }
-        let attrs = Window::default_attributes().with_title("UMK3").with_inner_size(LogicalSize::new((600.0 * 4.0 / 3.0 * if self.shared.wide.load(Ordering::Relaxed) { self.pw as f64 / 400.0 } else { 1.0 }).round(), 600.0));
-        let window = match el.create_window(attrs) {
-            Ok(w) => Arc::new(w),
-            Err(e) => {
-                self.error = Some(format!("window: {e}"));
-                el.exit();
-                return;
+        // (Android: the window comes back with a new surface; a new
+        // drawing thread starts with an empty atlas.)
+        let again = self.window.is_some();
+        let window = match self.window.clone() {
+            Some(w) => w,
+            None => {
+                let attrs = Window::default_attributes().with_title("UMK3").with_inner_size(LogicalSize::new((600.0 * 4.0 / 3.0 * if self.shared.wide.load(Ordering::Relaxed) { self.pw as f64 / 400.0 } else { 1.0 }).round(), 600.0));
+                match el.create_window(attrs) {
+                    Ok(w) => Arc::new(w),
+                    Err(e) => {
+                        self.error = Some(format!("window: {e}"));
+                        el.exit();
+                        return;
+                    }
+                }
             }
         };
+        self.shared.draw_stop.store(false, Ordering::Relaxed);
+        if again {
+            self.shared.atlas_lost.store(true, Ordering::Relaxed);
+            *self.shared.hud.lock().unwrap() = None;
+            self.touch_drawn = false;
+        }
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(window.clone())));
         let size = window.inner_size();
+        self.touch.resize(size.width, size.height);
         let w2 = window.clone();
         self.window = Some(window.clone());
         match pollster::block_on(Gpu::new(instance, window.into(), (size.width, size.height), self.pw as u32, Some(Box::new(move || w2.pre_present_notify())))) {
@@ -590,58 +738,17 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
                 *self.shared.size.lock().unwrap() = Some((s.width, s.height));
+                self.touch.resize(s.width, s.height);
+                self.touch_drawn = false;
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(k) = event.physical_key {
-                    match event.state {
-                        ElementState::Pressed => {
-                            let binding = *self.shared.bind.lock().unwrap();
-                            if let (Bind::Wait(slot), false) = (binding, event.repeat) {
-                                if k == KeyCode::Escape {
-                                    *self.shared.bind.lock().unwrap() = Bind::Done;
-                                } else if !input::Controls::is_pad(slot) {
-                                    self.bind(|c, s| c.set_key(s, &format!("{k:?}")));
-                                }
-                            } else if self.whose() != Whose::Game as u8 && !is_f(k) {
-                                let key = match &event.logical_key {
-                                    Key::Character(s) => s.to_string(),
-                                    Key::Named(NamedKey::Space) => " ".into(),
-                                    _ => String::new(),
-                                };
-                                // (Held, a key repeats only for the lobby's typing.)
-                                if !event.repeat || self.whose() == Whose::Lobby as u8 {
-                                    self.shared.inputs.lock().unwrap().push(Input::Key(format!("{k:?}"), key));
-                                }
-                            } else if k == KeyCode::Escape {
-                                el.exit();
-                            }
-                            if k == KeyCode::F11 && !event.repeat {
-                                if let Some(w) = &self.window {
-                                    w.set_fullscreen(if w.fullscreen().is_some() { None } else { Some(Fullscreen::Borderless(None)) });
-                                }
-                            }
-                            if k == KeyCode::F3 && !event.repeat {
-                                open_report();
-                            }
-                            if k == KeyCode::F7 && !event.repeat {
-                                let v = (self.shared.filter.load(Ordering::Relaxed) + 1) % 3;
-                                self.shared.filter.store(v, Ordering::Relaxed);
-                            }
-                            if k == KeyCode::F8 && !event.repeat {
-                                let v = !self.shared.vector.load(Ordering::Relaxed);
-                                self.shared.vector.store(v, Ordering::Relaxed);
-                            }
-                            if k == KeyCode::F9 && !event.repeat {
-                                let v = !self.shared.use_list.load(Ordering::Relaxed);
-                                self.shared.use_list.store(v, Ordering::Relaxed);
-                            }
-                            self.keys.insert(k);
-                        }
-                        ElementState::Released => {
-                            self.keys.remove(&k);
-                        }
-                    }
-                    self.keys_changed();
+                    let text = match &event.logical_key {
+                        Key::Character(s) => s.to_string(),
+                        Key::Named(NamedKey::Space) => " ".into(),
+                        _ => String::new(),
+                    };
+                    self.key(el, k, event.state == ElementState::Pressed, event.repeat, text);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -668,7 +775,36 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        // (Android: the game thread's start, not waited for.)
+        if let Some(rx) = &self.ready {
+            match rx.try_recv() {
+                Ok(Ok(())) => self.ready = None,
+                Ok(Err(e)) => {
+                    if !e.is_empty() {
+                        self.error = Some(e);
+                    }
+                    el.exit();
+                    return;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    el.exit();
+                    return;
+                }
+            }
+        }
+        #[cfg(target_os = "android")]
+        for e in crate::android::take() {
+            match e {
+                crate::android::Event::Touch { id, phase, at } => self.finger(id, phase, at),
+                crate::android::Event::Key { key, down, repeat } => {
+                    self.touch_on = false;
+                    self.key(el, key, down, repeat, String::new());
+                }
+            }
+        }
         if self.pads.poll() {
+            self.touch_on = false;
             let raw = [self.pads.raw(0), self.pads.raw(1)];
             *self.shared.pads.lock().unwrap() = raw;
             let now = [raw[0].1, raw[1].1];
@@ -696,11 +832,28 @@ impl ApplicationHandler for App {
             if let Some(w) = &self.window {
                 w.set_title("UMK3 - stopped, see the terminal");
             }
+            #[cfg(target_os = "android")]
+            if let Some(why) = self.shared.stopped.lock().unwrap().clone() {
+                crate::complain(&format!("The game stopped: {why}"));
+            }
         }
+        self.draw_touch();
         // (Keys come as events; gamepads are looked at this often, with
         // none only for one being plugged in.)
         let wait = if self.pads.any() { 2 } else if whose != 0 { 16 } else { 100 };
         el.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(wait)));
+    }
+
+    /// Android: the app to the back, its surface going: the drawing thread
+    /// ends with it (resumed starts another).
+    fn suspended(&mut self, _el: &ActiveEventLoop) {
+        self.shared.draw_stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.render.take() {
+            let _ = t.join();
+        }
+        self.touch.clear();
+        self.keys.clear();
+        self.keys_changed();
     }
 
     /// The renderer ends while its window and display are still there.
@@ -733,6 +886,9 @@ pub fn play(opts: Opts) -> ExitCode {
         inputs: Default::default(),
         pads: Default::default(),
         list: Mutex::new((Vec::new(), None)),
+        draw_stop: AtomicBool::new(false),
+        atlas_lost: AtomicBool::new(false),
+        screen: Mutex::new(None),
     });
     let (tx, rx) = mpsc::channel();
     let game = {
@@ -755,11 +911,29 @@ pub fn play(opts: Opts) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    if let Ok(Err(e)) | Err(e) = rx.recv().map_err(|e| e.to_string()) {
-        crate::complain(&e);
-        return ExitCode::FAILURE;
+    // (Android: the window's loop at once, its callbacks answered while the
+    // ROM set is asked for and loaded; the start is looked at there.)
+    let ready = if cfg!(target_os = "android") {
+        Some(rx)
+    } else {
+        if let Ok(Err(e)) | Err(e) = rx.recv().map_err(|e| e.to_string()) {
+            crate::complain(&e);
+            return ExitCode::FAILURE;
+        }
+        None
+    };
+    #[cfg(target_os = "android")]
+    let el = {
+        use winit::platform::android::EventLoopBuilderExtAndroid;
+        EventLoop::builder().with_android_app(crate::android::app()).build()
+    };
+    #[cfg(not(target_os = "android"))]
+    let el = EventLoop::new();
+    #[cfg(target_os = "android")]
+    if let Ok(el) = &el {
+        crate::android::set_waker(el.create_proxy());
     }
-    let el = match EventLoop::new() {
+    let el = match el {
         Ok(el) => el,
         Err(e) => {
             crate::complain(&format!("event loop: {e}"));
@@ -780,6 +954,10 @@ pub fn play(opts: Opts) -> ExitCode {
         pw,
         stopped_shown: false,
         error: None,
+        touch: Default::default(),
+        touch_on: cfg!(target_os = "android"),
+        touch_drawn: false,
+        ready,
     };
     let r = el.run_app(&mut app);
     shared.quit.store(true, Ordering::Relaxed);

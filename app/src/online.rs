@@ -108,6 +108,7 @@ pub struct Online {
     up: bool,
     /// The pads as last seen, and when a direction held counts again.
     nav: (u32, Instant),
+    #[cfg(not(target_os = "android"))]
     clipboard: Option<arboard::Clipboard>,
     /// The site's copy of what is new, from time to time.
     news: std::sync::mpsc::Receiver<String>,
@@ -141,6 +142,7 @@ impl Online {
             join: String::new(),
             up: false,
             nav: (0, now),
+            #[cfg(not(target_os = "android"))]
             clipboard: None,
             last: String::new(),
         }
@@ -241,10 +243,18 @@ impl Online {
 
     fn invite(&mut self, code: &str) {
         let link = format!("{PAGE}?join={code}");
-        if self.clipboard.is_none() {
-            self.clipboard = arboard::Clipboard::new().ok();
-        }
-        let ok = self.clipboard.as_mut().is_some_and(|c| c.set_text(link).is_ok());
+        #[cfg(target_os = "android")]
+        let ok = {
+            crate::android::copy_text(&link);
+            true
+        };
+        #[cfg(not(target_os = "android"))]
+        let ok = {
+            if self.clipboard.is_none() {
+                self.clipboard = arboard::Clipboard::new().ok();
+            }
+            self.clipboard.as_mut().is_some_and(|c| c.set_text(link).is_ok())
+        };
         let text = if ok { "The link is copied: send it to someone.".to_string() } else { format!("Tell them the code: {code}") };
         self.lobby.say(&text, false);
     }

@@ -5,6 +5,18 @@ edition = "2021"
 license = "MIT"
 description = "UMK3 run natively: the rewritten game code, drawn with wgpu"
 
+# Android (`android/`, README "Android"): the game as the library the
+# activity loads, only when asked for:
+# `cargo build -p umk3 --example umk3-android --features android`.
+[features]
+android = []
+
+[[example]]
+name = "umk3-android"
+path = "src/android_main.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
 [dependencies]
 umk3-port = { path = "../port" }
 wgpu = { version = "31", default-features = false, features = ["std", "wgsl"] }
@@ -17,7 +29,7 @@ etagere = "0.3"
 wgpu = "31"
 pollster = "0.4"
 winit = "0.30"
-cpal = "0.15"
+cpal = "0.16"
 # Online play (line.rs): the lobby's WebSocket, and WebRTC as the browsers'.
 tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
@@ -29,9 +41,18 @@ serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 # The updater (update.rs): a download held to its hash.
 sha2 = "0.10"
-# The ROM set's file dialog; the invite link.
+
+# The ROM set's file dialog; the invite link. (On Android the activity's.)
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
 rfd = { version = "0.18" }
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+
+# Android: winit on the platform's NativeActivity, and JNI both ways between
+# the game and its activity (android.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30", features = ["android-native-activity"] }
+jni = "0.21"
+libc = "0.2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # WebGL2 only: wgpu's WebGPU backend's closures are not unwind-safe, which

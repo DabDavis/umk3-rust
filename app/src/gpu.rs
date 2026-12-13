@@ -217,6 +217,8 @@ pub struct Gpu {
     over: Option<(wgpu::Texture, wgpu::BindGroup, u32)>,
     over_on: bool,
     p_over: wgpu::RenderPipeline,
+    /// What is laid over the whole window (the touch screen's controls), if anything.
+    screen: Option<(wgpu::Texture, wgpu::BindGroup, [u32; 2])>,
     /// The adapter and its backend, for the page's status line.
     adapter: String,
 }
@@ -349,7 +351,7 @@ impl Gpu {
         let list = crate::listgpu::ListGpu::new(&device, format);
         let info = adapter.get_info();
         let adapter = format!("{} ({:?})", info.name, info.backend);
-        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, crop: 0, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over }
+        Gpu { adapter, notify: None, surface: None, device, queue, config, pipeline, texture, bind, pw, crop: 0, format, list, filter: Filter::Crt, layout, sampler, pl, pl2, passes: None, over: None, over_on: false, p_over, screen: None }
     }
 
     pub fn adapter_name(&self) -> &str {
@@ -399,6 +401,35 @@ impl Gpu {
         }
         let Some((tex, ..)) = &self.over else { return };
         let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(self.pw * 4), rows_per_image: Some(rows) };
+        self.queue.write_texture(tex.as_image_copy(), rgba, layout, size);
+    }
+
+    /// What is laid over the whole window from now on (RGBA of `w` x `h`,
+    /// stretched to it), if anything.
+    pub fn screen_overlay(&mut self, pic: Option<(u32, u32, &[u8])>) {
+        let Some((w, h, rgba)) = pic else {
+            self.screen = None;
+            return;
+        };
+        let size = wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 };
+        if self.screen.as_ref().is_none_or(|o| o.2 != [w, h]) {
+            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("screen overlay"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+            let bind = bind_group(&self.device, &self.layout, &view, &self.sampler);
+            self.screen = Some((tex, bind, [w, h]));
+        }
+        let Some((tex, ..)) = &self.screen else { return };
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) };
         self.queue.write_texture(tex.as_image_copy(), rgba, layout, size);
     }
 
@@ -519,6 +550,12 @@ impl Gpu {
             }
             if ps.is_none() {
                 lay(&mut pass, &self.p_over, [(w - vw) / 2.0, (h - vh) / 2.0, vw, vh]);
+            }
+            if let Some((_, bind, _)) = &self.screen {
+                pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
+                pass.set_pipeline(&self.p_over);
+                pass.set_bind_group(0, bind, &[]);
+                pass.draw(0..3, 0..1);
             }
         }
         self.queue.submit([enc.finish()]);

@@ -201,6 +201,11 @@ impl Prep {
         ups.push(Upload::Reset);
     }
 
+    /// The atlas starts over (a new drawing thread's is empty).
+    pub fn start_over(&mut self, ups: &mut Vec<Upload>) {
+        self.reset(ups);
+    }
+
     /// Switches vector mode (the atlas starts over).
     pub fn set_vector(&mut self, on: bool, ups: &mut Vec<Upload>) {
         if on != self.vector_on {

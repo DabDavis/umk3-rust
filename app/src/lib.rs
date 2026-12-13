@@ -20,6 +20,8 @@
 //!   P2  I J K L move   U HP  O BL  P HK   7 LP  8 RN  9 LK   6 coin  2 start
 //!   F2 test   F3 service coin   Tab fast-forward   F7 filter (CRT, off, soft)   F8 vector mode   F9 GPU/CPU drawing   Esc quit
 
+#[cfg(target_os = "android")]
+pub mod android;
 #[cfg(not(target_arch = "wasm32"))]
 mod audio;
 pub mod bot;
@@ -34,6 +36,8 @@ pub mod net;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod online;
 pub mod sprite;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod touch;
 pub mod vecmode;
 pub mod roms;
 pub mod script;
@@ -45,6 +49,7 @@ mod window;
 use std::process::ExitCode;
 use umk3_port::native::machine::{Board, Machine, Stop, HEIGHT, WIDTH};
 
+#[derive(Clone)]
 pub struct Opts {
     /// The MAME ROM set (comma-separated zips), instead of prog/gfx/snd.
     pub zip: Option<String>,
@@ -602,22 +607,39 @@ pub fn config(file: &str) -> Option<std::path::PathBuf> {
 /// there may be none.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn complain(why: &str) {
-    use std::io::IsTerminal;
     eprintln!("{why}");
+    #[cfg(target_os = "android")]
+    android::fatal(why);
+    #[cfg(not(target_os = "android"))]
+    complain_box(why);
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+fn complain_box(why: &str) {
+    use std::io::IsTerminal;
     if !std::io::stderr().is_terminal() && std::env::var_os("UMK3_NODIALOG").is_none() {
         rfd::MessageDialog::new().set_title("UMK3").set_description(why).set_level(rfd::MessageLevel::Error).show();
     }
 }
 
+#[cfg(target_os = "android")]
+fn find_zip() -> Result<String, String> {
+    Err("no ROM set".into())
+}
+
+/// Whether `z` (comma-separated zips) holds the ROM set.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn rom_ok(z: &str) -> Result<(), String> {
+    let data: Vec<Vec<u8>> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect::<Result<_, _>>()?;
+    roms::from_zips(&data.iter().map(Vec::as_slice).collect::<Vec<_>>()).map(drop)
+}
+
 /// The ROM set, when none is named: umk3.zip (and mk3.zip, of a split set)
 /// beside the program, here, or where it was last time; else the player
 /// is asked.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn find_zip() -> Result<String, String> {
-    let good = |z: &str| {
-        let data: Result<Vec<Vec<u8>>, String> = z.split(',').map(|p| std::fs::read(p).map_err(|e| format!("{p}: {e}"))).collect();
-        data.and_then(|d| roms::from_zips(&d.iter().map(Vec::as_slice).collect::<Vec<_>>()).map(drop))
-    };
+    let good = rom_ok;
     let kept = config("rom.txt");
     let mut tries: Vec<String> = kept.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| s.trim().to_string()).into_iter().collect();
     let mut dirs = vec![];
@@ -747,6 +769,35 @@ pub fn cli() -> ExitCode {
             code
         }
     }
+}
+
+/// The Android app's run (android.rs): the window's, with its settings in
+/// the app's files; the ROM set kept from the last time ($UMK3_ZIP in a
+/// debug build's start), else asked for once the window is up.
+#[cfg(target_os = "android")]
+pub fn play_android() -> ExitCode {
+    let zip = std::env::var("UMK3_ZIP")
+        .ok()
+        .filter(|z| !z.is_empty())
+        .or_else(|| config("rom.txt").and_then(|p| std::fs::read_to_string(p).ok()).map(|s| s.trim().to_string()))
+        .filter(|z| rom_ok(z).is_ok());
+    let o = Opts {
+        zip,
+        prog: String::new(),
+        gfx: String::new(),
+        snd: String::new(),
+        cmos: config("cmos.bin").map(|p| p.to_string_lossy().into_owned()),
+        cmos_init: None,
+        wide: wide_margin(&["--wide".into()]).unwrap_or(0),
+        exact: false,
+        filter: 2,
+        vector: false,
+        vector_cache: None,
+        server: None,
+        join: None,
+        patch: None,
+    };
+    window::play(o)
 }
 
 /// `umk3 level [ID] [--out DIR]`: the stages' layers from the ROMs (the

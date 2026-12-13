@@ -225,6 +225,41 @@ requestAnimationFrame loop (`web/src/lib.rs`), and wgpu runs on WebGL2.
 A blank CMOS (a new browser) stops at the boot check's "any button" inside one
 frame, where no key can arrive; the page presses one for it.
 
+## On Android
+
+(Not yet run on a device: the APK builds, installs and loads the ROM set in the
+emulator, whose unaccelerated run was too slow to show a frame.)
+
+`android/build.sh` makes an APK (Android 8.0 and later; arm64-v8a for phones and
+tablets, x86_64 for the emulator and Chromebooks), with the SDK's own tools and no
+Gradle, as the EQOA client's does. The game is the window version built as the
+library Android's NativeActivity loads (`cargo build -p umk3 --example umk3-android
+--features android`, `app/src/android_main.rs`); `android/java/.../UmkActivity.java`
+is the activity, and `app/src/android.rs` its other half over JNI:
+
+- The ROM set: picked the first time in Android's own file picker (both files of a
+  split set at once), copied into the app's files and kept there. Nothing of the
+  game is in the APK.
+- Input: the activity takes every event (winit's Android backend would take a
+  controller's sticks for touches). Touches drive the on-screen controls
+  (`app/src/touch.rs`: a stick, the cabinet's two rows of buttons, COIN and START,
+  drawn translucent over the picture by `Gpu::screen_overlay`), and are the lobby's
+  pointer. Controllers play as on the other platforms (the first P1, the second P2),
+  and a keyboard's keys are the window version's. The controls hide while a pad or
+  a keyboard is used, and come back at a touch. Back twice quits.
+- In the back the game waits (the drawing thread ends with the surface and starts
+  again when the app comes back; the sprites are sent again), except in an online
+  match, which goes on.
+- Settings, scores and the ROM set's copy are in the app's own files; logcat's tag
+  is `umk3`.
+
+arm64 builds always have NEON, and the compiler's vectorised loops use it. The APK is
+signed with the key at `~/.config/umk3-android/umk3.jks` (made the first time,
+its password beside it): an update installs over an older APK only with the same key,
+so keep it. A debug build (`--debug`) takes `UMK3_*` settings from the start's
+extras: `adb shell am start -n io.github.dabdavis.umk3/.UmkActivity -e UMK3_ZIP
+/data/local/tmp/umk3.zip`.
+
 ## Sound
 
 The DCS sound board's program (ADSP-2105 code: the sound ROM's boot page 1 and the
