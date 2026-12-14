@@ -794,7 +794,7 @@ pub fn throw_escape_chance(c: &mut Ctx) {
     if c.z() {
         return;
     }
-    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = super::cpu::skill_ld(c);
     c.a[0] = c.sll(c.a[0], 5);
     c.a[0] = c.add(c.a[0], 0xFF82_5CF0);
     c.a[0] = c.ld(c.a[0], 0);

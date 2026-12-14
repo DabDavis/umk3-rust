@@ -117,6 +117,11 @@ pub struct Menu {
     /// margins to show), and what the options asked for.
     pub wide: Option<bool>,
     pub want_wide: Option<bool>,
+    /// The CPU's difficulty: -1 easy, 0 normal (the arcade's), 1 hard (set
+    /// by the host, which keeps it; [`super::cpu::skill_ld`]), and what the
+    /// options asked for.
+    pub difficulty: i8,
+    pub want_difficulty: Option<i8>,
     /// Online play: this machine goes from one two player match to the
     /// next, no credits taken, and never stops at the menu.
     pub versus: bool,
@@ -189,10 +194,11 @@ fn slot_of(group: usize, row: usize) -> usize {
 }
 
 const FILTERS: [&str; 3] = ["OFF", "SMOOTH", "ARCADE CRT"];
+const DIFFICULTIES: [&str; 3] = ["EASY", "NORMAL", "HARD"];
 const MAIN: [(&str, &str); 4] = [
     ("PRACTICE", "NO CLOCK, NO LOSING. START LEAVES."),
     ("ONLINE", "FIGHT SOMEONE FAR AWAY."),
-    ("OPTIONS", "CONTROLS, PICTURE, FREE PLAY."),
+    ("OPTIONS", "CONTROLS, PICTURE, DIFFICULTY."),
     ("EXTRA", "HIDDEN FIGHTERS, A GAME, A SHOW."),
 ];
 
@@ -363,8 +369,8 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             small(format!("STARTS BY ITSELF IN {}", CHOOSE.saturating_sub(m.clock) / 55), 218),
         ];
     }
-    // (The options' six rows closer together, to fit the box.)
-    let step = if m.page == Page::Options { 12 } else { ROW };
+    // (The options' seven rows closer together, to fit the box.)
+    let step = if m.page == Page::Options { 11 } else { ROW };
     let row = |text: String, n: usize| Line { text, x: 200, y: ROWS_Y + n as u32 * step, big: false, lit: m.sel == n };
     match m.page {
         Page::Top | Page::Main => {
@@ -390,9 +396,10 @@ fn lines(c: &mut Ctx) -> Vec<Line> {
             row(format!("PICTURE: {}", FILTERS[m.filter as usize % 3]), 0),
             row(format!("VECTOR ART: {}", on_off(m.vector)), 1),
             row(format!("WIDE SCREEN: {}", m.wide.map_or("UNAVAILABLE", on_off)), 2),
-            row(format!("FREE PLAY: {}", on_off(free)), 3),
-            row("CONTROLS".into(), 4),
-            row("BACK".into(), 5),
+            row(format!("DIFFICULTY: {}", DIFFICULTIES[(m.difficulty.clamp(-1, 1) + 1) as usize]), 3),
+            row(format!("FREE PLAY: {}", on_off(free)), 4),
+            row("CONTROLS".into(), 5),
+            row("BACK".into(), 6),
         ],
         Page::Controls => {
             let mut l = Vec::new();
@@ -562,7 +569,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     let group = m.group;
     let rows = match page {
         Page::Online => 1,
-        Page::Options => 6,
+        Page::Options => 7,
         Page::Controls => 6,
         Page::Bind => group_actions(group).len() + 1,
         _ => 4,
@@ -570,7 +577,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     let (up_to, from) = match page {
         Page::Online => (Page::Main, 1),
         Page::Options => (Page::Main, 2),
-        Page::Controls => (Page::Options, 4),
+        Page::Controls => (Page::Options, 5),
         Page::Bind => (Page::Controls, group),
         _ => (Page::Main, 3),
     };
@@ -589,7 +596,7 @@ pub fn tick(c: &mut Ctx) -> bool {
     } else if page == Page::Controls && go && sel < 4 {
         menu(c).group = sel;
         turn_to(c, Page::Bind, 0);
-    } else if page == Page::Options && go && sel == 4 {
+    } else if page == Page::Options && go && sel == 5 {
         turn_to(c, Page::Controls, 0);
     } else if new & (UP | DOWN) != 0 && rows > 1 {
         m.sel = (sel + if new & UP != 0 { rows - 1 } else { 1 }) % rows;
@@ -697,6 +704,12 @@ fn activate(c: &mut Ctx, page: Page, sel: usize, go: bool, left: bool) -> bool {
             m.want_wide = Some(!on);
         }
         (Page::Options, 3) => {
+            let m = menu(c);
+            let v = (m.difficulty.clamp(-1, 1) + if left { 3 } else { 2 }) % 3 - 1;
+            m.difficulty = v;
+            m.want_difficulty = Some(v);
+        }
+        (Page::Options, 4) => {
             let v = (adj(c, ADJ_FREE_PLAY) == 0) as u32;
             adj_set(c, ADJ_FREE_PLAY, v);
         }

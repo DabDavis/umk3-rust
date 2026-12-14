@@ -6513,7 +6513,7 @@ fn kombo_loop_73b0(c: &mut Ctx) {
 }
 
 pub fn kombo_loop_b(c: &mut Ctx) {
-    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = super::cpu::skill_ld(c);
     c.cmp(c.a[0], 0x2);
     if c.cc(Cc::Lo) {
         return kombo_loop_h(c);

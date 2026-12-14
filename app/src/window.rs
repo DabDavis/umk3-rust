@@ -51,6 +51,8 @@ struct Shared {
     filter: AtomicU8,
     /// Wide screen shown (the options'; else the 4:3 middle of it).
     wide: AtomicBool,
+    /// The CPU's difficulty, plus 1 (the options'; difficulty.txt).
+    difficulty: AtomicU8,
     /// Practice's side not practising, plus 1, while the fighters are on
     /// screen (0: not practising): a pad's right stick moves it.
     dummy: AtomicU8,
@@ -112,6 +114,24 @@ fn wide_saved() -> bool {
 fn save_wide(on: bool) {
     let Some(p) = crate::config("wide.txt") else { return };
     if let Err(e) = std::fs::write(&p, if on { "1\n" } else { "0\n" }) {
+        eprintln!("{}: {e}", p.display());
+    }
+}
+
+/// The CPU's difficulty last chosen (the options': difficulty.txt), -1 to 1.
+fn difficulty_saved() -> i8 {
+    let t = crate::config("difficulty.txt").and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    match t.trim() {
+        "easy" => -1,
+        "hard" => 1,
+        _ => 0,
+    }
+}
+
+fn save_difficulty(v: i8) {
+    let Some(p) = crate::config("difficulty.txt") else { return };
+    let t = ["easy\n", "normal\n", "hard\n"][(v.clamp(-1, 1) + 1) as usize];
+    if let Err(e) = std::fs::write(&p, t) {
         eprintln!("{}: {e}", p.display());
     }
 }
@@ -205,6 +225,11 @@ impl Pacer {
             self.shared.wide.store(v, Ordering::Relaxed);
             save_wide(v);
         }
+        if let Some(v) = b.menu.want_difficulty.take() {
+            self.shared.difficulty.store((v + 1) as u8, Ordering::Relaxed);
+            save_difficulty(v);
+        }
+        b.menu.difficulty = self.shared.difficulty.load(Ordering::Relaxed) as i8 - 1;
         b.menu.filter = self.shared.filter.load(Ordering::Relaxed);
         b.menu.vector = self.shared.vector.load(Ordering::Relaxed);
         b.menu.wide = (self.opts.wide > 0).then(|| self.shared.wide.load(Ordering::Relaxed));
@@ -910,6 +935,7 @@ pub fn play(opts: Opts) -> ExitCode {
         vector: AtomicBool::new(opts.vector),
         filter: AtomicU8::new(opts.filter),
         wide: AtomicBool::new(wide_saved()),
+        difficulty: AtomicU8::new((difficulty_saved() + 1) as u8),
         dummy: AtomicU8::new(0),
         controls: Mutex::new(controls_file().and_then(|p| std::fs::read_to_string(p).ok()).map_or_else(Default::default, |t| input::Controls::from_text(&t))),
         bind: Default::default(),

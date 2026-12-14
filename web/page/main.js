@@ -177,7 +177,11 @@ report.useGame({ running: () => document.body.classList.contains('playing'), sta
 const WIDE_KEY = 'umk3-wide';
 const loadWide = () => { try { return localStorage.getItem(WIDE_KEY) !== '0'; } catch { return true; } };
 
+const DIFFICULTY_KEY = 'umk3-difficulty';
+
 window.umk3Page = {
+  loadDifficulty: () => { try { return ({ easy: -1, hard: 1 })[localStorage.getItem(DIFFICULTY_KEY)] ?? 0; } catch { return 0; } },
+  saveDifficulty: (v) => { try { localStorage.setItem(DIFFICULTY_KEY, ['easy', 'normal', 'hard'][v + 1]); } catch { /* not kept */ } },
   saveWide: (on) => { try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch { /* not kept */ } },
   padBits: () => (report.reporting() ? [0, 0, 0, 0] : padsRead()),
   loadControls: () => { try { return localStorage.getItem(CONTROLS_KEY) || ''; } catch { return ''; } },

@@ -545,7 +545,7 @@ pub fn cpu_jump_punch_in(c: &mut Ctx) {
 
 /// cpu_skill below 2: jump in; else run in.
 pub fn cpu_run_in(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 2);
     if c.c() {
         return cpu_jump_in(c);
@@ -571,7 +571,7 @@ pub fn cpu_run_in_done(c: &mut Ctx) {
     if c.c() {
         return cpu_jump_far(c);
     }
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 5);
     if !c.c() {
         c.push(0xFFB2_37C0);
@@ -589,7 +589,7 @@ pub fn cpu_run_in_done(c: &mut Ctx) {
 
 /// cpu_skill below 3: as cpu_special_near; else cpu_special_2.
 pub fn cpu_special_try(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 3);
     if c.c() {
         return cpu_special_near(c);
@@ -661,7 +661,7 @@ pub fn cpu_move_3_2b(c: &mut Ctx) {
 
 /// C: cpu_skill 2 or more.
 pub fn cpu_skill_2plus(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 2);
     let lo = c.c();
     c.setc(!lo);
@@ -758,7 +758,7 @@ pub fn cpu_stand_up_3(c: &mut Ctx) {
 /// cpu_skill 2 up, A13 turning (action 309h): drop the caller; within
 /// 48h throw, else sweep.
 pub fn cpu_close_punish(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 2);
     if c.c() {
         return;
@@ -1150,7 +1150,7 @@ pub fn cpu_jump_at(c: &mut Ctx) {
     if c.call(cpu_jump_params, 0xFFB2_4320) {
         return;
     }
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 4);
     if c.c() {
         return cpu_jump_go_none(c);
@@ -1351,6 +1351,18 @@ fn pcall(c: &mut Ctx, at: u32, to: u32) {
 }
 
 const CPU_SKILL: u32 = 0x0106_2270;
+
+/// cpu_skill as the CPU plays by it: the options' difficulty (not in the
+/// original; never online) takes 3 off it (easy) or adds 3, up to 9
+/// (hard). What is kept, and so how the game moves it on, is unchanged.
+pub fn skill_ld(c: &mut Ctx) -> u32 {
+    let v = c.ld(CPU_SKILL, 0);
+    let d = c.mem.menu().map_or(0, |m| if m.versus { 0 } else { m.difficulty });
+    if d == 0 || v > 9 {
+        return v;
+    }
+    c.mov(if d < 0 { v.saturating_sub(3) } else { (v + 3).min(9) })
+}
 const TIMER_TENS: u32 = 0x0105_F330;
 const FIGHT_LIVE: u32 = 0x0106_2150;
 const CPU_PAUSES_LEFT: u32 = 0x0106_2AD0;
@@ -1564,7 +1576,7 @@ pub fn cpu_think_range(c: &mut Ctx) {
     if c.call(cpu_maybe_wait, 0xFFB2_14C0) {
         return;
     }
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 6);
     c.push(if c.c() { 0xFFB2_1540 } else { 0xFFB2_15F0 });
     jump_random_inline(c);
@@ -1609,7 +1621,7 @@ pub fn cpu_near(c: &mut Ctx) {
             return super::jump_ptr(c, CPU_NEAR_KANO);
         }
     }
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 4);
     c.push(if c.cc(crate::ctx::Cc::Hi) { 0xFFB2_1A10 } else { 0xFFB2_1920 });
     jump_random_inline(c);
@@ -2256,7 +2268,7 @@ pub fn cpu_walk_reacted(c: &mut Ctx) {
 
 /// A0 = the word for the CPU skill in the table A0 (16 bits per level).
 pub fn skill_word(c: &mut Ctx) {
-    c.a[14] = c.ld(0x0106_2270, 0);
+    c.a[14] = skill_ld(c);
     c.a[14] = c.sll(c.a[14], 4);
     c.a[14] = c.add(c.a[14], c.a[0]);
     c.a[0] = c.ld(c.a[14], 0);
@@ -4141,7 +4153,7 @@ pub fn cpu_vs_kunglao_du_b(c: &mut Ctx) {
     if c.cc(crate::ctx::Cc::Hi) {
         return super::jump_ptr(c, 0xFFB2_5E70);
     }
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 4);
     if c.cc(crate::ctx::Cc::Hi) {
         return cpu_uppercut(c);
@@ -4183,7 +4195,7 @@ pub fn cpu_vs_jax_fflp(c: &mut Ctx) {
 /// Skill 3 or less: walk in (C0h, to 70h) and try a sweep; then a
 /// projectile, after 20h frames of stance unless within 46h.
 pub fn cpu_vs_kunglao_fdfrn_ans(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 3);
     if c.cc(crate::ctx::Cc::Hi) {
         return kunglao_fdfrn_proj(c);
@@ -4309,7 +4321,7 @@ pub fn cpu_vs_kano_dflp(c: &mut Ctx) {
 
 /// Skill under 3 needs the chance (FFB39AF0); then the inline table.
 pub fn cpu_vs_subzero_dblp(c: &mut Ctx) {
-    c.a[0] = c.ld(CPU_SKILL, 0);
+    c.a[0] = skill_ld(c);
     c.cmp(c.a[0], 3);
     if c.c() {
         c.a[0] = c.movi(0xFFB3_9AF0);

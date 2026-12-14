@@ -1,4 +1,7 @@
 {"news": [
+  {"id": 6, "native": true, "what": [
+    "Options: DIFFICULTY easy, normal or hard for the computer's fighters (normal plays as the arcade; online is never changed)."
+  ]},
   {"id": 5, "native": true, "what": [
     "No more shadows on the Portal and Pit 3, as in the arcade.",
     "Blue Subway: the Subway in blue, a ready-made level (browser: Stages on the start page; game: --patch blue-subway)."

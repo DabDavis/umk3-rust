@@ -64,6 +64,11 @@ extern "C" {
     /// The menu's Online: the lobby.
     #[wasm_bindgen(js_namespace = umk3Page, js_name = saveWide)]
     fn js_save_wide(on: bool);
+    /// The CPU's difficulty kept in this browser (-1 to 1), and to keep.
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = loadDifficulty)]
+    fn js_load_difficulty() -> i32;
+    #[wasm_bindgen(js_namespace = umk3Page, js_name = saveDifficulty)]
+    fn js_save_difficulty(v: i32);
 
     #[wasm_bindgen(js_namespace = umk3Page, js_name = netOpen)]
     fn js_net_open();
@@ -348,6 +353,8 @@ thread_local! {
     static FILTER: Cell<u8> = const { Cell::new(2) };
     /// Wide screen shown (else the picture's 4:3 middle).
     static WIDE: Cell<bool> = const { Cell::new(true) };
+    /// The CPU's difficulty (None: not yet read from the browser).
+    static DIFFICULTY: Cell<Option<i8>> = const { Cell::new(None) };
     /// Board frames so far (for the page's checks).
     static FRAMES: Cell<f64> = const { Cell::new(0.0) };
     /// Time spent (ms) since the last perf(): board frames run, list
@@ -997,6 +1004,18 @@ impl Game {
                 WIDE.with(|w| w.set(v));
                 js_save_wide(v);
             }
+            if let Some(v) = board.menu.want_difficulty.take() {
+                DIFFICULTY.with(|d| d.set(Some(v)));
+                js_save_difficulty(v as i32);
+            }
+            board.menu.difficulty = DIFFICULTY.with(|d| match d.get() {
+                Some(v) => v,
+                None => {
+                    let v = js_load_difficulty().clamp(-1, 1) as i8;
+                    d.set(Some(v));
+                    v
+                }
+            });
             board.menu.filter = FILTER.with(|f| f.get());
             board.menu.wide = Some(WIDE.with(|w| w.get()));
             board.menu.vector = self.vector;

@@ -4345,7 +4345,7 @@ pub fn unref_move3_08_proj_proc_e(c: &mut Ctx) {
 
 /// 308h (angled jump)
 pub fn cpu_vs_jump_in(c: &mut Ctx) {
-    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = super::cpu::skill_ld(c);
     if c.cc(Cc::Eq) {
         return cpu_vs_jump_in_df40(c);
     }
@@ -8223,7 +8223,7 @@ pub fn cpu_walk_turn_c(c: &mut Ctx) {
 
 /// 10Dh: sweep (B+LK)
 pub fn cpu_vs_sweep(c: &mut Ctx) {
-    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = super::cpu::skill_ld(c);
     c.cmp(c.a[0], 0x3);
     if c.cc(Cc::Lo) {
         return cpu_vs_sweep_81a0(c);

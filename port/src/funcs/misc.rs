@@ -1062,7 +1062,7 @@ pub fn cpu_hold_range_test(c: &mut Ctx) {
 /// C with the chance (per mille) A0's table gives for cpu_skill (above 9:
 /// 7's).
 pub fn cpu_chance(c: &mut Ctx) {
-    c.a[1] = c.ld(0x0106_2270, 0);
+    c.a[1] = super::cpu::skill_ld(c);
     c.cmp(c.a[1], 9);
     if !c.cc(Cc::Le) {
         c.a[1] = c.movk(7);
@@ -1098,7 +1098,7 @@ pub fn chance_jump_inline(c: &mut Ctx) {
 /// At cpu_skill 4 or less with pauses left, the CPU may pause (the
 /// caller's caller's inline chance table at FFB25820).
 pub fn cpu_maybe_pause(c: &mut Ctx) {
-    c.a[0] = c.ld(0x0106_2270, 0);
+    c.a[0] = super::cpu::skill_ld(c);
     c.cmp(c.a[0], 4);
     if c.cc(Cc::Hi) {
         return;
